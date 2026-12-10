@@ -2,322 +2,322 @@ TAP version 13
 # Subtest: 저장소 설정 위치 조회가 실패하면 Git 종료 코드와 오류를 알린다
 ok 1 - 저장소 설정 위치 조회가 실패하면 Git 종료 코드와 오류를 알린다
   ---
-  duration_ms: 43.521294
+  duration_ms: 95.005495
   type: 'test'
   ...
 # Subtest: T50 같은 최상위 키 아래 다른 중첩 키를 써도 기존 중첩 키가 남는다
 ok 2 - T50 같은 최상위 키 아래 다른 중첩 키를 써도 기존 중첩 키가 남는다
   ---
-  duration_ms: 21.307802
+  duration_ms: 24.462306
   type: 'test'
   ...
 # Subtest: 배열·원시값·null 은 병합하지 않고 바꾼다
 ok 3 - 배열·원시값·null 은 병합하지 않고 바꾼다
   ---
-  duration_ms: 21.386315
+  duration_ms: 26.961862
   type: 'test'
   ...
 # Subtest: patch 가 함수면 병합하지 않고 그 결과로 바꾼다
 ok 4 - patch 가 함수면 병합하지 않고 그 결과로 바꾼다
   ---
-  duration_ms: 21.017064
+  duration_ms: 26.240318
   type: 'test'
   ...
 # Subtest: T51 여러 프로세스가 병렬로 서로 다른 키를 N 회 써도 모든 값이 남는다
 ok 5 - T51 여러 프로세스가 병렬로 서로 다른 키를 N 회 써도 모든 값이 남는다
   ---
-  duration_ms: 1247.99031
+  duration_ms: 2311.642041
   type: 'test'
   ...
 # Subtest: T51 저장소 설정도 주 체크아웃과 linked worktree 에서 병렬로 써도 모든 값이 주 체크아웃 파일에 남는다
 ok 6 - T51 저장소 설정도 주 체크아웃과 linked worktree 에서 병렬로 써도 모든 값이 주 체크아웃 파일에 남는다
   ---
-  duration_ms: 1108.936752
+  duration_ms: 1824.789526
   type: 'test'
   ...
 # Subtest: 손상된 파일은 읽기·쓰기 모두 SettingsError 로 멈추고 원본을 그대로 둔다
 ok 7 - 손상된 파일은 읽기·쓰기 모두 SettingsError 로 멈추고 원본을 그대로 둔다
   ---
-  duration_ms: 15.583136
+  duration_ms: 17.895325
   type: 'test'
   ...
 # Subtest: issue-common 의 쓰기 함수도 손상된 파일을 덮지 않는다
 ok 8 - issue-common 의 쓰기 함수도 손상된 파일을 덮지 않는다
   ---
-  duration_ms: 70.079773
+  duration_ms: 57.541933
   type: 'test'
   ...
 # Subtest: 자식 스캔이 없는 플랫폼에서도 설정 쓰기 도중 죽은 프로세스의 lock 은 다음 쓰기가 바로 회수한다
 ok 9 - 자식 스캔이 없는 플랫폼에서도 설정 쓰기 도중 죽은 프로세스의 lock 은 다음 쓰기가 바로 회수한다
   ---
-  duration_ms: 151.1039
+  duration_ms: 164.042403
   type: 'test'
   ...
-# ! <tmp>/issue-settings-SeBKG2/home/.issue/settings.json: 스키마에 없는 키 done — 그대로 저장했지만 플러그인은 읽지 않는다.
-# ! <tmp>/issue-settings-fwTWPR/home/.issue/settings.json: 스키마에 없는 키 b — 그대로 저장했지만 플러그인은 읽지 않는다.
-# ! <tmp>/issue-settings-18GfDL/home/.issue/settings.json: 스키마에 없는 키 a — 그대로 저장했지만 플러그인은 읽지 않는다.
+# ! <tmp>/issue-settings-18n4BI/home/.issue/settings.json: 스키마에 없는 키 done — 그대로 저장했지만 플러그인은 읽지 않는다.
+# ! <tmp>/issue-settings-2n3s41/home/.issue/settings.json: 스키마에 없는 키 b — 그대로 저장했지만 플러그인은 읽지 않는다.
+# ! <tmp>/issue-settings-KbEqBY/home/.issue/settings.json: 스키마에 없는 키 a — 그대로 저장했지만 플러그인은 읽지 않는다.
 # Subtest: 쓰기 도중 프로세스를 죽여도 파일은 이전 내용 또는 새 내용이고, 남은 임시 파일은 다음 쓰기가 치운다
 ok 10 - 쓰기 도중 프로세스를 죽여도 파일은 이전 내용 또는 새 내용이고, 남은 임시 파일은 다음 쓰기가 치운다
   ---
-  duration_ms: 4125.415726
+  duration_ms: 4127.424537
   type: 'test'
   ...
 # Subtest: BOM 이 붙은 파일(Windows PowerShell 5.1 Set-Content -Encoding UTF8)도 그대로 읽는다
 ok 11 - BOM 이 붙은 파일(Windows PowerShell 5.1 Set-Content -Encoding UTF8)도 그대로 읽는다
   ---
-  duration_ms: 27.549082
+  duration_ms: 35.174965
   type: 'test'
   ...
 # Subtest: 심볼릭 링크로 둔 설정 파일은 링크를 남기고 대상 파일을 갱신한다
 ok 12 - 심볼릭 링크로 둔 설정 파일은 링크를 남기고 대상 파일을 갱신한다
   ---
-  duration_ms: 27.821372
+  duration_ms: 29.310932
   type: 'test'
   ...
 # Subtest: schemaVersion 없는 기존 형식은 현재 버전으로 쓰고, 더 새 버전 파일은 읽기만 하고 쓰지 않는다
 ok 13 - schemaVersion 없는 기존 형식은 현재 버전으로 쓰고, 더 새 버전 파일은 읽기만 하고 쓰지 않는다
   ---
-  duration_ms: 25.528357
+  duration_ms: 33.501575
   type: 'test'
   ...
 # Subtest: copySettingsIfAbsent 는 대상이 이미 있으면 덮지 않는다
 ok 14 - copySettingsIfAbsent 는 대상이 이미 있으면 덮지 않는다
   ---
-  duration_ms: 25.3757
+  duration_ms: 37.165888
   type: 'test'
   ...
 # Subtest: 기존 설정 파일(현재 형식·legacy 형식)을 그대로 읽고, legacy 는 한 번 옮긴다
 ok 15 - 기존 설정 파일(현재 형식·legacy 형식)을 그대로 읽고, legacy 는 한 번 옮긴다
   ---
-  duration_ms: 130.356037
+  duration_ms: 170.192552
   type: 'test'
   ...
 # Subtest: setter 와 기준 브랜치 기록은 형제 키를 지우지 않는다
 ok 16 - setter 와 기준 브랜치 기록은 형제 키를 지우지 않는다
   ---
-  duration_ms: 79.109049
+  duration_ms: 124.519463
   type: 'test'
   ...
 # Subtest: R-14 주 체크아웃·linked worktree·하위 폴더에서 세 스킬이 같은 저장소 설정 파일을 읽는다
 ok 17 - R-14 주 체크아웃·linked worktree·하위 폴더에서 세 스킬이 같은 저장소 설정 파일을 읽는다
   ---
-  duration_ms: 712.552214
+  duration_ms: 813.238611
   type: 'test'
   ...
 # Subtest: R-14 bare 주 저장소의 워크트리들은 git common dir 아래 한 파일을 읽고 쓴다
 ok 18 - R-14 bare 주 저장소의 워크트리들은 git common dir 아래 한 파일을 읽고 쓴다
   ---
-  duration_ms: 792.640232
+  duration_ms: 823.664541
   type: 'test'
   ...
 # Subtest: 손상 설정에서 issue-* CLI 는 스택 트레이스 없이 경로와 조치를 한 줄로 알린다
 ok 19 - 손상 설정에서 issue-* CLI 는 스택 트레이스 없이 경로와 조치를 한 줄로 알린다
   ---
-  duration_ms: 297.747556
+  duration_ms: 366.047062
   type: 'test'
   ...
 # Subtest: detectBase 는 판별한 기준 브랜치를 기록하다 lock 오류가 나도 판별 값을 돌려주고 경고만 남긴다
 ok 20 - detectBase 는 판별한 기준 브랜치를 기록하다 lock 오류가 나도 판별 값을 돌려주고 경고만 남긴다
   ---
-  duration_ms: 87.698112
+  duration_ms: 78.644809
   type: 'test'
   ...
 # Subtest: detectBase 는 기록을 마친 뒤 lock 이 바뀌어 있으면(LOCK_NOT_OWNER) 기록하지 못했다고 하지 않는다
 ok 21 - detectBase 는 기록을 마친 뒤 lock 이 바뀌어 있으면(LOCK_NOT_OWNER) 기록하지 못했다고 하지 않는다
   ---
-  duration_ms: 87.835569
+  duration_ms: 99.475946
   type: 'test'
   ...
 # Subtest: 설정 파일 링크 루프는 원시 ELOOP 대신 SETTINGS_SYMLINK_LOOP 로 멈춘다
 ok 22 - 설정 파일 링크 루프는 원시 ELOOP 대신 SETTINGS_SYMLINK_LOOP 로 멈춘다
   ---
-  duration_ms: 18.002472
+  duration_ms: 20.313848
   type: 'test'
   ...
 # Subtest: 디렉터리 링크 루프 안의 설정 파일도 SETTINGS_SYMLINK_LOOP 로 멈춘다
 ok 23 - 디렉터리 링크 루프 안의 설정 파일도 SETTINGS_SYMLINK_LOOP 로 멈춘다
   ---
-  duration_ms: 16.806795
+  duration_ms: 19.280242
   type: 'test'
   ...
 # Subtest: 설정 링크 루프에서 issue-* CLI 는 스택 트레이스 없이 SETTINGS_SYMLINK_LOOP 한 줄로 알린다
 ok 24 - 설정 링크 루프에서 issue-* CLI 는 스택 트레이스 없이 SETTINGS_SYMLINK_LOOP 한 줄로 알린다
   ---
-  duration_ms: 74.077141
+  duration_ms: 78.770423
   type: 'test'
   ...
 # Subtest: 함수 patch 가 일반 객체가 아닌 값을 돌려주면 쓰지 않고 멈춘다
 ok 25 - 함수 patch 가 일반 객체가 아닌 값을 돌려주면 쓰지 않고 멈춘다
   ---
-  duration_ms: 22.147907
+  duration_ms: 20.226345
   type: 'test'
   ...
 # Subtest: 대상이 아직 없는 심볼릭 링크도 링크를 남기고 대상 파일을 만든다
 ok 26 - 대상이 아직 없는 심볼릭 링크도 링크를 남기고 대상 파일을 만든다
   ---
-  duration_ms: 27.999454
+  duration_ms: 26.425686
   type: 'test'
   ...
 # Subtest: 디렉터리 링크 안의 상대 파일 링크도 실제 대상 파일을 갱신한다
 ok 27 - 디렉터리 링크 안의 상대 파일 링크도 실제 대상 파일을 갱신한다
   ---
-  duration_ms: 24.615483
+  duration_ms: 33.098047
   type: 'test'
   ...
 # Subtest: 허용되지 않는 값은 SETTINGS_INVALID 로 거부하고 파일을 바꾸지 않는다
 ok 28 - 허용되지 않는 값은 SETTINGS_INVALID 로 거부하고 파일을 바꾸지 않는다
   ---
-  duration_ms: 18.332491
+  duration_ms: 24.188173
   type: 'test'
   ...
 # Subtest: 함수 patch 가 받은 설정을 직접 바꿔도 새 오류를 거부한다
 ok 29 - 함수 patch 가 받은 설정을 직접 바꿔도 새 오류를 거부한다
   ---
-  duration_ms: 15.971347
+  duration_ms: 17.318711
   type: 'test'
   ...
 # Subtest: 이미 들어 있던 잘못된 값은 다른 키의 기록을 막지 않고 그대로 남는다
 ok 30 - 이미 들어 있던 잘못된 값은 다른 키의 기록을 막지 않고 그대로 남는다
   ---
-  duration_ms: 22.741352
+  duration_ms: 34.951178
   type: 'test'
   ...
 # Subtest: 미지 필드는 저장 뒤에도 남고, 새로 생긴 미지 필드는 경고한다
 ok 31 - 미지 필드는 저장 뒤에도 남고, 새로 생긴 미지 필드는 경고한다
   ---
-  duration_ms: 46.795518
+  duration_ms: 83.95176
   type: 'test'
   ...
 # Subtest: credential 은 설정 파일에 쓰지 않고, 토큰 환경변수 이름은 쓴다
 ok 32 - credential 은 설정 파일에 쓰지 않고, 토큰 환경변수 이름은 쓴다
   ---
-  duration_ms: 30.996524
+  duration_ms: 45.713832
   type: 'test'
   ...
 # Subtest: 같은 자리에 이미 잘못된 값이나 credential 이 있어도 새 값으로 바꾸는 쓰기는 거부한다
 ok 33 - 같은 자리에 이미 잘못된 값이나 credential 이 있어도 새 값으로 바꾸는 쓰기는 거부한다
   ---
-  duration_ms: 18.361436
+  duration_ms: 20.360087
   type: 'test'
   ...
 # Subtest: 0.3.15 형식 사용자·저장소 설정은 스키마 오류·미지 필드 없이 그대로 읽힌다
 ok 34 - 0.3.15 형식 사용자·저장소 설정은 스키마 오류·미지 필드 없이 그대로 읽힌다
   ---
-  duration_ms: 90.095305
+  duration_ms: 87.108655
   type: 'test'
   ...
 # Subtest: 0.3.15 의 legacy 경로(~/.issue-plugin)도 옮기지 않고 같은 우선순위로 읽힌다
 ok 35 - 0.3.15 의 legacy 경로(~/.issue-plugin)도 옮기지 않고 같은 우선순위로 읽힌다
   ---
-  duration_ms: 45.020684
+  duration_ms: 46.827132
   type: 'test'
   ...
 # Subtest: 우선순위: 명시적 override → 저장소 설정 → 사용자 설정 → 기본값
 ok 36 - 우선순위: 명시적 override → 저장소 설정 → 사용자 설정 → 기본값
   ---
-  duration_ms: 262.528042
+  duration_ms: 271.188887
   type: 'test'
   ...
 # Subtest: provider.type 은 저장소 설정을 먼저 보고, 허용되지 않는 provider.type 이면 다른 트래커로 가지 않고 멈춘다
 ok 37 - provider.type 은 저장소 설정을 먼저 보고, 허용되지 않는 provider.type 이면 다른 트래커로 가지 않고 멈춘다
   ---
-  duration_ms: 208.750805
+  duration_ms: 260.997527
   type: 'test'
   ...
 # Subtest: docs.type 은 저장소 설정을 먼저 보고, 허용되지 않는 docs.type 이면 조용히 건너뛰지 않고 경고로 돌린다
 ok 38 - docs.type 은 저장소 설정을 먼저 보고, 허용되지 않는 docs.type 이면 조용히 건너뛰지 않고 경고로 돌린다
   ---
-  duration_ms: 189.306879
+  duration_ms: 180.534095
   type: 'test'
   ...
 # Subtest: worktree.layout 은 override → 저장소 → 사용자 순서로 읽고, 허용되지 않는 값이면 다시 묻도록 null 이다
 ok 39 - worktree.layout 은 override → 저장소 → 사용자 순서로 읽고, 허용되지 않는 값이면 다시 묻도록 null 이다
   ---
-  duration_ms: 305.562146
+  duration_ms: 257.215887
   type: 'test'
   ...
 # Subtest: 명시적 override 가 있으면 손상되거나 읽을 수 없는 설정 파일에 막히지 않는다
 ok 40 - 명시적 override 가 있으면 손상되거나 읽을 수 없는 설정 파일에 막히지 않는다
   ---
-  duration_ms: 190.938975
+  duration_ms: 216.113351
   type: 'test'
   ...
 # Subtest: docs 게시는 손상·읽을 수 없는 설정에서도 던지지 않고 경고로 돌린다
 ok 41 - docs 게시는 손상·읽을 수 없는 설정에서도 던지지 않고 경고로 돌린다
   ---
-  duration_ms: 129.524748
+  duration_ms: 113.107057
   type: 'test'
   ...
 # Subtest: 저장소 설정의 접속 설정은 읽지 않는다고 경고하고, 사용자 접속 설정을 가리지 않는다
 ok 42 - 저장소 설정의 접속 설정은 읽지 않는다고 경고하고, 사용자 접속 설정을 가리지 않는다
   ---
-  duration_ms: 110.959486
+  duration_ms: 147.896319
   type: 'test'
   ...
 # Subtest: 승인 정책 키는 override 로 끌 수 없고, 저장소·사용자 중 한 곳이라도 안전한 값이면 그 값이다
 ok 43 - 승인 정책 키는 override 로 끌 수 없고, 저장소·사용자 중 한 곳이라도 안전한 값이면 그 값이다
   ---
-  duration_ms: 349.690068
+  duration_ms: 328.576419
   type: 'test'
   ...
 # Subtest: \#351 저장소 설정은 정책 키를 켜지 못한다: git.worktrunk.hooksEnabled·autoSetup 의 true 는 사용자 설정에서만 받는다
 ok 44 - \#351 저장소 설정은 정책 키를 켜지 못한다: git.worktrunk.hooksEnabled·autoSetup 의 true 는 사용자 설정에서만 받는다
   ---
-  duration_ms: 335.270832
+  duration_ms: 370.523751
   type: 'test'
   ...
 # Subtest: \#259 T50 쓰기 경로를 모두 거쳐도 merge.noCi·merge.autoProceed·issue.createMode·git.* 가 남는다
 ok 45 - \#259 T50 쓰기 경로를 모두 거쳐도 merge.noCi·merge.autoProceed·issue.createMode·git.* 가 남는다
   ---
-  duration_ms: 251.511145
+  duration_ms: 329.183239
   type: 'test'
   ...
 # Subtest: \#355 상위 키가 객체가 아니면 미설정이 아니라 SETTINGS_INVALID 다
 ok 46 - \#355 상위 키가 객체가 아니면 미설정이 아니라 SETTINGS_INVALID 다
   ---
-  duration_ms: 82.68398
+  duration_ms: 61.081226
   type: 'test'
   ...
 # Subtest: \#355 설정 파일이 디렉터리·권한 없음이면 SETTINGS_UNREADABLE 로 멈추고 CLI 는 한 줄로 끝낸다
 ok 47 - \#355 설정 파일이 디렉터리·권한 없음이면 SETTINGS_UNREADABLE 로 멈추고 CLI 는 한 줄로 끝낸다
   ---
-  duration_ms: 63.736667
+  duration_ms: 40.59253
   type: 'test'
   ...
 # Subtest: \#355 설정 폴더에 검색(x) 권한이 없으면 파일이 아니라 그 폴더의 권한 복원을 안내한다
 ok 48 - \#355 설정 폴더에 검색(x) 권한이 없으면 파일이 아니라 그 폴더의 권한 복원을 안내한다
   ---
-  duration_ms: 93.833678
+  duration_ms: 117.300647
   type: 'test'
   ...
 # Subtest: \#355 CLI 진입점은 Journal·lock 경로 오류를 스택 없이 코드와 조치 한 줄로 끝낸다
 ok 49 - \#355 CLI 진입점은 Journal·lock 경로 오류를 스택 없이 코드와 조치 한 줄로 끝낸다
   ---
-  duration_ms: 60.978911
+  duration_ms: 102.100184
   type: 'test'
   ...
 # Subtest: \#355 저장소 설정의 접속 키 무시 경고는 한 프로세스에서 한 번만 낸다
 ok 50 - \#355 저장소 설정의 접속 키 무시 경고는 한 프로세스에서 한 번만 낸다
   ---
-  duration_ms: 78.938791
+  duration_ms: 60.547872
   type: 'test'
   ...
 # Subtest: \#355 저장소 git.baseBranch 가 문자열이 아니면 경고하고 그 값을 쓰거나 덮지 않는다
 ok 51 - \#355 저장소 git.baseBranch 가 문자열이 아니면 경고하고 그 값을 쓰거나 덮지 않는다
   ---
-  duration_ms: 103.161597
+  duration_ms: 148.760603
   type: 'test'
   ...
 # Subtest: \#355 M05 설정·Journal·lock 한 줄 오류는 모두 조치로 끝나고, 경고 뒤 계속하는 reader 의 오류에는 재실행 조치가 없다
 ok 52 - \#355 M05 설정·Journal·lock 한 줄 오류는 모두 조치로 끝나고, 경고 뒤 계속하는 reader 의 오류에는 재실행 조치가 없다
   ---
-  duration_ms: 4.844433
+  duration_ms: 10.889996
   type: 'test'
   ...
 # Subtest: 하네스는 설치 경로를 먼저 판별하고 모르면 agy 환경 변수를 확인한다
 ok 53 - 하네스는 설치 경로를 먼저 판별하고 모르면 agy 환경 변수를 확인한다
   ---
-  duration_ms: 0.133617
+  duration_ms: 0.30622
   type: 'test'
   ...
 1..53
@@ -328,4 +328,4 @@ ok 53 - 하네스는 설치 경로를 먼저 판별하고 모르면 agy 환경 �
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 12476.457153
+# duration_ms 14954.708653

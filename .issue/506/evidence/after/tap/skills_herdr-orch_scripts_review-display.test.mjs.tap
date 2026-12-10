@@ -2,217 +2,217 @@ TAP version 13
 # Subtest: stdout excludes comment bodies and unrelated GitHub response fields
 ok 1 - stdout excludes comment bodies and unrelated GitHub response fields
   ---
-  duration_ms: 172.050826
+  duration_ms: 151.50784
   type: 'test'
   ...
 # Subtest: stdout excludes rejected comments and untrusted PR metadata when judgment is undetermined
 ok 2 - stdout excludes rejected comments and untrusted PR metadata when judgment is undetermined
   ---
-  duration_ms: 158.222653
+  duration_ms: 150.983236
   type: 'test'
   ...
 # Subtest: supplemental batch reasons exclude untrusted free text
 ok 3 - supplemental batch reasons exclude untrusted free text
   ---
-  duration_ms: 129.017355
+  duration_ms: 148.058603
   type: 'test'
   ...
 # Subtest: supplemental batch reasons accept only defined status enum values
 ok 4 - supplemental batch reasons accept only defined status enum values
   ---
-  duration_ms: 1438.538957
+  duration_ms: 1564.55445
   type: 'test'
   ...
 # Subtest: verified independent batch context admits only unambiguous same-base owned PRs
 ok 5 - verified independent batch context admits only unambiguous same-base owned PRs
   ---
-  duration_ms: 254.879009
+  duration_ms: 250.752125
   type: 'test'
   ...
 # Subtest: mismatched claim context never fetches additional PRs
 ok 6 - mismatched claim context never fetches additional PRs
   ---
-  duration_ms: 528.864051
+  duration_ms: 796.924308
   type: 'test'
   ...
 # Subtest: missing trust configuration cannot be replaced by the batch input
 ok 7 - missing trust configuration cannot be replaced by the batch input
   ---
-  duration_ms: 143.590428
+  duration_ms: 188.432604
   type: 'test'
   ...
 # Subtest: explicitly configured account enables the existing review display
 ok 8 - explicitly configured account enables the existing review display
   ---
-  duration_ms: 356.559047
+  duration_ms: 401.041733
   type: 'test'
   ...
 # Subtest: trust configuration is not shared with a different repository
 ok 9 - trust configuration is not shared with a different repository
   ---
-  duration_ms: 122.551648
+  duration_ms: 151.11643
   type: 'test'
   ...
 # Subtest: a supplemental PR whose live base changed is undetermined
 ok 10 - a supplemental PR whose live base changed is undetermined
   ---
-  duration_ms: 209.29053
+  duration_ms: 263.455473
   type: 'test'
   ...
 # Subtest: linked worktrees use the trust setting in the main checkout
 ok 11 - linked worktrees use the trust setting in the main checkout
   ---
-  duration_ms: 157.524537
+  duration_ms: 148.752013
   type: 'test'
   ...
 # Subtest: both GitHub GH_REPO forms authorize only independently verified batch PRs
 ok 12 - both GitHub GH_REPO forms authorize only independently verified batch PRs
   ---
-  duration_ms: 508.542587
+  duration_ms: 490.910948
   type: 'test'
   ...
 # Subtest: GH_REPO override cannot inherit trust or authorize additional requests
 ok 13 - GH_REPO override cannot inherit trust or authorize additional requests
   ---
-  duration_ms: 560.331396
+  duration_ms: 594.092524
   type: 'test'
   ...
 # Subtest: unverifiable claim never causes requests for PRs outside the approval table
 ok 14 - unverifiable claim never causes requests for PRs outside the approval table
   ---
-  duration_ms: 165.6944
+  duration_ms: 175.930352
   type: 'test'
   ...
 # Subtest: claim rows cannot expand the approval table even when internally consistent
 ok 15 - claim rows cannot expand the approval table even when internally consistent
   ---
-  duration_ms: 152.828762
+  duration_ms: 154.36884
   type: 'test'
   ...
 # Subtest: an off-base claim row cannot hide an approval-table PR for the same issue
 ok 16 - an off-base claim row cannot hide an approval-table PR for the same issue
   ---
-  duration_ms: 145.186247
+  duration_ms: 163.474842
   type: 'test'
   ...
 # Subtest: post-claim exclusion cannot establish independent batch membership
 ok 17 - post-claim exclusion cannot establish independent batch membership
   ---
-  duration_ms: 168.921717
+  duration_ms: 292.130794
   type: 'test'
   ...
 # Subtest: a supplemental PR is not fetched even to determine its current base
 ok 18 - a supplemental PR is not fetched even to determine its current base
   ---
-  duration_ms: 120.995974
+  duration_ms: 135.692871
   type: 'test'
   ...
 # Subtest: batch display prioritizes only determined human reviews without looking outside the batch
 ok 19 - batch display prioritizes only determined human reviews without looking outside the batch
   ---
-  duration_ms: 433.827081
+  duration_ms: 451.569804
   type: 'test'
   ...
 # Subtest: independently trusted author may differ from the authenticated viewer
 ok 20 - independently trusted author may differ from the authenticated viewer
   ---
-  duration_ms: 206.759698
+  duration_ms: 228.344369
   type: 'test'
   ...
 # Subtest: failed and recovery-required owned PRs appear with reasons without fetching outsiders
 ok 21 - failed and recovery-required owned PRs appear with reasons without fetching outsiders
   ---
-  duration_ms: 324.513985
+  duration_ms: 347.289722
   type: 'test'
   ...
 # Subtest: full final pages are judged after a stable empty continuation
 ok 22 - full final pages are judged after a stable empty continuation
   ---
-  duration_ms: 648.715009
+  duration_ms: 732.874861
   type: 'test'
   ...
 # Subtest: a missing next link cannot hide a populated continuation
 ok 23 - a missing next link cannot hide a populated continuation
   ---
-  duration_ms: 297.60387
+  duration_ms: 320.401796
   type: 'test'
   ...
 # Subtest: full page data changing between scans remains undetermined
 ok 24 - full page data changing between scans remains undetermined
   ---
-  duration_ms: 195.875224
+  duration_ms: 230.189772
   type: 'test'
   ...
 # Subtest: an empty continuation with a next link or changing contents remains undetermined
 ok 25 - an empty continuation with a next link or changing contents remains undetermined
   ---
-  duration_ms: 345.782943
+  duration_ms: 386.035847
   type: 'test'
   ...
 # Subtest: incomplete pagination never establishes priority
 ok 26 - incomplete pagination never establishes priority
   ---
-  duration_ms: 176.414183
+  duration_ms: 183.468264
   type: 'test'
   ...
 # Subtest: omitting the independently trusted account never trusts the authenticated user
 ok 27 - omitting the independently trusted account never trusts the authenticated user
   ---
-  duration_ms: 146.333774
+  duration_ms: 165.893117
   type: 'test'
   ...
 # Subtest: invalid external trusted IDs remain undetermined
 ok 28 - invalid external trusted IDs remain undetermined
   ---
-  duration_ms: 623.737787
+  duration_ms: 913.327577
   type: 'test'
   ...
 # Subtest: a trusted stale marker and an untrusted or superseded marker cannot create human priority
 ok 29 - a trusted stale marker and an untrusted or superseded marker cannot create human priority
   ---
-  duration_ms: 315.313556
+  duration_ms: 350.738231
   type: 'test'
   ...
 # Subtest: multi-page comments and labels are complete only after the last page
 ok 30 - multi-page comments and labels are complete only after the last page
   ---
-  duration_ms: 264.969077
+  duration_ms: 333.650888
   type: 'test'
   ...
 # Subtest: a short page with a next link is not mistaken for a complete comment list
 ok 31 - a short page with a next link is not mistaken for a complete comment list
   ---
-  duration_ms: 194.912002
+  duration_ms: 231.093892
   type: 'test'
   ...
 # Subtest: a next link that skips a page cannot hide a newer marker
 ok 32 - a next link that skips a page cannot hide a newer marker
   ---
-  duration_ms: 124.403693
+  duration_ms: 161.123513
   type: 'test'
   ...
 # Subtest: next links cannot leave the API host or change the comment target or query
 ok 33 - next links cannot leave the API host or change the comment target or query
   ---
-  duration_ms: 704.514085
+  duration_ms: 806.780183
   type: 'test'
   ...
 # Subtest: a head change during collection invalidates the evidence
 ok 34 - a head change during collection invalidates the evidence
   ---
-  duration_ms: 137.665909
+  duration_ms: 151.071235
   type: 'test'
   ...
 # Subtest: standalone installation configures trust and judges current evidence, but not stale evidence
 ok 35 - standalone installation configures trust and judges current evidence, but not stale evidence
   ---
-  duration_ms: 587.588666
+  duration_ms: 615.465332
   type: 'test'
   ...
 # Subtest: failed PR or label fetch remains undetermined and preserves all batch records
 ok 36 - failed PR or label fetch remains undetermined and preserves all batch records
   ---
-  duration_ms: 213.975585
+  duration_ms: 229.339097
   type: 'test'
   ...
 1..36
@@ -223,4 +223,4 @@ ok 36 - failed PR or label fetch remains undetermined and preserves all batch re
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 11499.920677
+# duration_ms 13133.417955

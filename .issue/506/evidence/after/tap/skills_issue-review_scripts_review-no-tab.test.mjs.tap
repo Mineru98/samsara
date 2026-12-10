@@ -2,19 +2,19 @@ TAP version 13
 # Subtest: claude uses independent review without launching a tab or host
 ok 1 - claude uses independent review without launching a tab or host
   ---
-  duration_ms: 52.678207
+  duration_ms: 64.375413
   type: 'test'
   ...
 # Subtest: codex uses independent review without launching a tab or host
 ok 2 - codex uses independent review without launching a tab or host
   ---
-  duration_ms: 45.161241
+  duration_ms: 58.23068
   type: 'test'
   ...
 # Subtest: agy uses independent review without launching a tab or host
 ok 3 - agy uses independent review without launching a tab or host
   ---
-  duration_ms: 44.615425
+  duration_ms: 57.740675
   type: 'test'
   ...
 1..3
@@ -25,4 +25,4 @@ ok 3 - agy uses independent review without launching a tab or host
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 179.723558
+# duration_ms 238.858409
