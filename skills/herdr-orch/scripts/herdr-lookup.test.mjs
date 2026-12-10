@@ -14,7 +14,8 @@ case "$1 $2" in
   "agent get") echo '{"error":{"code":"agent_not_found"}}'; exit 1;;
   "tab create") echo '{"result":{"tab":{"tab_id":"w9:tNEW"},"root_pane":{"pane_id":"w9:pNEW"}}}';;
   "pane get") echo '{"result":{"pane":{"agent":"claude","agent_status":"idle"}}}';;
-  "agent prompt"|"agent wait"|"pane wait-output") exit 1;;
+  "agent prompt"|"agent wait") exit 1;;
+  "pane wait-output") echo '{"error":{"code":"timeout","message":"timed out waiting for output match"}}' >&2; exit 1;;
   *) :;;
 esac
 `;

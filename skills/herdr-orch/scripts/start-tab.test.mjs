@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -14,13 +14,16 @@ case "$1 $2" in
   "agent list") [ -e "$STUB_FIX/list-fails" ] && exit 1; cat "$STUB_FIX/agents.json";;
   "tab create") echo '{"result":{"tab":{"tab_id":"w9:tNEW"},"root_pane":{"pane_id":"w9:pNEW"}}}';;
   "pane get") echo '{"result":{"pane":{"agent":"claude","agent_status":"idle"}}}';;
-  "pane send-text") printf '%s' "$4" > "$STUB_FIX/sent.txt";;
-  "pane wait-output") case "$*" in *Pasted*) [ -e "$STUB_FIX/pasted" ];; esac;;
+  "pane send-text") [ -e "$STUB_FIX/send-fails" ] && exit 1; printf '%s' "$4" > "$STUB_FIX/sent.txt";;
+  "pane wait-output") case "$*" in *Pasted*)
+    [ -e "$STUB_FIX/pasted" ] && exit 0
+    [ -e "$STUB_FIX/observe-fails" ] && { echo '{"error":{"code":"pane_not_found","message":"pane not found"}}' >&2; exit 1; }
+    echo '{"error":{"code":"timeout","message":"timed out waiting for output match"}}' >&2; exit 1;; esac;;
   *) :;;
 esac
 `;
 
-function run(t, agents, name, { listFails = false, worktree = null, prompt = '/issue-start', pasted = false } = {}) {
+function run(t, agents, name, { listFails = false, worktree = null, prompt = '/issue-start', marks = [], setup = () => {} } = {}) {
   const root = mkdtempSync(path.join(tmpdir(), 'start-tab-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const bin = path.join(root, 'bin');
@@ -29,8 +32,9 @@ function run(t, agents, name, { listFails = false, worktree = null, prompt = '/i
   writeFileSync(path.join(bin, 'herdr'), HERDR_STUB, { mode: 0o755 });
   writeFileSync(path.join(root, 'agents.json'), JSON.stringify({ result: { agents } }).replaceAll(REPO, repo));
   if (listFails) writeFileSync(path.join(root, 'list-fails'), '');
-  if (pasted) writeFileSync(path.join(root, 'pasted'), '');
+  for (const mark of marks) writeFileSync(path.join(root, mark), '');
   spawnSync('git', ['init', '-q', repo]);
+  setup(repo, root);
   if (worktree) {
     spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'init'], { cwd: repo });
     spawnSync('git', ['worktree', 'add', '-q', '-b', `fix/${worktree}-x`, path.join(root, `repo-issue-${worktree}`)], { cwd: repo });
@@ -42,7 +46,9 @@ function run(t, agents, name, { listFails = false, worktree = null, prompt = '/i
   });
   const calls = existsSync(path.join(root, 'calls.log')) ? readFileSync(path.join(root, 'calls.log'), 'utf8') : '';
   const read = (file) => (existsSync(file) ? readFileSync(file, 'utf8') : null);
-  return { ...r, calls, repo, sent: read(path.join(root, 'sent.txt')), promptFile: read(path.join(repo, '.issue/herdr/prompts', `${name}.md`)), tabCreates: calls.split('\n').filter((line) => line.startsWith('herdr tab create')).length };
+  const dir = path.join(repo, '.issue/herdr/prompts');
+  const prompts = existsSync(dir) ? readdirSync(dir).map((f) => ({ path: path.join(dir, f), body: readFileSync(path.join(dir, f), 'utf8'), mode: statSync(path.join(dir, f)).mode & 0o777 })) : [];
+  return { ...r, calls, root, repo, prompts, sent: read(path.join(root, 'sent.txt')), tabCreates: calls.split('\n').filter((line) => line.startsWith('herdr tab create')).length };
 }
 
 const REPO = '<repo>';
@@ -101,25 +107,90 @@ test('700자를 넘는 슬래시 프롬프트는 본문을 파일로 옮기고 �
   const r = run(t, [], 'merge-901', { prompt: `/mineru-mode ${body}` });
   assert.equal(r.status, 0, r.stderr);
   assert.equal(r.stdout.trim(), 'merge-901 w9:tNEW w9:pNEW working');
-  const file = path.join(r.repo, '.issue/herdr/prompts/merge-901.md');
-  assert.equal(r.promptFile, `${body}\n`);
-  assert.equal(r.sent, `/mineru-mode ${file} 의 지시를 Read 로 읽고 그대로 따른다`);
+  assert.equal(r.prompts.length, 1);
+  assert.equal(r.prompts[0].body, `${body}\n`);
+  assert.equal(r.sent, `/mineru-mode ${r.prompts[0].path} 의 지시를 Read 로 읽고 그대로 따른다`);
   assert.ok(r.sent.length <= 700);
+});
+
+test('긴 /issue-merge 다중 이슈 프롬프트는 대상 이슈 번호를 슬래시 명령 인자로 남기고 설명만 파일로 옮긴다 (#530)', (t) => {
+  const body = `이 저장소는 GitHub CI 가 없다. ${'설명 '.repeat(300)}`;
+  const r = run(t, [], 'merge-530-531', { prompt: `/issue-merge #530 #531 ${body}` });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.prompts.length, 1);
+  assert.equal(r.prompts[0].body, `${body}\n`);
+  assert.equal(r.sent, `/issue-merge #530 #531 ${r.prompts[0].path} 의 지시를 Read 로 읽고 그대로 따른다`);
+});
+
+test('프롬프트 파일은 agent 이름과 무관한 새 파일로 만들고, 같은 이름의 기존 파일이나 그 링크 대상을 덮어쓰지 않는다 (#530)', (t) => {
+  const r = run(t, [], 'issue-901', {
+    prompt: `/issue-start #901 ${'가'.repeat(800)}`,
+    setup: (repo, root) => {
+      writeFileSync(path.join(root, 'victim'), 'keep');
+      mkdirSync(path.join(repo, '.issue/herdr/prompts'), { recursive: true });
+      symlinkSync(path.join(root, 'victim'), path.join(repo, '.issue/herdr/prompts/issue-901.md'));
+    },
+  });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(readFileSync(path.join(r.root, 'victim'), 'utf8'), 'keep');
+  const made = r.prompts.filter((p) => path.basename(p.path) !== 'issue-901.md');
+  assert.equal(made.length, 1);
+  assert.equal(made[0].mode, 0o600);
+  assert.ok(r.sent.includes(made[0].path));
+});
+
+test('prompts 디렉터리가 저장소 밖을 가리키면 파일을 쓰지 않고 tab 도 만들지 않는다 (#530)', (t) => {
+  const outside = (root) => path.join(root, 'outside');
+  const r = run(t, [], 'issue-901', {
+    prompt: `/issue-start #901 ${'가'.repeat(800)}`,
+    setup: (repo, root) => { mkdirSync(outside(root)); mkdirSync(path.join(repo, '.issue/herdr'), { recursive: true }); symlinkSync(outside(root), path.join(repo, '.issue/herdr/prompts')); },
+  });
+  assert.equal(r.status, 1);
+  assert.equal(r.tabCreates, 0);
+  assert.deepEqual(readdirSync(outside(r.root)), []);
+});
+
+test('7일 넘은 프롬프트 파일은 다음 긴 프롬프트 기동 때 지우고 최근 파일은 남긴다 (#530)', (t) => {
+  const r = run(t, [], 'issue-901', {
+    prompt: `/issue-start #901 ${'가'.repeat(800)}`,
+    setup: (repo) => {
+      const dir = path.join(repo, '.issue/herdr/prompts');
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(path.join(dir, 'prompt-old'), 'old');
+      writeFileSync(path.join(dir, 'prompt-recent'), 'recent');
+      const old = new Date(Date.now() - 8 * 86400e3);
+      utimesSync(path.join(dir, 'prompt-old'), old, old);
+    },
+  });
+  assert.equal(r.status, 0, r.stderr);
+  const names = r.prompts.map((p) => path.basename(p.path));
+  assert.ok(!names.includes('prompt-old'));
+  assert.ok(names.includes('prompt-recent'));
+  assert.equal(names.length, 2);
 });
 
 test('짧은 슬래시 프롬프트는 파일 없이 그대로 보낸다', (t) => {
   const r = run(t, [], 'issue-901', { prompt: '/issue-start #901' });
   assert.equal(r.status, 0, r.stderr);
   assert.equal(r.sent, '/issue-start #901');
-  assert.equal(r.promptFile, null);
+  assert.deepEqual(r.prompts, []);
 });
 
 test('슬래시 프롬프트가 입력창에서 [Pasted ...] 로 접히면 제출하지 않고 PASTED 로 exit 3', (t) => {
-  const r = run(t, [], 'issue-901', { prompt: '/issue-start #901', pasted: true });
+  const r = run(t, [], 'issue-901', { prompt: '/issue-start #901', marks: ['pasted'] });
   assert.equal(r.status, 3, r.stderr);
   assert.equal(r.stdout.trim(), 'issue-901 w9:tNEW w9:pNEW PASTED');
   assert.doesNotMatch(r.calls, /send-keys issue-901 enter/);
 });
+
+for (const [mark, what] of [['send-fails', '입력 전송'], ['observe-fails', '입력창 관찰']]) {
+  test(`슬래시 프롬프트의 ${what}이 실패하면 Enter 를 보내지 않고 SEND_FAILED 로 exit 3 (#530)`, (t) => {
+    const r = run(t, [], 'issue-901', { prompt: '/issue-start #901', marks: [mark] });
+    assert.equal(r.status, 3, r.stderr);
+    assert.equal(r.stdout.trim(), 'issue-901 w9:tNEW w9:pNEW SEND_FAILED');
+    assert.doesNotMatch(r.calls, /send-keys issue-901 enter/);
+  });
+}
 
 /*
  * #257. herdr-orch tab 시작과 issue-create 의 herdr 착수는 같은 start-tab.sh 를 지난다. 확인과 tab 생성은 agent 이름의 lock 안에서 한다.
@@ -136,7 +207,7 @@ case "$1 $2" in
   "tab create") sleep 1; echo "{\\"result\\":{\\"tab\\":{\\"tab_id\\":\\"t$$\\"},\\"root_pane\\":{\\"pane_id\\":\\"p$$\\"}}}";;
   "pane get") echo '{"result":{"pane":{"agent":"claude","agent_status":"idle"}}}';;
   "agent rename") locked name_pane "$3" "$4";;
-  "pane wait-output") exit 1;;
+  "pane wait-output") echo '{"error":{"code":"timeout","message":"timed out waiting for output match"}}' >&2; exit 1;;
   *) :;;
 esac
 `;

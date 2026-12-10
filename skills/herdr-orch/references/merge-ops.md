@@ -40,6 +40,7 @@ merge tab 도 `start-tab.sh` 의 출력 상태·exit 로 기동 결과를 가린
 | `HOOKS_REVIEW` | 2 | 아래 "cx tab 동작" 의 hooks 항목 |
 | `UPDATE_PROMPT` | 2 | 1 "codex 업데이트 화면 처리" (실측: astra low·medium tab 에서 첫 프롬프트를 두 번 삼켰다) |
 | `PASTED` | 3 | 슬래시 프롬프트가 붙여넣기로 접혀 제출하지 않았다. `references/tab-launch.md` 의 `PASTED` 처리 |
+| `SEND_FAILED` | 3 | 슬래시 프롬프트 입력 전송이나 입력창 확인이 실패해 Enter 를 보내지 않았다. `references/tab-launch.md` 의 `SEND_FAILED` 처리 |
 
 
 | 남은 사용량 | 사다리 (앞에서부터) | 첫 프롬프트 |

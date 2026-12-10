@@ -43,7 +43,7 @@ scripts/start-tab.sh issue-<N> "#<N> start: <짧은 제목>" "/issue-start #<N>"
 ```
 
 
-**첫 tab 을 열기 전에 `references/tab-launch.md` 를 읽는다** — 출력 상태·exit 표(`working`·`TRUST_PROMPT`·`HOOKS_REVIEW`·`UPDATE_PROMPT`·`NOT_STARTED`·`PASTED`·`ALREADY_RUNNING`·`AGENT_LOOKUP_FAILED`·`LAUNCH_IN_PROGRESS`·`LAUNCH_LOCK_FAILED`), lock(#257), 수동 절차, 대기·Enter 재전송, 긴 슬래시 프롬프트의 파일 경유(#530).
+**첫 tab 을 열기 전에 `references/tab-launch.md` 를 읽는다** — 출력 상태·exit 표(`working`·`TRUST_PROMPT`·`HOOKS_REVIEW`·`UPDATE_PROMPT`·`NOT_STARTED`·`PASTED`·`SEND_FAILED`·`ALREADY_RUNNING`·`AGENT_LOOKUP_FAILED`·`LAUNCH_IN_PROGRESS`·`LAUNCH_LOCK_FAILED`), lock(#257), 수동 절차, 대기·Enter 재전송, 긴 슬래시 프롬프트의 파일 경유(#530).
 읽지 못하면 출력이 `working`(exit 0)일 때만 진행한다. 그 밖의 출력이면 키를 보내지 않고, tab 을 새로 열지 않고, 화면을 보여 주며 사용자에게 묻는다.
 
 
@@ -163,6 +163,7 @@ merge 를 띄울지는 오케스트레이터가 스크립트의 `action` 으로 
 | --- | --- | --- |
 | `NOT_STARTED:<status>` | 3 | Enter 재전송까지 실패했다. `agent read <agent> --source visible` 로 화면을 읽어 위 세 화면인지 가리고, 아니면 사용자에게 화면을 보여 주고 묻는다. 다시 열 때는 실패한 tab 을 `herdr tab close <tab_id>` 로 먼저 닫는다(그 agent 이름이 남아 있으면 `start-tab.sh` 가 `ALREADY_RUNNING` 으로 막는다). 같은 단계로 한 번 다시 열어도 같으면 사다리 다음 단계로 올리지 말고 묻는다(모델 문제가 아니다) |
 | `PASTED` | 3 | 슬래시 프롬프트가 입력창에서 붙여넣기로 접혀 제출하지 않았다. 사다리를 올리지 않고 tab 을 닫은 뒤 `references/tab-launch.md` 의 `PASTED` 처리대로 다시 연다 |
+| `SEND_FAILED` | 3 | 슬래시 프롬프트 입력 전송이나 입력창 확인이 실패해 Enter 를 보내지 않았다. 사다리를 올리지 않고 `references/tab-launch.md` 의 `SEND_FAILED` 처리를 따른다 |
 - 다음 단계로 올라가는 조건: 비판 검토 block 이 세 번째 나옴, 또는 tab 이 충돌을 해소하지 못하고 멈춤(같은 오류 반복·스스로 중단 제안). 이때 지금 tab 에는 "중단"(아무것도 merge 안 됨)을 넣고 닫은 뒤, 같은 이슈 묶음으로 다음 단계 tab 을 연다. `.issue/merge/<묶음>/` 의 plan·review 는 그대로 두어 다음 단계가 이어 받게 한다.
 - codex(cx) tab 의 차이 중 승인·질문 관련 항목(나머지는 `references/merge-ops.md`):
   - issue-merge 의 "CI 통과" 조건을 문자 그대로 읽어 CI 가 없는 저장소의 PR 을 전부 보류한다. 그래서 cx 의 첫 프롬프트에 "CI 없음 = 검사 없음, 증거·base-tree 통합 테스트가 게이트" 를 붙인다(`merge-launch.sh` 가 붙인다). 이미 보류로 끝났으면 같은 내용을 `agent prompt` 로 보내 이어가게 한다.
