@@ -154,7 +154,7 @@ export function classifyCandidates(root, { base, live = [], owned = [], merging 
     if (exclude.length) verdict = 'EXCLUDE';
     else if (hold.length) verdict = 'HOLD';
     rows.push({
-      kind: 'pr', issue: n, pr: pr.number, branch: pr.headRefName, head: pr.headRefOid,
+      kind: 'pr', issue: n, pr: pr.number, branch: pr.headRefName, head: pr.headRefOid, baseRef: pr.baseRefName,
       verdict, reasons: [...exclude, ...hold, ...notes],
       files: pr.files.map((f) => f.path).filter((f) => !f.startsWith('.issue/')),
     });

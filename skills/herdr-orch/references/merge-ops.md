@@ -26,6 +26,24 @@ tab 을 하나 닫을 때마다 실행한다. PR·이슈·워크트리는 읽기
 
 merge tab 은 아래 사다리의 1단계부터 띄운다. 어느 사다리를 쓸지는 Codex 남은 사용량으로 정한다.
 
+### 참고 리뷰 신뢰 계정 준비
+
+merge tab 을 열기 전에 작업 저장소의 실제 repo 를 `gh api 'repos/{owner}/{repo}' --hostname github.com --jq .full_name` 으로 확인하고, 메인 체크아웃의 `.issue/review-trust.json` 을 읽는다. 파일의 `repo` 가 일치하고 `trustedAuthorId` 가 양의 안전한 정수면 그대로 쓴다.
+
+파일이 없거나 읽을 수 없거나 repo 또는 ID 가 맞지 않으면 사용자에게 repo 를 보여 주고 이 저장소의 리뷰 표식 작성자로 신뢰할 GitHub 계정을 선택하게 한다. 현재 인증 계정은 `gh api user --hostname github.com --jq .login` 으로 조회해 선택지로 제시할 수 있지만 자동 선택하지 않는다. 다른 로그인 지정과 설정 없이 미판정으로 계속하기도 제시한다. 조회 실패나 사용자의 선택이 없으면 미판정으로 계속한다.
+
+파일이 없고 사용자가 계정을 명시적으로 선택한 경우에만 작업 저장소에서 아래 명령을 실행한다. 선택한 로그인은 #468 표식을 작성하는 계정이어야 한다.
+
+```bash
+node <herdr-orch 스킬 폴더 절대 경로>/scripts/review-trust.mjs <확인한 owner/repo> <선택한 GitHub 로그인>
+```
+
+명령은 GitHub REST 로 저장소와 계정 숫자 ID 를 확인하고 무시 대상인 메인 체크아웃에만 새 파일을 만든다. 기존 파일은 내용이 잘못되었거나 다른 repo 여도 덮어쓰지 않는다. 기존 설정을 바꾸려면 사용자가 직접 확인하고 수정해야 한다. 실패하거나 설정하지 않으면 참고 리뷰는 미판정이며 기존 승인 및 merge 절차는 그대로다.
+
+직전 claim 전에 오케스트레이터가 사용할 repo, base, owned 를 독립적으로 기록한다. repo 는 작업 저장소에서 `gh api 'repos/{owner}/{repo}' --jq .full_name` 의 결과이며 `GH_REPO` override 도 반영한다. `node -e 'console.log(require("node:crypto").randomUUID())'` 로 회차 ID 를 만든다. 새 임시 파일에 `{"repo":"<repo>","base":"<base>","owned":[<기존 --owned 번호들>],"correlationId":"<ID>"}` 를 claim 응답을 읽지 않고 작성한다. 순서까지 `--owned` 입력과 같아야 한다.
+
+기존 schedule 명령을 한 번만 실행해 `--claim --review-id <ID>` 응답을 다른 새 절대 경로 파일에 저장한다. exit 0 이 아니거나 JSON 을 읽지 못하면 claim 을 성공으로 취급하지 않는다. 응답의 `claimed` 로만 이슈를 묶는다. 두 파일을 덮어쓰지 않고 사다리 교체에도 그대로 쓴다. `REVIEW_EXPECTED_FILE=<기대 파일> REVIEW_CLAIM_FILE=<응답 파일> scripts/merge-launch.sh ...` 로 두 경로를 전달한다. 경로를 전달할 수 없으면 참고 범위는 미확인이고 승인 절차는 그대로 둔다. 이 대조는 실수로 다른 파일을 전달하는 경우를 막으며 로컬 파일 위조에 대한 인증이 아니다.
+
 ```bash
 python3 scripts/codex-usage.py            # REMAINING=<n> (최근 codex 세션의 rate_limits 기록. 지난 resets_at 은 초기화로 본다)
 scripts/merge-launch.sh <단계> <N> <M>...  # LADDER · LAUNCH · PROMPT 출력, 단계가 끝나면 EXHAUSTED=1

@@ -62,6 +62,16 @@ Co-Authored-By: Claude <...@anthropic.com>
 merge 후보 전체의 preflight · CI · critic 결과가 모이면 표 한 장으로 보여 주고 승인을 **한 번** 받는다.
 표의 head SHA 가 승인한 head 다. PR 마다 승인 질문을 따로 하지 않는다.
 
+#### herdr 배치 참고 표시
+
+herdr merge tab 에서 요청한 경우에만, 위 승인표 대상이 확정된 뒤 참고 리뷰 목록을 별도로 만든다. 이 목록은 승인표나 merge 순서가 아니다. 승인표와 `MERGE-BATCH` 줄은 기존 의존 순서 그대로 출력한다.
+
+1. 확정된 승인표의 PR 번호를 의존 순서대로 담은 JSON 파일을 `.issue/merge/<묶음>/review-batch.json` 에 만든다. 형식은 `{"repo":"owner/repo","prs":[53,16,21]}` 이다. `repo` 는 작업 저장소에서 `gh api 'repos/{owner}/{repo}' --jq .full_name` 으로 확인한 실제 대상이다.
+2. 메인 체크아웃의 무시 대상 `.issue/review-trust.json` 은 사용자가 신뢰를 승인한 `{ "repo": "owner/repo", "trustedAuthorId": 123 }` 형태다. 저장소가 정확히 맞지 않거나 설정이 없으면 리뷰는 미판정이다. 설정은 herdr 오케스트레이터가 `herdr-orch/references/merge-ops.md` 의 절차로 준비한다. 입력 JSON의 계정 ID는 신뢰하지 않는다.
+3. `node <herdr-orch 스킬 폴더 절대 경로>/scripts/review-display.mjs .issue/merge/<묶음>/review-batch.json <독립 기대 배치 파일> <claim 응답 파일>` 을 실행한다. 두 파일이 전달되지 않았다면 마지막 인자 둘을 생략한다. 기대 repo/base/owned/ID와 claim 이 정확히 맞을 때만 같은 base의 배치 PR을 추가 조회한다. 중복은 미확인이다. 이 대조는 다른 파일을 실수로 전달하는 경우를 막으며 로컬 파일 위조를 막는 인증이 아니다. stdout JSON은 `number`, `batchIssue`, `batchReason`, `judgment`, `reason` 만 담는다. `judgment` 는 판정 상태와 판정된 관리 라벨만 담는다. `batchIssue` 는 승인표 대상이면 `null`, 추가 배치 PR이면 이슈 번호다. `batchReason` 은 `approval-table`, `waiting`, `blocked`, `ready`, `analyzing`, `preflight`, `resolving`, `reviewing`, `awaiting-approval`, `failed`, `recovery-required` 중 하나다. 자유 형식 보류 사유, 댓글 원문, GitHub 응답의 다른 필드는 출력하지 않는다. 이 필드로 별도 참고 표를 표시하고 stderr 의 범위 확인 실패도 알린다. human 은 판정된 경우에만 맨 위에 나온다. 실행할 수 없으면 모든 대상을 미판정으로 표시한다.
+4. 이 표는 참고 정보일 뿐 승인·보류·merge 순서·후보 변경의 근거가 아니다. 조회 이후 변경, 제목·본문·연결 이슈의 변경은 완전히 증명하지 못한다. 기존 승인 질문, 사전 통합 테스트, 승인 기록, 누적 검증 및 종료 절차를 그대로 수행한다.
+
+
 ```text
 | 순서 | PR | head SHA | preflight | CI | critic |
 | --- | --- | --- | --- | --- | --- |

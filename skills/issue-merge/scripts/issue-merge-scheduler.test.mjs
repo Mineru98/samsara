@@ -21,11 +21,13 @@ const FAKE_GH = `#!/usr/bin/env node
 const fs = require('node:fs');
 const s = JSON.parse(fs.readFileSync(process.env.GH_STATE, 'utf8'));
 const argv = process.argv.slice(2);
+if (process.env.REVIEW_CALLS && argv[0] === 'api') fs.appendFileSync(process.env.REVIEW_CALLS, argv[1] + '\\n');
 const cmd = argv.slice(0, 2).join(' ');
 const out = (v) => process.stdout.write(JSON.stringify(v) + '\\n');
 if (s.fail[cmd]) { process.stderr.write(s.fail[cmd]); process.exit(1); }
 const n = Number(argv[2]);
 switch (cmd) {
+  case 'api repos/{owner}/{repo}': out({ full_name: process.env.GH_REPO || 'owner/repo' }); break;
   case 'pr list': out(s.prs.filter((p) => (s.prState[p.number] ?? 'OPEN') === 'OPEN')); break;
   case 'issue list': out(s.issues); break;
   case 'pr view': {
@@ -50,6 +52,53 @@ switch (cmd) {
   default: process.stderr.write('unstubbed ' + cmd); process.exit(1);
 }
 `;
+
+test('claim reports the repository, actual owned batch and caller correlation', () => {
+  const w = world();
+  const result = w.schedule(['--owned', '101', '102', '--claim', '--review-id', 'batch-123'], { GH_REPO: 'other/repo' });
+  assert.equal(result.code, 0, result.stderr);
+  assert.equal(result.json.repo, 'other/repo');
+  assert.equal(result.json.base, 'main');
+  assert.deepEqual(result.json.reviewOwned, [101, 102]);
+  assert.equal(result.json.correlationId, 'batch-123');
+});
+
+test('display rejects actual scheduler claims from another repo, batch, base or correlation', () => {
+  const w = world();
+  w.addIssue(101); w.addIssue(102); w.addIssue(103);
+  w.addPr(1, 'feat/101-work'); w.addPr(2, 'feat/102-work', { isDraft: true });
+  w.addPr(3, 'fix/102-old', { baseRefName: 'other', isDraft: true });
+  w.save();
+  const args = ['--owned', '101', '102', '--claim', '--review-id', 'batch-123'];
+  const claim = w.schedule(args, { GH_REPO: 'owner/repo' });
+  const other = world();
+  other.addIssue(101); other.addIssue(102); other.addIssue(103);
+  other.addPr(1, 'feat/101-work'); other.addPr(2, 'feat/102-work', { isDraft: true }); other.save();
+  const wrongRepo = other.schedule(args, { GH_REPO: 'other/repo' });
+  const wrongBatch = other.schedule(['--owned', '101', '103', '--claim', '--review-id', 'batch-123'], { GH_REPO: 'owner/repo' });
+  const wrongBase = w.schedule([...args, '--base', 'other'], { GH_REPO: 'owner/repo' });
+  const wrongId = w.schedule(['--owned', '101', '102', '--claim', '--review-id', 'batch-456'], { GH_REPO: 'owner/repo' });
+  w.addPr(4, 'fix/102-new', { isDraft: true }); w.save();
+  const duplicate = w.schedule(args, { GH_REPO: 'owner/repo' });
+  for (const result of [claim, wrongRepo, wrongBatch, wrongBase, wrongId, duplicate]) assert.equal(result.code, 0, result.stderr);
+  const batchFile = path.join(w.tmp, 'review-batch.json');
+  const expectedFile = path.join(w.tmp, 'expected.json');
+  const claimFile = path.join(w.tmp, 'claim.json');
+  const calls = path.join(w.tmp, 'review-calls');
+  writeFileSync(batchFile, JSON.stringify({ repo: 'owner/repo', prs: [1] }));
+  writeFileSync(expectedFile, JSON.stringify({ repo: 'owner/repo', base: 'main', owned: [101, 102], correlationId: 'batch-123' }));
+  for (const [result, additional] of [[claim, true], [wrongRepo, false], [wrongBatch, false], [wrongBase, false], [wrongId, false], [duplicate, false]]) {
+    writeFileSync(claimFile, JSON.stringify(result.json));
+    writeFileSync(calls, '');
+    const r = spawnSync('node', [path.join(HERE, '../../herdr-orch/scripts/review-display.mjs'), batchFile, expectedFile, claimFile], { cwd: w.repo, encoding: 'utf8', env: w.env({ GH_REPO: 'owner/repo', REVIEW_CALLS: calls }) });
+    assert.equal(r.status, 0, r.stderr);
+    assert.deepEqual(JSON.parse(r.stdout).map(row => row.number), additional ? [1, 2] : [1]);
+    const endpoints = readFileSync(calls, 'utf8');
+    assert.equal(endpoints.includes('/pulls/2'), additional);
+    assert.doesNotMatch(endpoints, /\/pulls\/(3|4)(?:$|\n)/);
+    if (result === duplicate) assert.match(r.stderr, /중복.*미확인/);
+  }
+});
 
 const FAKE_GIT = `#!/bin/sh
 if [ -n "$GIT_FAIL" ]; then case "$*" in *"$GIT_FAIL"*) echo "fatal: injected" >&2; exit 128 ;; esac; fi
@@ -122,6 +171,48 @@ function world({ branches = [], noCi = true } = {}) {
     cleanup: () => rmSync(tmp, { recursive: true, force: true }),
   };
 }
+
+test('claim 응답은 명시적 owned 와 각 PR 의 base 를 참고 표시용으로 함께 낸다', (t) => {
+  const w = world({ branches: ['feat/1-ready', 'feat/2-held', 'feat/3-outside'] });
+  t.after(w.cleanup);
+  for (const n of [1, 2, 3]) w.addIssue(n);
+  w.addPr(101, 'feat/1-ready');
+  w.addPr(102, 'feat/2-held', { isDraft: true });
+  w.addPr(103, 'feat/3-outside', { baseRefName: 'other' });
+  w.save();
+  const result = w.schedule(['--owned', '1', '2', '--claim']);
+  assert.equal(result.code, 0, result.stderr);
+  assert.deepEqual(result.json.claimed, [1]);
+  assert.deepEqual(result.json.reviewOwned, [1, 2]);
+  assert.deepEqual(result.json.rows.filter(r => r.kind === 'pr').map(r => [r.pr, r.baseRef]), [[101, 'main'], [102, 'main'], [103, 'other']]);
+  assert.equal(w.entry(result.json, 102).status, 'waiting');
+
+  const bin = path.join(w.tmp, 'review-bin');
+  mkdirSync(bin);
+  const calls = path.join(w.tmp, 'review-calls');
+  writeFileSync(path.join(bin, 'gh'), `#!/usr/bin/env node
+const fs = require('node:fs');
+const endpoint = process.argv[3];
+fs.appendFileSync(process.env.REVIEW_CALLS, endpoint + '\\n');
+const n = Number(endpoint.match(/\\/(?:pulls|issues)\\/(\\d+)/)[1]);
+const label = n === 102 ? 'review:human' : 'review:blocked';
+const head = 'a'.repeat(40), base = 'b'.repeat(40);
+const data = endpoint.includes('/pulls/') ? {number:n, head:{sha:head}, base:{sha:base,ref:'main',repo:{full_name:'owner/repo'}}}
+  : endpoint.includes('/labels?') ? [{name:label}]
+  : [{id:1,user:{id:42},body:'<!-- samsara-pr-labels:v1 '+JSON.stringify({head,base,baseRef:'main',labels:[label]})+' -->'}];
+process.stdout.write((process.argv.includes('--include') ? 'HTTP/2 200 OK\\r\\n\\r\\n' : '') + JSON.stringify(data));
+`, { mode: 0o755 });
+  const batch = path.join(w.tmp, 'review-batch.json');
+  writeFileSync(batch, JSON.stringify({ repo: 'owner/repo', prs: [101], trustedAuthorId: 42, claim: result.json }));
+  const display = spawnSync('node', [path.join(HERE, '../../herdr-orch/scripts/review-display.mjs'), batch], {
+    cwd: w.repo, encoding: 'utf8', env: w.env({ PATH: `${bin}:${process.env.PATH}`, REVIEW_CALLS: calls }),
+  });
+  assert.equal(display.status, 0, display.stderr);
+  const rows = JSON.parse(display.stdout);
+  assert.deepEqual(rows.map(row => row.number), [101]);
+  assert.match(display.stderr, /승인표 밖.*미확인/);
+  assert.doesNotMatch(readFileSync(calls, 'utf8'), /\/(?:pulls|issues)\/(?:102|103)(?:[/?]|$)/m);
+});
 
 /* ---------------------------------------------------------------- 판정 parity */
 
