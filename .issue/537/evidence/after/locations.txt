@@ -1,0 +1,25 @@
+commit 4ebe39ef4c31b3d650576e142cbab00756b94eaf
+valid {"ok":true}
+missing {"ok":false,"index":0,"reason":"missing_file"}
+out_of_range {"ok":false,"index":0,"reason":"line_out_of_range"}
+git_lookup_failed {"ok":false,"index":0,"reason":"git_lookup_failed"}
+
+비교 대상: before/locations.txt (8c239d91). 위 네 줄은 validFindingLocations의 실제 반환값이다.
+각 호출에 지적 한 건을 넘겼다. index는 0부터 세므로 index 0은 첫 번째 지적이다.
+
+재현 명령 (대상 커밋의 저장소 루트에서 실행):
+node --input-type=module <<'NODE'
+import { validFindingLocations } from './tools/shared/review-runner.mjs';
+const head = '4ebe39ef4c31b3d650576e142cbab00756b94eaf';
+const base = '8c239d915bce2bcde202e3c2d8a3cf731960781a';
+for (const [label, path, line, target = head] of [
+  ['valid', 'VERSION', 1],
+  ['missing', 'no-such-537-file', 1],
+  ['out_of_range', 'VERSION', 2],
+  ['git_lookup_failed', 'VERSION', 1, '0'.repeat(40)],
+]) {
+  const result = await validFindingLocations([{ path, start_line: line, end_line: line }],
+    { workspace: '.', head: target, base });
+  console.log(label, JSON.stringify(result));
+}
+NODE
