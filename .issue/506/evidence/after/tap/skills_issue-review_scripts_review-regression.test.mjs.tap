@@ -2,31 +2,31 @@ TAP version 13
 # Subtest: fallback with every reviewable file skipped reaches recording
 ok 1 - fallback with every reviewable file skipped reaches recording
   ---
-  duration_ms: 60.905807
+  duration_ms: 100.851151
   type: 'test'
   ...
 # Subtest: agy all-skipped run replaces a previous passing review with incomplete evidence
 ok 2 - agy all-skipped run replaces a previous passing review with incomplete evidence
   ---
-  duration_ms: 384.820502
+  duration_ms: 557.197707
   type: 'test'
   ...
 # Subtest: claude all-skipped run replaces a previous passing review with incomplete evidence
 ok 3 - claude all-skipped run replaces a previous passing review with incomplete evidence
   ---
-  duration_ms: 341.811618
+  duration_ms: 558.449062
   type: 'test'
   ...
 # Subtest: codex all-skipped run replaces a previous passing review with incomplete evidence
 ok 4 - codex all-skipped run replaces a previous passing review with incomplete evidence
   ---
-  duration_ms: 358.518747
+  duration_ms: 447.448244
   type: 'test'
   ...
 # Subtest: record and check do not treat all-skipped coverage as a passed review
 ok 5 - record and check do not treat all-skipped coverage as a passed review
   ---
-  duration_ms: 162.574052
+  duration_ms: 202.65266
   type: 'test'
   ...
 1..5
@@ -37,4 +37,4 @@ ok 5 - record and check do not treat all-skipped coverage as a passed review
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 1367.903093
+# duration_ms 1914.393729

@@ -2,49 +2,49 @@ TAP version 13
 # Subtest: CI checkpoint preserves success and only accepts success or no checks
 ok 1 - CI checkpoint preserves success and only accepts success or no checks
   ---
-  duration_ms: 63.528768
+  duration_ms: 63.029852
   type: 'test'
   ...
 # Subtest: CI checkpoint preserves none and only accepts success or no checks
 ok 2 - CI checkpoint preserves none and only accepts success or no checks
   ---
-  duration_ms: 54.666076
+  duration_ms: 61.194881
   type: 'test'
   ...
 # Subtest: CI checkpoint preserves failure and only accepts success or no checks
 ok 3 - CI checkpoint preserves failure and only accepts success or no checks
   ---
-  duration_ms: 70.605618
+  duration_ms: 67.981559
   type: 'test'
   ...
 # Subtest: CI checkpoint preserves pending and only accepts success or no checks
 ok 4 - CI checkpoint preserves pending and only accepts success or no checks
   ---
-  duration_ms: 38.207923
+  duration_ms: 57.782111
   type: 'test'
   ...
 # Subtest: CI checkpoint preserves unknown and only accepts success or no checks
 ok 5 - CI checkpoint preserves unknown and only accepts success or no checks
   ---
-  duration_ms: 38.176323
+  duration_ms: 42.897469
   type: 'test'
   ...
 # Subtest: no checks proposes the requested merge and records none honestly
 ok 6 - no checks proposes the requested merge and records none honestly
   ---
-  duration_ms: 69.320022
+  duration_ms: 34.048972
   type: 'test'
   ...
 # Subtest: no checks does not bypass approval, preflight, or failed CI
 ok 7 - no checks does not bypass approval, preflight, or failed CI
   ---
-  duration_ms: 139.713835
+  duration_ms: 133.214575
   type: 'test'
   ...
 # Subtest: one approval result can authorize multiple PR heads and leave others blocked
 ok 8 - one approval result can authorize multiple PR heads and leave others blocked
   ---
-  duration_ms: 349.569456
+  duration_ms: 284.169504
   type: 'test'
   ...
 1..8
@@ -55,4 +55,4 @@ ok 8 - one approval result can authorize multiple PR heads and leave others bloc
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 868.05132
+# duration_ms 800.843058

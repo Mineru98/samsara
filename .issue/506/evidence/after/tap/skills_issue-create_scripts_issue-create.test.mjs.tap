@@ -2,704 +2,704 @@ TAP version 13
 # Subtest: mode 는 저장소 설정의 issue.createMode 를 사용자 설정보다 먼저 본다
 ok 1 - mode 는 저장소 설정의 issue.createMode 를 사용자 설정보다 먼저 본다
   ---
-  duration_ms: 189.42653
+  duration_ms: 154.728388
   type: 'test'
   ...
 # Subtest: mode 는 허용되지 않는 issue.createMode 를 경고하고 issue-first 로 동작한다
 ok 2 - mode 는 허용되지 않는 issue.createMode 를 경고하고 issue-first 로 동작한다
   ---
-  duration_ms: 72.016572
+  duration_ms: 61.914524
   type: 'test'
   ...
 # Subtest: parseSemver 는 v 접두와 세 자리 숫자만 받는다
 ok 3 - parseSemver 는 v 접두와 세 자리 숫자만 받는다
   ---
-  duration_ms: 1.152376
+  duration_ms: 1.124117
   type: 'test'
   ...
 # Subtest: versionLabelFor 는 기본이 패치 올림이다
 ok 4 - versionLabelFor 는 기본이 패치 올림이다
   ---
-  duration_ms: 0.309434
+  duration_ms: 0.334866
   type: 'test'
   ...
 # Subtest: natureLabels 는 status 와 version 라벨을 성격 라벨로 세지 않는다
 ok 5 - natureLabels 는 status 와 version 라벨을 성격 라벨로 세지 않는다
   ---
-  duration_ms: 0.396888
+  duration_ms: 0.39741
   type: 'test'
   ...
 # Subtest: detectCurrentVersion 은 태그와 버전 파일 중 높은 값을 고른다
 ok 6 - detectCurrentVersion 은 태그와 버전 파일 중 높은 값을 고른다
   ---
-  duration_ms: 65.673956
+  duration_ms: 71.826057
   type: 'test'
   ...
 # Subtest: 버전 소스가 없는 저장소는 버전 라벨을 붙이지 않는다
 ok 7 - 버전 소스가 없는 저장소는 버전 라벨을 붙이지 않는다
   ---
-  duration_ms: 52.339141
+  duration_ms: 55.701167
   type: 'test'
   ...
 # Subtest: version-label 은 패치를 기본으로, 마이너를 후보로 출력한다
 ok 8 - version-label 은 패치를 기본으로, 마이너를 후보로 출력한다
   ---
-  duration_ms: 152.301557
+  duration_ms: 171.442595
   type: 'test'
   ...
 # Subtest: create --dry-run 은 버전 라벨을 붙이고, 버전 라벨만으로는 성격 라벨 게이트를 못 넘는다
 ok 9 - create --dry-run 은 버전 라벨을 붙이고, 버전 라벨만으로는 성격 라벨 게이트를 못 넘는다
   ---
-  duration_ms: 710.853117
+  duration_ms: 797.047722
   type: 'test'
   ...
 # Subtest: detectCurrentVersion 은 HEAD 에서 닿지 않는 태그와 패키지 테이블 밖의 version 을 쓰지 않는다
 ok 10 - detectCurrentVersion 은 HEAD 에서 닿지 않는 태그와 패키지 테이블 밖의 version 을 쓰지 않는다
   ---
-  duration_ms: 76.735113
+  duration_ms: 70.976918
   type: 'test'
   ...
 # Subtest: ensureVersionLabel 은 이미 있는 라벨과 목록 밖에 있는 라벨을 붙일 수 있다고 본다
 ok 11 - ensureVersionLabel 은 이미 있는 라벨과 목록 밖에 있는 라벨을 붙일 수 있다고 본다
   ---
-  duration_ms: 0.234699
+  duration_ms: 0.237361
   type: 'test'
   ...
 # Subtest: create 는 잘못된 버전 라벨·값 없는 --bump 를 막고 --repo 에는 자동으로 붙이지 않는다
 ok 12 - create 는 잘못된 버전 라벨·값 없는 --bump 를 막고 --repo 에는 자동으로 붙이지 않는다
   ---
-  duration_ms: 512.198472
+  duration_ms: 517.047545
   type: 'test'
   ...
 # Subtest: 생성할 관계는 주석 안 펜스 뒤의 실제 관계를 읽는다
 ok 13 - 생성할 관계는 주석 안 펜스 뒤의 실제 관계를 읽는다
   ---
-  duration_ms: 1.523327
+  duration_ms: 1.520135
   type: 'test'
   ...
 # Subtest: dependencyCheck 는 후행으로 적은 이슈가 새 이슈의 선행 쪽에 있으면 등록 전에 순환을 알린다
 ok 14 - dependencyCheck 는 후행으로 적은 이슈가 새 이슈의 선행 쪽에 있으면 등록 전에 순환을 알린다
   ---
-  duration_ms: 1.506928
+  duration_ms: 1.442646
   type: 'test'
   ...
 # Subtest: dependencyCheck 는 선행·후행에 적은 PR 번호를 없는 번호와 구분해 등록 전에 알린다(\#281)
 ok 15 - dependencyCheck 는 선행·후행에 적은 PR 번호를 없는 번호와 구분해 등록 전에 알린다(\#281)
   ---
-  duration_ms: 0.144845
+  duration_ms: 0.136769
   type: 'test'
   ...
 # Subtest: dependencyCheck 는 새 이슈와 무관한 기존 순환·빠진 번호를 막을 대상으로 올리지 않는다
 ok 16 - dependencyCheck 는 새 이슈와 무관한 기존 순환·빠진 번호를 막을 대상으로 올리지 않는다
   ---
-  duration_ms: 0.163677
+  duration_ms: 0.163537
   type: 'test'
   ...
 # Subtest: create validates the draft before dry-run and respects templates and explicit reasons
 ok 17 - create validates the draft before dry-run and respects templates and explicit reasons
   ---
-  duration_ms: 1400.871841
+  duration_ms: 1311.077699
   type: 'test'
   ...
 # Subtest: create requires an explicit body validation reason for another --repo without remote lookups
     # Subtest: different repository
     ok 1 - different repository
       ---
-      duration_ms: 80.203046
+      duration_ms: 102.148727
       type: 'test'
       ...
     # Subtest: same repository
     ok 2 - same repository
       ---
-      duration_ms: 140.330043
+      duration_ms: 139.961782
       type: 'test'
       ...
     # Subtest: same repository with different case
     ok 3 - same repository with different case
       ---
-      duration_ms: 161.968623
+      duration_ms: 120.911597
       type: 'test'
       ...
     # Subtest: default repository
     ok 4 - default repository
       ---
-      duration_ms: 116.807434
+      duration_ms: 112.489703
       type: 'test'
       ...
     # Subtest: different repository with a reason
     ok 5 - different repository with a reason
       ---
-      duration_ms: 117.334927
+      duration_ms: 131.278973
       type: 'test'
       ...
     # Subtest: different repository --dry-run
     ok 6 - different repository --dry-run
       ---
-      duration_ms: 91.558839
+      duration_ms: 79.38115
       type: 'test'
       ...
     # Subtest: same repository --dry-run
     ok 7 - same repository --dry-run
       ---
-      duration_ms: 106.554277
+      duration_ms: 104.059856
       type: 'test'
       ...
     # Subtest: same repository with different case --dry-run
     ok 8 - same repository with different case --dry-run
       ---
-      duration_ms: 94.436281
+      duration_ms: 88.900602
       type: 'test'
       ...
     # Subtest: default repository --dry-run
     ok 9 - default repository --dry-run
       ---
-      duration_ms: 94.745042
+      duration_ms: 78.41849
       type: 'test'
       ...
     # Subtest: different repository with a reason --dry-run
     ok 10 - different repository with a reason --dry-run
       ---
-      duration_ms: 93.043703
+      duration_ms: 81.066407
       type: 'test'
       ...
     1..10
 ok 18 - create requires an explicit body validation reason for another --repo without remote lookups
   ---
-  duration_ms: 1293.612848
+  duration_ms: 1223.965327
   type: 'test'
   ...
 # Subtest: create validates the configured GitHub target and GH_REPO before registration
 ok 19 - create validates the configured GitHub target and GH_REPO before registration
   ---
-  duration_ms: 2497.049241
+  duration_ms: 2489.693137
   type: 'test'
   ...
 # Subtest: GitHub target lookup reports missing, timed out, and failed gh separately
 ok 20 - GitHub target lookup reports missing, timed out, and failed gh separately
   ---
-  duration_ms: 5200.797923
+  duration_ms: 5231.264509
   type: 'test'
   ...
 # Subtest: GitHub dry-run validates locally without authenticated credentials
 ok 21 - GitHub dry-run validates locally without authenticated credentials
   ---
-  duration_ms: 1877.203175
+  duration_ms: 1756.654325
   type: 'test'
   ...
 # Subtest: Jira create reports body validation errors before authentication in both modes
 ok 22 - Jira create reports body validation errors before authentication in both modes
   ---
-  duration_ms: 265.103884
+  duration_ms: 298.165366
   type: 'test'
   ...
 # Subtest: create normalizes comma-separated labels for both validation and registration
 ok 23 - create normalizes comma-separated labels for both validation and registration
   ---
-  duration_ms: 296.639181
+  duration_ms: 321.100596
   type: 'test'
   ...
 # Subtest: body validation rejects checkboxes in indented code blocks
 ok 24 - body validation rejects checkboxes in indented code blocks
   ---
-  duration_ms: 16.447752
+  duration_ms: 19.864541
   type: 'test'
   ...
 # Subtest: body validation recognizes same-line nested list checkboxes without accepting empty or quoted examples
 ok 25 - body validation recognizes same-line nested list checkboxes without accepting empty or quoted examples
   ---
-  duration_ms: 24.054649
+  duration_ms: 20.893634
   type: 'test'
   ...
 # Subtest: body validation ignores checkboxes in continued and nested blockquotes
 ok 26 - body validation ignores checkboxes in continued and nested blockquotes
   ---
-  duration_ms: 17.705294
+  duration_ms: 16.864303
   type: 'test'
   ...
 # Subtest: body validation does not pair inline backticks across Markdown blocks
 ok 27 - body validation does not pair inline backticks across Markdown blocks
   ---
-  duration_ms: 18.937172
+  duration_ms: 18.595175
   type: 'test'
   ...
 # Subtest: body validation follows Markdown containers and inline code boundaries
 ok 28 - body validation follows Markdown containers and inline code boundaries
   ---
-  duration_ms: 19.312668
+  duration_ms: 19.140618
   type: 'test'
   ...
 # Subtest: body validation only exempts complete HTML tag names from placeholders
 ok 29 - body validation only exempts complete HTML tag names from placeholders
   ---
-  duration_ms: 16.324378
+  duration_ms: 14.808997
   type: 'test'
   ...
 # Subtest: create registers the validated body even when authentication changes the source file
     # Subtest: successful registration
     ok 1 - successful registration
       ---
-      duration_ms: 141.696237
+      duration_ms: 154.141876
       type: 'test'
       ...
     # Subtest: failed registration
     ok 2 - failed registration
       ---
-      duration_ms: 152.182194
+      duration_ms: 103.600503
       type: 'test'
       ...
     1..2
 ok 30 - create registers the validated body even when authentication changes the source file
   ---
-  duration_ms: 308.473037
+  duration_ms: 271.153225
   type: 'test'
   ...
 # Subtest: inline registration instructions state hook restrictions and installed script alternatives
 ok 31 - inline registration instructions state hook restrictions and installed script alternatives
   ---
-  duration_ms: 0.283514
+  duration_ms: 0.354594
   type: 'test'
   ...
 # Subtest: PreToolUse denies direct issue creation only in managed issue-first repositories
 ok 32 - PreToolUse denies direct issue creation only in managed issue-first repositories
   ---
-  duration_ms: 558.809343
+  duration_ms: 463.045664
   type: 'test'
   ...
 # Subtest: PreToolUse handles shell comments and heredoc headers without inspecting heredoc bodies
     # Subtest: "\# Publish issue\\ngh issue create"
     ok 1 - "\# Publish issue\\ngh issue create"
       ---
-      duration_ms: 42.333565
+      duration_ms: 54.686289
       type: 'test'
       ...
     # Subtest: "gh issue create --title title --body-file - <<'BODY'\\n본문 줄\\nBODY"
     ok 2 - "gh issue create --title title --body-file - <<'BODY'\\n본문 줄\\nBODY"
       ---
-      duration_ms: 42.814435
+      duration_ms: 59.087094
       type: 'test'
       ...
     # Subtest: "echo ok \# ; gh issue create"
     ok 3 - "echo ok \# ; gh issue create"
       ---
-      duration_ms: 31.640284
+      duration_ms: 51.577571
       type: 'test'
       ...
     # Subtest: "cat <<'BODY'\\ngh issue create\\nBODY"
     ok 4 - "cat <<'BODY'\\ngh issue create\\nBODY"
       ---
-      duration_ms: 48.564907
+      duration_ms: 47.678193
       type: 'test'
       ...
     # Subtest: "cat <<'BODY'\\ngh issue create\\nBODY\\ngh issue create"
     ok 5 - "cat <<'BODY'\\ngh issue create\\nBODY\\ngh issue create"
       ---
-      duration_ms: 60.136265
+      duration_ms: 40.370158
       type: 'test'
       ...
     # Subtest: "cat <<-BODY\\n\\tgh issue create\\n\\tBODY\\ngh issue create"
     ok 6 - "cat <<-BODY\\n\\tgh issue create\\n\\tBODY\\ngh issue create"
       ---
-      duration_ms: 61.474526
+      duration_ms: 58.553267
       type: 'test'
       ...
     # Subtest: "cat <<'ONE' <<\\"TWO\\"\\ngh issue create\\nONE\\ngh issue create\\nTWO"
     ok 7 - "cat <<'ONE' <<\\"TWO\\"\\ngh issue create\\nONE\\ngh issue create\\nTWO"
       ---
-      duration_ms: 31.683418
+      duration_ms: 43.825774
       type: 'test'
       ...
     # Subtest: "echo \\"\# ; gh issue create\\""
     ok 8 - "echo \\"\# ; gh issue create\\""
       ---
-      duration_ms: 30.753215
+      duration_ms: 28.46887
       type: 'test'
       ...
     # Subtest: "echo ok\#value; gh issue create"
     ok 9 - "echo ok\#value; gh issue create"
       ---
-      duration_ms: 59.114463
+      duration_ms: 56.573514
       type: 'test'
       ...
     # Subtest: "echo ok \# comment\\ngh issue create"
     ok 10 - "echo ok \# comment\\ngh issue create"
       ---
-      duration_ms: 44.970518
+      duration_ms: 50.390909
       type: 'test'
       ...
     # Subtest: "gh\\\\\\n issue create"
     ok 11 - "gh\\\\\\n issue create"
       ---
-      duration_ms: 64.525534
+      duration_ms: 38.890263
       type: 'test'
       ...
     1..11
 ok 33 - PreToolUse handles shell comments and heredoc headers without inspecting heredoc bodies
   ---
-  duration_ms: 533.306713
+  duration_ms: 544.293808
   type: 'test'
   ...
 # Subtest: PreToolUse follows comments, quoted heredocs and known cd outcomes
     # Subtest: \#don't\\ngh issue create --title 'Title' in managed
     ok 1 - \#don't\\ngh issue create --title 'Title' in managed
       ---
-      duration_ms: 39.709475
+      duration_ms: 50.422669
       type: 'test'
       ...
     # Subtest: cat <<'END'\\ntext\\\\nEND\\ngh issue create in managed
     ok 2 - cat <<'END'\\ntext\\\\nEND\\ngh issue create in managed
       ---
-      duration_ms: 44.786441
+      duration_ms: 64.390383
       type: 'test'
       ...
     # Subtest: cd ./missing; gh issue create in managed
     ok 3 - cd ./missing; gh issue create in managed
       ---
-      duration_ms: 40.004045
+      duration_ms: 62.472518
       type: 'test'
       ...
     # Subtest: cd ./missing/../../direct; gh issue create in managed
     ok 4 - cd ./missing/../../direct; gh issue create in managed
       ---
-      duration_ms: 40.239704
+      duration_ms: 43.948767
       type: 'test'
       ...
     # Subtest: true || cd ../direct; gh issue create in managed
     ok 5 - true || cd ../direct; gh issue create in managed
       ---
-      duration_ms: 54.280787
+      duration_ms: 37.008606
       type: 'test'
       ...
     # Subtest: true || cd ../managed; gh issue create in direct
     ok 6 - true || cd ../managed; gh issue create in direct
       ---
-      duration_ms: 34.560367
+      duration_ms: 54.332848
       type: 'test'
       ...
     # Subtest: false && cd ../direct; gh issue create in managed
     ok 7 - false && cd ../direct; gh issue create in managed
       ---
-      duration_ms: 65.609191
+      duration_ms: 67.005532
       type: 'test'
       ...
     # Subtest: true ||\\n cd ../managed; gh issue create in direct
     ok 8 - true ||\\n cd ../managed; gh issue create in direct
       ---
-      duration_ms: 58.668842
+      duration_ms: 33.676735
       type: 'test'
       ...
     # Subtest: cd ../managed extra; gh issue create in direct
     ok 9 - cd ../managed extra; gh issue create in direct
       ---
-      duration_ms: 42.014597
+      duration_ms: 56.098328
       type: 'test'
       ...
     # Subtest: cd ../managed > ./redirect.txt; gh issue create in direct
     ok 10 - cd ../managed > ./redirect.txt; gh issue create in direct
       ---
-      duration_ms: 39.071587
+      duration_ms: 42.649017
       type: 'test'
       ...
     # Subtest: cd ../managed 2>./redirect.txt; gh issue create in direct
     ok 11 - cd ../managed 2>./redirect.txt; gh issue create in direct
       ---
-      duration_ms: 40.744543
+      duration_ms: 59.976042
       type: 'test'
       ...
     # Subtest: cd ../managed 2>&1; gh issue create in direct
     ok 12 - cd ../managed 2>&1; gh issue create in direct
       ---
-      duration_ms: 60.009503
+      duration_ms: 60.175419
       type: 'test'
       ...
     # Subtest: cd ../managed <<<text; gh issue create in direct
     ok 13 - cd ../managed <<<text; gh issue create in direct
       ---
-      duration_ms: 64.406099
+      duration_ms: 43.587309
       type: 'test'
       ...
     # Subtest: cd ../direct <<<text; gh issue create in managed
     ok 14 - cd ../direct <<<text; gh issue create in managed
       ---
-      duration_ms: 34.766412
+      duration_ms: 33.700207
       type: 'test'
       ...
     # Subtest: cd ../managed 2 > ./redirect.txt; gh issue create in direct
     ok 15 - cd ../managed 2 > ./redirect.txt; gh issue create in direct
       ---
-      duration_ms: 36.491896
+      duration_ms: 58.348723
       type: 'test'
       ...
     # Subtest: cd ../direct < ./missing/../../direct/.git/HEAD; gh issue create in managed
     ok 16 - cd ../direct < ./missing/../../direct/.git/HEAD; gh issue create in managed
       ---
-      duration_ms: 40.847182
+      duration_ms: 60.72227
       type: 'test'
       ...
     # Subtest: cd ../direct > ./redirect.txt; gh issue create in managed
     ok 17 - cd ../direct > ./redirect.txt; gh issue create in managed
       ---
-      duration_ms: 53.213293
+      duration_ms: 52.597464
       type: 'test'
       ...
     # Subtest: cd ../direct > ./missing-review-430/file; gh issue create in managed
     ok 18 - cd ../direct > ./missing-review-430/file; gh issue create in managed
       ---
-      duration_ms: 55.966131
+      duration_ms: 43.245628
       type: 'test'
       ...
     # Subtest: cat <<-END > ./redirect.txt\\nE\\\\n\\tND\\ngh issue create\\nEND in managed
     ok 19 - cat <<-END > ./redirect.txt\\nE\\\\n\\tND\\ngh issue create\\nEND in managed
       ---
-      duration_ms: 31.433074
+      duration_ms: 29.330874
       type: 'test'
       ...
     # Subtest: true > ./missing-review-430/file || cd ../managed; gh issue create in direct
     ok 20 - true > ./missing-review-430/file || cd ../managed; gh issue create in direct
       ---
-      duration_ms: 39.225935
+      duration_ms: 40.164349
       type: 'test'
       ...
     # Subtest: cat <<END\\ntext\\\\nEND\\ngh issue create\\nEND in managed
     ok 21 - cat <<END\\ntext\\\\nEND\\ngh issue create\\nEND in managed
       ---
-      duration_ms: 32.625593
+      duration_ms: 30.386175
       type: 'test'
       ...
     # Subtest: cat <<END\\n\\\\nEND\\ngh issue create in managed
     ok 22 - cat <<END\\n\\\\nEND\\ngh issue create in managed
       ---
-      duration_ms: 41.310532
+      duration_ms: 45.522935
       type: 'test'
       ...
     # Subtest: false || cd ../managed; gh issue create in direct
     ok 23 - false || cd ../managed; gh issue create in direct
       ---
-      duration_ms: 42.109251
+      duration_ms: 39.789963
       type: 'test'
       ...
     1..23
 ok 34 - PreToolUse follows comments, quoted heredocs and known cd outcomes
   ---
-  duration_ms: 1131.464156
+  duration_ms: 1230.950198
   type: 'test'
   ...
 # Subtest: create 는 Parent 선언이 없으면 exit 2 로 멈추고 이슈를 만들지 않는다(\#472)
 ok 35 - create 는 Parent 선언이 없으면 exit 2 로 멈추고 이슈를 만들지 않는다(\#472)
   ---
-  duration_ms: 208.968722
+  duration_ms: 238.675862
   type: 'test'
   ...
 # Subtest: create 는 선후 섹션이 없는 본문에 --no-dependencies 를 요구하고, 번호가 있는 본문과 함께 쓰면 막는다(\#472)
 ok 36 - create 는 선후 섹션이 없는 본문에 --no-dependencies 를 요구하고, 번호가 있는 본문과 함께 쓰면 막는다(\#472)
   ---
-  duration_ms: 316.250981
+  duration_ms: 357.837017
   type: 'test'
   ...
 # Subtest: create 는 생성 뒤 Parent·Blocked by·Blocking 을 연결하고 되읽어 확인한다(\#472)
 ok 37 - create 는 생성 뒤 Parent·Blocked by·Blocking 을 연결하고 되읽어 확인한다(\#472)
   ---
-  duration_ms: 654.707456
+  duration_ms: 600.441443
   type: 'test'
   ...
 # Subtest: 연결이 실패하면 create 는 한 번만 만들고 RELATIONS=incomplete·exit 3, link 재실행으로 채운다(\#472)
 ok 38 - 연결이 실패하면 create 는 한 번만 만들고 RELATIONS=incomplete·exit 3, link 재실행으로 채운다(\#472)
   ---
-  duration_ms: 750.416107
+  duration_ms: 775.534034
   type: 'test'
   ...
 # Subtest: 관계 연결 실패 시 확인된 관계만 성공으로 출력한다(\#490)
     # Subtest: create 부분 성공
     ok 1 - create 부분 성공
       ---
-      duration_ms: 383.175838
+      duration_ms: 319.826073
       type: 'test'
       ...
     # Subtest: create 전체 실패
     ok 2 - create 전체 실패
       ---
-      duration_ms: 341.660726
+      duration_ms: 365.195346
       type: 'test'
       ...
     # Subtest: link 부분 성공
     ok 3 - link 부분 성공
       ---
-      duration_ms: 316.261283
+      duration_ms: 339.233974
       type: 'test'
       ...
     # Subtest: link 전체 실패
     ok 4 - link 전체 실패
       ---
-      duration_ms: 328.219039
+      duration_ms: 307.501442
       type: 'test'
       ...
     1..4
 ok 39 - 관계 연결 실패 시 확인된 관계만 성공으로 출력한다(\#490)
   ---
-  duration_ms: 1370.018807
+  duration_ms: 1332.446278
   type: 'test'
   ...
 # Subtest: 교착·순환·닫힌 Parent·구버전 gh 는 등록 전에 멈춘다(\#472)
     # Subtest: 선행이 Parent
     ok 1 - 선행이 Parent
       ---
-      duration_ms: 273.891116
+      duration_ms: 324.150865
       type: 'test'
       ...
     # Subtest: 선행이 Parent 의 조상
     ok 2 - 선행이 Parent 의 조상
       ---
-      duration_ms: 404.557876
+      duration_ms: 377.28179
       type: 'test'
       ...
     # Subtest: Relationships 로만 건 순환
     ok 3 - Relationships 로만 건 순환
       ---
-      duration_ms: 407.469118
+      duration_ms: 372.058983
       type: 'test'
       ...
     # Subtest: 닫힌 Parent
     ok 4 - 닫힌 Parent
       ---
-      duration_ms: 262.355974
+      duration_ms: 218.699039
       type: 'test'
       ...
     # Subtest: 없는 Parent
     ok 5 - 없는 Parent
       ---
-      duration_ms: 205.440634
+      duration_ms: 211.869934
       type: 'test'
       ...
     # Subtest: 구버전 gh
     ok 6 - 구버전 gh
       ---
-      duration_ms: 306.963712
+      duration_ms: 315.522635
       type: 'test'
       ...
     1..6
 ok 40 - 교착·순환·닫힌 Parent·구버전 gh 는 등록 전에 멈춘다(\#472)
   ---
-  duration_ms: 1861.730247
+  duration_ms: 1820.553059
   type: 'test'
   ...
 # Subtest: link 는 Jira 에서 관계 등록을 건너뛰었다고 출력한다(\#472)
 ok 41 - link 는 Jira 에서 관계 등록을 건너뛰었다고 출력한다(\#472)
   ---
-  duration_ms: 91.677777
+  duration_ms: 87.633233
   type: 'test'
   ...
 # Subtest: link 는 그 이슈 자신의 Blocked by 를 거쳐 생기는 순환을 막는다(\#472)
 ok 42 - link 는 그 이슈 자신의 Blocked by 를 거쳐 생기는 순환을 막는다(\#472)
   ---
-  duration_ms: 203.777717
+  duration_ms: 230.165815
   type: 'test'
   ...
 # Subtest: link 는 기존 Blocked by 를 Parent 조상으로 삼는 교착을 막는다(\#472)
 ok 43 - link 는 기존 Blocked by 를 Parent 조상으로 삼는 교착을 막는다(\#472)
   ---
-  duration_ms: 229.812558
+  duration_ms: 213.232486
   type: 'test'
   ...
 # Subtest: link 는 기존 Parent 조상을 새 Blocked by 로 연결하는 교착을 막는다(\#472)
 ok 44 - link 는 기존 Parent 조상을 새 Blocked by 로 연결하는 교착을 막는다(\#472)
   ---
-  duration_ms: 227.132613
+  duration_ms: 244.190073
   type: 'test'
   ...
 # Subtest: link 는 기존 하위 이슈를 자신에게 막히는 Blocking 으로 연결하지 않는다(\#472)
 ok 45 - link 는 기존 하위 이슈를 자신에게 막히는 Blocking 으로 연결하지 않는다(\#472)
   ---
-  duration_ms: 230.1186
+  duration_ms: 199.499286
   type: 'test'
   ...
 # Subtest: link 는 기존 하위 트리에 교착을 만드는 Parent 변경을 막는다(\#472)
 ok 46 - link 는 기존 하위 트리에 교착을 만드는 Parent 변경을 막는다(\#472)
   ---
-  duration_ms: 220.523316
+  duration_ms: 203.758619
   type: 'test'
   ...
 # Subtest: link 는 지원하지 않는 --dry-run 을 받으면 편집 전에 멈춘다(\#472)
 ok 47 - link 는 지원하지 않는 --dry-run 을 받으면 편집 전에 멈춘다(\#472)
   ---
-  duration_ms: 68.336279
+  duration_ms: 41.285189
   type: 'test'
   ...
 # Subtest: create 는 저장소 이름의 대소문자를 무시하되 실제 다른 저장소 관계는 거부한다(\#494)
     # Subtest: 열린 선행
     ok 1 - 열린 선행
       ---
-      duration_ms: 451.203726
+      duration_ms: 473.76221
       type: 'test'
       ...
     # Subtest: 열린 Parent
     ok 2 - 열린 Parent
       ---
-      duration_ms: 423.622087
+      duration_ms: 373.306596
       type: 'test'
       ...
     # Subtest: 다른 저장소 선행
     ok 3 - 다른 저장소 선행
       ---
-      duration_ms: 345.927852
+      duration_ms: 331.111324
       type: 'test'
       ...
     # Subtest: 다른 저장소 Parent
     ok 4 - 다른 저장소 Parent
       ---
-      duration_ms: 322.708583
+      duration_ms: 318.226063
       type: 'test'
       ...
     1..4
 ok 48 - create 는 저장소 이름의 대소문자를 무시하되 실제 다른 저장소 관계는 거부한다(\#494)
   ---
-  duration_ms: 1544.293512
+  duration_ms: 1497.097956
   type: 'test'
   ...
 # Subtest: 다른 저장소의 Parent 번호를 현재 저장소 이슈로 조회하지 않는다(\#472)
 ok 49 - 다른 저장소의 Parent 번호를 현재 저장소 이슈로 조회하지 않는다(\#472)
   ---
-  duration_ms: 145.41581
+  duration_ms: 147.747457
   type: 'test'
   ...
 # Subtest: 다른 이슈를 가리키는 관계 링크나 명령 인자를 로컬 번호로 바꾸지 않는다(\#472)
 ok 50 - 다른 이슈를 가리키는 관계 링크나 명령 인자를 로컬 번호로 바꾸지 않는다(\#472)
   ---
-  duration_ms: 397.340685
+  duration_ms: 286.191415
   type: 'test'
   ...
 # Subtest: 보이는 관계 섹션만 등록하고 들여쓴 제목도 읽는다(\#472)
 ok 51 - 보이는 관계 섹션만 등록하고 들여쓴 제목도 읽는다(\#472)
   ---
-  duration_ms: 236.301753
+  duration_ms: 288.441491
   type: 'test'
   ...
 # Subtest: Parent 조상을 간접 선행으로 기다리는 이슈를 등록하지 않는다(\#472)
 ok 52 - Parent 조상을 간접 선행으로 기다리는 이슈를 등록하지 않는다(\#472)
   ---
-  duration_ms: 185.207852
+  duration_ms: 166.276475
   type: 'test'
   ...
 # Subtest: Parent와 선후 관계가 섞인 교착을 연결 방향과 관계없이 막는다(\#472)
 ok 53 - Parent와 선후 관계가 섞인 교착을 연결 방향과 관계없이 막는다(\#472)
   ---
-  duration_ms: 428.955124
+  duration_ms: 394.90656
   type: 'test'
   ...
 # Subtest: Parent의 선행을 상속받아 후행과 교착하는 새 이슈는 등록하지 않는다(\#472)
 ok 54 - Parent의 선행을 상속받아 후행과 교착하는 새 이슈는 등록하지 않는다(\#472)
   ---
-  duration_ms: 183.048912
+  duration_ms: 222.360233
   type: 'test'
   ...
 # Subtest: 실제 Parent 교체로 교착이 풀리면 link를 허용한다(\#472)
 ok 55 - 실제 Parent 교체로 교착이 풀리면 link를 허용한다(\#472)
   ---
-  duration_ms: 285.793284
+  duration_ms: 303.733502
   type: 'test'
   ...
 # Subtest: 외부 저장소를 거치는 관계 순환을 확인할 수 없으면 편집하지 않는다(\#472)
 ok 56 - 외부 저장소를 거치는 관계 순환을 확인할 수 없으면 편집하지 않는다(\#472)
   ---
-  duration_ms: 344.175935
+  duration_ms: 338.989271
   type: 'test'
   ...
 1..56
@@ -710,4 +710,4 @@ ok 56 - 외부 저장소를 거치는 관계 순환을 확인할 수 없으면 �
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 27608.957536
+# duration_ms 27257.538915
