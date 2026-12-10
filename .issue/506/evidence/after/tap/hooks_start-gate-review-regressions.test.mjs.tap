@@ -3,416 +3,416 @@ TAP version 13
     # Subtest: Bash 리터럴 리다이렉션 대상
     ok 1 - Bash 리터럴 리다이렉션 대상
       ---
-      duration_ms: 249.975396
+      duration_ms: 270.411771
       type: 'test'
       ...
     # Subtest: Bash 리터럴 브랜치 전환 후 쓰기
     ok 2 - Bash 리터럴 브랜치 전환 후 쓰기
       ---
-      duration_ms: 386.30193
+      duration_ms: 451.591757
       type: 'test'
       ...
     # Subtest: Bash 전환한 워크트리의 하위 디렉터리 쓰기
     ok 3 - Bash 전환한 워크트리의 하위 디렉터리 쓰기
       ---
-      duration_ms: 307.522214
+      duration_ms: 276.364444
       type: 'test'
       ...
     # Subtest: Bash 전환 후 .issue 예외
     ok 4 - Bash 전환 후 .issue 예외
       ---
-      duration_ms: 469.142075
+      duration_ms: 415.692265
       type: 'test'
       ...
     # Subtest: Bash 다른 워크트리에서 전환된 워크트리 대상으로 쓰기
     ok 5 - Bash 다른 워크트리에서 전환된 워크트리 대상으로 쓰기
       ---
-      duration_ms: 169.994561
+      duration_ms: 173.062566
       type: 'test'
       ...
     # Subtest: Bash 정상 개발 명령
     ok 6 - Bash 정상 개발 명령
       ---
-      duration_ms: 172.828437
+      duration_ms: 210.055697
       type: 'test'
       ...
     # Subtest: run_terminal_command 리터럴 리다이렉션 대상
     ok 7 - run_terminal_command 리터럴 리다이렉션 대상
       ---
-      duration_ms: 274.303969
+      duration_ms: 254.25738
       type: 'test'
       ...
     # Subtest: run_terminal_command 리터럴 브랜치 전환 후 쓰기
     ok 8 - run_terminal_command 리터럴 브랜치 전환 후 쓰기
       ---
-      duration_ms: 430.352351
+      duration_ms: 423.199348
       type: 'test'
       ...
     # Subtest: run_terminal_command 전환한 워크트리의 하위 디렉터리 쓰기
     ok 9 - run_terminal_command 전환한 워크트리의 하위 디렉터리 쓰기
       ---
-      duration_ms: 287.105148
+      duration_ms: 297.251296
       type: 'test'
       ...
     # Subtest: run_terminal_command 전환 후 .issue 예외
     ok 10 - run_terminal_command 전환 후 .issue 예외
       ---
-      duration_ms: 409.84707
+      duration_ms: 461.741127
       type: 'test'
       ...
     # Subtest: run_terminal_command 다른 워크트리에서 전환된 워크트리 대상으로 쓰기
     ok 11 - run_terminal_command 다른 워크트리에서 전환된 워크트리 대상으로 쓰기
       ---
-      duration_ms: 161.774199
+      duration_ms: 180.503183
       type: 'test'
       ...
     # Subtest: run_terminal_command 정상 개발 명령
     ok 12 - run_terminal_command 정상 개발 명령
       ---
-      duration_ms: 230.25043
+      duration_ms: 212.238877
       type: 'test'
       ...
     1..12
 ok 1 - 리터럴 쓰기 대상과 전환한 브랜치의 gate를 공개 hook에서 판정한다
   ---
-  duration_ms: 3578.059875
+  duration_ms: 3651.999626
   type: 'test'
   ...
 # Subtest: 셸 조회와 불확정 Git 대상의 공개 hook 판정
     # Subtest: main 리터럴 grep과 find 조회
     ok 1 - main 리터럴 grep과 find 조회
       ---
-      duration_ms: 373.528389
+      duration_ms: 351.999917
       type: 'test'
       ...
     # Subtest: main 리터럴 cd 조회
     ok 2 - main 리터럴 cd 조회
       ---
-      duration_ms: 26.495581
+      duration_ms: 46.671889
       type: 'test'
       ...
     # Subtest: main 동적 Git 대상 쓰기 거부
     ok 3 - main 동적 Git 대상 쓰기 거부
       ---
-      duration_ms: 362.7089
+      duration_ms: 357.487404
       type: 'test'
       ...
     # Subtest: main 쓰기 가능한 find는 gate 상태에 따라 판정
     ok 4 - main 쓰기 가능한 find는 gate 상태에 따라 판정
       ---
-      duration_ms: 375.345612
+      duration_ms: 349.365935
       type: 'test'
       ...
     # Subtest: main 명확한 브랜치 명령은 위임
     ok 5 - main 명확한 브랜치 명령은 위임
       ---
-      duration_ms: 148.995859
+      duration_ms: 159.48238
       type: 'test'
       ...
     # Subtest: ready 리터럴 grep과 find 조회
     ok 6 - ready 리터럴 grep과 find 조회
       ---
-      duration_ms: 385.747712
+      duration_ms: 393.426451
       type: 'test'
       ...
     # Subtest: ready 리터럴 cd 조회
     ok 7 - ready 리터럴 cd 조회
       ---
-      duration_ms: 29.47218
+      duration_ms: 45.19636
       type: 'test'
       ...
     # Subtest: ready 동적 Git 대상 쓰기 거부
     ok 8 - ready 동적 Git 대상 쓰기 거부
       ---
-      duration_ms: 385.9281
+      duration_ms: 350.835321
       type: 'test'
       ...
     # Subtest: ready 쓰기 가능한 find는 gate 상태에 따라 판정
     ok 9 - ready 쓰기 가능한 find는 gate 상태에 따라 판정
       ---
-      duration_ms: 330.07053
+      duration_ms: 389.479278
       type: 'test'
       ...
     # Subtest: ready 명확한 브랜치 명령은 위임
     ok 10 - ready 명확한 브랜치 명령은 위임
       ---
-      duration_ms: 164.073024
+      duration_ms: 179.266426
       type: 'test'
       ...
     # Subtest: missing 리터럴 grep과 find 조회
     ok 11 - missing 리터럴 grep과 find 조회
       ---
-      duration_ms: 375.996135
+      duration_ms: 411.123269
       type: 'test'
       ...
     # Subtest: missing 리터럴 cd 조회
     ok 12 - missing 리터럴 cd 조회
       ---
-      duration_ms: 26.912527
+      duration_ms: 42.725404
       type: 'test'
       ...
     # Subtest: missing 동적 Git 대상 쓰기 거부
     ok 13 - missing 동적 Git 대상 쓰기 거부
       ---
-      duration_ms: 401.667205
+      duration_ms: 342.580461
       type: 'test'
       ...
     # Subtest: missing 쓰기 가능한 find는 gate 상태에 따라 판정
     ok 14 - missing 쓰기 가능한 find는 gate 상태에 따라 판정
       ---
-      duration_ms: 321.441706
+      duration_ms: 354.32619
       type: 'test'
       ...
     # Subtest: missing 명확한 브랜치 명령은 위임
     ok 15 - missing 명확한 브랜치 명령은 위임
       ---
-      duration_ms: 168.289195
+      duration_ms: 162.725919
       type: 'test'
       ...
-    # Subtest: 비관리 cwd의 불확정 쓰기 start-gate-review-aBox5B python3 script.py
-    ok 16 - 비관리 cwd의 불확정 쓰기 start-gate-review-aBox5B python3 script.py
+    # Subtest: 비관리 cwd의 불확정 쓰기 start-gate-review-fmyB9T python3 script.py
+    ok 16 - 비관리 cwd의 불확정 쓰기 start-gate-review-fmyB9T python3 script.py
       ---
-      duration_ms: 50.051097
+      duration_ms: 32.775124
       type: 'test'
       ...
-    # Subtest: 비관리 cwd의 불확정 쓰기 start-gate-review-aBox5B node script.mjs
-    ok 17 - 비관리 cwd의 불확정 쓰기 start-gate-review-aBox5B node script.mjs
+    # Subtest: 비관리 cwd의 불확정 쓰기 start-gate-review-fmyB9T node script.mjs
+    ok 17 - 비관리 cwd의 불확정 쓰기 start-gate-review-fmyB9T node script.mjs
       ---
-      duration_ms: 33.382811
+      duration_ms: 30.24143
       type: 'test'
       ...
-    # Subtest: 비관리 cwd의 불확정 쓰기 start-gate-review-aBox5B find . -delete
-    ok 18 - 비관리 cwd의 불확정 쓰기 start-gate-review-aBox5B find . -delete
+    # Subtest: 비관리 cwd의 불확정 쓰기 start-gate-review-fmyB9T find . -delete
+    ok 18 - 비관리 cwd의 불확정 쓰기 start-gate-review-fmyB9T find . -delete
       ---
-      duration_ms: 32.086282
+      duration_ms: 50.687655
       type: 'test'
       ...
-    # Subtest: 비관리 cwd의 불확정 쓰기 start-gate-review-aBox5B find . -name README.md -delete
-    ok 19 - 비관리 cwd의 불확정 쓰기 start-gate-review-aBox5B find . -name README.md -delete
+    # Subtest: 비관리 cwd의 불확정 쓰기 start-gate-review-fmyB9T find . -name README.md -delete
+    ok 19 - 비관리 cwd의 불확정 쓰기 start-gate-review-fmyB9T find . -name README.md -delete
       ---
-      duration_ms: 49.154039
+      duration_ms: 32.152865
       type: 'test'
       ...
-    # Subtest: 비관리 cwd의 불확정 쓰기 start-gate-review-aBox5B find . -exec touch marker \\;
-    ok 20 - 비관리 cwd의 불확정 쓰기 start-gate-review-aBox5B find . -exec touch marker \\;
+    # Subtest: 비관리 cwd의 불확정 쓰기 start-gate-review-fmyB9T find . -exec touch marker \\;
+    ok 20 - 비관리 cwd의 불확정 쓰기 start-gate-review-fmyB9T find . -exec touch marker \\;
       ---
-      duration_ms: 47.298213
+      duration_ms: 48.679612
       type: 'test'
       ...
-    # Subtest: 비관리 cwd의 불확정 쓰기 start-gate-review-aBox5B find . -exec touch marker +
-    ok 21 - 비관리 cwd의 불확정 쓰기 start-gate-review-aBox5B find . -exec touch marker +
+    # Subtest: 비관리 cwd의 불확정 쓰기 start-gate-review-fmyB9T find . -exec touch marker +
+    ok 21 - 비관리 cwd의 불확정 쓰기 start-gate-review-fmyB9T find . -exec touch marker +
       ---
-      duration_ms: 32.938506
+      duration_ms: 32.015217
       type: 'test'
       ...
-    # Subtest: 비관리 cwd의 불확정 쓰기 start-gate-review-aBox5B find . -name README.md > output
-    ok 22 - 비관리 cwd의 불확정 쓰기 start-gate-review-aBox5B find . -name README.md > output
+    # Subtest: 비관리 cwd의 불확정 쓰기 start-gate-review-fmyB9T find . -name README.md > output
+    ok 22 - 비관리 cwd의 불확정 쓰기 start-gate-review-fmyB9T find . -name README.md > output
       ---
-      duration_ms: 35.892511
+      duration_ms: 33.212071
       type: 'test'
       ...
-    # Subtest: 비관리 cwd의 불확정 쓰기 start-gate-review-aBox5B grep -v needle README.md > output
-    ok 23 - 비관리 cwd의 불확정 쓰기 start-gate-review-aBox5B grep -v needle README.md > output
+    # Subtest: 비관리 cwd의 불확정 쓰기 start-gate-review-fmyB9T grep -v needle README.md > output
+    ok 23 - 비관리 cwd의 불확정 쓰기 start-gate-review-fmyB9T grep -v needle README.md > output
       ---
-      duration_ms: 52.057388
+      duration_ms: 32.664851
       type: 'test'
       ...
-    # Subtest: 비관리 cwd의 불확정 쓰기 start-gate-review-aBox5B git --git-dir "$TARGET/.git" --work-tree "$TARGET" reset --hard
-    ok 24 - 비관리 cwd의 불확정 쓰기 start-gate-review-aBox5B git --git-dir "$TARGET/.git" --work-tree "$TARGET" reset --hard
+    # Subtest: 비관리 cwd의 불확정 쓰기 start-gate-review-fmyB9T git --git-dir "$TARGET/.git" --work-tree "$TARGET" reset --hard
+    ok 24 - 비관리 cwd의 불확정 쓰기 start-gate-review-fmyB9T git --git-dir "$TARGET/.git" --work-tree "$TARGET" reset --hard
       ---
-      duration_ms: 30.440582
+      duration_ms: 46.736241
       type: 'test'
       ...
-    # Subtest: 비관리 cwd의 불확정 쓰기 start-gate-review-aBox5B git -C "$TARGET" clean -fd
-    ok 25 - 비관리 cwd의 불확정 쓰기 start-gate-review-aBox5B git -C "$TARGET" clean -fd
+    # Subtest: 비관리 cwd의 불확정 쓰기 start-gate-review-fmyB9T git -C "$TARGET" clean -fd
+    ok 25 - 비관리 cwd의 불확정 쓰기 start-gate-review-fmyB9T git -C "$TARGET" clean -fd
       ---
-      duration_ms: 30.527622
+      duration_ms: 28.116954
       type: 'test'
       ...
-    # Subtest: 비관리 cwd의 명확한 명령 start-gate-review-aBox5B grep -i needle README.md
-    ok 26 - 비관리 cwd의 명확한 명령 start-gate-review-aBox5B grep -i needle README.md
+    # Subtest: 비관리 cwd의 명확한 명령 start-gate-review-fmyB9T grep -i needle README.md
+    ok 26 - 비관리 cwd의 명확한 명령 start-gate-review-fmyB9T grep -i needle README.md
       ---
-      duration_ms: 42.571644
+      duration_ms: 43.049725
       type: 'test'
       ...
-    # Subtest: 비관리 cwd의 명확한 명령 start-gate-review-aBox5B grep -r needle src
-    ok 27 - 비관리 cwd의 명확한 명령 start-gate-review-aBox5B grep -r needle src
+    # Subtest: 비관리 cwd의 명확한 명령 start-gate-review-fmyB9T grep -r needle src
+    ok 27 - 비관리 cwd의 명확한 명령 start-gate-review-fmyB9T grep -r needle src
       ---
-      duration_ms: 43.981342
+      duration_ms: 46.209071
       type: 'test'
       ...
-    # Subtest: 비관리 cwd의 명확한 명령 start-gate-review-aBox5B grep -v needle README.md
-    ok 28 - 비관리 cwd의 명확한 명령 start-gate-review-aBox5B grep -v needle README.md
+    # Subtest: 비관리 cwd의 명확한 명령 start-gate-review-fmyB9T grep -v needle README.md
+    ok 28 - 비관리 cwd의 명확한 명령 start-gate-review-fmyB9T grep -v needle README.md
       ---
-      duration_ms: 40.207784
+      duration_ms: 41.609765
       type: 'test'
       ...
-    # Subtest: 비관리 cwd의 명확한 명령 start-gate-review-aBox5B grep --invert-match needle README.md
-    ok 29 - 비관리 cwd의 명확한 명령 start-gate-review-aBox5B grep --invert-match needle README.md
+    # Subtest: 비관리 cwd의 명확한 명령 start-gate-review-fmyB9T grep --invert-match needle README.md
+    ok 29 - 비관리 cwd의 명확한 명령 start-gate-review-fmyB9T grep --invert-match needle README.md
       ---
-      duration_ms: 29.064404
+      duration_ms: 39.396489
       type: 'test'
       ...
-    # Subtest: 비관리 cwd의 명확한 명령 start-gate-review-aBox5B find .
-    ok 30 - 비관리 cwd의 명확한 명령 start-gate-review-aBox5B find .
+    # Subtest: 비관리 cwd의 명확한 명령 start-gate-review-fmyB9T find .
+    ok 30 - 비관리 cwd의 명확한 명령 start-gate-review-fmyB9T find .
       ---
-      duration_ms: 47.712453
+      duration_ms: 27.651848
       type: 'test'
       ...
-    # Subtest: 비관리 cwd의 명확한 명령 start-gate-review-aBox5B find . -name README.md
-    ok 31 - 비관리 cwd의 명확한 명령 start-gate-review-aBox5B find . -name README.md
+    # Subtest: 비관리 cwd의 명확한 명령 start-gate-review-fmyB9T find . -name README.md
+    ok 31 - 비관리 cwd의 명확한 명령 start-gate-review-fmyB9T find . -name README.md
       ---
-      duration_ms: 44.642304
+      duration_ms: 25.955503
       type: 'test'
       ...
-    # Subtest: 비관리 cwd의 명확한 명령 start-gate-review-aBox5B find . -iname '*.md'
-    ok 32 - 비관리 cwd의 명확한 명령 start-gate-review-aBox5B find . -iname '*.md'
+    # Subtest: 비관리 cwd의 명확한 명령 start-gate-review-fmyB9T find . -iname '*.md'
+    ok 32 - 비관리 cwd의 명확한 명령 start-gate-review-fmyB9T find . -iname '*.md'
       ---
-      duration_ms: 27.071456
+      duration_ms: 27.427351
       type: 'test'
       ...
-    # Subtest: 비관리 cwd의 명확한 명령 start-gate-review-aBox5B git status
-    ok 33 - 비관리 cwd의 명확한 명령 start-gate-review-aBox5B git status
+    # Subtest: 비관리 cwd의 명확한 명령 start-gate-review-fmyB9T git status
+    ok 33 - 비관리 cwd의 명확한 명령 start-gate-review-fmyB9T git status
       ---
-      duration_ms: 47.152373
+      duration_ms: 43.53488
       type: 'test'
       ...
-    # Subtest: 비관리 cwd의 명확한 명령 start-gate-review-aBox5B git branch --list
-    ok 34 - 비관리 cwd의 명확한 명령 start-gate-review-aBox5B git branch --list
+    # Subtest: 비관리 cwd의 명확한 명령 start-gate-review-fmyB9T git branch --list
+    ok 34 - 비관리 cwd의 명확한 명령 start-gate-review-fmyB9T git branch --list
       ---
-      duration_ms: 43.353662
+      duration_ms: 43.934018
       type: 'test'
       ...
-    # Subtest: 비관리 cwd의 명확한 명령 start-gate-review-aBox5B git branch normal
-    ok 35 - 비관리 cwd의 명확한 명령 start-gate-review-aBox5B git branch normal
+    # Subtest: 비관리 cwd의 명확한 명령 start-gate-review-fmyB9T git branch normal
+    ok 35 - 비관리 cwd의 명확한 명령 start-gate-review-fmyB9T git branch normal
       ---
-      duration_ms: 42.641404
+      duration_ms: 29.113664
       type: 'test'
       ...
     # Subtest: 비관리 cwd의 불확정 쓰기 unmanaged python3 script.py
     ok 36 - 비관리 cwd의 불확정 쓰기 unmanaged python3 script.py
       ---
-      duration_ms: 57.947224
+      duration_ms: 38.879798
       type: 'test'
       ...
     # Subtest: 비관리 cwd의 불확정 쓰기 unmanaged node script.mjs
     ok 37 - 비관리 cwd의 불확정 쓰기 unmanaged node script.mjs
       ---
-      duration_ms: 59.095226
+      duration_ms: 45.772876
       type: 'test'
       ...
     # Subtest: 비관리 cwd의 불확정 쓰기 unmanaged find . -delete
     ok 38 - 비관리 cwd의 불확정 쓰기 unmanaged find . -delete
       ---
-      duration_ms: 43.014125
+      duration_ms: 55.583474
       type: 'test'
       ...
     # Subtest: 비관리 cwd의 불확정 쓰기 unmanaged find . -name README.md -delete
     ok 39 - 비관리 cwd의 불확정 쓰기 unmanaged find . -name README.md -delete
       ---
-      duration_ms: 43.581118
+      duration_ms: 59.58012
       type: 'test'
       ...
     # Subtest: 비관리 cwd의 불확정 쓰기 unmanaged find . -exec touch marker \\;
     ok 40 - 비관리 cwd의 불확정 쓰기 unmanaged find . -exec touch marker \\;
       ---
-      duration_ms: 39.251783
+      duration_ms: 41.206755
       type: 'test'
       ...
     # Subtest: 비관리 cwd의 불확정 쓰기 unmanaged find . -exec touch marker +
     ok 41 - 비관리 cwd의 불확정 쓰기 unmanaged find . -exec touch marker +
       ---
-      duration_ms: 56.85407
+      duration_ms: 41.557717
       type: 'test'
       ...
     # Subtest: 비관리 cwd의 불확정 쓰기 unmanaged find . -name README.md > output
     ok 42 - 비관리 cwd의 불확정 쓰기 unmanaged find . -name README.md > output
       ---
-      duration_ms: 61.554927
+      duration_ms: 60.142764
       type: 'test'
       ...
     # Subtest: 비관리 cwd의 불확정 쓰기 unmanaged grep -v needle README.md > output
     ok 43 - 비관리 cwd의 불확정 쓰기 unmanaged grep -v needle README.md > output
       ---
-      duration_ms: 40.727609
+      duration_ms: 38.540677
       type: 'test'
       ...
     # Subtest: 비관리 cwd의 불확정 쓰기 unmanaged git --git-dir "$TARGET/.git" --work-tree "$TARGET" reset --hard
     ok 44 - 비관리 cwd의 불확정 쓰기 unmanaged git --git-dir "$TARGET/.git" --work-tree "$TARGET" reset --hard
       ---
-      duration_ms: 49.632073
+      duration_ms: 38.879222
       type: 'test'
       ...
     # Subtest: 비관리 cwd의 불확정 쓰기 unmanaged git -C "$TARGET" clean -fd
     ok 45 - 비관리 cwd의 불확정 쓰기 unmanaged git -C "$TARGET" clean -fd
       ---
-      duration_ms: 58.959226
+      duration_ms: 52.689266
       type: 'test'
       ...
     # Subtest: 비관리 cwd의 명확한 명령 unmanaged grep -i needle README.md
     ok 46 - 비관리 cwd의 명확한 명령 unmanaged grep -i needle README.md
       ---
-      duration_ms: 46.029747
+      duration_ms: 43.589392
       type: 'test'
       ...
     # Subtest: 비관리 cwd의 명확한 명령 unmanaged grep -r needle src
     ok 47 - 비관리 cwd의 명확한 명령 unmanaged grep -r needle src
       ---
-      duration_ms: 43.88387
+      duration_ms: 39.385177
       type: 'test'
       ...
     # Subtest: 비관리 cwd의 명확한 명령 unmanaged grep -v needle README.md
     ok 48 - 비관리 cwd의 명확한 명령 unmanaged grep -v needle README.md
       ---
-      duration_ms: 40.438664
+      duration_ms: 41.12365
       type: 'test'
       ...
     # Subtest: 비관리 cwd의 명확한 명령 unmanaged grep --invert-match needle README.md
     ok 49 - 비관리 cwd의 명확한 명령 unmanaged grep --invert-match needle README.md
       ---
-      duration_ms: 45.678114
+      duration_ms: 44.647302
       type: 'test'
       ...
     # Subtest: 비관리 cwd의 명확한 명령 unmanaged find .
     ok 50 - 비관리 cwd의 명확한 명령 unmanaged find .
       ---
-      duration_ms: 25.745614
+      duration_ms: 41.895255
       type: 'test'
       ...
     # Subtest: 비관리 cwd의 명확한 명령 unmanaged find . -name README.md
     ok 51 - 비관리 cwd의 명확한 명령 unmanaged find . -name README.md
       ---
-      duration_ms: 44.60944
+      duration_ms: 39.706779
       type: 'test'
       ...
     # Subtest: 비관리 cwd의 명확한 명령 unmanaged find . -iname '*.md'
     ok 52 - 비관리 cwd의 명확한 명령 unmanaged find . -iname '*.md'
       ---
-      duration_ms: 42.436428
+      duration_ms: 44.9738
       type: 'test'
       ...
     # Subtest: 비관리 cwd의 명확한 명령 unmanaged git status
     ok 53 - 비관리 cwd의 명확한 명령 unmanaged git status
       ---
-      duration_ms: 40.102952
+      duration_ms: 46.372815
       type: 'test'
       ...
     # Subtest: 비관리 cwd의 명확한 명령 unmanaged git branch --list
     ok 54 - 비관리 cwd의 명확한 명령 unmanaged git branch --list
       ---
-      duration_ms: 35.723425
+      duration_ms: 42.504794
       type: 'test'
       ...
     # Subtest: 비관리 cwd의 명확한 명령 unmanaged git branch normal
     ok 55 - 비관리 cwd의 명확한 명령 unmanaged git branch normal
       ---
-      duration_ms: 39.16847
+      duration_ms: 61.050288
       type: 'test'
       ...
     1..55
 ok 2 - 셸 조회와 불확정 Git 대상의 공개 hook 판정
   ---
-  duration_ms: 5610.442601
+  duration_ms: 5605.035919
   type: 'test'
   ...
 1..2
@@ -423,4 +423,4 @@ ok 2 - 셸 조회와 불확정 Git 대상의 공개 hook 판정
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 9258.891126
+# duration_ms 9299.991141

@@ -2,55 +2,55 @@ TAP version 13
 # Subtest: 저장소의 번들 세 사본은 실제 파일과 일치한다
 ok 1 - 저장소의 번들 세 사본은 실제 파일과 일치한다
   ---
-  duration_ms: 52.668968
+  duration_ms: 56.407916
   type: 'test'
   ...
 # Subtest: closure 경로는 모두 플러그인 루트의 skills/ 또는 생성기다
 ok 2 - closure 경로는 모두 플러그인 루트의 skills/ 또는 생성기다
   ---
-  duration_ms: 0.664785
+  duration_ms: 0.689748
   type: 'test'
   ...
 # Subtest: 다시 생성해도 같은 바이트가 나온다
 ok 3 - 다시 생성해도 같은 바이트가 나온다
   ---
-  duration_ms: 62.758992
+  duration_ms: 73.60438
   type: 'test'
   ...
 # Subtest: 스킬 파일만 바꾸고 번들을 안 바꾸면 검사가 실패한다
 ok 4 - 스킬 파일만 바꾸고 번들을 안 바꾸면 검사가 실패한다
   ---
-  duration_ms: 57.808533
+  duration_ms: 57.700627
   type: 'test'
   ...
 # Subtest: scripts/ 하위 폴더에 스크립트를 추가해도 검사가 실패한다
 ok 5 - scripts/ 하위 폴더에 스크립트를 추가해도 검사가 실패한다
   ---
-  duration_ms: 64.574068
+  duration_ms: 59.731391
   type: 'test'
   ...
 # Subtest: 번들 사본 하나만 달라도 검사가 실패한다
 ok 6 - 번들 사본 하나만 달라도 검사가 실패한다
   ---
-  duration_ms: 47.82819
+  duration_ms: 52.622695
   type: 'test'
   ...
 # Subtest: closure 대상 파일이 없으면 검사가 실패한다
 ok 7 - closure 대상 파일이 없으면 검사가 실패한다
   ---
-  duration_ms: 74.071594
+  duration_ms: 76.743855
   type: 'test'
   ...
 # Subtest: 공통 모듈 사본은 모든 스킬 것이 closure 에 들어 있다
 ok 8 - 공통 모듈 사본은 모든 스킬 것이 closure 에 들어 있다
   ---
-  duration_ms: 1.022706
+  duration_ms: 1.037878
   type: 'test'
   ...
 # Subtest: 원본을 고쳐 사본과 번들을 다시 만들면 검사가 일치한다
 ok 9 - 원본을 고쳐 사본과 번들을 다시 만들면 검사가 일치한다
   ---
-  duration_ms: 219.132166
+  duration_ms: 186.226053
   type: 'test'
   ...
 1..9
@@ -61,4 +61,4 @@ ok 9 - 원본을 고쳐 사본과 번들을 다시 만들면 검사가 일치한
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 630.710277
+# duration_ms 600.160374

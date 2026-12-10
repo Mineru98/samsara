@@ -1,5 +1,5 @@
-# commit 765bfcbf07f312f8769481ed92464faf3b863776 2026-12-10T13:05:52Z Linux aarch64 node v24.22.1 git 2.43.0
-# commit 765bfcbf07f312f8769481ed92464faf3b863776 2026-12-10T12:33:56Z Linux aarch64 node v24.22.1 git 2.43.0 wt=<home>/.local/bin/wt pwsh=missing
+# commit d60a4dd111296b1a0c24a006c6aa81d564762342 2026-12-10T13:57:07Z Linux aarch64 node v24.22.1 git 2.43.0
+# commit d60a4dd111296b1a0c24a006c6aa81d564762342 2026-12-10T13:25:37Z Linux aarch64 node v24.22.1 git 2.43.0 wt=<home>/.local/bin/wt pwsh=missing
 hooks/check-cli.test.mjs tests=48 pass=48 fail=0 skipped=0 todo=0 exit=0
 hooks/issue-create.test.mjs tests=1 pass=1 fail=0 skipped=0 todo=0 exit=0
 hooks/start-gate-codex.test.mjs tests=40 pass=40 fail=0 skipped=0 todo=0 exit=0
@@ -61,10 +61,10 @@ skills/issue-plan/scripts/issue-plan-project.test.mjs tests=6 pass=6 fail=0 skip
 skills/issue-plan/scripts/issue-plan-register.test.mjs tests=105 pass=105 fail=0 skipped=0 todo=0 exit=0
 skills/issue-plan/scripts/issue-plan-strict-grammar.test.mjs tests=83 pass=83 fail=0 skipped=0 todo=0 exit=0
 skills/issue-plan/scripts/issue-plan.test.mjs tests=72 pass=72 fail=0 skipped=0 todo=0 exit=0
-skills/issue-review/scripts/issue-review.test.mjs tests=29 pass=29 fail=0 skipped=0 todo=0 exit=0
+skills/issue-review/scripts/issue-review.test.mjs tests=32 pass=32 fail=0 skipped=0 todo=0 exit=0
 skills/issue-review/scripts/review-no-tab.test.mjs tests=3 pass=3 fail=0 skipped=0 todo=0 exit=0
 skills/issue-review/scripts/review-regression.test.mjs tests=5 pass=5 fail=0 skipped=0 todo=0 exit=0
-skills/issue-review/scripts/review-runner.test.mjs tests=23 pass=23 fail=0 skipped=0 todo=0 exit=0
+skills/issue-review/scripts/review-runner.test.mjs tests=24 pass=24 fail=0 skipped=0 todo=0 exit=0
 skills/issue-start/scripts/commit-check.test.mjs tests=30 pass=30 fail=0 skipped=0 todo=0 exit=0
 skills/issue-start/scripts/issue-agent-launch.test.mjs tests=6 pass=6 fail=0 skipped=0 todo=0 exit=0
 skills/issue-start/scripts/issue-observe.test.mjs tests=34 pass=34 fail=0 skipped=0 todo=0 exit=0
@@ -94,20 +94,20 @@ tools/shared/issue-relations.test.mjs tests=32 pass=32 fail=0 skipped=0 todo=0 e
 tools/shared/issue-settings.test.mjs tests=53 pass=53 fail=0 skipped=0 todo=0 exit=0
 tools/shared/issue-tracker-redact.test.mjs tests=3 pass=3 fail=0 skipped=0 todo=0 exit=0
 tools/shared/worktree-environment.test.mjs tests=32 pass=32 fail=0 skipped=0 todo=0 exit=0
-TOTAL tests=2545 pass=2543 fail=0 skipped=2 todo=0
+TOTAL tests=2549 pass=2547 fail=0 skipped=2 todo=0
 shared modules: 24 sources, 100 copies match
 skill agents: 7 copies match
 check-shared exit=0
 closure: 152/152 match
 capability bundle: 3 copies match
 capability-bundle exit=0
-✓ | Linux aarch64 · 저장소 검사 | 확인 | 기준 커밋 `8925c73`(main `7e1eb6a` 에 이 브랜치를 얹은 커밋), 코드 트리 `9e4a3153e07e`. 전체 `*.test.mjs` 92개 파일 2545건 중 2543 통과, 실패 0, skip 2. `node scripts/verify-distribution.mjs` 는 pass 12, fail 0, not-run 2(T40). skip 사유는 pwsh 없음 1건, pwsh 없음 (SAMSARA_TEST_PWSH 로 경로를 줄 수 있다) 1건 |
+✓ | Linux aarch64 · 저장소 검사 | 확인 | 기준 커밋 `01bb145`(main `13ef496` 에 이 브랜치를 얹은 커밋), 코드 트리 `69b3aa4e12d5`. 전체 `*.test.mjs` 92개 파일 2549건 중 2547 통과, 실패 0, skip 2. `node scripts/verify-distribution.mjs` 는 pass 12, fail 0, not-run 2(T40). skip 사유는 pwsh 없음 1건, pwsh 없음 (SAMSARA_TEST_PWSH 로 경로를 줄 수 있다) 1건 |
 platform-table exit=0
 대상: HEAD 사본 (<repo>
 환경: linux · node v24.22.1
 
 pass    tree-entries        설치본에는 접근 가능한 일반 파일·폴더만 있다 (agy 폴더 설치보다 엄격)
-        항목 3733개, 모두 접근 가능한 일반 파일·폴더
+        항목 3735개, 모두 접근 가능한 일반 파일·폴더
 pass    manifest-version    매니페스트·버전 소스의 버전이 모두 같다
         6개 버전 소스 모두 0.4.6
 pass    manifest-paths      매니페스트가 가리키는 skills·agents·hook 파일이 설치본에 있다

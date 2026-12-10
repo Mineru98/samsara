@@ -29,7 +29,7 @@
 ## 검증
 
 - `node --test skills/issue-plan/scripts/issue-plan-register.test.mjs` 105/105 통과. 동시 상태 변경 테스트 2건은 수정 전 코드에서 `status:review`·`status:open` 중복으로 실패했습니다(RED).
-- `sh scripts/release-check.sh` — `RELEASE_CHECK=pass` (`765bfcb`, 최신 main merge 뒤, 2545건 중 2543 통과·실패 0·skip 2, `verify-distribution` pass 12·fail 0·not-run 2). merge 직후 첫 실행은 `platform-table` 코드 트리 해시 불일치와 `cli-usage` 의 "추적 파일을 다시 쓰지 않는다" 실패를 냈습니다. 후자는 TAP 을 추적 중인 증거 폴더에 쓴 탓이라 단독 재실행 24/24 통과를 확인했고, 생성기로 `docs/platforms.md` 를 재측정한 뒤 TAP 을 저장소 밖에 써 다시 통과했습니다. 원본: [release-check.txt](https://raw.githubusercontent.com/Mineru98/samsara/main/.issue/506/evidence/after/release-check.txt)
+- `sh scripts/release-check.sh` — `RELEASE_CHECK=pass` (`d60a4dd`, 최신 main merge 뒤, 2549건 중 2547 통과·실패 0·skip 2, `verify-distribution` pass 12·fail 0·not-run 2). merge 직후 첫 실행은 `platform-table` 코드 트리 해시 불일치와 `cli-usage` 의 "추적 파일을 다시 쓰지 않는다" 실패를 냈습니다. 후자는 TAP 을 추적 중인 증거 폴더에 쓴 탓이라 단독 재실행 24/24 통과를 확인했고, 생성기로 `docs/platforms.md` 를 재측정한 뒤 TAP 을 저장소 밖에 써 다시 통과했습니다. 원본: [release-check.txt](https://raw.githubusercontent.com/Mineru98/samsara/main/.issue/506/evidence/after/release-check.txt)
 - 증거의 로컬 경로는 `<repo>`·`<home>`·`<tmp>` 토큰으로 바꿨습니다.
 - 코드 리뷰(issue-review, 별도 에이전트, `c22e8c7` 기준): critical 0 / high 0 / medium 0 / low 2. 첫 리뷰(`7c9b1ec`)의 low 1건(라벨 생성 결과 미확인)은 `issue-create` 의 상태 전환과 같은 방식이고 실제 누락이면 이어지는 편집이 실패해 기록이 그대로 남으므로 재리뷰에서 빠졌습니다. 동시 상태 변경 보정(`bf71744`)은 이 리뷰 뒤 PR 리뷰 지적으로 들어간 변경입니다.
 

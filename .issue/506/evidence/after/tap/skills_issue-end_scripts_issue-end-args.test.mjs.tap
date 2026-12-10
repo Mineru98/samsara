@@ -2,13 +2,13 @@ TAP version 13
 # Subtest: --issue 가 이슈 번호가 아니면 저장소 밖에 만들거나 지우지 않고 거부한다
 ok 1 - --issue 가 이슈 번호가 아니면 저장소 밖에 만들거나 지우지 않고 거부한다
   ---
-  duration_ms: 360.832147
+  duration_ms: 298.281295
   type: 'test'
   ...
 # Subtest: context 는 위치 인자를 이슈 번호로 착각하지 않고 gh 를 부르기 전에 사용법 오류로 끝낸다
 ok 2 - context 는 위치 인자를 이슈 번호로 착각하지 않고 gh 를 부르기 전에 사용법 오류로 끝낸다
   ---
-  duration_ms: 227.543507
+  duration_ms: 263.745292
   type: 'test'
   ...
 1..2
@@ -19,4 +19,4 @@ ok 2 - context 는 위치 인자를 이슈 번호로 착각하지 않고 gh 를 
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 631.967654
+# duration_ms 610.537443

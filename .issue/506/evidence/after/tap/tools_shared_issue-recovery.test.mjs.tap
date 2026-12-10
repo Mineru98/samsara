@@ -2,43 +2,43 @@ TAP version 13
 # Subtest: 워크트리 생성 관측은 여섯 분류 중 하나로, 보류 분류는 재시도 가능으로 표시되지 않는다
 ok 1 - 워크트리 생성 관측은 여섯 분류 중 하나로, 보류 분류는 재시도 가능으로 표시되지 않는다
   ---
-  duration_ms: 0.903848
+  duration_ms: 0.846646
   type: 'test'
   ...
 # Subtest: 워크트리 정리 관측은 그대로 둔 것, 워크트리만 지운 것, 확정할 수 없는 것으로 나뉜다
 ok 2 - 워크트리 정리 관측은 그대로 둔 것, 워크트리만 지운 것, 확정할 수 없는 것으로 나뉜다
   ---
-  duration_ms: 0.146962
+  duration_ms: 0.140065
   type: 'test'
   ...
 # Subtest: 부분 실행은 재시도 가능이지만 승인이 필요하다
 ok 3 - 부분 실행은 재시도 가능이지만 승인이 필요하다
   ---
-  duration_ms: 0.064416
+  duration_ms: 0.056016
   type: 'test'
   ...
 # Subtest: 생성 재조정은 untracked .issue 를 메타데이터로 보고 정리 재조정은 변경으로 본다
 ok 4 - 생성 재조정은 untracked .issue 를 메타데이터로 보고 정리 재조정은 변경으로 본다
   ---
-  duration_ms: 39.398027
+  duration_ms: 40.335175
   type: 'test'
   ...
 # Subtest: 재조정 결과에 따라 Journal 을 닫고, 확정할 수 없으면 쓰지 않는다
 ok 5 - 재조정 결과에 따라 Journal 을 닫고, 확정할 수 없으면 쓰지 않는다
   ---
-  duration_ms: 169.245723
+  duration_ms: 180.5648
   type: 'test'
   ...
 # Subtest: 설정 갱신은 이미 반영됐는지, 반영되지 않았는지, 읽을 수 없는지로 나뉜다
 ok 6 - 설정 갱신은 이미 반영됐는지, 반영되지 않았는지, 읽을 수 없는지로 나뉜다
   ---
-  duration_ms: 13.971877
+  duration_ms: 15.319338
   type: 'test'
   ...
 # Subtest: interrupted·recovery-required 에서 출발해도 전이표 안에서만 닫는다
 ok 7 - interrupted·recovery-required 에서 출발해도 전이표 안에서만 닫는다
   ---
-  duration_ms: 134.949388
+  duration_ms: 150.070366
   type: 'test'
   ...
 1..7
@@ -49,4 +49,4 @@ ok 7 - interrupted·recovery-required 에서 출발해도 전이표 안에서만
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 420.344838
+# duration_ms 431.885387

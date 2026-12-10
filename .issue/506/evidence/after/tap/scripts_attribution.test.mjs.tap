@@ -2,67 +2,67 @@ TAP version 13
 # Subtest: issue-media.mjs 사본은 바이트가 같다
 ok 1 - issue-media.mjs 사본은 바이트가 같다
   ---
-  duration_ms: 0.668561
+  duration_ms: 0.611476
   type: 'test'
   ...
 # Subtest: attribution 다섯 형태를 걷어내고 펜스 안 예시와 설명 문장은 남긴다
 ok 2 - attribution 다섯 형태를 걷어내고 펜스 안 예시와 설명 문장은 남긴다
   ---
-  duration_ms: 2.743878
+  duration_ms: 2.780495
   type: 'test'
   ...
 # Subtest: 리포트 검증은 attribution 을 막고 펜스 안 예시는 통과시킨다
 ok 3 - 리포트 검증은 attribution 을 막고 펜스 안 예시는 통과시킨다
   ---
-  duration_ms: 1.853171
+  duration_ms: 1.846507
   type: 'test'
   ...
 # Subtest: 펜스·들여쓰기·접두어 경계 케이스
 ok 4 - 펜스·들여쓰기·접두어 경계 케이스
   ---
-  duration_ms: 0.294016
+  duration_ms: 0.300706
   type: 'test'
   ...
 # Subtest: 인용과 목록의 펜스 안 예시 및 푸터 외의 바이트를 보존한다
 ok 5 - 인용과 목록의 펜스 안 예시 및 푸터 외의 바이트를 보존한다
   ---
-  duration_ms: 0.61317
+  duration_ms: 0.641955
   type: 'test'
   ...
 # Subtest: create --dry-run 은 제거 예정 줄을 출력하고 본문 파일은 바꾸지 않는다
 ok 6 - create --dry-run 은 제거 예정 줄을 출력하고 본문 파일은 바꾸지 않는다
   ---
-  duration_ms: 88.964252
+  duration_ms: 93.233544
   type: 'test'
   ...
 # Subtest: pr-body-check 는 PR 본문에서 푸터 줄만 지운다
 ok 7 - pr-body-check 는 PR 본문에서 푸터 줄만 지운다
   ---
-  duration_ms: 76.538834
+  duration_ms: 69.028641
   type: 'test'
   ...
 # Subtest: guard --message 는 attribution 줄이 든 커밋 메시지를 막는다
 ok 8 - guard --message 는 attribution 줄이 든 커밋 메시지를 막는다
   ---
-  duration_ms: 169.801095
+  duration_ms: 180.405614
   type: 'test'
   ...
 # Subtest: issue-start comment phase는 푸터가 없는 코멘트만 게시 효과로 제안한다
 ok 9 - issue-start comment phase는 푸터가 없는 코멘트만 게시 효과로 제안한다
   ---
-  duration_ms: 230.472986
+  duration_ms: 166.695025
   type: 'test'
   ...
 # Subtest: \#259 0.4.0 설계 문서와 사용자 문서에 attribution 줄이 없다
 ok 10 - \#259 0.4.0 설계 문서와 사용자 문서에 attribution 줄이 없다
   ---
-  duration_ms: 14.666704
+  duration_ms: 25.373901
   type: 'test'
   ...
 # Subtest: \#259 issue-version notes 는 커밋에 attribution 이 있어도 노트에 싣지 않는다
 ok 11 - \#259 issue-version notes 는 커밋에 attribution 이 있어도 노트에 싣지 않는다
   ---
-  duration_ms: 74.489598
+  duration_ms: 101.396229
   type: 'test'
   ...
 1..11
@@ -73,4 +73,4 @@ ok 11 - \#259 issue-version notes 는 커밋에 attribution 이 있어도 노트
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 734.201332
+# duration_ms 716.26444
