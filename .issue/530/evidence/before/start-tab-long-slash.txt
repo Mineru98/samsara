@@ -1,0 +1,13 @@
+$ start-tab.sh issue-901 label "/mineru-mode 목표: <가 x900>"  (프롬프트 917자)
+issue-901 w9:tNEW w9:pNEW working
+exit=0
+--- herdr 호출 기록
+herdr agent list
+herdr tab create --workspace w9 --cwd /tmp/claude-1000/s/826756783294/scratchpad/ev/repo --label label --no-focus
+herdr pane rename w9:pNEW label
+herdr pane run w9:pNEW cc --mode=dev --model=opus
+herdr pane get w9:pNEW
+herdr agent rename w9:pNEW issue-901
+herdr pane read w9:pNEW --source visible --lines 60
+herdr agent prompt issue-901 /mineru-mode 목표: 가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가가
+--- agent prompt 로 보낸 글자 수: 917

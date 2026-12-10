@@ -1,0 +1,16 @@
+# Claude Code 입력창 붙여넣기 접힘 실측 (2026-12-10)
+# herdr 0.9.5, Claude Code v2.1.341. 임시 tab 에서 `herdr pane send-text <pane> "/kill-process <본문>"` 뒤 입력창 첫 줄을 읽었다(Enter 없음).
+입력 전체 길이   입력창 표시
+ 614자 (x*600)   ❯ /kill-process xxxx...       그대로
+ 764자 (x*750)   ❯ /kill-process xxxx...       그대로
+ 804자 (x*790)   ❯ [Pasted text #3]           접힘
+ 814자 (x*800)   ❯ [Pasted text #4]           접힘
+ 834자 (x*820)   ❯ [Pasted text #5]           접힘
+1014자 (x*1000)  ❯ [Pasted text #6]           접힘
+ 714자 (가*700)  ❯ /kill-process 가가가...     그대로 (바이트가 아니라 글자 수 기준)
+ 804자 (가*790)  ❯ [Pasted text #7]           접힘
+ 짧은 3~11줄     ❯ /kill-process abc           그대로 (줄 수만으로는 접히지 않음)
+
+# 접힌 상태로 제출(`herdr agent prompt proto-530 "/zzz-nope ... <x*800>" --wait --until working`)
+rc=0, agent_status=working. 없는 명령인데도 "Unknown" 없이 모델이 일반 프롬프트로 처리했다.
+제출 뒤 화면에는 펼친 본문이 그대로 보여, 제출 뒤 화면만으로는 슬래시 명령 실행 여부를 가릴 수 없다.
