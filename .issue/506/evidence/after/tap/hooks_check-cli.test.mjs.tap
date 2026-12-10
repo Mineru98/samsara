@@ -2,289 +2,289 @@ TAP version 13
 # Subtest: 정상: 모든 CLI 가 있으면 출력 없이 끝나고 결과와 기존 키가 남는다
 ok 1 - 정상: 모든 CLI 가 있으면 출력 없이 끝나고 결과와 기존 키가 남는다
   ---
-  duration_ms: 109.24488
+  duration_ms: 103.427667
   type: 'test'
   ...
 # Subtest: wt 가 없고 provider 가 native 이면 가이드 없이 미설치로만 기록한다
 ok 2 - wt 가 없고 provider 가 native 이면 가이드 없이 미설치로만 기록한다
   ---
-  duration_ms: 110.494706
+  duration_ms: 111.05982
   type: 'test'
   ...
 # Subtest: \#435 git.provider 미설정이면 wt 가 없어도 안내하지 않고, 설치된 wt 가 최소 버전보다 낮을 때만 안내한다
 ok 3 - \#435 git.provider 미설정이면 wt 가 없어도 안내하지 않고, 설치된 wt 가 최소 버전보다 낮을 때만 안내한다
   ---
-  duration_ms: 191.123416
+  duration_ms: 223.914946
   type: 'test'
   ...
 # Subtest: \#438 git.provider 미설정에서 --version 이 실패하는 wt 는 unknown 으로 기록만 하고 안내하지 않는다
 ok 4 - \#438 git.provider 미설정에서 --version 이 실패하는 wt 는 unknown 으로 기록만 하고 안내하지 않는다
   ---
-  duration_ms: 89.563491
+  duration_ms: 101.78209
   type: 'test'
   ...
 # Subtest: wt 가 없고 provider 가 worktrunk 면 wt 설치 가이드를 낸다
 ok 5 - wt 가 없고 provider 가 worktrunk 면 wt 설치 가이드를 낸다
   ---
-  duration_ms: 101.381828
+  duration_ms: 92.056741
   type: 'test'
   ...
 # Subtest: wt 가 없으면 사용자 설정보다 저장소 설정의 git.provider 로 가이드 여부를 정한다
 ok 6 - wt 가 없으면 사용자 설정보다 저장소 설정의 git.provider 로 가이드 여부를 정한다
   ---
-  duration_ms: 202.301497
+  duration_ms: 240.760415
   type: 'test'
   ...
 # Subtest: 허용되지 않는 git.provider 는 미설정 기본값(auto)으로 보고 wt 가 없어도 안내 없이 점검을 계속한다
 ok 7 - 허용되지 않는 git.provider 는 미설정 기본값(auto)으로 보고 wt 가 없어도 안내 없이 점검을 계속한다
   ---
-  duration_ms: 92.238104
+  duration_ms: 100.240866
   type: 'test'
   ...
 # Subtest: 세션 저장소의 설정 파일을 읽을 수 없어도 미설정 기본값으로 점검을 계속한다
 ok 8 - 세션 저장소의 설정 파일을 읽을 수 없어도 미설정 기본값으로 점검을 계속한다
   ---
-  duration_ms: 200.607528
+  duration_ms: 254.846699
   type: 'test'
   ...
 # Subtest: 사용자 설정 파일을 읽을 수 없어도 hook 은 멈추지 않고 git.provider 를 미설정 기본값으로 본다
 ok 9 - 사용자 설정 파일을 읽을 수 없어도 hook 은 멈추지 않고 git.provider 를 미설정 기본값으로 본다
   ---
-  duration_ms: 94.729645
+  duration_ms: 85.159823
   type: 'test'
   ...
 # Subtest: 미설치: git 이 없으면 git 설치 가이드를 내고 missing 으로 기록한다
 ok 10 - 미설치: git 이 없으면 git 설치 가이드를 내고 missing 으로 기록한다
   ---
-  duration_ms: 98.413185
+  duration_ms: 89.045796
   type: 'test'
   ...
 # Subtest: 미설치: gh 가 없으면 gh-setup 의 설치 계획을 출력하고 gh-attach 가이드는 생략한다
 ok 11 - 미설치: gh 가 없으면 gh-setup 의 설치 계획을 출력하고 gh-attach 가이드는 생략한다
   ---
-  duration_ms: 99.029667
+  duration_ms: 108.03494
   type: 'test'
   ...
 # Subtest: 구버전: git 이 최소 버전보다 낮으면 업데이트 가이드를 내고 outdated 로 기록한다
 ok 12 - 구버전: git 이 최소 버전보다 낮으면 업데이트 가이드를 내고 outdated 로 기록한다
   ---
-  duration_ms: 89.789349
+  duration_ms: 100.171009
   type: 'test'
   ...
 # Subtest: node 가 없으면 sh 진입점이 node 가이드를 내고 정상 종료한다
 ok 13 - node 가 없으면 sh 진입점이 node 가이드를 내고 정상 종료한다
   ---
-  duration_ms: 9.536974
+  duration_ms: 10.831227
   type: 'test'
   ...
 # Subtest: node 가 18 미만이면 sh 진입점이 업데이트 가이드를 낸다
 ok 14 - node 가 18 미만이면 sh 진입점이 업데이트 가이드를 낸다
   ---
-  duration_ms: 8.680317
+  duration_ms: 8.897856
   type: 'test'
   ...
 # Subtest: 응답하지 않는 CLI 가 있어도 hook 은 제한 시간 안에 끝난다
 ok 15 - 응답하지 않는 CLI 가 있어도 hook 은 제한 시간 안에 끝난다
   ---
-  duration_ms: 3102.982518
+  duration_ms: 3080.417519
   type: 'test'
   ...
 # Subtest: 버전을 알 수 없는 CLI 는 unknown 으로 기록하고 설치 가이드는 내지 않는다
 ok 16 - 버전을 알 수 없는 CLI 는 unknown 으로 기록하고 설치 가이드는 내지 않는다
   ---
-  duration_ms: 101.389802
+  duration_ms: 93.254524
   type: 'test'
   ...
 # Subtest: 미설치: herdr·ocr 가 없으면 기능별 가이드를 내고 필수 CLI 는 안내하지 않는다
 ok 17 - 미설치: herdr·ocr 가 없으면 기능별 가이드를 내고 필수 CLI 는 안내하지 않는다
   ---
-  duration_ms: 75.622099
+  duration_ms: 103.78447
   type: 'test'
   ...
 # Subtest: 미설치: gh 는 있고 gh-attach 만 없으면 확장 설치 가이드만 낸다
 ok 18 - 미설치: gh 는 있고 gh-attach 만 없으면 확장 설치 가이드만 낸다
   ---
-  duration_ms: 108.151797
+  duration_ms: 95.332744
   type: 'test'
   ...
 # Subtest: wt 가 없고 provider 가 auto 면 wt 설치 가이드를 낸다
 ok 19 - wt 가 없고 provider 가 auto 면 wt 설치 가이드를 낸다
   ---
-  duration_ms: 100.204858
+  duration_ms: 98.700234
   type: 'test'
   ...
 # Subtest: wt 가 Worktrunk 최소 지원 버전보다 낮고 provider 가 worktrunk 면 업데이트 안내를 낸다
 ok 20 - wt 가 Worktrunk 최소 지원 버전보다 낮고 provider 가 worktrunk 면 업데이트 안내를 낸다
   ---
-  duration_ms: 90.686539
+  duration_ms: 94.607508
   type: 'test'
   ...
 # Subtest: wt 가 최소 지원 버전 이상이면 안내 없이 ok 로 기록한다
 ok 21 - wt 가 최소 지원 버전 이상이면 안내 없이 ok 로 기록한다
   ---
-  duration_ms: 89.204873
+  duration_ms: 103.083298
   type: 'test'
   ...
 # Subtest: Windows: Worktrunk 가 git-wt 로 설치돼 있으면 wt 설치로 기록하고 안내하지 않는다
 ok 22 - Windows: Worktrunk 가 git-wt 로 설치돼 있으면 wt 설치로 기록하고 안내하지 않는다
   ---
-  duration_ms: 88.146552
+  duration_ms: 109.567158
   type: 'test'
   ...
 # Subtest: Windows: wt 이름의 실행 파일(Windows Terminal)만 있으면 Worktrunk 미설치로 본다
 ok 23 - Windows: wt 이름의 실행 파일(Windows Terminal)만 있으면 Worktrunk 미설치로 본다
   ---
-  duration_ms: 99.736105
+  duration_ms: 90.918
   type: 'test'
   ...
 # Subtest: gh-attach: gh 처럼 XDG_DATA_HOME 의 gh 폴더에서 찾고 gh 가 읽지 않는 GH_DATA_DIR 는 무시한다
 ok 24 - gh-attach: gh 처럼 XDG_DATA_HOME 의 gh 폴더에서 찾고 gh 가 읽지 않는 GH_DATA_DIR 는 무시한다
   ---
-  duration_ms: 190.752884
+  duration_ms: 185.998199
   type: 'test'
   ...
 # Subtest: 설정 폴더가 읽기 전용이어도 가이드를 내고 경고 한 줄을 남긴 뒤 exit 0 으로 끝난다
 ok 25 - 설정 폴더가 읽기 전용이어도 가이드를 내고 경고 한 줄을 남긴 뒤 exit 0 으로 끝난다
   ---
-  duration_ms: 73.452017
+  duration_ms: 108.391103
   type: 'test'
   ...
 # Subtest: 설정 폴더 자리에 파일이 있어 폴더를 만들 수 없어도 모든 CLI 가 정상이면 경고 한 줄만 낸다
 ok 26 - 설정 폴더 자리에 파일이 있어 폴더를 만들 수 없어도 모든 CLI 가 정상이면 경고 한 줄만 낸다
   ---
-  duration_ms: 70.070732
+  duration_ms: 79.870868
   type: 'test'
   ...
 # Subtest: 설정 파일이 잠겨 rename 이 실패해도 가이드와 경고 한 줄을 내고 남은 .tmp 를 지운다
 ok 27 - 설정 파일이 잠겨 rename 이 실패해도 가이드와 경고 한 줄을 내고 남은 .tmp 를 지운다
   ---
-  duration_ms: 75.325267
+  duration_ms: 73.147727
   type: 'test'
   ...
 # Subtest: 확인할 수 없는 소유자가 오래전에 남긴 설정 lock 이 있으면 기다리지 않고 경고 한 줄에 지울 lock 경로를 알린다
 ok 28 - 확인할 수 없는 소유자가 오래전에 남긴 설정 lock 이 있으면 기다리지 않고 경고 한 줄에 지울 lock 경로를 알린다
   ---
-  duration_ms: 84.845651
+  duration_ms: 98.155864
   type: 'test'
   ...
 # Subtest: 기록을 마친 뒤 설정 lock 이 바뀌어 있으면(LOCK_NOT_OWNER) 기록하지 않았다고 하지 않는다
 ok 29 - 기록을 마친 뒤 설정 lock 이 바뀌어 있으면(LOCK_NOT_OWNER) 기록하지 않았다고 하지 않는다
   ---
-  duration_ms: 75.545365
+  duration_ms: 86.968779
   type: 'test'
   ...
 # Subtest: 잠금으로 남은 .tmp 마저 지우지 못해도 가이드를 내고 경고 한 줄에 그 파일을 알린 뒤 exit 0 으로 끝난다
 ok 30 - 잠금으로 남은 .tmp 마저 지우지 못해도 가이드를 내고 경고 한 줄에 그 파일을 알린 뒤 exit 0 으로 끝난다
   ---
-  duration_ms: 93.907825
+  duration_ms: 73.676978
   type: 'test'
   ...
 # Subtest: Claude Code·Codex hook: 가이드를 사용자 화면용 systemMessage 와 모델 컨텍스트에 함께 담는다
 ok 31 - Claude Code·Codex hook: 가이드를 사용자 화면용 systemMessage 와 모델 컨텍스트에 함께 담는다
   ---
-  duration_ms: 201.296536
+  duration_ms: 179.418691
   type: 'test'
   ...
 # Subtest: Claude Code·Codex hook: 모든 CLI 가 정상이면 아무것도 출력하지 않는다
 ok 32 - Claude Code·Codex hook: 모든 CLI 가 정상이면 아무것도 출력하지 않는다
   ---
-  duration_ms: 73.592514
+  duration_ms: 71.067987
   type: 'test'
   ...
 # Subtest: Claude Code·Codex hook: node 가 없으면 sh 진입점도 systemMessage 로 node 가이드를 낸다
 ok 33 - Claude Code·Codex hook: node 가 없으면 sh 진입점도 systemMessage 로 node 가이드를 낸다
   ---
-  duration_ms: 12.204291
+  duration_ms: 16.195496
   type: 'test'
   ...
 # Subtest: 설정 파일 JSON 이 깨져 있으면 덮어쓰지 않는다
 ok 34 - 설정 파일 JSON 이 깨져 있으면 덮어쓰지 않는다
   ---
-  duration_ms: 80.595517
+  duration_ms: 92.254711
   type: 'test'
   ...
 # Subtest: cli 키는 통째로 바꿔 점검 대상에서 빠진 도구의 기록을 남기지 않는다
 ok 35 - cli 키는 통째로 바꿔 점검 대상에서 빠진 도구의 기록을 남기지 않는다
   ---
-  duration_ms: 112.122557
+  duration_ms: 75.013338
   type: 'test'
   ...
 # Subtest: 설정이 더 새 schemaVersion 이면 쓰기 불가가 아니라 플러그인 업데이트를 알리고 덮지 않는다
 ok 36 - 설정이 더 새 schemaVersion 이면 쓰기 불가가 아니라 플러그인 업데이트를 알리고 덮지 않는다
   ---
-  duration_ms: 70.579694
+  duration_ms: 77.736968
   type: 'test'
   ...
 # Subtest: 설정 lock 을 확인할 수 없는 소유자가 쥐고 있으면 lock 경로를 담아 알린다
 ok 37 - 설정 lock 을 확인할 수 없는 소유자가 쥐고 있으면 lock 경로를 담아 알린다
   ---
-  duration_ms: 83.548929
+  duration_ms: 63.361322
   type: 'test'
   ...
 # Subtest: Antigravity hook: 안내를 injectSteps JSON 으로 낸다
 ok 38 - Antigravity hook: 안내를 injectSteps JSON 으로 낸다
   ---
-  duration_ms: 97.331095
+  duration_ms: 79.642946
   type: 'test'
   ...
 # Subtest: Antigravity hook: subagent 대화에서는 점검도 출력도 하지 않는다
 ok 39 - Antigravity hook: subagent 대화에서는 점검도 출력도 하지 않는다
   ---
-  duration_ms: 56.089495
+  duration_ms: 70.523745
   type: 'test'
   ...
 # Subtest: Antigravity hook: 모든 CLI 가 정상이면 아무것도 출력하지 않는다
 ok 40 - Antigravity hook: 모든 CLI 가 정상이면 아무것도 출력하지 않는다
   ---
-  duration_ms: 93.033009
+  duration_ms: 99.543967
   type: 'test'
   ...
 # Subtest: Antigravity hook: stdin 이 늦게 도착해도 subagent 를 거른다
 ok 41 - Antigravity hook: stdin 이 늦게 도착해도 subagent 를 거른다
   ---
-  duration_ms: 512.156896
+  duration_ms: 516.586596
   type: 'test'
   ...
 # Subtest: Antigravity hook: git.provider 는 hook 작업 폴더가 아니라 입력 cwd 의 저장소 설정을 따른다
 ok 42 - Antigravity hook: git.provider 는 hook 작업 폴더가 아니라 입력 cwd 의 저장소 설정을 따른다
   ---
-  duration_ms: 204.478111
+  duration_ms: 180.722043
   type: 'test'
   ...
 # Subtest: Antigravity hook(node 있음): 유니코드 이스케이프 입력은 JSON 을 풀어 판정한다
 ok 43 - Antigravity hook(node 있음): 유니코드 이스케이프 입력은 JSON 을 풀어 판정한다
   ---
-  duration_ms: 209.530775
+  duration_ms: 233.648428
   type: 'test'
   ...
 # Subtest: Antigravity hook(node 없음): 유니코드 이스케이프 입력은 판정하지 않고 최상위로 보아 안내한다
 ok 44 - Antigravity hook(node 없음): 유니코드 이스케이프 입력은 판정하지 않고 최상위로 보아 안내한다
   ---
-  duration_ms: 20.46912
+  duration_ms: 21.8706
   type: 'test'
   ...
 # Subtest: Antigravity hook(node 18 미만): 유니코드 이스케이프 입력은 판정하지 않고 최상위로 보아 안내한다
 ok 45 - Antigravity hook(node 18 미만): 유니코드 이스케이프 입력은 판정하지 않고 최상위로 보아 안내한다
   ---
-  duration_ms: 20.521904
+  duration_ms: 24.814552
   type: 'test'
   ...
 # Subtest: Antigravity hook(node 있음): 입력 형태가 달라도 subagent 대화만 거른다
 ok 46 - Antigravity hook(node 있음): 입력 형태가 달라도 subagent 대화만 거른다
   ---
-  duration_ms: 1242.59729
+  duration_ms: 1246.219433
   type: 'test'
   ...
 # Subtest: Antigravity hook(node 없음): 입력 형태가 달라도 subagent 대화만 거른다
 ok 47 - Antigravity hook(node 없음): 입력 형태가 달라도 subagent 대화만 거른다
   ---
-  duration_ms: 76.985642
+  duration_ms: 68.448934
   type: 'test'
   ...
 # Subtest: Antigravity hook(node 18 미만): 입력 형태가 달라도 subagent 대화만 거른다
 ok 48 - Antigravity hook(node 18 미만): 입력 형태가 달라도 subagent 대화만 거른다
   ---
-  duration_ms: 70.798497
+  duration_ms: 70.408944
   type: 'test'
   ...
 1..48
@@ -295,4 +295,4 @@ ok 48 - Antigravity hook(node 18 미만): 입력 형태가 달라도 subagent �
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 9294.268104
+# duration_ms 9438.732634

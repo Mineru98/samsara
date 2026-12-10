@@ -2,55 +2,55 @@ TAP version 13
 # Subtest: 측정한 행은 --check 를 통과한다
 ok 1 - 측정한 행은 --check 를 통과한다
   ---
-  duration_ms: 219.832759
+  duration_ms: 197.140881
   type: 'test'
   ...
 # Subtest: 측정 뒤 테스트 파일이 늘면 exit 1 이다
 ok 2 - 측정 뒤 테스트 파일이 늘면 exit 1 이다
   ---
-  duration_ms: 170.350367
+  duration_ms: 205.869123
   type: 'test'
   ...
 # Subtest: squash merge 처럼 측정한 커밋이 사라져도 코드 트리가 같으면 통과한다
 ok 3 - squash merge 처럼 측정한 커밋이 사라져도 코드 트리가 같으면 통과한다
   ---
-  duration_ms: 261.005129
+  duration_ms: 244.211953
   type: 'test'
   ...
 # Subtest: 측정 결과가 실패로 적혀 있으면 exit 1 이다
 ok 4 - 측정 결과가 실패로 적혀 있으면 exit 1 이다
   ---
-  duration_ms: 233.368387
+  duration_ms: 215.901518
   type: 'test'
   ...
 # Subtest: 여러 플랫폼 행 중 하나만 어긋나도 exit 1 이고 그 행을 밝힌다
 ok 5 - 여러 플랫폼 행 중 하나만 어긋나도 exit 1 이고 그 행을 밝힌다
   ---
-  duration_ms: 198.24983
+  duration_ms: 217.95305
   type: 'test'
   ...
 # Subtest: 측정 중 취소된 테스트가 있으면 행을 실패로 쓰고 exit 1 이다
 ok 6 - 측정 중 취소된 테스트가 있으면 행을 실패로 쓰고 exit 1 이다
   ---
-  duration_ms: 227.250369
+  duration_ms: 221.832512
   type: 'test'
   ...
 # Subtest: 기본 브랜치에서 갈라진 HEAD 는 측정한 기본 브랜치 커밋을 함께 적고, 기본 브랜치 위면 적지 않는다
 ok 7 - 기본 브랜치에서 갈라진 HEAD 는 측정한 기본 브랜치 커밋을 함께 적고, 기본 브랜치 위면 적지 않는다
   ---
-  duration_ms: 342.082631
+  duration_ms: 303.665753
   type: 'test'
   ...
 # Subtest: 기본 브랜치와 공통 조상이 없어도 측정한 행을 쓴다
 ok 8 - 기본 브랜치와 공통 조상이 없어도 측정한 행을 쓴다
   ---
-  duration_ms: 164.915296
+  duration_ms: 157.62835
   type: 'test'
   ...
 # Subtest: README 와 표 문서만 바꾼 커밋은 --check 를 통과하고, 다른 문서를 바꾸면 exit 1 이다
 ok 9 - README 와 표 문서만 바꾼 커밋은 --check 를 통과하고, 다른 문서를 바꾸면 exit 1 이다
   ---
-  duration_ms: 236.559423
+  duration_ms: 255.919477
   type: 'test'
   ...
 1..9
@@ -61,4 +61,4 @@ ok 9 - README 와 표 문서만 바꾼 커밋은 --check 를 통과하고, 다�
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 2088.78798
+# duration_ms 2063.184371
