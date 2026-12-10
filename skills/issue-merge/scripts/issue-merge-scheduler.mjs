@@ -1,7 +1,7 @@
 /**
  * issue-merge-scheduler.mjs — merge 후보와 진행 상태를 저장소·base 별로 남기는 scheduler (#215, 설계 19장).
  *
- *   schedule --base <b> [--live <N>...] [--owned <N>...] [--merging] [--claim]
+ *   schedule --base <b> [--live <N>...] [--owned <N>...] [--merging] [--claim [--review-id <id>]]
  *   schedule hold --base <b> --pr <n> (--reason <text> | --clear)
  *   schedule mark --base <b> --pr <n> --status <preflight|resolving|reviewing|awaiting-approval>
  *   schedule release --base <b> (--pr <n> | --owned <N>...)   merge tab 이 merge 없이 끝났다. 넘긴 항목을 다시 판정 대상으로
@@ -16,6 +16,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
+import { spawnSync } from 'node:child_process';
 import { analyzeDependencies, dependencyGraph } from './issue-common.mjs';
 import { JournalError, listOperations, transition } from './issue-journal.mjs';
 import { LockError, repoIdentity, repositoryId, withLocks, writeFileAtomic } from './issue-lock.mjs';
@@ -420,6 +421,11 @@ function blockOnPredecessors(entries, deps) {
  */
 export function syncSchedule(root, opts) {
   const { base, live = [], owned = [], merging = false, claim = false, skill = '/issue-merge' } = opts;
+  let repo = null;
+  if (claim && opts['review-id']) {
+    const result = spawnSync('gh', ['api', 'repos/{owner}/{repo}'], { cwd: root, encoding: 'utf8', timeout: 30000 });
+    try { if (result.status === 0) repo = JSON.parse(result.stdout).full_name ?? null; } catch {}
+  }
   const snapshotAt = new Date().toISOString();
   const classified = classifyCandidates(root, opts);
   // 다른 오케스트레이터가 맡은 PR 은 이 실행이 등록·취소·dispatch 하지 않는다.
@@ -479,6 +485,7 @@ export function syncSchedule(root, opts) {
     }
     return {
       base,
+      ...(claim ? { repo, reviewOwned: owned, correlationId: opts['review-id'] ?? null } : {}),
       store: storePath(root, base),
       rows: classified.rows,
       overlap: classified.overlap,
@@ -546,7 +553,7 @@ export function releaseEntries(root, { base, pr, owned = [] }) {
 }
 
 const SCHEDULE_OPTIONS = {
-  sync: ['base', 'live', 'owned', 'merging', 'claim'],
+  sync: ['base', 'live', 'owned', 'merging', 'claim', 'review-id'],
   hold: ['base', 'pr', 'reason', 'clear'],
   mark: ['base', 'pr', 'status'],
   release: ['base', 'pr', 'owned'],
@@ -556,6 +563,7 @@ export function cmdSchedule(root, argv) {
   const sub = ['hold', 'mark', 'release'].includes(argv[0]) ? argv[0] : 'sync';
   const args = parseCandidateArgs(sub === 'sync' ? argv : argv.slice(1), sub === 'sync' ? 'schedule' : `schedule ${sub}`, SCHEDULE_OPTIONS[sub]);
   if (!args.base) throw new SchedulerError('USAGE', '--base <branch> 가 필요하다.');
+  if (args['review-id'] && (!args.claim || !/^[A-Za-z0-9_-]{8,128}$/.test(args['review-id']))) throw new SchedulerError('USAGE', '--review-id 는 --claim 과 함께 8~128자 영숫자, - 또는 _ 를 받는다.');
   if ((sub === 'hold' || sub === 'mark') && !args.pr) throw new SchedulerError('USAGE', '--pr <n> 가 필요하다.');
   if (args.pr !== undefined && !(/^\d+$/.test(args.pr) && Number(args.pr) > 0 && Number.isSafeInteger(Number(args.pr)))) {
     throw new SchedulerError('USAGE', `PR 번호가 아니다: ${args.pr} (--pr 는 1 이상의 숫자만 받는다)`);

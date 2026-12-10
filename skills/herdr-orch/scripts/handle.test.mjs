@@ -116,6 +116,98 @@ function assertNeeds(r, reason) {
   assert.equal(r.keys, '');
 }
 
+test('manual approval handoff retains the review reference without claiming it was verified', () => {
+  const f = fixture();
+  const rows = okRows(f);
+  rows[0].ci = 'failure';
+  const screen = ['참고 리뷰 목록', '| PR | 리뷰 |', '| #102 | review:human 사람 검토 필요 |', '| #101 | review:blocked 검토 보류 |', batchScreen(rows)].join('\n');
+  const result = run(f, screen);
+  assertNeeds(result, /#101/);
+  assert.match(result.stdout, /참고.*재검증/);
+  assert.match(result.stdout, /#102.*review:human/);
+  assert.match(result.stdout, /#101.*review:blocked/);
+});
+
+test('manual handoff keeps reference above the last 22 lines and redacts secrets', () => {
+  const f = fixture();
+  const rows = okRows(f);
+  rows[0].ci = 'failure';
+  const secret = `ghp_${'a'.repeat(30)}`;
+  const screen = ['참고 리뷰 목록', '| #102 | review:human 사람 검토 필요 |', secret, ...Array(30).fill('상태'), batchScreen(rows)].join('\n');
+  const result = run(f, screen);
+  assertNeeds(result, /#101/);
+  assert.match(result.stdout, /#102.*review:human/);
+  assert.match(result.stdout, /\[REDACTED\]/);
+  assert.doesNotMatch(result.stdout, new RegExp(secret));
+});
+
+test('automatic approval hands the visible review reference to the orchestrator in display order', () => {
+  const f = fixture();
+  const screen = ['참고 리뷰 목록', '| #102 | review:human 사람 검토 필요 |', '| #101 | review:blocked 상세 사유 확인 불가 |', batchScreen(okRows(f))].join('\n');
+  const result = run(f, screen);
+  assertAuto(result);
+  assert.match(result.stdout, /참고.*재검증/);
+  assert.match(result.stdout, /#102.*review:human[\s\S]*#101.*review:blocked.*확인 불가/);
+  assert.match(result.stdout, /화면 밖/);
+});
+
+test('automatic approval reports an unavailable reference and redacts the screen', () => {
+  const f = fixture();
+  const secret = `ghp_${'a'.repeat(30)}`;
+  const result = run(f, [secret, batchScreen(okRows(f))].join('\n'));
+  assertAuto(result);
+  assert.match(result.stdout, /목록이 없거나 잘렸으면 확인 불가/);
+  assert.match(result.stdout, /\[REDACTED\]/);
+  assert.doesNotMatch(result.stdout, new RegExp(secret));
+});
+
+test('review display order reaches the automatic approval output', () => {
+  const f = fixture();
+  const bin = path.join(f.root, 'review-bin');
+  mkdirSync(bin);
+  const sha = 'a'.repeat(40), base = 'b'.repeat(40);
+  writeFileSync(path.join(bin, 'gh'), `#!/usr/bin/env node
+const n = Number(process.argv[3].match(/\\/(?:pulls|issues)\\/(\\d+)/)[1]);
+require('node:fs').appendFileSync(process.env.REVIEW_CALLS, n + '\\n');
+const label = n === 101 ? 'review:blocked' : 'review:human';
+const payload = process.argv[3].includes('/pulls/')
+  ? {number:n,head:{sha:'${sha}'},base:{sha:'${base}',ref:'main',repo:{full_name:'owner/repo'}}}
+  : process.argv[3].includes('/labels?')
+    ? [{name:label}]
+    : [{id:1,user:{id:42},body:'<!-- samsara-pr-labels:v1 '+JSON.stringify({head:'${sha}',base:'${base}',baseRef:'main',labels:[label]})+' -->'}];
+process.stdout.write((process.argv.includes('--include') ? 'HTTP/2 200 OK\\r\\n\\r\\n' : '') + JSON.stringify(payload));
+`, { mode: 0o755 });
+  const batch = path.join(f.root, 'batch.json');
+  const claim = {
+    base: 'main', reviewOwned: [1, 2, 3], claimed: [1, 2],
+    rows: [
+      { kind: 'pr', issue: 1, pr: 101, baseRef: 'main', verdict: 'MERGE', reasons: [] },
+      { kind: 'pr', issue: 2, pr: 102, baseRef: 'main', verdict: 'MERGE', reasons: [] },
+      { kind: 'pr', issue: 3, pr: 103, baseRef: 'main', verdict: 'HOLD', reasons: ['draft PR'] },
+      { kind: 'pr', issue: 4, pr: 104, baseRef: 'main', verdict: 'HOLD', reasons: ['draft PR'] },
+    ],
+    entries: [
+      { issue: 1, pr: 101, status: 'analyzing' }, { issue: 2, pr: 102, status: 'analyzing' },
+      { issue: 3, pr: 103, status: 'waiting' },
+    ],
+  };
+  writeFileSync(batch, JSON.stringify({ repo: 'owner/repo', prs: [101, 102], claim }));
+  mkdirSync(path.join(f.repo, '.issue'));
+  writeFileSync(path.join(f.repo, '.issue', 'review-trust.json'), JSON.stringify({ repo: 'owner/repo', trustedAuthorId: 42 }));
+  const calls = path.join(f.root, 'review-calls');
+  const display = spawnSync(process.execPath, [path.join(path.dirname(SCRIPT), 'review-display.mjs'), batch], {
+    cwd: f.repo, encoding: 'utf8', env: { ...process.env, GH_REPO: '', PATH: `${bin}:${process.env.PATH}`, REVIEW_CALLS: calls },
+  });
+  assert.equal(display.status, 0, display.stderr);
+  assert.doesNotMatch(readFileSync(calls, 'utf8'), /^104$/m);
+  const reference = JSON.parse(display.stdout).map(row => `| #${row.number} | ${row.reason} | ${row.batchReason} |`);
+  const result = run(f, ['참고 리뷰 목록', ...reference, batchScreen(okRows(f))].join('\n'));
+  assertAuto(result);
+  assert.match(result.stdout, /#102.*review:human[\s\S]*#101.*review:blocked.*상세 사유 확인 불가/);
+  assert.doesNotMatch(result.stdout, /#103|#104/);
+  assert.match(display.stderr, /승인표 밖.*미확인/);
+});
+
 test('batch approval: every PR passes → picks 전부 승인 (box table)', () => {
   const f = fixture();
   assertAuto(run(f, batchScreen(okRows(f))));
@@ -317,6 +409,22 @@ test('batch approval: the same PR listed twice → NEEDS', () => {
   const rows = okRows(f);
   assertNeeds(run(f, batchScreen([...rows, rows[0]])), /#101 가 MERGE-BATCH 에 두 번/);
 });
+
+for (const choice of [2, 3]) {
+  test(`manual choice ${choice} preserves the whole visible reference and warns about omissions`, () => {
+    const f = fixture();
+    const secret = `ghp_${'a'.repeat(30)}`;
+    const screen = ['참고 리뷰 목록', '| #102 | review:human |', secret, ...Array(30).fill('상태'), batchScreen(okRows(f))]
+      .join('\n').replace('❯ 1. 전부 승인', '  1. 전부 승인').replace(`  ${choice}.`, `❯ ${choice}.`);
+    const r = run(f, screen);
+    assertNeeds(r);
+    assert.match(r.stdout, /#102.*review:human/);
+    assert.match(r.stdout, /화면 밖/);
+    assert.match(r.stdout, /목록이 없거나 잘렸으면 확인 불가/);
+    assert.match(r.stdout, /\[REDACTED\]/);
+    assert.doesNotMatch(r.stdout, new RegExp(secret));
+  });
+}
 
 test('batch approval: cursor not on 전부 승인 → NEEDS', () => {
   const f = fixture();

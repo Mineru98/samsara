@@ -199,7 +199,7 @@ merge 를 띄울지는 오케스트레이터가 스크립트의 `action` 으로 
 
 ### merge 실행 사다리 [검증: 각 단계 기동·모델 표시 실측]
 
-merge tab 은 아래 `cx` 사다리의 1단계(6.1 terra high)부터 띄운다. `cc` 사다리는 쓰지 않는다.
+merge tab 을 열기 전에 `references/merge-ops.md` 의 참고 리뷰 신뢰 계정 준비를 따른다. 사용자의 선택이 없으면 미판정으로 계속한다. merge tab 은 아래 `cx` 사다리의 1단계(6.1 terra high)부터 띄운다. `cc` 사다리는 쓰지 않는다.
 
 ```bash
 python3 scripts/codex-usage.py            # REMAINING=<n> (최근 codex 세션의 rate_limits 기록. 지난 resets_at 은 초기화로 본다)
@@ -239,7 +239,7 @@ merge tab 도 `start-tab.sh` 의 출력 상태·exit 로 기동 결과를 가린
 
 - MERGE 판정 이슈만 묶어 새 tab 을 연다. 이름 `#<N> #<M> merge: <각 이슈 요지>`, agent 이름 `merge-<N>-<M>`.
 - 첫 프롬프트는 사다리의 `PROMPT`(`$issue-merge #<N> #<M>`, 번호는 의존 순서)다. `scripts/watch.sh --interval 15 merge-<N>-<M>` 으로 감시하고, 그동안 판정을 다시 돌릴 때는 `schedule` 에 `--merging` 을 붙인다.
-- merge tab 을 열기 직전에 같은 `schedule` 명령에 `--claim` 을 붙여 다시 돌리고, `claimed` 에 든 이슈만 묶는다. `claimed` 가 비어 있으면 다른 실행이 이미 가져간 것이니 tab 을 열지 않는다.
+- merge tab 을 열기 직전에 `references/merge-ops.md` 의 독립 기대 배치 파일과 회차 ID를 준비하고 `schedule --claim --review-id` 응답을 별도 파일에 저장한다. `claimed` 에 든 이슈만 묶고 비어 있으면 tab 을 열지 않는다. 두 파일 경로를 `merge-launch.sh` 에 전달한다.
 - merge tab 이 끝나면(전부·일부 merge, 중단, 사다리 교체 모두) 먼저 `schedule` 을 다시 돌려 merge 된 항목을 반영하고, 작업 저장소에서 `node <herdr-orch 스킬 폴더 절대 경로>/../issue-merge/scripts/issue-merge.mjs schedule release --base <b> --owned <맡은 이슈들>` 로 아직 넘긴 상태(`analyzing`~`awaiting-approval`, 넘긴 뒤의 `merging`)인 이 오케스트레이터의 항목만 되돌린 뒤 다시 판정한다. 출력의 `busy` 는 merge 프로세스가 아직 도는 항목이니 잠시 뒤 다시 release 한다. 3회를 넘기면 `failed` 로 멈추니 사용자에게 알린다.
 - issue-merge 3단계 질문에 답하면 `schedule mark --base <b> --pr <PR> --status preflight`, 6단계 일괄 승인 질문에 답하기 전에는 `--status awaiting-approval` 로 남긴다. merge 실행 뒤 상태는 Journal 에서 계산되므로 따로 남기지 않는다.
 - 의존 순서는 `schedule` 의 `merge_issues` 순서다(`issue-merge deps` 와 같은 계산). 의존이 없으면 번호 오름차순과 같다. 순환·없는 번호·조회 실패가 걸린 이슈는 `blocked` 로 빠지니 묶지 않고 사용자에게 알린다. 최종 순서는 issue-merge 계획과 일괄 승인이 정한다.
@@ -247,6 +247,7 @@ merge tab 도 `start-tab.sh` 의 출력 상태·exit 로 기동 결과를 가린
 - issue-merge 6단계 일괄 승인 질문("위 표의 head 로 N개를 순서대로 merge 할까요?" · 전부 승인 / 일부만 승인 / 중단)도 오케스트레이터가 답한다. 답하기 전에 표의 PR 전부를 하나씩 직접 확인한다:
   PR 이 `merge_issues` 에 있음 · 표의 head SHA(짧은 SHA, 접두 일치) = `gh pr view` 의 headRefOid = 워크트리 HEAD · `MERGEABLE`+`CLEAN` · 표의 preflight 가 `clean`/`resolved`, CI 가 `success`/`none`, critic 이 `proceed` · tab 이 보고한 사전 통합 테스트 통과.
   자동 응답(`scripts/handle.sh`)은 표와 문장 대신 tab 이 질문 직전에 출력한 `MERGE-BATCH` 줄(issue-merge `verify-and-close.md` 1절)만 읽고, 줄이 없거나 형식이 어긋나면 NEEDS 로 넘긴다.
+  자동 응답하거나 사용자에게 질문을 넘길 때는 가시 화면에 참고 리뷰 목록이 있으면 그 목록과 재검증되지 않았다는 경고를 사용자에게 함께 전달한다. 목록이 화면에 없거나 잘렸으면 확인할 수 없다고 알린다. 이 목록을 승인 근거로 쓰지 않는다.
   전부 맞으면 "전부 승인". 하나라도 어긋나면 "전부 승인" 을 고르지 않는다. 어긋난 PR 이 `merge_issues` 밖이거나 head·`MERGEABLE`+`CLEAN`·표의 칸이 어긋난 것뿐이면 "일부만 승인" 을 고른 뒤 전부 맞는 PR 번호만 보내고, 뺀 PR 과 사유를 사용자에게 알린다. 전부 맞는 PR 이 0개면 답하지 않고 사용자에게 대신 묻는다. 통합 테스트가 실패했거나 보고가 없거나, `merge_issues` 의 PR 이 표에서 빠졌거나, 어긋난 원인을 가릴 수 없으면 답하지 않고 사용자에게 대신 묻는다(실측: PR #83 head 67d91ff).
   merge 도중 `head-changed` 로 한 PR 의 재승인 질문이 오면 tab 이 새 head 로 preflight·CI·critic 을 다시 돌렸는지, 질문의 새 head = headRefOid = 워크트리 HEAD 인지를 포함해 같은 항목을 그 PR 하나에 대해 확인한다. 모두 맞으면 승인하고, 하나라도 어긋나면 답하지 않고 사용자에게 대신 묻는다.
 - issue-merge 7단계 "워크트리 정리" 도 오케스트레이터가 답한다. 대상 PR 이 모두 `MERGED` 이고 워크트리가 clean 이면 "전부 정리"(merge 한 이슈만). 맡지 않은 이슈의 워크트리(예: #55)까지 지우는 선택지는 고르지 않는다.

@@ -79,7 +79,7 @@ const USAGE = `사용법: node issue-merge.mjs <inventory|base-tree|plan-dir|pre
   deps <n> [<n>...] [--facts <file>]   의존 그래프. 순환·missing·조회 실패면 exit 2
                                --facts: 트래커 대신 { "<번호>": issueLookup 결과 } 파일로 판정(watchdog 이 이미 조회한 값). 파일에 없는 번호는 조회 실패
   candidates --base <b> [--live <N>...] [--owned <N>...] [--merging]     merge 후보 판정. gh 조회 실패면 exit 2
-  schedule --base <b> [--live <N>...] [--owned <N>...] [--merging] [--claim]
+  schedule --base <b> [--live <N>...] [--owned <N>...] [--merging] [--claim [--review-id <id>]]
   schedule hold --base <b> --pr <n> (--reason <text> | --clear)
   schedule mark --base <b> --pr <n> --status <preflight|resolving|reviewing|awaiting-approval>
   schedule release --base <b> (--pr <n> | --owned <N>...)               merge 없이 끝난 merge tab 의 항목을 되돌림
