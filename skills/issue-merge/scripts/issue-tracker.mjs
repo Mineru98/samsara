@@ -796,21 +796,22 @@ function jiraTracker(cfg) {
   };
 }
 
-/**
- * 현재 저장소·트래커의 gate 판정 대상. 기록 작성(runGate)과 start-gate hook 이 같은 값으로 대조한다(#518).
- * code 는 origin 설정값, tracker 는 GitHub 면 같은 저장소, Jira 면 사용자 설정의 서버·프로젝트다.
- * provider.github.repo 가 코드 저장소와 다르면 신뢰할 연결 설정이 없어 tracker 를 null 로 둔다(#536). 설정은 읽기만 한다.
- */
+/** gate 작성기와 hook이 같은 사용자 설정으로 현재 대상 쌍을 계산한다. */
 export function gateTarget(root) {
   const origin = git(['config', '--get', 'remote.origin.url'], { cwd: root });
   const code = origin.code === 0 ? codeIdentity(origin.out) : null;
   const cfg = resolveProviderConfig(undefined, { root, persist: false });
   if (cfg.type === 'jira') return { code, tracker: jiraTrackerId(cfg.jira.baseUrl, cfg.jira.projectKey) };
-  const server = code?.split('/').slice(0, -2).join('/');
-  const repo = cfg.github.repo && code
+  const links = cfg.github.trustedIssueRepos;
+  const linked = code && links && Object.hasOwn(links, code);
+  const expected = linked ? links[code] : code;
+  if (typeof expected !== 'string' || (linked && (!/^(?:https?:\/\/)?[^/@?#\s]+\/[^/]+\/[^/]+$/.test(expected)
+    || codeIdentity(expected.includes('://') ? expected : `https://${expected}`) !== expected))) return { code, tracker: null };
+  const server = expected.split('/').slice(0, -2).join('/');
+  const repo = cfg.github.repo
     ? codeIdentity(String(cfg.github.repo).split('/').length === 2
-      ? `${server.includes('://') ? server : `https://${server}`}/${cfg.github.repo}` : `https://${cfg.github.repo}`) : code;
-  return { code, tracker: code && repo === code ? `github:${code}` : null };
+      ? `${server.includes('://') ? server : `https://${server}`}/${cfg.github.repo}` : `https://${cfg.github.repo}`) : expected;
+  return { code, tracker: repo === expected ? `github:${expected}` : null };
 }
 
 /* ------------------------------------------------------------- 팩토리 */
