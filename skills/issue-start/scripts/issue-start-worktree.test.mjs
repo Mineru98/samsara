@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import {
-  existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, symlinkSync, writeFileSync,
+  existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -244,15 +244,42 @@ test('#350 원격 브랜치를 재사용해도 원격에 없는 기준이면 dry
   assert.equal(f.run('worktree', '7', '--slug', 'demo', '--base', 'nope', '--no-status').code, 1);
 });
 
-test('#350 원격에 닿지 않으면 중복 착수 판정을 보류한다', (t) => {
-  const f = fixture(t);
-  f.g('config', '--unset', `url.${f.origin}.insteadOf`);
-  f.g('config', `url.${path.join(f.dir, 'missing.git')}.insteadOf`, 'https://github.com/o/r.git');
-  const dry = f.run('worktree', '7', '--slug', 'demo', '--no-status', '--dry-run');
-  assert.equal(dry.code, 10, dry.err);
-  assert.match(dry.err, /DUPLICATE_START_HOLD/);
-  assert.equal(f.run('worktree', '7', '--slug', 'demo', '--no-status').code, 10);
-});
+for (const command of ['fetch', 'worktree']) {
+  for (const [reason, changeRemote] of [
+    ['원격 브랜치 fix/7-existing', (f) => f.gitIn(f.origin, 'branch', 'fix/7-existing', 'main')],
+    ['원격 브랜치 조회 실패', (f) => renameSync(f.origin, `${f.origin}.offline`)],
+    ['열린 PR #31', (f) => { f.env.FAKE_GH_PULL = JSON.stringify([31, 'fix/other', 'Refs #7', '']); }],
+    ['열린 PR 조회 실패', (f) => { f.env.FAKE_GH_PULL_STATUS = '1'; }],
+  ]) {
+    test(`#554 ${command}: ${reason} 보류 뒤 훅이 새 워크트리를 거부한다`, (t) => {
+      const gh = fakeGh(t, { 7: { number: 7, state: 'OPEN', body: '', labels: [], url: 'https://github.com/o/r/issues/7' } });
+      const f = fixture(t, { env: gh });
+      const record = () => readFileSync(path.join(f.repo, '.git/samsara/gates/7.json'), 'utf8');
+      const decision = () => {
+        const hook = fileURLToPath(new URL('../../../hooks/start-gate.mjs', import.meta.url));
+        const r = spawnSync(process.execPath, [hook], { cwd: f.repo, env: f.env, encoding: 'utf8',
+          input: JSON.stringify({ cwd: f.repo, tool_name: 'Bash', tool_input: { command: `git worktree add -b ${BRANCH} ../new` } }),
+        });
+        assert.equal(r.status, 0, r.stderr);
+        return r.stdout.trim() ? JSON.parse(r.stdout).hookSpecificOutput.permissionDecision : 'allow';
+      };
+      const ready = f.run('gate', '7');
+      assert.equal(ready.code, 0, ready.err);
+      assert.equal(decision(), 'allow');
+      const before = record();
+      changeRemote(f);
+      const args = [command, '7', '--no-status', ...(command === 'worktree' ? ['--branch', BRANCH] : [])];
+      for (const extra of [['--dry-run'], []]) {
+        const held = f.run(...args, ...extra);
+        assert.equal(held.code, 10, held.err);
+        assert.ok(held.err.split('\n').includes(`DUPLICATE_START_HOLD=${reason}`), held.err);
+        if (extra.length) assert.equal(record(), before);
+      }
+      assert.equal(decision(), 'deny');
+      assert.notEqual(JSON.parse(record()).gate, 'ready');
+    });
+  }
+}
 
 test('#350 영문·숫자가 없는 slug 는 issue-<n> 으로 대신해 브랜치와 children 경로가 - 로 끝나지 않는다', (t) => {
   const f = fixture(t, { layout: 'children' });
@@ -295,6 +322,7 @@ function fakeGh(t, issues) {
   writeFileSync(path.join(bin, 'gh'), [
     '#!/bin/sh',
     '[ "$1 $2" = "auth status" ] && exit 0',
+    'case "$1 $4" in "api repos/o/r/pulls?"*) printf "%s" "$FAKE_GH_PULL"; exit "${FAKE_GH_PULL_STATUS:-0}";; esac',
     '[ "$1 $2" = "api --hostname" ] && exit 0',
     `if [ "$1 $2" = "issue view" ]; then case "$*" in *blockedBy*) f="${bin}/$3.rel.json";; *) f="${bin}/$3.json";; esac; [ -e "$f" ] && exec cat "$f"; fi`,
     'exit 1',
