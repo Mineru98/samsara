@@ -1,0 +1,190 @@
+TAP version 13
+# Subtest: 이슈 영향 범위 밖 파일은 승인이 필요한 out-of-scope 로 보고된다 (T16)
+ok 1 - 이슈 영향 범위 밖 파일은 승인이 필요한 out-of-scope 로 보고된다 (T16)
+  ---
+  duration_ms: 94.416188
+  type: 'test'
+  ...
+# Subtest: 사용자가 승인한 범위는 in-scope 로 바뀐다
+ok 2 - 사용자가 승인한 범위는 in-scope 로 바뀐다
+  ---
+  duration_ms: 108.773409
+  type: 'test'
+  ...
+# Subtest: 영향 범위가 없는 이슈에서는 범위를 확정하지 않고 unknown 으로 둔다
+ok 3 - 영향 범위가 없는 이슈에서는 범위를 확정하지 않고 unknown 으로 둔다
+  ---
+  duration_ms: 86.045197
+  type: 'test'
+  ...
+# Subtest: 이 이슈의 증거 경로는 evidence, 다른 이슈의 증거는 out-of-scope 로 분류된다
+ok 4 - 이 이슈의 증거 경로는 evidence, 다른 이슈의 증거는 out-of-scope 로 분류된다
+  ---
+  duration_ms: 108.273772
+  type: 'test'
+  ...
+# Subtest: staged 내용의 토큰은 suspected-secret 으로 보고되고 값은 출력에 나오지 않는다 (T17)
+ok 5 - staged 내용의 토큰은 suspected-secret 으로 보고되고 값은 출력에 나오지 않는다 (T17)
+  ---
+  duration_ms: 115.13713
+  type: 'test'
+  ...
+# Subtest: 토큰이 없으면 clean-within-scanner-scope 이고 scanner 범위를 밝힌다
+ok 6 - 토큰이 없으면 clean-within-scanner-scope 이고 scanner 범위를 밝힌다
+  ---
+  duration_ms: 89.224224
+  type: 'test'
+  ...
+# Subtest: 개인키와 민감 파일은 confirmed-policy-violation 이다
+ok 7 - 개인키와 민감 파일은 confirmed-policy-violation 이다
+  ---
+  duration_ms: 104.232221
+  type: 'test'
+  ...
+# Subtest: 저장소가 선언한 scanner 를 쓸 수 없으면 scanner-unavailable 이고 통과로 표시하지 않는다
+ok 8 - 저장소가 선언한 scanner 를 쓸 수 없으면 scanner-unavailable 이고 통과로 표시하지 않는다
+  ---
+  duration_ms: 124.731
+  type: 'test'
+  ...
+# Subtest: 저장소가 선언한 gitleaks 가 있으면 그 결과를 값 없이 옮긴다
+ok 9 - 저장소가 선언한 gitleaks 가 있으면 그 결과를 값 없이 옮긴다
+  ---
+  duration_ms: 104.136204
+  type: 'test'
+  ...
+# Subtest: gitleaks 가 exit 1 로 끝났는데 리포트가 없으면 통과가 아니라 unknown 이다
+ok 10 - gitleaks 가 exit 1 로 끝났는데 리포트가 없으면 통과가 아니라 unknown 이다
+  ---
+  duration_ms: 89.719526
+  type: 'test'
+  ...
+# Subtest: "++ " 로 시작하는 추가 줄도 내용으로 검사하고 값을 경로로 내보내지 않는다
+ok 11 - "++ " 로 시작하는 추가 줄도 내용으로 검사하고 값을 경로로 내보내지 않는다
+  ---
+  duration_ms: 94.902849
+  type: 'test'
+  ...
+# Subtest: diff 접두사 설정과 무관하게 검출 경로가 저장소 경로다
+ok 12 - diff 접두사 설정과 무관하게 검출 경로가 저장소 경로다
+  ---
+  duration_ms: 88.712266
+  type: 'test'
+  ...
+# Subtest: 검사는 작업 트리·index·HEAD 를 바꾸지 않는다
+ok 13 - 검사는 작업 트리·index·HEAD 를 바꾸지 않는다
+  ---
+  duration_ms: 181.674726
+  type: 'test'
+  ...
+# Subtest: issue-end 는 origin/<base>...HEAD 의 커밋된 변경을 검사한다
+ok 14 - issue-end 는 origin/<base>...HEAD 의 커밋된 변경을 검사한다
+  ---
+  duration_ms: 93.016428
+  type: 'test'
+  ...
+# Subtest: 영향 범위에 적은 루트 파일은 in-scope 다
+ok 15 - 영향 범위에 적은 루트 파일은 in-scope 다
+  ---
+  duration_ms: 117.342482
+  type: 'test'
+  ...
+# Subtest: 확장자 없는 루트 파일도 영향 범위에 적으면 in-scope 다
+ok 16 - 확장자 없는 루트 파일도 영향 범위에 적으면 in-scope 다
+  ---
+  duration_ms: 120.679224
+  type: 'test'
+  ...
+# Subtest: 영향 범위의 glob(*, **, {a,b})을 해석해 맞는 경로를 in-scope 로 본다
+ok 17 - 영향 범위의 glob(*, **, {a,b})을 해석해 맞는 경로를 in-scope 로 본다
+  ---
+  duration_ms: 92.480149
+  type: 'test'
+  ...
+# Subtest: 범위 glob 은 길고 별이 많아도 바로 끝나고, 닫히지 않은 중괄호는 글자 그대로다
+ok 18 - 범위 glob 은 길고 별이 많아도 바로 끝나고, 닫히지 않은 중괄호는 글자 그대로다
+  ---
+  duration_ms: 4.443971
+  type: 'test'
+  ...
+# Subtest: git 이 따옴표로 감싼 경로도 검출·notScanned 에 실제 경로로 나온다
+ok 19 - git 이 따옴표로 감싼 경로도 검출·notScanned 에 실제 경로로 나온다
+  ---
+  duration_ms: 106.005984
+  type: 'test'
+  ...
+# Subtest: rename 의 원래 경로도 분류해 범위 밖에서 옮겨 온 파일은 승인 대상이다
+ok 20 - rename 의 원래 경로도 분류해 범위 밖에서 옮겨 온 파일은 승인 대상이다
+  ---
+  duration_ms: 101.663102
+  type: 'test'
+  ...
+# Subtest: gitleaks 가 exit 2 이면 통과가 아니라 unknown 이다
+ok 21 - gitleaks 가 exit 2 이면 통과가 아니라 unknown 이다
+  ---
+  duration_ms: 82.060222
+  type: 'test'
+  ...
+# Subtest: gitleaks 가 exit 0 인데 리포트 없음 이면 통과가 아니라 unknown 이다
+ok 22 - gitleaks 가 exit 0 인데 리포트 없음 이면 통과가 아니라 unknown 이다
+  ---
+  duration_ms: 101.540541
+  type: 'test'
+  ...
+# Subtest: gitleaks 가 exit 1 인데 빈 리포트 이면 통과가 아니라 unknown 이다
+ok 23 - gitleaks 가 exit 1 인데 빈 리포트 이면 통과가 아니라 unknown 이다
+  ---
+  duration_ms: 110.463859
+  type: 'test'
+  ...
+# Subtest: .gitattributes 로 binary 처리한 텍스트 파일의 토큰도 찾고, 실제 binary 만 notScanned 다 (T17 우회)
+ok 24 - .gitattributes 로 binary 처리한 텍스트 파일의 토큰도 찾고, 실제 binary 만 notScanned 다 (T17 우회)
+  ---
+  duration_ms: 150.570111
+  type: 'test'
+  ...
+# Subtest: 저장소 설정의 textconv·external diff 는 검사 중에 실행되지 않고 검사를 가리지 못한다 (T63)
+ok 25 - 저장소 설정의 textconv·external diff 는 검사 중에 실행되지 않고 검사를 가리지 못한다 (T63)
+  ---
+  duration_ms: 81.717786
+  type: 'test'
+  ...
+# Subtest: 다시 읽을 수 없을 만큼 큰 binary 는 notScanned 로만 남고 나머지 검사 결과를 unknown 으로 만들지 않는다
+ok 26 - 다시 읽을 수 없을 만큼 큰 binary 는 notScanned 로만 남고 나머지 검사 결과를 unknown 으로 만들지 않는다
+  ---
+  duration_ms: 846.030533
+  type: 'test'
+  ...
+# Subtest: 검사하지 못한 파일이 있으면 범위 안이어도 clean 이 아니고 승인이 필요하다 (D05)
+ok 27 - 검사하지 못한 파일이 있으면 범위 안이어도 clean 이 아니고 승인이 필요하다 (D05)
+  ---
+  duration_ms: 121.924566
+  type: 'test'
+  ...
+# Subtest: 민감 파일명은 commit-check 와 환경 cache 가 같은 규칙으로 판정한다 (D06)
+ok 28 - 민감 파일명은 commit-check 와 환경 cache 가 같은 규칙으로 판정한다 (D06)
+  ---
+  duration_ms: 83.986547
+  type: 'test'
+  ...
+# Subtest: 파일 이름에 든 토큰은 출력에서 가린다 (D07)
+ok 29 - 파일 이름에 든 토큰은 출력에서 가린다 (D07)
+  ---
+  duration_ms: 103.514995
+  type: 'test'
+  ...
+# Subtest: staged 가 비면 검사 대상 0건으로 표시하고 통과로 보지 않는다 (D08)
+ok 30 - staged 가 비면 검사 대상 0건으로 표시하고 통과로 보지 않는다 (D08)
+  ---
+  duration_ms: 151.82462
+  type: 'test'
+  ...
+1..30
+# tests 30
+# suites 0
+# pass 30
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 3925.500829

@@ -1,0 +1,292 @@
+TAP version 13
+# Subtest: gh-env.mjs detect 는 issue-* 키를 남기고, issue-common 쓰기는 gh-setup 키를 남긴다
+ok 1 - gh-env.mjs detect 는 issue-* 키를 남기고, issue-common 쓰기는 gh-setup 키를 남긴다
+  ---
+  duration_ms: 133.903739
+  type: 'test'
+  ...
+# Subtest: gh-env.mjs 는 자기 키(gh 등)를 통째로 바꿔 이전 값이 섞이지 않는다
+ok 2 - gh-env.mjs 는 자기 키(gh 등)를 통째로 바꿔 이전 값이 섞이지 않는다
+  ---
+  duration_ms: 33.745553
+  type: 'test'
+  ...
+# Subtest: gh-env.mjs 는 손상된 설정을 새로 만들지 않고 오류로 멈춘다
+ok 3 - gh-env.mjs 는 손상된 설정을 새로 만들지 않고 오류로 멈춘다
+  ---
+  duration_ms: 46.36858
+  type: 'test'
+  ...
+# Subtest: node: 사용법 오류는 stdout 없이 exit 2 이고, 읽기 명령과 사용법 오류는 설정 파일을 만들지 않는다
+ok 4 - node: 사용법 오류는 stdout 없이 exit 2 이고, 읽기 명령과 사용법 오류는 설정 파일을 만들지 않는다
+  ---
+  duration_ms: 1239.362964
+  type: 'test'
+  ...
+# Subtest: python: 사용법 오류는 stdout 없이 exit 2 이고, 읽기 명령과 사용법 오류는 설정 파일을 만들지 않는다
+ok 5 - python: 사용법 오류는 stdout 없이 exit 2 이고, 읽기 명령과 사용법 오류는 설정 파일을 만들지 않는다
+  ---
+  duration_ms: 1014.489564
+  type: 'test'
+  ...
+# Subtest: gh_env.py detect 는 issue-* 키를 남기고 손상된 설정은 덮지 않는다
+ok 6 - gh_env.py detect 는 issue-* 키를 남기고 손상된 설정은 덮지 않는다
+  ---
+  duration_ms: 109.005445
+  type: 'test'
+  ...
+# Subtest: gh_env.py 는 BOM 붙은 설정(ps1 폴백)을 읽고 심볼릭 링크 설정은 대상 파일을 갱신한다
+ok 7 - gh_env.py 는 BOM 붙은 설정(ps1 폴백)을 읽고 심볼릭 링크 설정은 대상 파일을 갱신한다
+  ---
+  duration_ms: 59.520364
+  type: 'test'
+  ...
+# Subtest: R-07 gh-env.sh 폴백은 기존 설정을 덮지 않고, 없을 때만 만든다
+ok 8 - R-07 gh-env.sh 폴백은 기존 설정을 덮지 않고, 없을 때만 만든다
+  ---
+  duration_ms: 47.794606
+  type: 'test'
+  ...
+# Subtest: gh_env.py 는 설정 lock 을 기다렸다가 다시 읽어, 그사이 node 가 쓴 키를 지우지 않는다
+ok 9 - gh_env.py 는 설정 lock 을 기다렸다가 다시 읽어, 그사이 node 가 쓴 키를 지우지 않는다
+  ---
+  duration_ms: 1577.988737
+  type: 'test'
+  ...
+# Subtest: gh_env.py 는 죽은 프로세스가 남긴 설정 lock 을 회수하고 쓴다
+ok 10 - gh_env.py 는 죽은 프로세스가 남긴 설정 lock 을 회수하고 쓴다
+  ---
+  duration_ms: 112.063162
+  type: 'test'
+  ...
+# Subtest: gh_env.py 는 회수 도중 죽은 프로세스가 남긴 claim 도 회수하고 바로 쓴다
+ok 11 - gh_env.py 는 회수 도중 죽은 프로세스가 남긴 claim 도 회수하고 바로 쓴다
+  ---
+  duration_ms: 110.58144
+  type: 'test'
+  ...
+# Subtest: gh_env.py 는 lock 을 잡은 뒤 죽은 회수자의 claim 과 죽은 대기자의 .tmp 를 치운다
+ok 12 - gh_env.py 는 lock 을 잡은 뒤 죽은 회수자의 claim 과 죽은 대기자의 .tmp 를 치운다
+  ---
+  duration_ms: 114.392697
+  type: 'test'
+  ...
+# Subtest: gh_env.py 는 확인할 수 없는 회수자의 claim 이 막으면 그 claim 경로를 알리고 지우지 않는다
+ok 13 - gh_env.py 는 확인할 수 없는 회수자의 claim 이 막으면 그 claim 경로를 알리고 지우지 않는다
+  ---
+  duration_ms: 107.540892
+  type: 'test'
+  ...
+# Subtest: Node 와 Python 은 비 Linux 에서 서로 남긴 brief 설정 lock 을 회수한다
+ok 14 - Node 와 Python 은 비 Linux 에서 서로 남긴 brief 설정 lock 을 회수한다
+  ---
+  duration_ms: 230.236252
+  type: 'test'
+  ...
+# Subtest: gh_env.py 와 gh-env.mjs 는 오래된 설정 lock 의 소유자를 확인할 수 없으면 같은 한 줄로 경로와 조치를 알리고 파일들을 보존한다
+ok 15 - gh_env.py 와 gh-env.mjs 는 오래된 설정 lock 의 소유자를 확인할 수 없으면 같은 한 줄로 경로와 조치를 알리고 파일들을 보존한다
+  ---
+  duration_ms: 94.136467
+  type: 'test'
+  ...
+# Subtest: gh_env.py 는 이 플러그인보다 새 schemaVersion 설정을 덮지 않는다
+ok 16 - gh_env.py 는 이 플러그인보다 새 schemaVersion 설정을 덮지 않는다
+  ---
+  duration_ms: 75.093219
+  type: 'test'
+  ...
+# Subtest: gh-env.sh 폴백은 "없음" 확인 뒤 다른 프로세스가 만든 설정을 덮지 않는다
+ok 17 - gh-env.sh 폴백은 "없음" 확인 뒤 다른 프로세스가 만든 설정을 덮지 않는다
+  ---
+  duration_ms: 41.426515
+  type: 'test'
+  ...
+# Subtest: gh-env.sh 폴백의 legacy 이관도 그사이 생긴 설정을 덮지 않는다
+ok 18 - gh-env.sh 폴백의 legacy 이관도 그사이 생긴 설정을 덮지 않는다
+  ---
+  duration_ms: 37.183175
+  type: 'test'
+  ...
+# Subtest: gh-env.sh 폴백의 legacy 이관은 설정이 없으면 그대로 옮긴다
+ok 19 - gh-env.sh 폴백의 legacy 이관은 설정이 없으면 그대로 옮긴다
+  ---
+  duration_ms: 36.567139
+  type: 'test'
+  ...
+# Subtest: gh_env.py 는 설정 파일 링크 루프를 빈 설정으로 덮지 않고 SETTINGS_SYMLINK_LOOP 로 멈춘다
+ok 20 - gh_env.py 는 설정 파일 링크 루프를 빈 설정으로 덮지 않고 SETTINGS_SYMLINK_LOOP 로 멈춘다
+  ---
+  duration_ms: 40.841167
+  type: 'test'
+  ...
+# Subtest: gh_env.py 는 설정 폴더가 링크 루프이고 구 설정이 있어도 이관 전에 SETTINGS_SYMLINK_LOOP 로 멈춘다
+ok 21 - gh_env.py 는 설정 폴더가 링크 루프이고 구 설정이 있어도 이관 전에 SETTINGS_SYMLINK_LOOP 로 멈춘다
+  ---
+  duration_ms: 49.912124
+  type: 'test'
+  ...
+# Subtest: \#312 gh_env.py 는 설정 lock 폴더가 링크 루프면 스택 트레이스 없이 경로와 조치를 한 줄로 알린다
+ok 22 - \#312 gh_env.py 는 설정 lock 폴더가 링크 루프면 스택 트레이스 없이 경로와 조치를 한 줄로 알린다
+  ---
+  duration_ms: 57.610847
+  type: 'test'
+  ...
+# Subtest: gh-env.sh 폴백은 설정 파일을 만들지 못한 실패를 "이미 있음" 으로 알리지 않는다
+ok 23 - gh-env.sh 폴백은 설정 파일을 만들지 못한 실패를 "이미 있음" 으로 알리지 않는다
+  ---
+  duration_ms: 41.702565
+  type: 'test'
+  ...
+# Subtest: gh-env.sh 폴백의 legacy 이관이 실패하면 사유를 알린다
+ok 24 - gh-env.sh 폴백의 legacy 이관이 실패하면 사유를 알린다
+  ---
+  duration_ms: 43.699251
+  type: 'test'
+  ...
+# Subtest: gh-env.ps1 폴백은 설정 폴더 권한 때문에 파일을 만들지 못하면 "이미 있음" 이 아니라 실패 사유를 알린다
+ok 25 - gh-env.ps1 폴백은 설정 폴더 권한 때문에 파일을 만들지 못하면 "이미 있음" 이 아니라 실패 사유를 알린다 # SKIP pwsh 없음
+  ---
+  duration_ms: 0.037297
+  type: 'test'
+  ...
+# Subtest: gh_env.py 가 쥔 설정 lock 을 node 는 살아 있는 소유자로 보고 기다린다
+ok 26 - gh_env.py 가 쥔 설정 lock 을 node 는 살아 있는 소유자로 보고 기다린다
+  ---
+  duration_ms: 363.444834
+  type: 'test'
+  ...
+# Subtest: LOCK_TIMEOUT 은 node·python 이 같은 한 줄로 쥔 프로세스와 조치를 알린다
+ok 27 - LOCK_TIMEOUT 은 node·python 이 같은 한 줄로 쥔 프로세스와 조치를 알린다
+  ---
+  duration_ms: 695.861205
+  type: 'test'
+  ...
+# Subtest: gh_env.py 는 쥔 동안 lock 파일이 지워져도 놓을 때 예외 없이 끝난다
+ok 28 - gh_env.py 는 쥔 동안 lock 파일이 지워져도 놓을 때 예외 없이 끝난다
+  ---
+  duration_ms: 42.140648
+  type: 'test'
+  ...
+# Subtest: \#356 gh-env.ps1 폴백은 node 와 같은 os·family 판정 표를 쓰고, 설정을 만들거나 옮길 때 0700/0600 을 건다
+ok 29 - \#356 gh-env.ps1 폴백은 node 와 같은 os·family 판정 표를 쓰고, 설정을 만들거나 옮길 때 0700/0600 을 건다
+  ---
+  duration_ms: 0.594548
+  type: 'test'
+  ...
+# Subtest: \#356 gh-env.ps1 폴백은 node 경로와 같은 platform 을 기록하고, 새로 만들거나 구 경로에서 옮긴 설정을 0700/0600 으로 둔다
+ok 30 - \#356 gh-env.ps1 폴백은 node 경로와 같은 platform 을 기록하고, 새로 만들거나 구 경로에서 옮긴 설정을 0700/0600 으로 둔다 # SKIP pwsh 없음 (SAMSARA_TEST_PWSH 로 경로를 줄 수 있다)
+  ---
+  duration_ms: 0.046689
+  type: 'test'
+  ...
+# Subtest: \#356 gh-env.sh 폴백은 모르는 명령을 ✗ 한 줄과 exit 2 로 거부한다
+ok 31 - \#356 gh-env.sh 폴백은 모르는 명령을 ✗ 한 줄과 exit 2 로 거부한다
+  ---
+  duration_ms: 33.396558
+  type: 'test'
+  ...
+# Subtest: \#356 node·python·sh 폴백은 umask 와 무관하게 새 ~/.issue 를 0700, 새로 쓰거나 옛 위치에서 옮긴 설정을 0600 으로 둔다
+ok 32 - \#356 node·python·sh 폴백은 umask 와 무관하게 새 ~/.issue 를 0700, 새로 쓰거나 옛 위치에서 옮긴 설정을 0600 으로 둔다
+  ---
+  duration_ms: 1668.942063
+  type: 'test'
+  ...
+# Subtest: \#356·\#397 platform 이 없거나 객체가 아닌 설정에서 gh_env.py plan·status 는 node 와 같이 감지한 arch 로 계획한다
+ok 33 - \#356·\#397 platform 이 없거나 객체가 아닌 설정에서 gh_env.py plan·status 는 node 와 같이 감지한 arch 로 계획한다
+  ---
+  duration_ms: 3851.865914
+  type: 'test'
+  ...
+# Subtest: \#398 gh·downloaders·terminals·packageManagers 가 기대 타입이 아니면 node·python 이 기본값으로 읽어 plan·detect·status 결과가 같다
+ok 34 - \#398 gh·downloaders·terminals·packageManagers 가 기대 타입이 아니면 node·python 이 기본값으로 읽어 plan·detect·status 결과가 같다
+  ---
+  duration_ms: 31567.629606
+  type: 'test'
+  ...
+# Subtest: \#413 숫자 목록 원소는 plan·detect·status에서 Node와 Python 출력이 같다
+ok 35 - \#413 숫자 목록 원소는 plan·detect·status에서 Node와 Python 출력이 같다
+  ---
+  duration_ms: 5240.0269
+  type: 'test'
+  ...
+# Subtest: \#355 사용자 설정 lock 폴더가 링크 루프면 gh-env.mjs config set 이 스택 없이 LOCK_UNSAFE_PATH 한 줄로 끝난다
+ok 36 - \#355 사용자 설정 lock 폴더가 링크 루프면 gh-env.mjs config set 이 스택 없이 LOCK_UNSAFE_PATH 한 줄로 끝난다
+  ---
+  duration_ms: 77.437172
+  type: 'test'
+  ...
+# Subtest: \#355 ~/.issue 가 파일·대상 없는 symlink 거나 ~/.issue·lock 폴더 권한이 없으면 gh-env.mjs detect·status·config set 이 스택 없이 LOCK_UNSAFE_PATH 한 줄로 끝난다
+ok 37 - \#355 ~/.issue 가 파일·대상 없는 symlink 거나 ~/.issue·lock 폴더 권한이 없으면 gh-env.mjs detect·status·config set 이 스택 없이 LOCK_UNSAFE_PATH 한 줄로 끝난다
+  ---
+  duration_ms: 3009.779911
+  type: 'test'
+  ...
+# Subtest: \#356 링크 루프 설정에서 읽기 명령은 감지값 대신 node·python 모두 SETTINGS_SYMLINK_LOOP 한 줄과 exit 1 로 멈춘다
+ok 38 - \#356 링크 루프 설정에서 읽기 명령은 감지값 대신 node·python 모두 SETTINGS_SYMLINK_LOOP 한 줄과 exit 1 로 멈춘다
+  ---
+  duration_ms: 475.297836
+  type: 'test'
+  ...
+# Subtest: \#356 node: --downloader·--distro 는 허용값 밖이면 받은 값과 가능한 값, 사용법을 내고 exit 2 다
+ok 39 - \#356 node: --downloader·--distro 는 허용값 밖이면 받은 값과 가능한 값, 사용법을 내고 exit 2 다
+  ---
+  duration_ms: 244.484587
+  type: 'test'
+  ...
+# Subtest: \#356 node: 받은 값을 되돌려 보여 줄 때 토큰 모양 값은 한글 바로 뒤에 있어도 가린다
+ok 40 - \#356 node: 받은 값을 되돌려 보여 줄 때 토큰 모양 값은 한글 바로 뒤에 있어도 가린다
+  ---
+  duration_ms: 135.348405
+  type: 'test'
+  ...
+# Subtest: \#356 node: config set 은 토큰 모양 값을 SETTINGS_SECRET 로 거부하고 파일을 만들지 않는다
+ok 41 - \#356 node: config set 은 토큰 모양 값을 SETTINGS_SECRET 로 거부하고 파일을 만들지 않는다
+  ---
+  duration_ms: 85.644523
+  type: 'test'
+  ...
+# Subtest: \#356 python: --downloader·--distro 는 허용값 밖이면 받은 값과 가능한 값, 사용법을 내고 exit 2 다
+ok 42 - \#356 python: --downloader·--distro 는 허용값 밖이면 받은 값과 가능한 값, 사용법을 내고 exit 2 다
+  ---
+  duration_ms: 239.738172
+  type: 'test'
+  ...
+# Subtest: \#356 python: 받은 값을 되돌려 보여 줄 때 토큰 모양 값은 한글 바로 뒤에 있어도 가린다
+ok 43 - \#356 python: 받은 값을 되돌려 보여 줄 때 토큰 모양 값은 한글 바로 뒤에 있어도 가린다
+  ---
+  duration_ms: 113.435476
+  type: 'test'
+  ...
+# Subtest: \#356 python: config set 은 토큰 모양 값을 SETTINGS_SECRET 로 거부하고 파일을 만들지 않는다
+ok 44 - \#356 python: config set 은 토큰 모양 값을 SETTINGS_SECRET 로 거부하고 파일을 만들지 않는다
+  ---
+  duration_ms: 49.661099
+  type: 'test'
+  ...
+# Subtest: \#355 쓸 수 없는 ~/.issue·옛 위치 이관·읽을 수 없는 설정에서 node·python 이 스택 없이 같은 코드 한 줄과 exit 1 로 끝난다
+ok 45 - \#355 쓸 수 없는 ~/.issue·옛 위치 이관·읽을 수 없는 설정에서 node·python 이 스택 없이 같은 코드 한 줄과 exit 1 로 끝난다
+  ---
+  duration_ms: 1780.559583
+  type: 'test'
+  ...
+# Subtest: \#355 손상 JSON·객체 아님·잘못된 schemaVersion 설정에서 읽기 명령은 node·python 모두 SETTINGS_CORRUPT 한 줄과 exit 1 로 멈추고 파일을 바꾸지 않는다
+ok 46 - \#355 손상 JSON·객체 아님·잘못된 schemaVersion 설정에서 읽기 명령은 node·python 모두 SETTINGS_CORRUPT 한 줄과 exit 1 로 멈추고 파일을 바꾸지 않는다
+  ---
+  duration_ms: 5302.158985
+  type: 'test'
+  ...
+# Subtest: \#355 schemaVersion 이 새 형식·1.0·null 이거나 문자열 값에만 UTF-8 아닌 바이트가 있는 설정은 node·python 모두 읽기 명령에서 exit 0 으로 읽는다
+ok 47 - \#355 schemaVersion 이 새 형식·1.0·null 이거나 문자열 값에만 UTF-8 아닌 바이트가 있는 설정은 node·python 모두 읽기 명령에서 exit 0 으로 읽는다
+  ---
+  duration_ms: 330.271815
+  type: 'test'
+  ...
+1..47
+# tests 47
+# suites 0
+# pass 45
+# fail 0
+# cancelled 0
+# skipped 2
+# todo 0
+# duration_ms 60816.583012

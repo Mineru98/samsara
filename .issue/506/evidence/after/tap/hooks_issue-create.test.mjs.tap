@@ -1,0 +1,16 @@
+TAP version 13
+# Subtest: gh issue create와 new는 같은 설정에서 같은 판정을 받는다
+ok 1 - gh issue create와 new는 같은 설정에서 같은 판정을 받는다
+  ---
+  duration_ms: 171.152125
+  type: 'test'
+  ...
+1..1
+# tests 1
+# suites 0
+# pass 1
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 210.10928

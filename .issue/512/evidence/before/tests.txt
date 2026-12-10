@@ -1,0 +1,13 @@
+# before: 56910a5eb31f19acd7ca223271ed6200b9f8b1b8
+✔ PR preview must include every changed path (199.634188ms)
+✔ PR preview cannot omit changed issue evidence paths (116.917251ms)
+✔ PR target detects evidence-only HEAD changes before finishing (161.516581ms)
+✔ rejects malformed requests before invoking Herdr (47.062677ms)
+ℹ tests 52
+ℹ suites 0
+ℹ pass 52
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 11772.327592

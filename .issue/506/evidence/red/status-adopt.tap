@@ -1,0 +1,73 @@
+TAP version 13
+# Subtest: 상태 라벨이 없는 불확실 이슈는 채택할 때 status:open을 복구하고 Projects까지 진행한다
+not ok 1 - 상태 라벨이 없는 불확실 이슈는 채택할 때 status:open을 복구하고 Projects까지 진행한다
+  ---
+  duration_ms: 4576.777456
+  type: 'test'
+  location: '<repo>/skills/issue-plan/scripts/issue-plan-register.test.mjs:1978:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    
+    ✗ P03: 상태 라벨 누락, 중복 또는 알 수 없는 값. 원격 상태를 확인하고 수정한 뒤 다시 채택한다
+    
+    
+    2 !== 0
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 0
+  actual: 2
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file://<repo>/skills/issue-plan/scripts/issue-plan-register.test.mjs:1985:10)
+    Test.runInAsyncScope (node:async_hooks:227:14)
+    Test.run (node:internal/test_runner/test:1402:25)
+    Test.start (node:internal/test_runner/test:1262:17)
+    startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17)
+  ...
+# Subtest: 채택은 유효한 현재 상태를 보존하고 중복 또는 알 수 없는 상태를 거부한다
+ok 2 - 채택은 유효한 현재 상태를 보존하고 중복 또는 알 수 없는 상태를 거부한다
+  ---
+  duration_ms: 4849.655055
+  type: 'test'
+  ...
+# Subtest: 불확실한 추적 이슈의 본문이 맞지 않으면 기록과 상태 라벨을 그대로 두고 채택할 때 복구한다
+not ok 3 - 불확실한 추적 이슈의 본문이 맞지 않으면 기록과 상태 라벨을 그대로 두고 채택할 때 복구한다
+  ---
+  duration_ms: 6930.126799
+  type: 'test'
+  location: '<repo>/skills/issue-plan/scripts/issue-plan-register.test.mjs:2172:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    The input did not match the regular expression /원격 본문/. Input:
+    
+    '\n✗ tracking: 상태 라벨 누락, 중복 또는 알 수 없는 값. 원격 상태를 확인하고 수정한 뒤 다시 채택한다\n'
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+  actual: |-
+    
+    ✗ tracking: 상태 라벨 누락, 중복 또는 알 수 없는 값. 원격 상태를 확인하고 수정한 뒤 다시 채택한다
+    
+  operator: 'match'
+  stack: |-
+    TestContext.<anonymous> (file://<repo>/skills/issue-plan/scripts/issue-plan-register.test.mjs:2181:61)
+    Test.runInAsyncScope (node:async_hooks:227:14)
+    Test.run (node:internal/test_runner/test:1402:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+    Test.postRun (node:internal/test_runner/test:1542:19)
+    node:internal/test_runner/test:1305:31
+    node:internal/process/task_queues:151:7
+    AsyncResource.runInAsyncScope (node:async_hooks:227:14)
+    AsyncResource.runMicrotask (node:internal/process/task_queues:148:8)
+  ...
+1..3
+# tests 3
+# suites 0
+# pass 1
+# fail 2
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 16428.252477

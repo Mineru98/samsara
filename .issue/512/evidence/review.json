@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "issue": 512,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "56910a5eb31f19acd7ca223271ed6200b9f8b1b8",
+  "reviewedSha": "66454c827928befb6840369507920e0033977d45",
+  "coverage": {
+    "total_files": 9,
+    "reviewed_files": 6,
+    "skipped_files": [
+      {
+        "path": "skills/issue-end/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성기 출력(build-phase-capability-bundle.mjs). --check 통과(capability bundle: 3 copies match)만 확인하고 내용 리뷰는 생략"
+      },
+      {
+        "path": "skills/issue-merge/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성기 출력(build-phase-capability-bundle.mjs). --check 통과(capability bundle: 3 copies match)만 확인하고 내용 리뷰는 생략"
+      },
+      {
+        "path": "skills/issue-start/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성기 출력(build-phase-capability-bundle.mjs). --check 통과(capability bundle: 3 copies match)만 확인하고 내용 리뷰는 생략"
+      }
+    ]
+  },
+  "findings": [
+    {
+      "path": "tools/shared/review-runner.mjs",
+      "start_line": 75,
+      "end_line": 90,
+      "category": "maintainability",
+      "severity": "low",
+      "content": "validFindingLocations 는 실패 원인을 모두 false 하나로 합친다. 파일 없음, 범위 밖 줄뿐 아니라 git 명령 실패·10초 timeout, 심볼릭 링크·디렉터리(not_a_text_file), 1MiB 초과, NUL 포함, UTF-8 이 아닌 파일도 같은 false 가 된다. issue-review.mjs 269행은 이를 항상 \"경로와 줄 범위가 ... 맞지 않는다\"로 알리고, finishFallback 은 fallback_result_invalid 로 claim 을 지운다. 그래서 일시적인 git 오류나 텍스트가 아닌 대상 파일도 리뷰어의 위치 오류처럼 보이고, 어느 finding 이 문제인지도 알 수 없다. 첫 실패 finding 의 path 와 사유를 돌려주거나, 최소한 git 실행 실패와 위치 불일치를 구분하면 재시도할지 결과를 고칠지 판단할 수 있다."
+    },
+    {
+      "path": "skills/issue-review/scripts/review-runner.test.mjs",
+      "start_line": 205,
+      "end_line": 221,
+      "category": "test",
+      "severity": "low",
+      "content": "새 issue 대상 finishFallback 테스트는 merge_base 를 targetSha 로 둔다(213행). 그래서 head 에 없을 때 base 로 넘어가는 분기와, head 와 base 의 줄 수가 다를 때 head 를 먼저 쓰는지가 이 단위 테스트에서 드러나지 않는다. issue-review.test.mjs 의 픽스처도 a.js 가 base·head 모두 1줄이라 head 우선 여부를 가르지 못한다. 예를 들어 base 3줄, head 1줄인 파일에 end_line 3 인 finding 을 주면 거부되는지 확인하는 사례가 있으면, 앞으로 `??` 의 순서가 바뀌거나 base 를 먼저 보게 되는 회귀를 막을 수 있다. 삭제 파일 base 분기는 issue-review.test.mjs 의 reserve→finish-fallback 경로로 간접적으로만 검증된다."
+    }
+  ]
+}

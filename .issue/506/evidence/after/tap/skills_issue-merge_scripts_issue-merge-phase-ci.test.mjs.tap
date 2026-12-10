@@ -1,0 +1,58 @@
+TAP version 13
+# Subtest: CI checkpoint preserves success and only accepts success or no checks
+ok 1 - CI checkpoint preserves success and only accepts success or no checks
+  ---
+  duration_ms: 41.02389
+  type: 'test'
+  ...
+# Subtest: CI checkpoint preserves none and only accepts success or no checks
+ok 2 - CI checkpoint preserves none and only accepts success or no checks
+  ---
+  duration_ms: 61.190473
+  type: 'test'
+  ...
+# Subtest: CI checkpoint preserves failure and only accepts success or no checks
+ok 3 - CI checkpoint preserves failure and only accepts success or no checks
+  ---
+  duration_ms: 37.531867
+  type: 'test'
+  ...
+# Subtest: CI checkpoint preserves pending and only accepts success or no checks
+ok 4 - CI checkpoint preserves pending and only accepts success or no checks
+  ---
+  duration_ms: 37.902653
+  type: 'test'
+  ...
+# Subtest: CI checkpoint preserves unknown and only accepts success or no checks
+ok 5 - CI checkpoint preserves unknown and only accepts success or no checks
+  ---
+  duration_ms: 37.188553
+  type: 'test'
+  ...
+# Subtest: no checks proposes the requested merge and records none honestly
+ok 6 - no checks proposes the requested merge and records none honestly
+  ---
+  duration_ms: 38.768131
+  type: 'test'
+  ...
+# Subtest: no checks does not bypass approval, preflight, or failed CI
+ok 7 - no checks does not bypass approval, preflight, or failed CI
+  ---
+  duration_ms: 131.730783
+  type: 'test'
+  ...
+# Subtest: one approval result can authorize multiple PR heads and leave others blocked
+ok 8 - one approval result can authorize multiple PR heads and leave others blocked
+  ---
+  duration_ms: 360.238117
+  type: 'test'
+  ...
+1..8
+# tests 8
+# suites 0
+# pass 8
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 797.019496

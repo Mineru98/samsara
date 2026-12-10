@@ -1,0 +1,648 @@
+TAP version 13
+# Subtest: 등록 전 status는 다섯 항목을 미완료로 보고한다
+ok 1 - 등록 전 status는 다섯 항목을 미완료로 보고한다
+  ---
+  duration_ms: 105.130879
+  type: 'test'
+  ...
+# Subtest: issue-create가 없는 독립 설치에서도 status를 조회한다
+ok 2 - issue-create가 없는 독립 설치에서도 status를 조회한다
+  ---
+  duration_ms: 112.054957
+  type: 'test'
+  ...
+# Subtest: issue-create가 없는 독립 설치에서 이전 ledger의 정리된 본문만 채택한다
+ok 3 - issue-create가 없는 독립 설치에서 이전 ledger의 정리된 본문만 채택한다
+  ---
+  duration_ms: 4287.008886
+  type: 'test'
+  ...
+# Subtest: Project 권한이 없으면 쓰기 전에 중단하고 갱신 명령을 안내한다
+ok 4 - Project 권한이 없으면 쓰기 전에 중단하고 갱신 명령을 안내한다
+  ---
+  duration_ms: 7695.716354
+  type: 'test'
+  ...
+# Subtest: project와 sync는 정확한 project scope만 허용한다
+ok 5 - project와 sync는 정확한 project scope만 허용한다
+  ---
+  duration_ms: 142.016501
+  type: 'test'
+  ...
+# Subtest: 새 프로젝트 dry-run은 Status 옵션 변경 계획을 표시한다
+ok 6 - 새 프로젝트 dry-run은 Status 옵션 변경 계획을 표시한다
+  ---
+  duration_ms: 7863.129893
+  type: 'test'
+  ...
+# Subtest: scope 정보가 없는 환경 토큰은 권한 미확인으로 중단하고 토큰별 안내만 출력한다
+ok 7 - scope 정보가 없는 환경 토큰은 권한 미확인으로 중단하고 토큰별 안내만 출력한다
+  ---
+  duration_ms: 607.368507
+  type: 'test'
+  ...
+# Subtest: 보관된 등록 항목은 활성 항목으로 취급하지 않고 쓰기 전에 중단한다
+ok 8 - 보관된 등록 항목은 활성 항목으로 취급하지 않고 쓰기 전에 중단한다
+  ---
+  duration_ms: 11243.496443
+  type: 'test'
+  ...
+# Subtest: 공개 CLI는 프로젝트를 생성하고 재실행 쓰기 없이 이슈 상태와 Wave를 동기화한다
+ok 9 - 공개 CLI는 프로젝트를 생성하고 재실행 쓰기 없이 이슈 상태와 Wave를 동기화한다
+  ---
+  duration_ms: 20291.816826
+  type: 'test'
+  ...
+# Subtest: sync는 사용자가 바꾼 보기 설정을 보존하며 상태를 갱신한다
+ok 10 - sync는 사용자가 바꾼 보기 설정을 보존하며 상태를 갱신한다
+  ---
+  duration_ms: 10673.204875
+  type: 'test'
+  ...
+# Subtest: 라벨 없는 계획 밖 선행이 열려 있으면 Backlog, 닫히면 Ready로 동기화한다
+ok 11 - 라벨 없는 계획 밖 선행이 열려 있으면 Backlog, 닫히면 Ready로 동기화한다
+  ---
+  duration_ms: 12961.661513
+  type: 'test'
+  ...
+# Subtest: 계획 밖 선행의 누락된 선행 구역은 빈 관계로 처리한다
+ok 12 - 계획 밖 선행의 누락된 선행 구역은 빈 관계로 처리한다
+  ---
+  duration_ms: 15660.383794
+  type: 'test'
+  ...
+# Subtest: 계획 밖 선행을 재귀 조회하되 작업 이슈만 프로젝트에 넣는다
+ok 13 - 계획 밖 선행을 재귀 조회하되 작업 이슈만 프로젝트에 넣는다
+  ---
+  duration_ms: 11926.984133
+  type: 'test'
+  ...
+# Subtest: 실제 동기화의 이슈 조회는 repository lock 안에서 수행한다
+ok 14 - 실제 동기화의 이슈 조회는 repository lock 안에서 수행한다
+  ---
+  duration_ms: 10213.642425
+  type: 'test'
+  ...
+# Subtest: repository lock 대기 중 바뀐 ledger를 획득 뒤 다시 읽는다
+ok 15 - repository lock 대기 중 바뀐 ledger를 획득 뒤 다시 읽는다
+  ---
+  duration_ms: 7667.026676
+  type: 'test'
+  ...
+# Subtest: 기존 README는 보존하고 project만 작업 흐름을 한 번 추가한다
+ok 16 - 기존 README는 보존하고 project만 작업 흐름을 한 번 추가한다
+  ---
+  duration_ms: 12467.596378
+  type: 'test'
+  ...
+# Subtest: 계획이 등록 이후 변경되면 프로젝트 조회 전에 중단한다
+ok 17 - 계획이 등록 이후 변경되면 프로젝트 조회 전에 중단한다
+  ---
+  duration_ms: 7717.395295
+  type: 'test'
+  ...
+# Subtest: 인증 확인 실패와 잘못된 인자는 쓰기 전에 중단한다
+ok 18 - 인증 확인 실패와 잘못된 인자는 쓰기 전에 중단한다
+  ---
+  duration_ms: 184.914541
+  type: 'test'
+  ...
+# Subtest: project와 sync는 Jira를 인증 확인 전에 거부한다
+ok 19 - project와 sync는 Jira를 인증 확인 전에 거부한다
+  ---
+  duration_ms: 110.782801
+  type: 'test'
+  ...
+# Subtest: 등록 승인 전 dry-run은 본문 호환성을 검사하고 원격이나 ledger를 바꾸지 않는다
+ok 20 - 등록 승인 전 dry-run은 본문 호환성을 검사하고 원격이나 ledger를 바꾸지 않는다
+  ---
+  duration_ms: 845.327972
+  type: 'test'
+  ...
+# Subtest: 다섯 건을 위상 순서로 등록하고 링크와 마일스톤을 완성한다
+ok 21 - 다섯 건을 위상 순서로 등록하고 링크와 마일스톤을 완성한다
+  ---
+  duration_ms: 9611.790801
+  type: 'test'
+  ...
+# Subtest: 본문 조회 직후 다른 사용자가 편집한 내용은 등록 중 보존된다
+ok 22 - 본문 조회 직후 다른 사용자가 편집한 내용은 등록 중 보존된다
+  ---
+  duration_ms: 5774.063107
+  type: 'test'
+  ...
+# Subtest: 수동 치환 재개는 다른 편집을 보존하고 잘못된 관계를 완료로 표시하지 않는다
+ok 23 - 수동 치환 재개는 다른 편집을 보존하고 잘못된 관계를 완료로 표시하지 않는다
+  ---
+  duration_ms: 18765.443247
+  type: 'test'
+  ...
+# Subtest: 관계 밖 중괄호가 있어도 편집을 보존하며 재개하고 빠진 관계는 거부한다
+ok 24 - 관계 밖 중괄호가 있어도 편집을 보존하며 재개하고 빠진 관계는 거부한다
+  ---
+  duration_ms: 9298.433005
+  type: 'test'
+  ...
+# Subtest: 들여쓴 일반 제목은 관계 구역의 경계다
+ok 25 - 들여쓴 일반 제목은 관계 구역의 경계다
+  ---
+  duration_ms: 22103.161109
+  type: 'test'
+  ...
+# indent=1 heading=\#\\nverify exit=0\\nVERIFY=ok\\n\\nregister exit=0\\nUNREGISTERED=[]\\nUNRESOLVED=[]\\nMILESTONE_PENDING=[]\\nTRACKING_PENDING=0\\nVERSION_LABEL_PENDING=[]\\nPLAN_COMPLETE=1\\n\\n
+# indent=1 heading=\#\#\\nverify exit=0\\nVERIFY=ok\\n\\nregister exit=0\\nUNREGISTERED=[]\\nUNRESOLVED=[]\\nMILESTONE_PENDING=[]\\nTRACKING_PENDING=0\\nVERSION_LABEL_PENDING=[]\\nPLAN_COMPLETE=1\\n\\n
+# indent=2 heading=\#\\nverify exit=0\\nVERIFY=ok\\n\\nregister exit=0\\nUNREGISTERED=[]\\nUNRESOLVED=[]\\nMILESTONE_PENDING=[]\\nTRACKING_PENDING=0\\nVERSION_LABEL_PENDING=[]\\nPLAN_COMPLETE=1\\n\\n
+# indent=2 heading=\#\#\\nverify exit=0\\nVERIFY=ok\\n\\nregister exit=0\\nUNREGISTERED=[]\\nUNRESOLVED=[]\\nMILESTONE_PENDING=[]\\nTRACKING_PENDING=0\\nVERSION_LABEL_PENDING=[]\\nPLAN_COMPLETE=1\\n\\n
+# indent=3 heading=\#\\nverify exit=0\\nVERIFY=ok\\n\\nregister exit=0\\nUNREGISTERED=[]\\nUNRESOLVED=[]\\nMILESTONE_PENDING=[]\\nTRACKING_PENDING=0\\nVERSION_LABEL_PENDING=[]\\nPLAN_COMPLETE=1\\n\\n
+# indent=3 heading=\#\#\\nverify exit=0\\nVERIFY=ok\\n\\nregister exit=0\\nUNREGISTERED=[]\\nUNRESOLVED=[]\\nMILESTONE_PENDING=[]\\nTRACKING_PENDING=0\\nVERSION_LABEL_PENDING=[]\\nPLAN_COMPLETE=1\\n\\n
+# Subtest: 수동 재개는 의존성 파서와 같은 관계 제목을 인식한다
+ok 26 - 수동 재개는 의존성 파서와 같은 관계 제목을 인식한다
+  ---
+  duration_ms: 26071.377413
+  type: 'test'
+  ...
+# Subtest: 코드 펜스의 관계 제목과 예시는 보존하고 실제 중복만 거부한다
+ok 27 - 코드 펜스의 관계 제목과 예시는 보존하고 실제 중복만 거부한다
+  ---
+  duration_ms: 19582.077894
+  type: 'test'
+  ...
+# Subtest: 펜스 예시는 공용 선후행 파서와 등록 검증에서 무시한다
+ok 28 - 펜스 예시는 공용 선후행 파서와 등록 검증에서 무시한다
+  ---
+  duration_ms: 9308.027287
+  type: 'test'
+  ...
+# Subtest: 주석 안 펜스는 실제 중복 제목을 숨기지 않는다
+ok 29 - 주석 안 펜스는 실제 중복 제목을 숨기지 않는다
+  ---
+  duration_ms: 9346.742094
+  type: 'test'
+  ...
+# Subtest: 목록 안 들여쓴 펜스의 관계 제목을 무시한다
+ok 30 - 목록 안 들여쓴 펜스의 관계 제목을 무시한다
+  ---
+  duration_ms: 9394.894206
+  type: 'test'
+  ...
+# Subtest: 들여쓴 일반 제목 뒤 번호는 관계에 속하지 않는다
+ok 31 - 들여쓴 일반 제목 뒤 번호는 관계에 속하지 않는다
+  ---
+  duration_ms: 9560.391002
+  type: 'test'
+  ...
+# Subtest: 들여쓴 중복 관계 제목은 등록과 검증에서 거부한다
+ok 32 - 들여쓴 중복 관계 제목은 등록과 검증에서 거부한다
+  ---
+  duration_ms: 24970.19996
+  type: 'test'
+  ...
+#   \#\# 선행 이슈\\nverify exit=1\\nERROR="P02: 선행 이슈 구역 누락 또는 중복"\\nVERIFY=failed\\n\\nregister exit=1\\nUNREGISTERED=[]\\nUNRESOLVED=["P02"]\\nMILESTONE_PENDING=[]\\nTRACKING_PENDING=0\\nVERSION_LABEL_PENDING=[]\\nPLAN_COMPLETE=0\\n\\nERROR=P02: https://github.com/fixture/example/issues/102: 본문을 자동 갱신하지 않는다. 다른 편집을 보존하며 관계를 수동 수정한 뒤 register를 재실행하라 (선행 이슈 구역 누락 또는 중복). 치환: {{P01}} → [\#101](https://github.com/fixture/example/issues/101) [Plugin] 기초; {{P03}} → [\#104](https://github.com/fixture/example/issues/104) [Plugin] 연결\\n
+#   \#\#  선행 이슈\\nverify exit=1\\nERROR="P02: 본문, 마일스톤 또는 관계 후처리 미완료"\\nERROR="P02: 선행 이슈 구역 누락 또는 중복"\\nVERIFY=failed\\n\\nregister exit=1\\nUNREGISTERED=[]\\nUNRESOLVED=["P02"]\\nMILESTONE_PENDING=[]\\nTRACKING_PENDING=0\\nVERSION_LABEL_PENDING=[]\\nPLAN_COMPLETE=0\\n\\nERROR=P02: https://github.com/fixture/example/issues/102: 본문을 자동 갱신하지 않는다. 다른 편집을 보존하며 관계를 수동 수정한 뒤 register를 재실행하라 (선행 이슈 구역 누락 또는 중복). 치환: {{P01}} → [\#101](https://github.com/fixture/example/issues/101) [Plugin] 기초; {{P03}} → [\#104](https://github.com/fixture/example/issues/104) [Plugin] 연결\\n
+# \#\#  선행 이슈\\nverify exit=1\\nERROR="P02: 본문, 마일스톤 또는 관계 후처리 미완료"\\nERROR="P02: 선행 이슈 구역 누락 또는 중복"\\nVERIFY=failed\\n\\nregister exit=1\\nUNREGISTERED=[]\\nUNRESOLVED=["P02"]\\nMILESTONE_PENDING=[]\\nTRACKING_PENDING=0\\nVERSION_LABEL_PENDING=[]\\nPLAN_COMPLETE=0\\n\\nERROR=P02: https://github.com/fixture/example/issues/102: 본문을 자동 갱신하지 않는다. 다른 편집을 보존하며 관계를 수동 수정한 뒤 register를 재실행하라 (선행 이슈 구역 누락 또는 중복). 치환: {{P01}} → [\#101](https://github.com/fixture/example/issues/101) [Plugin] 기초; {{P03}} → [\#104](https://github.com/fixture/example/issues/104) [Plugin] 연결\\n
+# \#\# 선행 이슈 \#\#\\nverify exit=1\\nERROR="P02: 본문, 마일스톤 또는 관계 후처리 미완료"\\nERROR="P02: 선행 이슈 구역 누락 또는 중복"\\nVERIFY=failed\\n\\nregister exit=1\\nUNREGISTERED=[]\\nUNRESOLVED=["P02"]\\nMILESTONE_PENDING=[]\\nTRACKING_PENDING=0\\nVERSION_LABEL_PENDING=[]\\nPLAN_COMPLETE=0\\n\\nERROR=P02: https://github.com/fixture/example/issues/102: 본문을 자동 갱신하지 않는다. 다른 편집을 보존하며 관계를 수동 수정한 뒤 register를 재실행하라 (선행 이슈 구역 누락 또는 중복). 치환: {{P01}} → [\#101](https://github.com/fixture/example/issues/101) [Plugin] 기초; {{P03}} → [\#104](https://github.com/fixture/example/issues/104) [Plugin] 연결\\n
+#   \#\# 후행 이슈\\nverify exit=1\\nERROR="P02: 본문, 마일스톤 또는 관계 후처리 미완료"\\nERROR="P02: 후행 이슈 구역 누락 또는 중복"\\nVERIFY=failed\\n\\nregister exit=1\\nUNREGISTERED=[]\\nUNRESOLVED=["P02"]\\nMILESTONE_PENDING=[]\\nTRACKING_PENDING=0\\nVERSION_LABEL_PENDING=[]\\nPLAN_COMPLETE=0\\n\\nERROR=P02: https://github.com/fixture/example/issues/102: 본문을 자동 갱신하지 않는다. 다른 편집을 보존하며 관계를 수동 수정한 뒤 register를 재실행하라 (후행 이슈 구역 누락 또는 중복). 치환: {{P01}} → [\#101](https://github.com/fixture/example/issues/101) [Plugin] 기초; {{P03}} → [\#104](https://github.com/fixture/example/issues/104) [Plugin] 연결\\n
+#   \#\#  후행 이슈\\nverify exit=1\\nERROR="P02: 본문, 마일스톤 또는 관계 후처리 미완료"\\nERROR="P02: 후행 이슈 구역 누락 또는 중복"\\nVERIFY=failed\\n\\nregister exit=1\\nUNREGISTERED=[]\\nUNRESOLVED=["P02"]\\nMILESTONE_PENDING=[]\\nTRACKING_PENDING=0\\nVERSION_LABEL_PENDING=[]\\nPLAN_COMPLETE=0\\n\\nERROR=P02: https://github.com/fixture/example/issues/102: 본문을 자동 갱신하지 않는다. 다른 편집을 보존하며 관계를 수동 수정한 뒤 register를 재실행하라 (후행 이슈 구역 누락 또는 중복). 치환: {{P01}} → [\#101](https://github.com/fixture/example/issues/101) [Plugin] 기초; {{P03}} → [\#104](https://github.com/fixture/example/issues/104) [Plugin] 연결\\n
+# \#\#  후행 이슈\\nverify exit=1\\nERROR="P02: 본문, 마일스톤 또는 관계 후처리 미완료"\\nERROR="P02: 후행 이슈 구역 누락 또는 중복"\\nVERIFY=failed\\n\\nregister exit=1\\nUNREGISTERED=[]\\nUNRESOLVED=["P02"]\\nMILESTONE_PENDING=[]\\nTRACKING_PENDING=0\\nVERSION_LABEL_PENDING=[]\\nPLAN_COMPLETE=0\\n\\nERROR=P02: https://github.com/fixture/example/issues/102: 본문을 자동 갱신하지 않는다. 다른 편집을 보존하며 관계를 수동 수정한 뒤 register를 재실행하라 (후행 이슈 구역 누락 또는 중복). 치환: {{P01}} → [\#101](https://github.com/fixture/example/issues/101) [Plugin] 기초; {{P03}} → [\#104](https://github.com/fixture/example/issues/104) [Plugin] 연결\\n
+# \#\# 후행 이슈 \#\#\\nverify exit=1\\nERROR="P02: 본문, 마일스톤 또는 관계 후처리 미완료"\\nERROR="P02: 후행 이슈 구역 누락 또는 중복"\\nVERIFY=failed\\n\\nregister exit=1\\nUNREGISTERED=[]\\nUNRESOLVED=["P02"]\\nMILESTONE_PENDING=[]\\nTRACKING_PENDING=0\\nVERSION_LABEL_PENDING=[]\\nPLAN_COMPLETE=0\\n\\nERROR=P02: https://github.com/fixture/example/issues/102: 본문을 자동 갱신하지 않는다. 다른 편집을 보존하며 관계를 수동 수정한 뒤 register를 재실행하라 (후행 이슈 구역 누락 또는 중복). 치환: {{P01}} → [\#101](https://github.com/fixture/example/issues/101) [Plugin] 기초; {{P03}} → [\#104](https://github.com/fixture/example/issues/104) [Plugin] 연결\\n
+# Subtest: 수동 재개는 중첩 JSON을 보존하고 미해결 관계 토큰은 거부한다
+ok 33 - 수동 재개는 중첩 JSON을 보존하고 미해결 관계 토큰은 거부한다
+  ---
+  duration_ms: 9176.584472
+  type: 'test'
+  ...
+# Subtest: URL이 포함된 제목의 수동 치환은 재개하되 추가 관계와 중복은 거부한다
+ok 34 - URL이 포함된 제목의 수동 치환은 재개하되 추가 관계와 중복은 거부한다
+  ---
+  duration_ms: 14212.075153
+  type: 'test'
+  ...
+# Subtest: 중간 실패는 후행을 차단하고 독립 분기를 계속한 뒤 재개한다
+ok 35 - 중간 실패는 후행을 차단하고 독립 분기를 계속한 뒤 재개한다
+  ---
+  duration_ms: 9444.61869
+  type: 'test'
+  ...
+# Subtest: 관계 연결 실패 뒤 기존 이슈 번호로 재개하고 후행을 등록한다
+ok 36 - 관계 연결 실패 뒤 기존 이슈 번호로 재개하고 후행을 등록한다
+  ---
+  duration_ms: 11601.070211
+  type: 'test'
+  ...
+# Subtest: 같은 계획에서 이미 만든 이슈도 검색 후보이면 검토 없이 생성하지 않는다
+ok 37 - 같은 계획에서 이미 만든 이슈도 검색 후보이면 검토 없이 생성하지 않는다
+  ---
+  duration_ms: 8838.089513
+  type: 'test'
+  ...
+# Subtest: 추적 이슈에는 계획 키와 Wave 대응이 있고 삭제되면 verify가 실패한다
+ok 38 - 추적 이슈에는 계획 키와 Wave 대응이 있고 삭제되면 verify가 실패한다
+  ---
+  duration_ms: 10869.204071
+  type: 'test'
+  ...
+# Subtest: 미리보기 승인 값이 없으면 중단하고 그대로 승인하면 등록한다
+ok 39 - 미리보기 승인 값이 없으면 중단하고 그대로 승인하면 등록한다
+  ---
+  duration_ms: 8073.62973
+  type: 'test'
+  ...
+# Subtest: 첫 등록 미리보기 뒤 저장소 라벨이 삭제되면 원격 쓰기 전에 중단한다
+ok 40 - 첫 등록 미리보기 뒤 저장소 라벨이 삭제되면 원격 쓰기 전에 중단한다
+  ---
+  duration_ms: 1224.025767
+  type: 'test'
+  ...
+# Subtest: 재개 미리보기 뒤 복구 대상이 바뀌면 원격 쓰기 전에 중단한다
+ok 41 - 재개 미리보기 뒤 복구 대상이 바뀌면 원격 쓰기 전에 중단한다
+  ---
+  duration_ms: 7560.64574
+  type: 'test'
+  ...
+# Subtest: 실행 검사 뒤 새로 빠진 기존 이슈 라벨은 승인 없이 복구하지 않는다
+ok 42 - 실행 검사 뒤 새로 빠진 기존 이슈 라벨은 승인 없이 복구하지 않는다
+  ---
+  duration_ms: 8280.851539
+  type: 'test'
+  ...
+# Subtest: 마일스톤 조회 중 라벨이 삭제되면 마일스톤 생성 전에 중단한다
+ok 43 - 마일스톤 조회 중 라벨이 삭제되면 마일스톤 생성 전에 중단한다
+  ---
+  duration_ms: 8264.809114
+  type: 'test'
+  ...
+# Subtest: 마일스톤 조회 중 라벨이 삭제되면 기존 이슈의 마일스톤 변경도 중단한다
+ok 44 - 마일스톤 조회 중 라벨이 삭제되면 기존 이슈의 마일스톤 변경도 중단한다
+  ---
+  duration_ms: 8310.708425
+  type: 'test'
+  ...
+# Subtest: 승인된 복구 후 다른 이슈의 라벨이 빠지면 다음 복구 전에 중단한다
+ok 45 - 승인된 복구 후 다른 이슈의 라벨이 빠지면 다음 복구 전에 중단한다
+  ---
+  duration_ms: 8795.160994
+  type: 'test'
+  ...
+# Subtest: 재개 미리보기는 저장소에 존재하는 누락 라벨의 복구 대상을 읽기 전용으로 표시한다
+ok 46 - 재개 미리보기는 저장소에 존재하는 누락 라벨의 복구 대상을 읽기 전용으로 표시한다
+  ---
+  duration_ms: 11677.01775
+  type: 'test'
+  ...
+# Subtest: 완료 후 미리보기와 달라진 누락 라벨은 승인 불일치 시 미완료로 남는다
+ok 47 - 완료 후 미리보기와 달라진 누락 라벨은 승인 불일치 시 미완료로 남는다
+  ---
+  duration_ms: 12901.125527
+  type: 'test'
+  ...
+# Subtest: 완료 후 라벨 조회 실패는 미완료로 남고 복구 후 완료된다
+ok 48 - 완료 후 라벨 조회 실패는 미완료로 남고 복구 후 완료된다
+  ---
+  duration_ms: 12659.680936
+  type: 'test'
+  ...
+# Subtest: 삭제된 저장소 라벨의 재개는 생성 미리보기와 명시적 승인 전에 쓰지 않는다
+ok 49 - 삭제된 저장소 라벨의 재개는 생성 미리보기와 명시적 승인 전에 쓰지 않는다
+  ---
+  duration_ms: 13970.281005
+  type: 'test'
+  ...
+# Subtest: 첫 이슈 생성 실패 후 재개는 삭제된 버전 라벨의 승인을 요구한다
+ok 50 - 첫 이슈 생성 실패 후 재개는 삭제된 버전 라벨의 승인을 요구한다
+  ---
+  duration_ms: 9696.823153
+  type: 'test'
+  ...
+# Subtest: 재개 승인 검사 후 삭제된 라벨을 이슈 생성 경로에서 무승인 생성하지 않는다
+ok 51 - 재개 승인 검사 후 삭제된 라벨을 이슈 생성 경로에서 무승인 생성하지 않는다
+  ---
+  duration_ms: 11169.054426
+  type: 'test'
+  ...
+# Subtest: 새 일반 이슈 라벨이 삭제되면 후속 쓰기와 무승인 복구를 중단한다
+ok 52 - 새 일반 이슈 라벨이 삭제되면 후속 쓰기와 무승인 복구를 중단한다
+  ---
+  duration_ms: 2079.247342
+  type: 'test'
+  ...
+# Subtest: 새 추적 이슈 라벨이 삭제되면 무승인 복구를 중단한다
+ok 53 - 새 추적 이슈 라벨이 삭제되면 무승인 복구를 중단한다
+  ---
+  duration_ms: 5734.821968
+  type: 'test'
+  ...
+# Subtest: 생성 직후 라벨 조회 실패에도 일반 이슈를 재생성 없이 재개한다
+ok 54 - 생성 직후 라벨 조회 실패에도 일반 이슈를 재생성 없이 재개한다
+  ---
+  duration_ms: 8654.327532
+  type: 'test'
+  ...
+# Subtest: 생성 직후 라벨 조회 실패에도 추적 이슈를 재생성 없이 재개한다
+ok 55 - 생성 직후 라벨 조회 실패에도 추적 이슈를 재생성 없이 재개한다
+  ---
+  duration_ms: 12674.342131
+  type: 'test'
+  ...
+# Subtest: 생성 직후 라벨 목록 조회 실패 후 일반 이슈 라벨 누락을 감지한다
+ok 56 - 생성 직후 라벨 목록 조회 실패 후 일반 이슈 라벨 누락을 감지한다
+  ---
+  duration_ms: 1850.757873
+  type: 'test'
+  ...
+# Subtest: 생성 직후 라벨 목록 조회 실패 후 추적 이슈 라벨 누락을 감지한다
+ok 57 - 생성 직후 라벨 목록 조회 실패 후 추적 이슈 라벨 누락을 감지한다
+  ---
+  duration_ms: 7921.661428
+  type: 'test'
+  ...
+# Subtest: 마지막 이슈 확인 후 일반 누락이면 완료로 표시하지 않는다
+ok 58 - 마지막 이슈 확인 후 일반 누락이면 완료로 표시하지 않는다
+  ---
+  duration_ms: 10855.562622
+  type: 'test'
+  ...
+# Subtest: 마지막 이슈 확인 후 추적 누락이면 완료로 표시하지 않는다
+ok 59 - 마지막 이슈 확인 후 추적 누락이면 완료로 표시하지 않는다
+  ---
+  duration_ms: 10877.324058
+  type: 'test'
+  ...
+# Subtest: 마지막 이슈 확인 후 조회 실패이면 완료로 표시하지 않는다
+ok 60 - 마지막 이슈 확인 후 조회 실패이면 완료로 표시하지 않는다
+  ---
+  duration_ms: 11144.52576
+  type: 'test'
+  ...
+# Subtest: 최종 라벨 확인 중 저장 실패에도 이전 완료 상태가 남지 않는다
+ok 61 - 최종 라벨 확인 중 저장 실패에도 이전 완료 상태가 남지 않는다
+  ---
+  duration_ms: 10895.170588
+  type: 'test'
+  ...
+# Subtest: 최종 라벨 확인 중 프로세스 중단에도 이전 완료 상태가 남지 않는다
+ok 62 - 최종 라벨 확인 중 프로세스 중단에도 이전 완료 상태가 남지 않는다
+  ---
+  duration_ms: 10722.006851
+  type: 'test'
+  ...
+# Subtest: 최종 확인 전 무효화 저장이 실패해도 오래된 완료 상태를 보고하지 않는다
+ok 63 - 최종 확인 전 무효화 저장이 실패해도 오래된 완료 상태를 보고하지 않는다
+  ---
+  duration_ms: 13505.302197
+  type: 'test'
+  ...
+# Subtest: 완료 ledger 이후 P01 원격 라벨이 제거되면 status는 미완료다
+ok 64 - 완료 ledger 이후 P01 원격 라벨이 제거되면 status는 미완료다
+  ---
+  duration_ms: 9100.282347
+  type: 'test'
+  ...
+# Subtest: 완료 ledger 이후 tracking 원격 라벨이 제거되면 status는 미완료다
+ok 65 - 완료 ledger 이후 tracking 원격 라벨이 제거되면 status는 미완료다
+  ---
+  duration_ms: 9165.524356
+  type: 'test'
+  ...
+# Subtest: 등록은 별도 라벨 확인 표식을 만들지 않고 원격 라벨을 복구한다
+ok 66 - 등록은 별도 라벨 확인 표식을 만들지 않고 원격 라벨을 복구한다
+  ---
+  duration_ms: 9704.217075
+  type: 'test'
+  ...
+# Subtest: 완료 ledger 이후 원격 조회 실패는 status에서 미완료와 사유를 보고한다
+ok 67 - 완료 ledger 이후 원격 조회 실패는 status에서 미완료와 사유를 보고한다
+  ---
+  duration_ms: 7520.700083
+  type: 'test'
+  ...
+# Subtest: 버전 라벨 생성 권한이 없으면 등록 실패를 노출한다
+ok 68 - 버전 라벨 생성 권한이 없으면 등록 실패를 노출한다
+  ---
+  duration_ms: 2184.161273
+  type: 'test'
+  ...
+# Subtest: 버전 라벨 생성 권한 복구 후 재실행하여 기존 이슈를 복구한다
+ok 69 - 버전 라벨 생성 권한 복구 후 재실행하여 기존 이슈를 복구한다
+  ---
+  duration_ms: 11131.107139
+  type: 'test'
+  ...
+# Subtest: 누락 라벨 복구 권한이 없으면 재등록을 완료로 보고하지 않는다
+ok 70 - 누락 라벨 복구 권한이 없으면 재등록을 완료로 보고하지 않는다
+  ---
+  duration_ms: 12696.166026
+  type: 'test'
+  ...
+# Subtest: 버전 라벨 확인 후 ledger 저장에 실패하면 완료로 표시하지 않는다
+ok 71 - 버전 라벨 확인 후 ledger 저장에 실패하면 완료로 표시하지 않는다
+  ---
+  duration_ms: 9102.14942
+  type: 'test'
+  ...
+# Subtest: 재등록은 일반 이슈와 추적 이슈의 누락된 버전 라벨을 복구하고 중복 생성하지 않는다
+ok 72 - 재등록은 일반 이슈와 추적 이슈의 누락된 버전 라벨을 복구하고 중복 생성하지 않는다
+  ---
+  duration_ms: 15655.300253
+  type: 'test'
+  ...
+# Subtest: 추적 이슈의 확정 생성 실패는 다시 실행하면 재개한다
+ok 73 - 추적 이슈의 확정 생성 실패는 다시 실행하면 재개한다
+  ---
+  duration_ms: 9401.669723
+  type: 'test'
+  ...
+# Subtest: 생성 응답이 불확실하면 제목 검색 없이 재생성하지 않는다
+ok 74 - 생성 응답이 불확실하면 제목 검색 없이 재생성하지 않는다
+  ---
+  duration_ms: 5949.288089
+  type: 'test'
+  ...
+# Subtest: 불확실한 이슈를 채택하면 최초 본문과 관계를 보존하며 중복 생성 없이 재개한다
+ok 75 - 불확실한 이슈를 채택하면 최초 본문과 관계를 보존하며 중복 생성 없이 재개한다
+  ---
+  duration_ms: 9275.991083
+  type: 'test'
+  ...
+# Subtest: 불확실한 이슈 채택 후 누락 버전 라벨은 미리보고 승인한 뒤 복구한다
+ok 76 - 불확실한 이슈 채택 후 누락 버전 라벨은 미리보고 승인한 뒤 복구한다
+  ---
+  duration_ms: 11538.407217
+  type: 'test'
+  ...
+# Subtest: attribution이 있는 불확실 생성은 채택 후 실제 전송 본문을 보존하며 재개한다
+ok 77 - attribution이 있는 불확실 생성은 채택 후 실제 전송 본문을 보존하며 재개한다
+  ---
+  duration_ms: 9206.389923
+  type: 'test'
+  ...
+# Subtest: 불확실한 본문 불일치는 ledger를 보존하며 원상 복구 후 채택을 재시도한다
+ok 78 - 불확실한 본문 불일치는 ledger를 보존하며 원상 복구 후 채택을 재시도한다
+  ---
+  duration_ms: 9374.0155
+  type: 'test'
+  ...
+# Subtest: 상태 라벨이 없는 불확실 이슈는 원격 쓰기 없이 채택을 멈추고 status:open 수동 복구를 안내한다
+ok 79 - 상태 라벨이 없는 불확실 이슈는 원격 쓰기 없이 채택을 멈추고 status:open 수동 복구를 안내한다
+  ---
+  duration_ms: 12709.60945
+  type: 'test'
+  ...
+# Subtest: 채택 중 다른 작업자가 상태 라벨을 붙여도 그 라벨을 건드리지 않고 ledger를 확정하지 않는다
+ok 80 - 채택 중 다른 작업자가 상태 라벨을 붙여도 그 라벨을 건드리지 않고 ledger를 확정하지 않는다
+  ---
+  duration_ms: 4371.978435
+  type: 'test'
+  ...
+# Subtest: 채택은 유효한 현재 상태를 보존하고 중복 또는 알 수 없는 상태를 거부한다
+ok 81 - 채택은 유효한 현재 상태를 보존하고 중복 또는 알 수 없는 상태를 거부한다
+  ---
+  duration_ms: 4540.702249
+  type: 'test'
+  ...
+# Subtest: attribution이 있는 불확실 생성에서 채택 전 편집 본문은 덮어쓰지 않는다
+ok 82 - attribution이 있는 불확실 생성에서 채택 전 편집 본문은 덮어쓰지 않는다
+  ---
+  duration_ms: 4280.252563
+  type: 'test'
+  ...
+# Subtest: attribution이 있는 불확실 생성에서 채택 후 편집 본문은 덮어쓰지 않는다
+ok 83 - attribution이 있는 불확실 생성에서 채택 후 편집 본문은 덮어쓰지 않는다
+  ---
+  duration_ms: 5918.300167
+  type: 'test'
+  ...
+# Subtest: 이전 ledger를 채택 전 정리하고 관계 실패 후 재개한다
+ok 84 - 이전 ledger를 채택 전 정리하고 관계 실패 후 재개한다
+  ---
+  duration_ms: 11348.043079
+  type: 'test'
+  ...
+# Subtest: 이전 ledger를 채택 후 정리하고 관계 실패 후 재개한다
+ok 85 - 이전 ledger를 채택 후 정리하고 관계 실패 후 재개한다
+  ---
+  duration_ms: 11596.185135
+  type: 'test'
+  ...
+# Subtest: 이전 ledger의 일반 편집은 정리하지 않고 재개를 막는다
+ok 86 - 이전 ledger의 일반 편집은 정리하지 않고 재개를 막는다
+  ---
+  duration_ms: 5753.054151
+  type: 'test'
+  ...
+# Subtest: 이전 ledger의 attribution 추가 편집은 정리하지 않고 재개를 막는다
+ok 87 - 이전 ledger의 attribution 추가 편집은 정리하지 않고 재개를 막는다
+  ---
+  duration_ms: 5690.425816
+  type: 'test'
+  ...
+# Subtest: 원격 본문이 이전 ledger 원본과 같으면 attribution을 보존한다
+ok 88 - 원격 본문이 이전 ledger 원본과 같으면 attribution을 보존한다
+  ---
+  duration_ms: 8964.948042
+  type: 'test'
+  ...
+# Subtest: creating 상태의 관계 없는 이슈도 채택 후 재개한다
+ok 89 - creating 상태의 관계 없는 이슈도 채택 후 재개한다
+  ---
+  duration_ms: 9218.858142
+  type: 'test'
+  ...
+# Subtest: 원격 미생성을 확인하고 폐기하면 재생성한다
+ok 90 - 원격 미생성을 확인하고 폐기하면 재생성한다
+  ---
+  duration_ms: 9289.007464
+  type: 'test'
+  ...
+# Subtest: 잘못된 채택과 CLI 인자는 ledger 바이트를 바꾸지 않는다
+ok 91 - 잘못된 채택과 CLI 인자는 ledger 바이트를 바꾸지 않는다
+  ---
+  duration_ms: 5417.436856
+  type: 'test'
+  ...
+# Subtest: 불확실한 추적 이슈는 본문이 맞지 않거나 상태 라벨이 없으면 원격과 기록을 그대로 두고 수동 복구 뒤 채택한다
+ok 92 - 불확실한 추적 이슈는 본문이 맞지 않거나 상태 라벨이 없으면 원격과 기록을 그대로 두고 수동 복구 뒤 채택한다
+  ---
+  duration_ms: 11402.750327
+  type: 'test'
+  ...
+# Subtest: 불확실한 추적 이슈는 채택 또는 폐기 후 재개한다
+ok 93 - 불확실한 추적 이슈는 채택 또는 폐기 후 재개한다
+  ---
+  duration_ms: 22263.297225
+  type: 'test'
+  ...
+# Subtest: 생성 요청의 일반 네트워크 오류는 미생성으로 단정하지 않는다
+ok 94 - 생성 요청의 일반 네트워크 오류는 미생성으로 단정하지 않는다
+  ---
+  duration_ms: 5630.375901
+  type: 'test'
+  ...
+# Subtest: 생성 성공 뒤 번호를 읽지 못하면 재실행해도 중복 생성하지 않는다
+ok 95 - 생성 성공 뒤 번호를 읽지 못하면 재실행해도 중복 생성하지 않는다
+  ---
+  duration_ms: 5661.791297
+  type: 'test'
+  ...
+# Subtest: verify는 원격 잘못된 관계 링크 오류를 읽기 전용으로 보고한다
+ok 96 - verify는 원격 잘못된 관계 링크 오류를 읽기 전용으로 보고한다
+  ---
+  duration_ms: 7531.45725
+  type: 'test'
+  ...
+# Subtest: verify는 원격 대칭 누락 오류를 읽기 전용으로 보고한다
+ok 97 - verify는 원격 대칭 누락 오류를 읽기 전용으로 보고한다
+  ---
+  duration_ms: 7910.547164
+  type: 'test'
+  ...
+# Subtest: verify는 원격 순환 오류를 읽기 전용으로 보고한다
+ok 98 - verify는 원격 순환 오류를 읽기 전용으로 보고한다
+  ---
+  duration_ms: 7762.322153
+  type: 'test'
+  ...
+# Subtest: verify는 원격 마일스톤 순서 오류를 읽기 전용으로 보고한다
+ok 99 - verify는 원격 마일스톤 순서 오류를 읽기 전용으로 보고한다
+  ---
+  duration_ms: 7564.327959
+  type: 'test'
+  ...
+# Subtest: verify는 원격 자리표시자 오류를 읽기 전용으로 보고한다
+ok 100 - verify는 원격 자리표시자 오류를 읽기 전용으로 보고한다
+  ---
+  duration_ms: 7552.497323
+  type: 'test'
+  ...
+# Subtest: 계획이 바뀌면 기존 ledger로 재개하지 않는다
+ok 101 - 계획이 바뀌면 기존 ledger로 재개하지 않는다
+  ---
+  duration_ms: 4379.877944
+  type: 'test'
+  ...
+# Subtest: sources 경로는 등록된 본문에 정확히 명시되어야 한다
+ok 102 - sources 경로는 등록된 본문에 정확히 명시되어야 한다
+  ---
+  duration_ms: 8205.4567
+  type: 'test'
+  ...
+# Subtest: Jira 공급자는 등록 전에 이유를 밝히고 중단한다
+ok 103 - Jira 공급자는 등록 전에 이유를 밝히고 중단한다
+  ---
+  duration_ms: 100.684642
+  type: 'test'
+  ...
+# Subtest: 본문이 issue-create 형식에 맞지 않으면 첫 생성 전 전체 등록을 중단한다
+ok 104 - 본문이 issue-create 형식에 맞지 않으면 첫 생성 전 전체 등록을 중단한다
+  ---
+  duration_ms: 753.964264
+  type: 'test'
+  ...
+1..104
+# tests 104
+# suites 0
+# pass 104
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 947126.454784

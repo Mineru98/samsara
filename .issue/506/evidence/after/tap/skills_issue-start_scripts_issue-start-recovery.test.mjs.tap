@@ -1,0 +1,196 @@
+TAP version 13
+# Subtest: 브랜치 생성 후 중단되면 재실행이 알리고 멈추며, --recover 로 중복 없이 끝난다
+ok 1 - 브랜치 생성 후 중단되면 재실행이 알리고 멈추며, --recover 로 중복 없이 끝난다
+  ---
+  duration_ms: 979.487853
+  type: 'test'
+  ...
+# Subtest: worktree add 후 중단되면 재실행이 알리고 멈추며, --recover 로 중복 없이 끝난다
+ok 2 - worktree add 후 중단되면 재실행이 알리고 멈추며, --recover 로 중복 없이 끝난다
+  ---
+  duration_ms: 680.679359
+  type: 'test'
+  ...
+# Subtest: 메타데이터 복사 전 중단되면 재실행이 알리고 멈추며, --recover 로 중복 없이 끝난다
+ok 3 - 메타데이터 복사 전 중단되면 재실행이 알리고 멈추며, --recover 로 중복 없이 끝난다
+  ---
+  duration_ms: 680.484073
+  type: 'test'
+  ...
+# Subtest: worktree add 후 SIGTERM 중단되면 재실행이 알리고 멈추며, --recover 로 중복 없이 끝난다
+ok 4 - worktree add 후 SIGTERM 중단되면 재실행이 알리고 멈추며, --recover 로 중복 없이 끝난다
+  ---
+  duration_ms: 742.837174
+  type: 'test'
+  ...
+# Subtest: git worktree add 가 실패해 recovery-required 로 남은 기록도 --recover 로 남은 단계만 이어서 끝난다
+ok 5 - git worktree add 가 실패해 recovery-required 로 남은 기록도 --recover 로 남은 단계만 이어서 끝난다
+  ---
+  duration_ms: 754.585191
+  type: 'test'
+  ...
+# Subtest: 중단된 기록과 다른 브랜치로 다시 요청하면 --recover 로도 남의 단계를 이어서 하지 않는다
+ok 6 - 중단된 기록과 다른 브랜치로 다시 요청하면 --recover 로도 남의 단계를 이어서 하지 않는다
+  ---
+  duration_ms: 607.956241
+  type: 'test'
+  ...
+# Subtest: 중단 뒤 다른 주체가 브랜치를 옮겼으면 --recover 로도 진행하지 않고 보류한다
+ok 7 - 중단 뒤 다른 주체가 브랜치를 옮겼으면 --recover 로도 진행하지 않고 보류한다
+  ---
+  duration_ms: 666.545026
+  type: 'test'
+  ...
+# Subtest: 중단 뒤 다른 주체가 워크트리에서 커밋했거나 다른 경로에 붙였으면 보류한다
+ok 8 - 중단 뒤 다른 주체가 워크트리에서 커밋했거나 다른 경로에 붙였으면 보류한다
+  ---
+  duration_ms: 939.573009
+  type: 'test'
+  ...
+# Subtest: dirty 워크트리의 사용자 변경은 재조정과 --recover 를 거쳐도 그대로 남는다
+ok 9 - dirty 워크트리의 사용자 변경은 재조정과 --recover 를 거쳐도 그대로 남는다
+  ---
+  duration_ms: 777.188746
+  type: 'test'
+  ...
+# Subtest: 실제 상태를 확정할 수 없으면 unknown-state 로 보고하고 재시도 가능으로 표시하지 않는다
+ok 10 - 실제 상태를 확정할 수 없으면 unknown-state 로 보고하고 재시도 가능으로 표시하지 않는다
+  ---
+  duration_ms: 465.819496
+  type: 'test'
+  ...
+# Subtest: 워크트리 폴더가 사라져 unknown-state 면 확정하지 못한 이유로 그 경로를 보인다
+ok 11 - 워크트리 폴더가 사라져 unknown-state 면 확정하지 못한 이유로 그 경로를 보인다
+  ---
+  duration_ms: 637.789925
+  type: 'test'
+  ...
+# Subtest: 복사 도중 끊겨 대상에 잘렸거나 내용이 다른 메타데이터가 있으면 완료로 보지 않고 --recover 가 원본대로 맞춘다
+ok 12 - 복사 도중 끊겨 대상에 잘렸거나 내용이 다른 메타데이터가 있으면 완료로 보지 않고 --recover 가 원본대로 맞춘다
+  ---
+  duration_ms: 801.780135
+  type: 'test'
+  ...
+# Subtest: 완료된 워크트리를 재사용할 때는 원본과 달라진 메타데이터를 덮어쓰지 않는다
+ok 13 - 완료된 워크트리를 재사용할 때는 원본과 달라진 메타데이터를 덮어쓰지 않는다
+  ---
+  duration_ms: 569.79874
+  type: 'test'
+  ...
+# Subtest: 복사 도중 남은 임시 파일은 재조정이 남은 일로 세고 --recover 가 지운다
+ok 14 - 복사 도중 남은 임시 파일은 재조정이 남은 일로 세고 --recover 가 지운다
+  ---
+  duration_ms: 732.613784
+  type: 'test'
+  ...
+# Subtest: 워크트리 쪽 메타데이터 자리에 FIFO가 있으면 완료로 보지 않고, 덮어쓸 파일로 보인 뒤 --recover 가 원본으로 바꾸거나 경로와 함께 보류한다
+ok 15 - 워크트리 쪽 메타데이터 자리에 FIFO가 있으면 완료로 보지 않고, 덮어쓸 파일로 보인 뒤 --recover 가 원본으로 바꾸거나 경로와 함께 보류한다
+  ---
+  duration_ms: 843.002989
+  type: 'test'
+  ...
+# Subtest: 워크트리 쪽 메타데이터 자리에 읽을 수 없는 파일가 있으면 완료로 보지 않고, 덮어쓸 파일로 보인 뒤 --recover 가 원본으로 바꾸거나 경로와 함께 보류한다
+ok 16 - 워크트리 쪽 메타데이터 자리에 읽을 수 없는 파일가 있으면 완료로 보지 않고, 덮어쓸 파일로 보인 뒤 --recover 가 원본으로 바꾸거나 경로와 함께 보류한다
+  ---
+  duration_ms: 847.088455
+  type: 'test'
+  ...
+# Subtest: 워크트리 쪽 메타데이터 자리에 폴더가 있으면 완료로 보지 않고, 덮어쓸 파일로 보인 뒤 --recover 가 원본으로 바꾸거나 경로와 함께 보류한다
+ok 17 - 워크트리 쪽 메타데이터 자리에 폴더가 있으면 완료로 보지 않고, 덮어쓸 파일로 보인 뒤 --recover 가 원본으로 바꾸거나 경로와 함께 보류한다
+  ---
+  duration_ms: 709.636381
+  type: 'test'
+  ...
+# Subtest: 워크트리 쪽 .issue/<n> 자리가 폴더가 아니면 완료로 보지 않고, 치울 자리로 보인 뒤 --recover 가 그 경로와 함께 보류한다
+ok 18 - 워크트리 쪽 .issue/<n> 자리가 폴더가 아니면 완료로 보지 않고, 치울 자리로 보인 뒤 --recover 가 그 경로와 함께 보류한다
+  ---
+  duration_ms: 854.035198
+  type: 'test'
+  ...
+# Subtest: 원본이 심볼릭 링크인데 워크트리 쪽 같은 자리가 다른 것이면 완료로 보지 않고 --recover 가 링크로 바꾼다
+ok 19 - 원본이 심볼릭 링크인데 워크트리 쪽 같은 자리가 다른 것이면 완료로 보지 않고 --recover 가 링크로 바꾼다
+  ---
+  duration_ms: 723.791637
+  type: 'test'
+  ...
+# Subtest: 워크트리 쪽 쓸 수 없는 메타데이터 폴더(worktree .issue 폴더)로 복사가 막히면 스택 없이 원인 경로와 함께 보류하고, 임시 파일을 남기지 않는다
+ok 20 - 워크트리 쪽 쓸 수 없는 메타데이터 폴더(worktree .issue 폴더)로 복사가 막히면 스택 없이 원인 경로와 함께 보류하고, 임시 파일을 남기지 않는다
+  ---
+  duration_ms: 657.915377
+  type: 'test'
+  ...
+# Subtest: 워크트리 쪽 읽을 수 없는 메타데이터 폴더(worktree .issue/129 폴더)로 복사가 막히면 스택 없이 원인 경로와 함께 보류하고, 임시 파일을 남기지 않는다
+ok 21 - 워크트리 쪽 읽을 수 없는 메타데이터 폴더(worktree .issue/129 폴더)로 복사가 막히면 스택 없이 원인 경로와 함께 보류하고, 임시 파일을 남기지 않는다
+  ---
+  duration_ms: 783.53691
+  type: 'test'
+  ...
+# Subtest: 워크트리 쪽 쓸 수 없는 메타데이터 폴더(worktree .issue/129 폴더)로 복사가 막히면 스택 없이 원인 경로와 함께 보류하고, 임시 파일을 남기지 않는다
+ok 22 - 워크트리 쪽 쓸 수 없는 메타데이터 폴더(worktree .issue/129 폴더)로 복사가 막히면 스택 없이 원인 경로와 함께 보류하고, 임시 파일을 남기지 않는다
+  ---
+  duration_ms: 772.04449
+  type: 'test'
+  ...
+# Subtest: 메타데이터에 읽을 수 없는 파일이 있으면 스택 없이 그 경로와 함께 보류하고, 고친 뒤 --recover 로 끝난다
+ok 23 - 메타데이터에 읽을 수 없는 파일이 있으면 스택 없이 그 경로와 함께 보류하고, 고친 뒤 --recover 로 끝난다
+  ---
+  duration_ms: 611.401969
+  type: 'test'
+  ...
+# Subtest: 메타데이터에 읽을 수 없는 폴더이 있으면 스택 없이 그 경로와 함께 보류하고, 고친 뒤 --recover 로 끝난다
+ok 24 - 메타데이터에 읽을 수 없는 폴더이 있으면 스택 없이 그 경로와 함께 보류하고, 고친 뒤 --recover 로 끝난다
+  ---
+  duration_ms: 709.877149
+  type: 'test'
+  ...
+# Subtest: 메타데이터에 FIFO 파일이 있으면 스택 없이 그 경로와 함께 보류하고, 고친 뒤 --recover 로 끝난다
+ok 25 - 메타데이터에 FIFO 파일이 있으면 스택 없이 그 경로와 함께 보류하고, 고친 뒤 --recover 로 끝난다
+  ---
+  duration_ms: 681.75267
+  type: 'test'
+  ...
+# Subtest: 완성된 워크트리에 interrupted(PROCESS_EXITED) 기록이 남아 있으면 completed 로 닫고 그대로 재사용한다
+ok 26 - 완성된 워크트리에 interrupted(PROCESS_EXITED) 기록이 남아 있으면 completed 로 닫고 그대로 재사용한다
+  ---
+  duration_ms: 673.956422
+  type: 'test'
+  ...
+# Subtest: dry-run 은 재조정 분류만 알리고 Journal 과 워크트리를 바꾸지 않는다
+ok 27 - dry-run 은 재조정 분류만 알리고 Journal 과 워크트리를 바꾸지 않는다
+  ---
+  duration_ms: 424.263467
+  type: 'test'
+  ...
+# Subtest: base --set 은 이미 같은 값이면 다시 쓰지 않고, 읽을 수 없는 설정은 덮지 않고 멈춘다
+ok 28 - base --set 은 이미 같은 값이면 다시 쓰지 않고, 읽을 수 없는 설정은 덮지 않고 멈춘다
+  ---
+  duration_ms: 290.765317
+  type: 'test'
+  ...
+# Subtest: 기준 브랜치가 .issue 무시를 커밋하지 않아도 옮겨 온 메타데이터를 사용자 변경으로 보지 않는다
+ok 29 - 기준 브랜치가 .issue 무시를 커밋하지 않아도 옮겨 온 메타데이터를 사용자 변경으로 보지 않는다
+  ---
+  duration_ms: 801.394289
+  type: 'test'
+  ...
+# Subtest: 직접 확인한 보류 기록은 --dismiss 로 닫고, Git 상태는 그대로 둔 채 다시 진행한다
+ok 30 - 직접 확인한 보류 기록은 --dismiss 로 닫고, Git 상태는 그대로 둔 채 다시 진행한다
+  ---
+  duration_ms: 827.550179
+  type: 'test'
+  ...
+# Subtest: 확정할 수 없어 running 으로 남은 기록도 --dismiss 로 닫히고, 없는 기록은 거부한다
+ok 31 - 확정할 수 없어 running 으로 남은 기록도 --dismiss 로 닫히고, 없는 기록은 거부한다
+  ---
+  duration_ms: 662.621645
+  type: 'test'
+  ...
+1..31
+# tests 31
+# suites 0
+# pass 31
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 21988.144072

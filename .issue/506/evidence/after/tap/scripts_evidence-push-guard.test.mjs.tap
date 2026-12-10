@@ -1,0 +1,118 @@
+TAP version 13
+# Subtest: issue-end mirror --push 는 토큰이 든 증거를 올리지 않고 exit 3 SUSPECTED_SECRET 로 끝난다
+ok 1 - issue-end mirror --push 는 토큰이 든 증거를 올리지 않고 exit 3 SUSPECTED_SECRET 로 끝난다
+  ---
+  duration_ms: 159.304208
+  type: 'test'
+  ...
+# Subtest: issue-end mirror --push 는 검사하지 못한 이미지는 올리고 그 밖의 바이너리는 exit 3 UNSCANNED_FILE 로 보류한다
+ok 2 - issue-end mirror --push 는 검사하지 못한 이미지는 올리고 그 밖의 바이너리는 exit 3 UNSCANNED_FILE 로 보류한다
+  ---
+  duration_ms: 450.609934
+  type: 'test'
+  ...
+# Subtest: issue-end mirror --push 는 gitleaks 를 쓰는 저장소에서도 이미지 아닌 바이너리를 보류한다
+ok 3 - issue-end mirror --push 는 gitleaks 를 쓰는 저장소에서도 이미지 아닌 바이너리를 보류한다
+  ---
+  duration_ms: 186.045074
+  type: 'test'
+  ...
+# Subtest: issue-end mirror --push 는 기존 증거 브랜치에 새로 생기는 미검사 파일도 보류한다
+ok 4 - issue-end mirror --push 는 기존 증거 브랜치에 새로 생기는 미검사 파일도 보류한다
+  ---
+  duration_ms: 274.020154
+  type: 'test'
+  ...
+# Subtest: issue-start evidence-mirror --push 는 토큰이 든 증거를 올리지 않고 exit 3 SUSPECTED_SECRET 로 끝난다
+ok 5 - issue-start evidence-mirror --push 는 토큰이 든 증거를 올리지 않고 exit 3 SUSPECTED_SECRET 로 끝난다
+  ---
+  duration_ms: 189.01959
+  type: 'test'
+  ...
+# Subtest: issue-start evidence-mirror --push 는 검사하지 못한 이미지는 올리고 그 밖의 바이너리는 exit 3 UNSCANNED_FILE 로 보류한다
+ok 6 - issue-start evidence-mirror --push 는 검사하지 못한 이미지는 올리고 그 밖의 바이너리는 exit 3 UNSCANNED_FILE 로 보류한다
+  ---
+  duration_ms: 403.53679
+  type: 'test'
+  ...
+# Subtest: issue-start evidence-mirror --push 는 gitleaks 를 쓰는 저장소에서도 이미지 아닌 바이너리를 보류한다
+ok 7 - issue-start evidence-mirror --push 는 gitleaks 를 쓰는 저장소에서도 이미지 아닌 바이너리를 보류한다
+  ---
+  duration_ms: 169.63655
+  type: 'test'
+  ...
+# Subtest: issue-start evidence-mirror --push 는 기존 증거 브랜치에 새로 생기는 미검사 파일도 보류한다
+ok 8 - issue-start evidence-mirror --push 는 기존 증거 브랜치에 새로 생기는 미검사 파일도 보류한다
+  ---
+  duration_ms: 290.760025
+  type: 'test'
+  ...
+# Subtest: issue-end branch-push 는 기본 브랜치에서 push 하지 않고 exit 1 BASE_BRANCH 로 끝난다(--base 로 바꿔도 같다)
+ok 9 - issue-end branch-push 는 기본 브랜치에서 push 하지 않고 exit 1 BASE_BRANCH 로 끝난다(--base 로 바꿔도 같다)
+  ---
+  duration_ms: 165.236008
+  type: 'test'
+  ...
+# Subtest: issue-end branch-push 는 저장소 기록과 달라도 원격의 실제 기본 브랜치로 push 하지 않는다
+ok 10 - issue-end branch-push 는 저장소 기록과 달라도 원격의 실제 기본 브랜치로 push 하지 않는다
+  ---
+  duration_ms: 133.807848
+  type: 'test'
+  ...
+# Subtest: issue-end branch-push 는 --base 로 준 기준 브랜치에서도 push 하지 않는다
+ok 11 - issue-end branch-push 는 --base 로 준 기준 브랜치에서도 push 하지 않는다
+  ---
+  duration_ms: 81.977328
+  type: 'test'
+  ...
+# Subtest: issue-end branch-push 는 원격 기본 브랜치를 판별하지 못하면 push 하지 않는다
+ok 12 - issue-end branch-push 는 원격 기본 브랜치를 판별하지 못하면 push 하지 않는다
+  ---
+  duration_ms: 98.408685
+  type: 'test'
+  ...
+# Subtest: issue-end branch-push 는 작업 브랜치를 올리고 push 전후 원격 head 를 나눠 보인다. 기준 브랜치를 기록하지 않는다
+ok 13 - issue-end branch-push 는 작업 브랜치를 올리고 push 전후 원격 head 를 나눠 보인다. 기준 브랜치를 기록하지 않는다
+  ---
+  duration_ms: 173.29651
+  type: 'test'
+  ...
+# Subtest: issue-start branch-push 는 기본 브랜치에서 push 하지 않고 exit 1 BASE_BRANCH 로 끝난다(--base 로 바꿔도 같다)
+ok 14 - issue-start branch-push 는 기본 브랜치에서 push 하지 않고 exit 1 BASE_BRANCH 로 끝난다(--base 로 바꿔도 같다)
+  ---
+  duration_ms: 175.80387
+  type: 'test'
+  ...
+# Subtest: issue-start branch-push 는 저장소 기록과 달라도 원격의 실제 기본 브랜치로 push 하지 않는다
+ok 15 - issue-start branch-push 는 저장소 기록과 달라도 원격의 실제 기본 브랜치로 push 하지 않는다
+  ---
+  duration_ms: 124.91294
+  type: 'test'
+  ...
+# Subtest: issue-start branch-push 는 --base 로 준 기준 브랜치에서도 push 하지 않는다
+ok 16 - issue-start branch-push 는 --base 로 준 기준 브랜치에서도 push 하지 않는다
+  ---
+  duration_ms: 89.413361
+  type: 'test'
+  ...
+# Subtest: issue-start branch-push 는 원격 기본 브랜치를 판별하지 못하면 push 하지 않는다
+ok 17 - issue-start branch-push 는 원격 기본 브랜치를 판별하지 못하면 push 하지 않는다
+  ---
+  duration_ms: 116.267732
+  type: 'test'
+  ...
+# Subtest: issue-start branch-push 는 작업 브랜치를 올리고 push 전후 원격 head 를 나눠 보인다. 기준 브랜치를 기록하지 않는다
+ok 18 - issue-start branch-push 는 작업 브랜치를 올리고 push 전후 원격 head 를 나눠 보인다. 기준 브랜치를 기록하지 않는다
+  ---
+  duration_ms: 146.093194
+  type: 'test'
+  ...
+1..18
+# tests 18
+# suites 0
+# pass 18
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 3476.497834

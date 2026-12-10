@@ -1,0 +1,70 @@
+TAP version 13
+# Subtest: labels 는 gh 실패·응답 없음·이상한 JSON 을 라벨 없음과 구분해 실패로 끝낸다
+ok 1 - labels 는 gh 실패·응답 없음·이상한 JSON 을 라벨 없음과 구분해 실패로 끝낸다
+  ---
+  duration_ms: 1004.032662
+  type: 'test'
+  ...
+# Subtest: candidates 는 응답 없는 gh 와 목록이 아닌 응답에서 스택 없이 GH_QUERY_FAILED 로 멈춘다
+ok 2 - candidates 는 응답 없는 gh 와 목록이 아닌 응답에서 스택 없이 GH_QUERY_FAILED 로 멈춘다
+  ---
+  duration_ms: 1352.358126
+  type: 'test'
+  ...
+# Subtest: deps 는 응답 없는 gh 와 이슈가 아닌 JSON 을 ready 로 보지 않고 unknown 으로 멈춘다
+ok 3 - deps 는 응답 없는 gh 와 이슈가 아닌 JSON 을 ready 로 보지 않고 unknown 으로 멈춘다
+  ---
+  duration_ms: 811.877708
+  type: 'test'
+  ...
+# Subtest: fetch 는 응답 없는 gh 에서 시간 초과를 원인으로 밝히고 끝난다
+ok 4 - fetch 는 응답 없는 gh 에서 시간 초과를 원인으로 밝히고 끝난다
+  ---
+  duration_ms: 554.565376
+  type: 'test'
+  ...
+# Subtest: inventory 는 응답 없는 gh·연결 실패를 인증 없음과 구분해 trackerError·ghError 와 안내로 알린다
+ok 5 - inventory 는 응답 없는 gh·연결 실패를 인증 없음과 구분해 trackerError·ghError 와 안내로 알린다
+  ---
+  duration_ms: 1661.914564
+  type: 'test'
+  ...
+# Subtest: inventory 는 인증 뒤 워크트리별 PR·이슈 조회 실패를 prError·issueError 로 남긴다
+ok 6 - inventory 는 인증 뒤 워크트리별 PR·이슈 조회 실패를 prError·issueError 로 남긴다
+  ---
+  duration_ms: 2141.592485
+  type: 'test'
+  ...
+# Subtest: fetch 는 이슈 조회가 null·{} 이면 스택 없이 실패로 끝난다
+ok 7 - fetch 는 이슈 조회가 null·{} 이면 스택 없이 실패로 끝난다
+  ---
+  duration_ms: 235.567003
+  type: 'test'
+  ...
+# Subtest: 쓰기 gh 가 시간 초과되면 결과 불확실로 알리고 다시 보내지 않으며 create 는 먼저 확인하라고 안내한다
+ok 8 - 쓰기 gh 가 시간 초과되면 결과 불확실로 알리고 다시 보내지 않으며 create 는 먼저 확인하라고 안내한다
+  ---
+  duration_ms: 616.888302
+  type: 'test'
+  ...
+# Subtest: Jira·Confluence·미디어 curl 은 인증 값을 argv 가 아니라 stdin 설정으로 넘긴다
+ok 9 - Jira·Confluence·미디어 curl 은 인증 값을 argv 가 아니라 stdin 설정으로 넘긴다
+  ---
+  duration_ms: 142.851684
+  type: 'test'
+  ...
+# Subtest: Jira 인증 확인은 응답 없음(curl exit 28)·서버 오류를 인증 실패와 구분한다
+ok 10 - Jira 인증 확인은 응답 없음(curl exit 28)·서버 오류를 인증 실패와 구분한다
+  ---
+  duration_ms: 91.090573
+  type: 'test'
+  ...
+1..10
+# tests 10
+# suites 0
+# pass 10
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 8689.102172

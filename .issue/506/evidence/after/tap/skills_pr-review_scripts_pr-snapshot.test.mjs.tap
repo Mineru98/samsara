@@ -1,0 +1,118 @@
+TAP version 13
+# Subtest: captures issue-free fork PR without executing or checking out its content
+ok 1 - captures issue-free fork PR without executing or checking out its content
+  ---
+  duration_ms: 3.904089
+  type: 'test'
+  ...
+# Subtest: marks an absent PR body without inventing verification evidence
+ok 2 - marks an absent PR body without inventing verification evidence
+  ---
+  duration_ms: 0.55535
+  type: 'test'
+  ...
+# Subtest: validates numbers, repositories and URLs before invoking the API
+ok 3 - validates numbers, repositories and URLs before invoking the API
+  ---
+  duration_ms: 0.898458
+  type: 'test'
+  ...
+# Subtest: detects a missing file page and preserves partial results
+ok 4 - detects a missing file page and preserves partial results
+  ---
+  duration_ms: 2.191495
+  type: 'test'
+  ...
+# Subtest: reads all pages when changed files exceed one page
+ok 5 - reads all pages when changed files exceed one page
+  ---
+  duration_ms: 1.047083
+  type: 'test'
+  ...
+# Subtest: detects incomplete and binary diffs
+ok 6 - detects incomplete and binary diffs
+  ---
+  duration_ms: 1.235325
+  type: 'test'
+  ...
+# Subtest: rejects ambiguous zero-line modified diff with header alone
+ok 7 - rejects ambiguous zero-line modified diff with header alone
+  ---
+  duration_ms: 0.442869
+  type: 'test'
+  ...
+# Subtest: rejects ambiguous zero-line modified diff with mode-only prefix
+ok 8 - rejects ambiguous zero-line modified diff with mode-only prefix
+  ---
+  duration_ms: 0.333731
+  type: 'test'
+  ...
+# Subtest: rejects ambiguous zero-line modified diff with mode and binary marker
+ok 9 - rejects ambiguous zero-line modified diff with mode and binary marker
+  ---
+  duration_ms: 0.369108
+  type: 'test'
+  ...
+# Subtest: does not certify text that could be missing an end-of-file marker
+ok 10 - does not certify text that could be missing an end-of-file marker
+  ---
+  duration_ms: 0.506182
+  type: 'test'
+  ...
+# Subtest: checks changed line counts for each file rather than only their sum
+ok 11 - checks changed line counts for each file rather than only their sum
+  ---
+  duration_ms: 0.427508
+  type: 'test'
+  ...
+# Subtest: sums replacement sections per file and rejects missing, duplicated or miscounted sections
+ok 12 - sums replacement sections per file and rejects missing, duplicated or miscounted sections
+  ---
+  duration_ms: 1.238589
+  type: 'test'
+  ...
+# Subtest: requires complete rename metadata even for a zero-line rename
+ok 13 - requires complete rename metadata even for a zero-line rename
+  ---
+  duration_ms: 1.252541
+  type: 'test'
+  ...
+# Subtest: distinguishes absent, failed and truncated base rules
+ok 14 - distinguishes absent, failed and truncated base rules
+  ---
+  duration_ms: 0.857561
+  type: 'test'
+  ...
+# Subtest: distinguishes changed SHA from an unavailable recheck
+ok 15 - distinguishes changed SHA from an unavailable recheck
+  ---
+  duration_ms: 0.501189
+  type: 'test'
+  ...
+# Subtest: detects a base branch change with the same SHA
+ok 16 - detects a base branch change with the same SHA
+  ---
+  duration_ms: 0.134641
+  type: 'test'
+  ...
+# Subtest: missing base refs cannot establish freshness
+ok 17 - missing base refs cannot establish freshness
+  ---
+  duration_ms: 0.414868
+  type: 'test'
+  ...
+# Subtest: marks file cap, duplicate pages and fetch errors incomplete
+ok 18 - marks file cap, duplicate pages and fetch errors incomplete
+  ---
+  duration_ms: 8.036467
+  type: 'test'
+  ...
+1..18
+# tests 18
+# suites 0
+# pass 18
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 78.596204

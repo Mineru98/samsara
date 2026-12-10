@@ -1,0 +1,16 @@
+TAP version 13
+# Subtest: 두 판정기가 표본 브랜치마다 같은 이슈 번호를 낸다
+ok 1 - 두 판정기가 표본 브랜치마다 같은 이슈 번호를 낸다
+  ---
+  duration_ms: 640.469866
+  type: 'test'
+  ...
+1..1
+# tests 1
+# suites 0
+# pass 1
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 694.610002
