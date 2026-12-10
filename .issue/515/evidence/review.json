@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "issue": 515,
+  "mode": "delegate",
+  "status": "skipped",
+  "skipReason": "리뷰 대상 파일 0개 (ocr 이 .md 를 unsupported_ext 로 제외). 문서-코드 대조는 별도 읽기 전용 검토로 수행",
+  "base": "main",
+  "mergeBase": "1c6ee7dddb22a1bb62a019fa58bf619d40c875c5",
+  "reviewedSha": "49719e029d5c9b788444a1869bd0c31c059eb21b",
+  "findings": []
+}
