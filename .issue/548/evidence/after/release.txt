@@ -1,0 +1,5 @@
+TOTAL tests=2547 pass=2545 fail=0 skipped=2 todo=0
+capability-bundle exit=0
+platform-table exit=0
+verify-distribution exit=0
+RELEASE_CHECK=pass
