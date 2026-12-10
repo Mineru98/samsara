@@ -1,0 +1,12 @@
+HEAD=068f9962fa43061cb62226d687b9ad2f20252408 (origin/main f499702 병합 트리)
+$ node --test scripts/*.test.mjs skills/*/scripts/*.test.mjs
+exit=0
+ℹ tests 1769
+ℹ suites 0
+ℹ pass 1767
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 2
+ℹ todo 0
+ℹ duration_ms 850243.386246
+issue-plan-register 를 포함해 실패 0건이라 단독 재실행은 하지 않았다.

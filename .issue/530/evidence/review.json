@@ -4,8 +4,8 @@
   "mode": "delegate",
   "status": "reviewed",
   "base": "main",
-  "mergeBase": "484d6be8e8d45e497a4c12f962111e0ac2128403",
-  "reviewedSha": "21af377e32c5b16d26698048b3a49c57fdb65d30",
+  "mergeBase": "f499702dbd395a0a37a614e5c39c4bf24f0ff3ea",
+  "reviewedSha": "068f9962fa43061cb62226d687b9ad2f20252408",
   "coverage": {
     "total_files": 3,
     "reviewed_files": 3,
@@ -14,35 +14,27 @@
   "findings": [
     {
       "path": "skills/herdr-orch/scripts/start-tab.sh",
-      "start_line": 69,
-      "end_line": 69,
-      "category": "bug",
+      "start_line": 11,
+      "end_line": 16,
+      "category": "documentation",
       "severity": "low",
-      "content": "이전 라운드의 low 지적이 21af377 에도 그대로 남아 있다. set -euo pipefail 아래의 `find ... -mtime +7 -delete` 는 이름이 다른 긴 프롬프트 기동 둘이 같은 오래된 파일을 함께 지우면 진 쪽이 'No such file or directory' 로 exit 1 이고, 스크립트는 ✗ 한 줄 없이 exit 1 로 끝난다. tab 도 만들지 않는다. 실측: GNU findutils 4.10.0 에서 9일 된 파일 3000개에 find -delete 두 개를 동시에 돌리니 10회 중 10회 한쪽이 0 이 아닌 코드로 끝났다. 정리는 부수 작업이니 `2>/dev/null || true` 로 기동을 막지 않게 한다."
+      "content": "헤더 상태 표가 코드와 어긋난다. 16행은 '슬래시 프롬프트 전송이나 Enter 직전에 상태가 idle·done 이 아니면 STATUS_UNKNOWN' 이라고 적는다. 그런데 Enter 재전송 직전(117행 `ready resend`)에 working 이면 97행이 STATUS_UNKNOWN 이 아니라 `working` exit 0 으로 끝낸다. 7행의 exit 0 설명에도 이 경우가 빠져 있다. 또 11·16행은 보호 범위를 'slash prompt' 로 적지만, 117행의 재전송 보호는 일반 프롬프트(agent prompt 경로)에도 적용된다. 이 예외는 92행 주석과 references/tab-launch.md 62행에만 있어서, 헤더만 읽는 호출자는 잘못 이해할 수 있다."
     },
     {
       "path": "skills/herdr-orch/scripts/start-tab.sh",
-      "start_line": 26,
-      "end_line": 27,
-      "category": "documentation",
+      "start_line": 93,
+      "end_line": 100,
+      "category": "maintainability",
       "severity": "low",
-      "content": "이전 라운드의 low 지적이 그대로 남아 있다. 27행 주석과 tab-launch.md 64행은 '7일 넘은' 파일을 지운다고 하지만 69행 `-mtime +7` 은 만 8일 이상만 지운다. 실측: GNU find 4.10.0 에서 mtime 을 epoch 로 정한 7일 12시간 파일은 남고 8일 1시간 파일만 지워졌다. 7일이 의도면 `-mmin +10080` 을 쓰고, 아니면 문서를 8일로 고친다. start-tab.test.mjs 168행은 8일 전 파일만 써서 이 경계를 고정하지 않는다."
+      "content": "첫 전송과 첫 Enter 직전(105·109행)에 상태가 `working` 으로 확실히 읽혀도 97행은 `STATUS_UNKNOWN` 을 출력한다. 조회 실패·null·알 수 없는 값과 같은 이름이고, NOT_STARTED:<status> 와 달리 실제 값을 담지 않는다. 그래서 오케스트레이터는 'agent 가 이미 다른 일을 하는 중' 인지 '상태를 모른다' 인지 stdout 만으로 가를 수 없다. `STATUS_UNKNOWN:<status>` 처럼 관측값을 덧붙이거나 별도 상태를 두는 편이 진단에 낫다."
     },
     {
       "path": "skills/herdr-orch/scripts/start-tab.test.mjs",
-      "start_line": 204,
-      "end_line": 208,
+      "start_line": 244,
+      "end_line": 279,
       "category": "test",
       "severity": "low",
-      "content": "새로 찾은 빈틈이다. 상태 조회 실패 경우는 206행의 get-fails 표시 하나뿐이다. 이 표시는 모든 agent get 을 실패시키므로 첫 지점(start-tab.sh 99행, send-text 전)의 STATUS_UNKNOWN 만 확인한다. 이번 보정의 요구는 send-text·Enter·Enter 재전송 세 지점 모두 STATUS_UNKNOWN 으로 멈추는 것이다. 실측: start-tab.sh 103행(Enter 직전) 또는 111행(재전송 직전)의 unblocked 를 '조회 실패면 차단 아님으로 보고 Enter 를 보내는' 검사로 바꾼 사본 각각에서 start-tab.test.mjs 와 herdr-lookup.test.mjs 32개가 모두 통과했다. 두 지점에서 조회가 실패하면 send-text 로 넣은 글자가 이미 입력창에 있으니 Enter 가 새면 손해가 크다. 고칠 방향: 'send-text 뒤에는 agent get 이 실패', '첫 send-keys enter 뒤에는 agent get 이 실패' 처럼 사건에 묶인 표시를 stub 에 두고, STATUS_UNKNOWN·exit 3·Enter 횟수를 단언하는 경우 둘을 표에 더한다."
-    },
-    {
-      "path": "skills/herdr-orch/scripts/start-tab.test.mjs",
-      "start_line": 23,
-      "end_line": 26,
-      "category": "test",
-      "severity": "low",
-      "content": "이전 라운드의 low 지적이 그대로 남아 있다. agent get stub 은 호출마다 status 파일의 첫 줄을 꺼내는 큐라서, 207행 표 항목('idle','blocked')과 218행 테스트('idle','idle','blocked')가 상태 조회 호출 횟수에 묶인다. 실측: 21af377 사본의 gate() 에 결과를 버리는 `herdr agent get` 한 번을 더하면(관찰 가능한 동작은 같다) 이 두 테스트가 실패한다. '입력 뒤 blocked' 는 pane send-text 가, '재전송 직전 blocked' 는 첫 send-keys enter 가 표시 파일을 남기고, agent get 이 그 파일을 보고 blocked 를 돌려주게 하면 사건에 묶인 행동 테스트가 된다. 새 225행 테스트는 status 한 줄만 써서 큐를 소비하지 않으니 이 문제가 없다."
+      "content": "`ready resend` 의 working 예외(97행, Enter 없이 exit 0)는 253행 테스트에서 슬래시 경로로만 검증된다. 재전송 보호는 일반 프롬프트(`$issue-start`, agent prompt 실패 뒤)에도 걸리는데, 그 경로에서는 blocked(274행)와 null·빈 값(244행)만 테스트한다. 일반 프롬프트에서 재전송 직전에 working 이면 Enter 를 보내지 않고 working exit 0 으로 끝나는지 보는 경우가 없다. 반대로 슬래시 경로의 재전송 직전 STATUS_UNKNOWN(null 등)도 테스트가 없다."
     }
   ]
 }
