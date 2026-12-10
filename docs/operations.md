@@ -66,7 +66,7 @@ Journal·lock·Provider·승인·조회의 오류 코드와 exit code 는 [오�
 
 이후 등록을 다시 미리보고 필요한 라벨 계획을 승인한 다음 `register`, `status`, `verify` 를 차례로 실행합니다. 채택한 일반 이슈는 최초 본문을 보존하며 관계 연결과 마일스톤·본문 처리를 다시 시도합니다. 원격 본문이 바뀌었다면 덮어쓰지 않고 중단합니다.
 
-**`verify` 가 라벨 누락을 보고하는 경우.** `version:*` 라벨을 만들지 못하면 이슈가 그 라벨 없이 만들어지고 `status` 의 `VERSION_LABEL_PENDING` 에 남습니다. 라벨 생성 권한 같은 원인을 해결한 뒤 `issue-plan.mjs register <plan.json> --dry-run` 을 실행합니다. `VERSION_LABEL_PLAN` 의 `repairs` 는 라벨을 붙일 이슈이고 `create` 는 라벨을 새로 만들지 여부입니다. 이 계획을 승인하고 `VERSION_LABEL_APPROVAL` 값을 `--approve-label-plan` 에 넘겨 `register` 를 다시 실행하면 승인된 이슈에만 라벨을 붙입니다. 라벨을 만들거나 붙이기 직전마다 계획을 다시 계산하고, 미리보기와 다르면 쓰지 않고 멈추므로 새로 미리보고 승인합니다. 끝에서 원격 이슈의 현재 라벨을 다시 읽어 확인된 이슈만 완료로 기록합니다. 이어서 `status` 의 `PLAN_COMPLETE=1` 과 `verify` 에서 라벨 누락이 사라졌는지 확인합니다. GitHub 에서 라벨을 직접 만들거나 붙였어도 ledger 는 바뀌지 않으므로 같은 절차로 `register` 를 다시 실행해 완료를 기록합니다.
+**`verify` 가 라벨 누락을 보고하는 경우.** `version:*` 라벨을 만들지 못하면 이슈가 그 라벨 없이 만들어지고 `status` 의 `VERSION_LABEL_PENDING` 에 남습니다. 그 `register` 실행은 이 이슈를 복구 대상으로 새로 발견해 `라벨 계획이 승인된 미리보기와 다르다` 로 멈추고, 남은 항목은 아래 재실행에서 등록합니다. 라벨 생성 권한 같은 원인을 해결한 뒤 `issue-plan.mjs register <plan.json> --dry-run` 을 실행합니다. `VERSION_LABEL_PLAN` 의 `repairs` 는 라벨을 붙일 이슈이고 `create` 는 라벨을 새로 만들지 여부입니다. 이 계획을 승인하고 `VERSION_LABEL_APPROVAL` 값을 `--approve-label-plan` 에 넘겨 `register` 를 다시 실행하면 승인된 이슈에만 라벨을 붙입니다. 라벨을 만들거나 붙이기 직전마다 계획을 다시 계산하고, 미리보기와 다르면 쓰지 않고 멈추므로 새로 미리보고 승인합니다. 끝에서 원격 이슈의 현재 라벨을 다시 읽어 확인된 이슈만 완료로 기록합니다. 이어서 `status` 의 `PLAN_COMPLETE=1` 과 `verify` 에서 라벨 누락이 사라졌는지 확인합니다. GitHub 에서 라벨을 직접 만들거나 붙였어도 ledger 는 바뀌지 않으므로 같은 절차로 `register` 를 다시 실행해 완료를 기록합니다.
 
 ### 쓰기 전에 읽기
 
