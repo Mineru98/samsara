@@ -292,7 +292,7 @@ function listVersionLabels(repo, label) {
 }
 class InvalidRegistrationStatus extends Error {}
 function missingStatusMessage(repo, number) {
-  return `#${number}: 상태 라벨이 없다. 다른 작업자가 상태를 정했는지 확인하고, 없으면 \`gh issue edit ${number} --repo ${repo} --add-label status:open\`으로 수동 복구한 뒤 다시 시도한다`;
+  return `#${number}: 상태 라벨이 없다. 저장소에 status:open 라벨이 없으면 \`gh label create status:open --repo ${repo} --color ${STATUS_LABELS['status:open'].color}\`으로 복원한다. 다른 작업자가 상태를 정했는지 확인하고, 없으면 \`gh issue edit ${number} --repo ${repo} --add-label status:open\`으로 수동 복구한 뒤 다시 시도한다`;
 }
 function versionLabelPlan(ctx, repo, data) {
   const label = ctx.plan.version;

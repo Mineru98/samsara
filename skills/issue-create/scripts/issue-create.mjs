@@ -951,11 +951,18 @@ function cmdCreate(root, opts, tracker) {
     process.exit(2);
   }
 
-  if (initialStatus && !(tracker.labelList('status:open') ?? []).some(label => label.name === 'status:open')) {
-    const result = tracker.labelCreate('status:open', STATUS_LABELS['status:open']);
-    if (!result.created && !/already exists/i.test(result.err ?? '')) {
-      console.error(`✗ status:open 라벨 생성 실패: ${redact(result.err || '알 수 없는 오류')}`);
+  if (initialStatus) {
+    const found = tracker.labelList('status:open');
+    if (!found) {
+      console.error('✗ status:open 라벨 조회 실패. 저장소 접근 권한과 연결 상태를 확인한다.');
       process.exit(2);
+    }
+    if (!found.some(label => label.name === 'status:open')) {
+      const result = tracker.labelCreate('status:open', STATUS_LABELS['status:open']);
+      if (!result.created && !/already exists/i.test(result.err ?? '')) {
+        console.error(`✗ status:open 라벨 생성 실패: ${redact(result.err || '알 수 없는 오류')}`);
+        process.exit(2);
+      }
     }
   }
   const attachedVersions = versionLabels.filter((label) => {

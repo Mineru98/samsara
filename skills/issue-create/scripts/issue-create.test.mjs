@@ -119,7 +119,7 @@ test('create --dry-run 은 버전 라벨을 붙이고, 버전 라벨만으로는
 
   const patch = sh(repo, 'node', [...base, '--label', 'bug']);
   assert.equal(patch.code, 0, patch.err);
-  assert.match(patch.out, /--label bug --label version:0\.3\.9/);
+  assert.match(patch.out, /--label bug --label status:open --label version:0\.3\.9/);
 
   assert.match(sh(repo, 'node', [...base, '--label', 'bug', '--bump', 'minor']).out, /^VERSION_LABEL=version:0\.4\.0$/m);
   assert.match(sh(repo, 'node', [...base, '--label', 'bug', '--label', 'version:2.0.0']).out, /^VERSION_LABEL=version:2\.0\.0$/m);
@@ -479,7 +479,7 @@ test('create normalizes comma-separated labels for both validation and registrat
   writeFileSync(path.join(repo, 'body.md'), draft);
   const valid = sh(repo, 'node', [...args, '--label', ' bug ']);
   assert.equal(valid.code, 0, valid.err);
-  assert.match(valid.out, /--label bug --label "help wanted"\n/);
+  assert.match(valid.out, /--label bug --label "help wanted" --label status:open\n/);
 });
 
 test('body validation rejects checkboxes in indented code blocks', t => {
