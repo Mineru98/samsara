@@ -47,6 +47,25 @@ test('relative TAP output is resolved from the invocation directory and TODO is 
   assert.match(result.stdout, /TOTAL tests=1 pass=0 fail=0 skipped=0 todo=1/);
 });
 
+for (const [name, stop, expectedExit, diagnostic] of [
+  ['signal', "process.kill(process.pid, 'SIGTERM')", 143, /signal=SIGTERM\b/],
+  ['nonzero exit', "console.error('fixture: interrupted before TAP'); process.exit(7)", 7, /fixture: interrupted before TAP/],
+  ['zero exit', 'process.exit(0)', 0],
+  ['partial summary', "console.log('# tests 1'); process.exit(0)", 0],
+]) {
+  test(`missing TAP summary: ${name} is reported as a release failure`, {
+    skip: name === 'signal' && process.platform === 'win32',
+  }, t => {
+    const dir = fixture(t);
+    writeFileSync(join(dir, 'stop.cjs'), `if (process.execArgv.includes('--test')) { ${stop}; }\n`);
+    const result = run(dir, [], dir, { NODE_OPTIONS: '--require=./stop.cjs' });
+    assert.match(result.stdout, new RegExp(`sample\\.test\\.mjs [^\\n]*exit=${expectedExit}\\b[^\\n]*reason=missing-tap-summary`));
+    if (diagnostic) assert.match(result.stdout, diagnostic);
+    assert.match(result.stdout, /^RELEASE_CHECK=fail sample\.test\.mjs$/m);
+    assert.equal(result.status, 1);
+  });
+}
+
 test('relative TAP output follows symlinks and preserves directory names', { skip: process.platform === 'win32' && 'POSIX symlinks only' }, t => {
   const dir = fixture(t);
   const target = join(dir, 'nested', 'actual');

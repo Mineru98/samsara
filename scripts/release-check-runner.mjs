@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { constants } from 'node:os';
 
 const child = spawn(process.execPath, ['--test', '--test-reporter=tap', process.argv[2]], {
   detached: process.platform !== 'win32',
@@ -13,4 +14,7 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
   });
 }
 child.on('error', error => { console.error(error); process.exitCode = 1; });
-child.on('exit', (code, signal) => { process.exitCode = code ?? (signal ? 1 : 0); });
+child.on('exit', (code, signal) => {
+  if (signal) console.error(`# release-check-runner: signal=${signal}`);
+  process.exitCode = code ?? (128 + constants.signals[signal]);
+});
