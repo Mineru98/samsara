@@ -161,7 +161,7 @@ for (const route of ['fallback']) {
     const previewPath = path.join(f.root, 'preview.json');
     await writeFile(previewPath, JSON.stringify(f.request.input.preview));
     const record = fileURLToPath(new URL('./issue-review.mjs', import.meta.url));
-    const good = { path: 'source.js', severity: 'low', content: 'problem', start_line: 1, end_line: 2, category: 'bug' };
+    const good = { path: 'source.js', severity: 'low', content: 'problem', start_line: 1, end_line: 1, category: 'bug' };
     const findings = [
       [{ ...good, severity: 'urgent' }],
       [{ ...good, content: '  ' }],
@@ -201,6 +201,24 @@ for (const route of ['fallback']) {
     }
   });
 }
+
+test('issue target fallback rejects findings outside the files at the target commit', async (t) => {
+  for (const [finding, state] of [
+    [{ path: 'missing.js', start_line: 1, end_line: 1 }, 'failed'],
+    [{ path: 'source.js', start_line: 1, end_line: 2 }, 'failed'],
+    [{ path: 'source.js', start_line: 1, end_line: 1 }, 'completed'],
+  ]) {
+    const f = await fixture(t);
+    const request = { ...f.request, host: 'agy' };
+    request.input.preview.merge_base = request.targetSha;
+    const owner = await createReviewRunner()(request);
+    assert.equal(owner.state, 'fallback');
+    await writeFile(request.resultPath, JSON.stringify({ runId: request.runId, targetSha: request.targetSha,
+      coverage: { total_files: 1, reviewed_files: 1, reviewed_paths: ['source.js'], skipped_files: [] },
+      findings: [{ ...finding, category: 'bug', severity: 'low', content: 'problem' }] }));
+    assert.equal((await finishFallback(request, owner.token)).state, state, JSON.stringify(finding));
+  }
+});
 
 test('different target, preview, or uncommitted source cannot start a review', async (t) => {
   for (const change of ['target', 'preview', 'dirty']) {
