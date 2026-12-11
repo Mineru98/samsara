@@ -185,14 +185,16 @@ function ancestorReasons(t, n, issue, firstParent, warnings, ancestry) {
   let parent = firstParent;
   for (let depth = 0; parent; depth += 1) {
     const p = parent.number;
-    if (depth >= MAX_DEPTH || seen.has(p)) {
+    const otherRepo = parent.url && home && repoOf(parent.url) !== home;
+    if (!otherRepo && (depth >= MAX_DEPTH || seen.has(p))) {
       reasons.push({ ...reason('UNVERIFIED', `조상 사슬이 끝나지 않는다(#${p} 에서 멈춤).`, [p]), ancestor: true });
       break;
     }
-    seen.add(p);
-    const otherRepo = parent.url && home && repoOf(parent.url) !== home;
     if (otherRepo) ancestry.externalParent = parent.url;
-    else ancestry.ancestors.push(p);
+    else {
+      seen.add(p);
+      ancestry.ancestors.push(p);
+    }
     if (isClosed(parent.state)) {
       reasons.push(reason('PARENT_CLOSED', `조상 이슈 #${p} 가 닫혔다.`, [p]));
       break;

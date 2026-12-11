@@ -1091,17 +1091,18 @@ test('#535 착수 gate 는 REST 선행이 닫혔으면 ready, 열려 있으면 b
   assert.match(override.out, /^GATE_BYPASSED=UNVERIFIED$/m);
 });
 
-for (const [scenario, failingIssue, closedParent] of [
+for (const [scenario, failingIssue, closedParent, parentRepo = 'o/r'] of [
   ['자기 이슈', 129, 128],
   ['접근한 조상', 128, 127],
+  ['번호가 같은 외부 부모를 둔 자기 이슈', 129, 129, 'o/other'],
 ]) {
   test(`#535 ${scenario}의 관계 목록 조회가 실패해도 확인된 닫힌 부모를 우회할 수 없다`, (t) => {
     const f = fixture(t);
     f.env.GH_REPO = 'github.com/o/r';
-    const issue = (number, state, parent, blocking) => ({
-      number, state, body: null, labels: [], html_url: `https://github.com/o/r/issues/${number}`,
-      url: `https://api.github.com/repos/o/r/issues/${number}`,
-      parent_issue_url: parent === null ? null : `https://api.github.com/repos/o/r/issues/${parent}`,
+    const issue = (number, state, parent, blocking, repo = 'o/r') => ({
+      number, state, body: null, labels: [], html_url: `https://github.com/${repo}/issues/${number}`,
+      url: `https://api.github.com/repos/${repo}/issues/${number}`,
+      parent_issue_url: parent === null ? null : `https://api.github.com/repos/${parentRepo}/issues/${parent}`,
       sub_issues_summary: { total: 0 }, issue_dependencies_summary: { total_blocked_by: 0, total_blocking: blocking },
     });
     const rest = (endpoint, body) => {
@@ -1109,7 +1110,7 @@ for (const [scenario, failingIssue, closedParent] of [
       mkdirSync(path.dirname(file), { recursive: true });
       writeFileSync(file, JSON.stringify(body));
     };
-    const closed = issue(closedParent, 'closed', null, 0);
+    const closed = issue(closedParent, 'closed', null, 0, parentRepo);
     rest(`${failingIssue}`, issue(failingIssue, 'open', closedParent, 1));
     rest(`${failingIssue}/parent`, closed);
     if (failingIssue === 128) {
