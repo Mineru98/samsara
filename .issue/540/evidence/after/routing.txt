@@ -1,0 +1,27 @@
+검증 커밋: e0ea107b8dee254ce54e596b1135e0519b732a64
+조건: 호스트 PATH에는 fixture용 Git만 노출. 테스트는 임시 CLI와 래퍼를 사용한다.
+ok 1 - fallback routing mismatch holds before calling CLI
+ok 2 - missing bwrap holds before approval and releases the shared PR lock
+# tests 2
+# pass 2
+# fail 0
+
+회귀 민감도: 제품 검사 두 개를 임시 사본에서 각각 제거했다.
+not ok 1 - fallback routing mismatch holds before calling CLI
+not ok 2 - missing bwrap holds before approval and releases the shared PR lock
+# tests 2
+# fail 2
+
+기존 테스트는 같은 임시 사본에서 빈 PATH로 실행해도 통과했다.
+ok 1 - fallback routing mismatch holds before calling CLI
+# tests 1
+# pass 1
+# fail 0
+
+실행 금지 임시 폴더: bwrap 누락 테스트는 가짜 claude 실행 가능 여부 검사에서 EACCES로 실패했다.
+
+변경 테스트 파일 전체
+# tests 107
+# pass 107
+# fail 0
+# skipped 0
