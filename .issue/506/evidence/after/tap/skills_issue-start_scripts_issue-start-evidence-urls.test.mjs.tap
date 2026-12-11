@@ -1,0 +1,22 @@
+TAP version 13
+# Subtest: 원격에 있는 미러 ref 면 그 ref 로 raw URL 을 만든다
+ok 1 - 원격에 있는 미러 ref 면 그 ref 로 raw URL 을 만든다
+  ---
+  duration_ms: 102.727953
+  type: 'test'
+  ...
+# Subtest: push 되지 않은 미러 ref 와 원격에 없는 ref 는 URL 을 만들지 않고 실패한다
+ok 2 - push 되지 않은 미러 ref 와 원격에 없는 ref 는 URL 을 만들지 않고 실패한다
+  ---
+  duration_ms: 162.760232
+  type: 'test'
+  ...
+1..2
+# tests 2
+# suites 0
+# pass 2
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 318.018053

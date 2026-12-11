@@ -1,0 +1,40 @@
+검증 대상: 4ebe39ef4c31b3d650576e142cbab00756b94eaf
+
+기존 RED: 위치 검증 회귀 테스트 4건 중 4건 실패 (before/regression-red.txt).
+구현 직후 GREEN: 리뷰 관련 두 테스트 파일에서 60건 통과, 실패·건너뜀 0건.
+아래는 해당 두 파일을 최종 커밋에서 다시 실행한 결과다. 전체 릴리스 검사와는 별개다.
+
+$ node --test --test-reporter=tap skills/issue-review/scripts/review-runner.test.mjs skills/issue-review/scripts/issue-review.test.mjs
+관련 TAP 출력 발췌:
+ok 5 - 실행별 record 는 삭제된 파일의 지적을 merge-base 위치로 검증한다
+ok 29 - 기존 버전이 쓴 review.json 을 그대로 읽는다
+ok 41 - finding locations prefer the target line count when both commits contain the path
+ok 42 - finding locations distinguish absent and unsupported files at the failing index
+ok 43 - record names the failing finding and fallback reports a Git failure without blaming the result
+ok 44 - finding locations distinguish Git timeout from a missing path
+# tests 60
+# pass 60
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+종료 코드 0
+
+$ node scripts/build-shared-modules.mjs --check
+shared modules: 24 sources, 100 copies match
+$ node scripts/build-phase-capability-bundle.mjs --check
+closure: 152/152 match
+capability bundle: 3 copies match
+$ git diff --check 8c239d91..4ebe39ef
+출력 없음. 종료 코드 0.
+
+독립 리뷰 record: review.json에 대상 8개 파일 중 8개 검토, 건너뜀 0개, findings 빈 배열을 기록했다.
+$ node skills/issue-review/scripts/issue-review.mjs check --issue 537
+REVIEW_STATE=reviewed
+REVIEW_FILE=.issue/537/evidence/review.json
+STATUS=reviewed
+REVIEWED_SHA=4ebe39ef4c31b3d650576e142cbab00756b94eaf
+FINDINGS=critical:0,high:0,medium:0,low:0
+BLOCKING=0
+HEAD_SHA=4ebe39ef4c31b3d650576e142cbab00756b94eaf
+종료 코드 0

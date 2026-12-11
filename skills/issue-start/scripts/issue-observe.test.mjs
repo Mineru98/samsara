@@ -53,6 +53,7 @@ exit 1
 `);
   writeFileSync(path.join(bin, 'gh'), `#!/bin/sh
 echo "gh $*" >> "${dir}/calls.log"
+case "$1 $2 $3 $4" in 'api --hostname github.com repos/o/r/pulls?state=open&per_page=100&page=1') exit 0 ;; esac
 [ "$1 $2" = "issue list" ] && [ -e "${dir}/open-issues.json" ] && exec cat "${dir}/open-issues.json"
 case "$*" in *blockedBy*) [ "$1 $2" = "issue view" ] && [ -e "${dir}/issues/$3.json" ] && { [ -e "${dir}/issues/$3.rel.json" ] && exec cat "${dir}/issues/$3.rel.json"; printf '{"url":"https://github.com/o/r/issues/%s","parent":null,"subIssues":{"nodes":[],"totalCount":0},"blockedBy":{"nodes":[],"totalCount":0},"blocking":{"nodes":[],"totalCount":0}}\\n' "$3"; exit 0; };; esac
 [ "$1 $2" = "issue view" ] && [ -e "${dir}/issues/$3.json" ] && exec cat "${dir}/issues/$3.json"
@@ -86,7 +87,9 @@ echo "gh: injected failure" >&2; exit 1
   writeFileSync(path.join(repo, '.gitignore'), '.issue/**\n');
   writeFileSync(path.join(repo, 'a.txt'), 'a\n');
   g('add', '-A'); g('commit', '-qm', 'init');
-  g('remote', 'add', 'origin', path.join(dir, 'origin.git'));
+  // gate 기록은 origin 설정값을 판정 대상으로 본다(#518). 가짜 gh 의 o/r 로 적고 실제 전송은 로컬 bare 로 보낸다.
+  g('remote', 'add', 'origin', 'https://github.com/o/r.git');
+  g('config', `url.${path.join(dir, 'origin.git')}.insteadOf`, 'https://github.com/o/r.git');
   g('push', '-q', 'origin', 'main'); g('fetch', '-q', 'origin'); g('remote', 'set-head', 'origin', 'main');
   mkdirSync(path.join(repo, '.issue/129'), { recursive: true });
   writeFileSync(path.join(repo, '.issue/129/issue.json'), JSON.stringify({ number: 129, labels: [{ name: 'bug' }], body: 'x\n' }));

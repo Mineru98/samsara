@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "issue": 518,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "56910a5eb31f19acd7ca223271ed6200b9f8b1b8",
+  "reviewedSha": "a1ee1463a8a91389c22444d0e2e2652ace899d66",
+  "coverage": {
+    "total_files": 30,
+    "reviewed_files": 30,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "skills/issue-start/scripts/issue-start.mjs",
+      "start_line": 177,
+      "end_line": 199,
+      "category": "bug",
+      "severity": "low",
+      "content": "1회차 low 지적이 그대로 남아 있다. targetGate 가 record=false 를 돌려주면(다른 트래커에서 조회한 ready, 또는 조회 실패를 --allow-pending-predecessors 로 넘긴 대상 미상 ready) runGate 는 stderr 경고만 내고 result(gate='ready')를 그대로 돌려준다. 그래서 cmdGate 는 GATE=ready 를 찍고 exit 0 으로 끝나고, checkPredecessors 도 return 해 워크트리를 만들며, cmdFetch 의 guard 도 ready:true 로 통과한다. 그런데 hook 은 기록이 없으니 이후 편집을 거부한다. stdout 의 GATE= 줄이나 exit code 로 진행을 정하는 스킬 절차는 성공으로 읽는다. 신규 테스트(tools/shared/issue-relations.test.mjs:488 `cli('x/y')` 의 status 0 단언)가 이 불일치를 오히려 고정한다. fail-closed 이므로 보안 문제는 아니지만, 기록하지 않은 ready 는 별도 exit code 나 GATE=unverified 로 보고하는 편이 일관된다."
+    },
+    {
+      "path": "hooks/start-gate.mjs",
+      "start_line": 86,
+      "end_line": 87,
+      "category": "maintainability",
+      "severity": "low",
+      "content": "1회차 low 지적이 그대로 남아 있다. recordReady 가 부르는 gateTarget(repo.root) 은 공유 run()/readWorktreeList 로 git 을 실행한다. 이 hook 은 자체 git() 에서 GIT_* 환경 변수를 걸러 내고 LC_ALL=C 와 4초 deadline(호출당 최대 600ms)을 적용하는데, gateTarget 의 `git config --get remote.origin.url` 은 timeout 이 없고 readWorktreeList 도 timeout 인자가 없으면 spawn timeout 이 걸리지 않는다. hooks.json 의 hook 제한은 5초라서 git 이 멈추면 hook 자체가 시간 초과로 끝나고, 런타임이 시간 초과를 비차단 오류로 처리하면 그 편집은 허용된다(hook 의 deadline 설계가 막으려던 경로). 정상 실패는 catch 에서 false 가 되므로 fail-closed 다. hook 이 이미 계산한 repo.root 와 정제된 git() 으로 origin 을 읽거나, gateTarget 이 실행기·남은 deadline 을 주입받게 하는 편이 hook 의 시간 예산 불변식과 맞다."
+    },
+    {
+      "path": "tools/shared/issue-relations.test.mjs",
+      "start_line": 427,
+      "end_line": 442,
+      "category": "test",
+      "severity": "low",
+      "content": "1회차 high(다른 대상의 blocked 판정이 같은 대상의 이전 ready 를 남겨 hook 이 계속 허용) 수정은 targetGate 단위 테스트(record===true)로만 확인한다. 같은 대상의 ready 기록이 이미 있는 상태에서 gate CLI 를 다른 대상(--repo x/y)으로 돌려 blocked/closed 가 나왔을 때, 기록이 교체되고 hookDecision 이 deny 로 바뀌는지를 보는 통합 테스트가 없다. 바로 아래 #518 schemaVersion 1 테스트의 gateCli 가짜 gh 로 닫힌 이슈를 돌려주게 하면 runGate→writeGateRecord→hook 경로 전체를 검증할 수 있다. 회귀 시 fail-open 이 되는 경로이므로 끝단 테스트로 고정할 가치가 있다."
+    }
+  ]
+}

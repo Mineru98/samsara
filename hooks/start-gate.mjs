@@ -2,7 +2,8 @@ import { constants, closeSync, fstatSync, lstatSync, openSync, readFileSync, rea
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseIssueRef, parseGateRecord } from '../skills/issue-start/scripts/issue-gate-contract.mjs';
+import { parseIssueRef, parseGateRecord, sameTarget } from '../skills/issue-start/scripts/issue-gate-contract.mjs';
+import { gateTarget } from '../skills/issue-start/scripts/issue-tracker.mjs';
 import { mergeEditAllowed } from '../skills/issue-merge/scripts/merge-conflict-evidence.mjs';
 import { shellActions } from './start-gate-shell.mjs';
 import { existingDirectory, inside, originalDirectory, resolveTarget } from './start-gate-path.mjs';
@@ -82,7 +83,8 @@ function recordReady(repo, issue) {
     if (!lstatSync(file).isFile()) return false;
     fd = openSync(file, constants.O_RDONLY | (constants.O_NOFOLLOW || 0));
     if (!fstatSync(fd).isFile()) return false;
-    return parseGateRecord(readFileSync(fd, 'utf8'), issue)?.gate === 'ready';
+    const record = parseGateRecord(readFileSync(fd, 'utf8'), issue);
+    return record?.gate === 'ready' && sameTarget(record.target, gateTarget(repo.root));
   } catch { return false; }
   finally { if (fd !== undefined) closeSync(fd); }
 }

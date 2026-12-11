@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import {
-  existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, symlinkSync, writeFileSync,
+  existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -47,6 +47,7 @@ function gateGhPath(basePath = process.env.PATH) {
   const real = spawnSync('sh', ['-c', 'command -v gh'], { encoding: 'utf8', env: { ...process.env, PATH: basePath } }).stdout.trim();
   writeFileSync(path.join(bin, 'gh'), [
     '#!/bin/sh',
+    '[ "$1 $2" = "api --hostname" ] && exit 0',
     'if [ "$1 $2" = "issue view" ]; then',
     '  case "$*" in',
     '    *blockedBy*) printf \'{"url":"https://github.com/o/r/issues/%s","parent":null,"subIssues":{"nodes":[],"totalCount":0},"blockedBy":{"nodes":[],"totalCount":0},"blocking":{"nodes":[],"totalCount":0}}\\n\' "$3" ;;',
@@ -99,7 +100,9 @@ function fixture(t, { layout = 'sibling', git = null, env: extraEnv = {} } = {})
   writeFileSync(path.join(repo, '.gitignore'), `${IGNORE_BLOCK.join('\n')}\n`);
   writeFileSync(path.join(repo, 'README.md'), 'x\n');
   g('add', '-A'); g('commit', '-m', 'init');
-  g('remote', 'add', 'origin', origin);
+  // gate 기록은 origin 설정값을 판정 대상으로 본다(#518). 가짜 gh 의 o/r 로 적고 실제 전송은 로컬 bare 로 보낸다.
+  g('remote', 'add', 'origin', 'https://github.com/o/r.git');
+  g('config', `url.${origin}.insteadOf`, 'https://github.com/o/r.git');
   g('push', 'origin', 'main'); g('fetch', 'origin'); g('remote', 'set-head', 'origin', 'main');
 
   mkdirSync(path.join(repo, '.issue/7'), { recursive: true });
@@ -241,13 +244,101 @@ test('#350 원격 브랜치를 재사용해도 원격에 없는 기준이면 dry
   assert.equal(f.run('worktree', '7', '--slug', 'demo', '--base', 'nope', '--no-status').code, 1);
 });
 
-test('#350 원격에 닿지 않으면 dry-run 은 새 브랜치 계획에 원격 미확인을 알린다', (t) => {
-  const f = fixture(t);
-  f.g('remote', 'set-url', 'origin', path.join(f.dir, 'missing.git'));
-  const dry = f.run('worktree', '7', '--slug', 'demo', '--no-status', '--dry-run');
+for (const command of ['fetch', 'worktree']) {
+  for (const [gate, reason, changeRemote] of [
+    ['blocked', '원격 브랜치 fix/7-existing', (f) => f.gitIn(f.origin, 'branch', 'fix/7-existing', 'main')],
+    ['unverified', '원격 브랜치 조회 실패', (f) => renameSync(f.origin, `${f.origin}.offline`)],
+    ['blocked', '열린 PR #31', (f) => { f.env.FAKE_GH_PULL = JSON.stringify([31, 'fix/other', 'Refs #7', '']); }],
+    ['unverified', '열린 PR 조회 실패', (f) => { f.env.FAKE_GH_PULL_STATUS = '1'; }],
+  ]) {
+    test(`#554 ${command}: ${reason} 보류 뒤 gate를 다시 실행해도 생성과 편집을 거부한다`, (t) => {
+      const gh = fakeGh(t, { 7: { number: 7, state: 'OPEN', body: '', labels: [], url: 'https://github.com/o/r/issues/7' } });
+      const f = fixture(t, { env: gh });
+      const record = () => readFileSync(path.join(f.repo, '.git/samsara/gates/7.json'), 'utf8');
+      const decisions = () => [
+        ['Bash', { command: `git worktree add -b ${BRANCH} ../new` }],
+        ['Edit', { file_path: path.join(f.repo, 'README.md'), old_string: 'x', new_string: 'y' }],
+      ].map(([tool_name, tool_input]) => {
+        const hook = fileURLToPath(new URL('../../../hooks/start-gate.mjs', import.meta.url));
+        const r = spawnSync(process.execPath, [hook], { cwd: f.repo, env: f.env, encoding: 'utf8',
+          input: JSON.stringify({ cwd: f.repo, tool_name, tool_input }),
+        });
+        assert.equal(r.status, 0, r.stderr);
+        return r.stdout.trim() ? JSON.parse(r.stdout).hookSpecificOutput.permissionDecision : 'allow';
+      });
+      f.g('switch', '-c', 'fix/7-edit');
+      const ready = f.run('gate', '7');
+      assert.equal(ready.code, 0, ready.err);
+      assert.deepEqual(decisions(), ['allow', 'allow']);
+      const before = record();
+      changeRemote(f);
+      const args = [command, '7', '--no-status', ...(command === 'worktree' ? ['--branch', BRANCH] : [])];
+      for (const extra of [['--dry-run'], []]) {
+        const held = f.run(...args, ...extra);
+        assert.equal(held.code, 10, held.err);
+        assert.ok(held.err.split('\n').includes(`DUPLICATE_START_HOLD=${reason}`), held.err);
+        if (extra.length) assert.equal(record(), before);
+      }
+      assert.deepEqual(decisions(), ['deny', 'deny']);
+      assert.equal(JSON.parse(record()).gate, gate);
+      f.g('switch', '-c', 'fix/7-existing');
+      const retry = f.run('gate', '7', '--allow-pending-predecessors');
+      assert.equal(retry.code, 2, retry.out);
+      assert.equal(keys(retry.out).GATE, gate);
+      assert.equal(JSON.parse(record()).gate, gate);
+      assert.deepEqual(decisions(), ['deny', 'deny']);
+    });
+  }
+}
+
+test('#554 관계 gate는 기존 PR이 있어도 재진입을 허용하고, 착수 보류가 생긴 뒤에는 해소를 확인한다', (t) => {
+  const gh = fakeGh(t, { 7: { number: 7, state: 'OPEN', body: '', labels: [], url: 'https://github.com/o/r/issues/7' } });
+  const f = fixture(t, { env: gh });
+  f.g('switch', '-c', BRANCH);
+  f.env.FAKE_GH_PULL = JSON.stringify([31, BRANCH, 'Refs #7', '']);
+  const gate = () => f.run('gate', '7');
+  assert.equal(gate().code, 0);
+  assert.equal(f.run('fetch', '7', '--no-status').code, 10);
+  gh.setRelations(7, { subIssues: { nodes: [{ number: 8, state: 'OPEN' }], totalCount: 1 } });
+  assert.match(gate().out, /HAS_OPEN_SUB_ISSUES/);
+  gh.setRelations(7, NO_RELATIONS);
+  assert.equal(gate().code, 2);
+  delete f.env.FAKE_GH_PULL;
+  const cleared = gate();
+  assert.equal(cleared.code, 0, cleared.err);
+  assert.deepEqual(keys(cleared.out), { GATE: 'ready', GATE_REASONS: '' });
+});
+
+test('#554 PR 조회와 관계 보류가 해소되면 gate는 생성하려던 원격 브랜치를 중복으로 보지 않는다', (t) => {
+  const gh = fakeGh(t, { 7: { number: 7, state: 'OPEN', body: '', labels: [], url: 'https://github.com/o/r/issues/7' } });
+  const f = fixture(t, { env: gh });
+  f.gitIn(f.origin, 'branch', BRANCH, 'main');
+  f.env.FAKE_GH_PULL_STATUS = '1';
+  const held = f.run('worktree', '7', '--slug', 'demo', '--no-status');
+  assert.equal(held.code, 10, held.err);
+  assert.match(held.err, /DUPLICATE_START_HOLD=열린 PR 조회 실패/);
+  gh.setRelations(7, { subIssues: { nodes: [{ number: 8, state: 'OPEN' }], totalCount: 1 } });
+  assert.match(f.run('gate', '7').out, /HAS_OPEN_SUB_ISSUES/);
+  gh.setRelations(7, NO_RELATIONS);
+  delete f.env.FAKE_GH_PULL_STATUS;
+  const cleared = f.run('gate', '7');
+  assert.equal(cleared.code, 0, cleared.err);
+  assert.equal(keys(cleared.out).GATE, 'ready');
+});
+
+test('#554 보류를 해소한 fetch --dry-run은 판정과 이슈 파일을 쓰지 않는다', (t) => {
+  const f = fixture(t, { env: fakeGh(t, { 7: { number: 7, state: 'OPEN', body: '', labels: [], url: 'https://github.com/o/r/issues/7' } }) });
+  f.env.FAKE_GH_PULL_STATUS = '1';
+  assert.equal(f.run('fetch', '7', '--no-status').code, 10);
+  const file = path.join(f.repo, '.git/samsara/gates/7.json');
+  const before = readFileSync(file, 'utf8');
+  const issueDir = path.join(f.repo, '.issue/7');
+  rmSync(issueDir, { recursive: true });
+  delete f.env.FAKE_GH_PULL_STATUS;
+  const dry = f.run('fetch', '7', '--dry-run');
   assert.equal(dry.code, 0, dry.err);
-  assert.match(dry.err, /원격 미확인/);
-  assert.equal(f.run('worktree', '7', '--slug', 'demo', '--no-status').code, 1);
+  assert.equal(readFileSync(file, 'utf8'), before);
+  assert.equal(existsSync(issueDir), false);
 });
 
 test('#350 영문·숫자가 없는 slug 는 issue-<n> 으로 대신해 브랜치와 children 경로가 - 로 끝나지 않는다', (t) => {
@@ -291,13 +382,15 @@ function fakeGh(t, issues) {
   writeFileSync(path.join(bin, 'gh'), [
     '#!/bin/sh',
     '[ "$1 $2" = "auth status" ] && exit 0',
+    'case "$1 $4" in "api repos/o/r/pulls?"*) printf "%s" "$FAKE_GH_PULL"; exit "${FAKE_GH_PULL_STATUS:-0}";; esac',
+    '[ "$1 $2" = "api --hostname" ] && exit 0',
     `if [ "$1 $2" = "issue view" ]; then case "$*" in *blockedBy*) f="${bin}/$3.rel.json";; *) f="${bin}/$3.json";; esac; [ -e "$f" ] && exec cat "$f"; fi`,
     'exit 1',
   ].join('\n'), { mode: 0o755 });
   return { PATH: `${bin}${path.delimiter}${PATH_WITHOUT_WT}`, setRelations };
 }
 
-test('#350 issue.json 없이 트래커에서 이슈를 읽지 못하면 선행을 확인하지 못했다고 멈추고, 병행 착수 옵션이면 만든다', (t) => {
+test('#350 issue.json 없이 트래커에서 이슈를 읽지 못하면 선행을 확인하지 못했다고 멈추고, 판정 대상을 모르므로 병행 착수 옵션으로도 넘기지 못한다(#518)', (t) => {
   const f = fixture(t, { env: fakeGh(t, {}) });
   rmSync(path.join(f.repo, '.issue/7/issue.json'));
   for (const extra of [['--dry-run'], []]) {
@@ -307,13 +400,19 @@ test('#350 issue.json 없이 트래커에서 이슈를 읽지 못하면 선행�
     assert.match(r.err, /다음 행동: .*--allow-pending-predecessors/);
   }
   assert.equal(f.worktreeCount(), 1);
-  assert.equal(f.run('worktree', '7', '--slug', 'demo', '--no-status', '--allow-pending-predecessors').code, 0);
-  assert.equal(f.worktreeCount(), 2);
+  const bypass = f.run('worktree', '7', '--slug', 'demo', '--no-status', '--allow-pending-predecessors');
+  assert.equal(bypass.code, 2, bypass.out);
+  assert.match(bypass.err, /판정 대상 확인 실패/);
+  assert.equal(f.worktreeCount(), 1);
 });
 
 test('#350 이미 착수한 이슈에 다시 들어갈 때(기존 워크트리 재사용, 끝나지 않은 기록의 --recover)는 선행을 다시 막지 않는다', (t) => {
   const url = (n) => `https://github.com/o/r/issues/${n}`;
-  const env = fakeGh(t, { 5: { number: 5, title: 't', state: 'OPEN', body: '', labels: [], url: url(5) } });
+  const pending = '## 선행 이슈\n\n- #5\n';
+  const env = fakeGh(t, {
+    5: { number: 5, title: 't', state: 'OPEN', body: '', labels: [], url: url(5) },
+    7: { number: 7, title: 't', state: 'OPEN', body: pending, labels: [], url: url(7) },
+  });
   const realGit = spawnSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).stdout.trim();
   const bin = env.PATH.split(path.delimiter)[0];
   // 브랜치 생성 직후 부모(issue-start)를 SIGKILL 해 끝나지 않은 생성 기록을 남긴다.
@@ -326,7 +425,6 @@ test('#350 이미 착수한 이슈에 다시 들어갈 때(기존 워크트리 �
     'fi',
     `exec "${realGit}" "$@"`,
   ].join('\n'), { mode: 0o755 });
-  const pending = '## 선행 이슈\n\n- #5\n';
   const seed = (f) => writeFileSync(path.join(f.repo, '.issue/7/issue.json'), JSON.stringify({ number: 7, labels: [{ name: 'bug' }], body: pending }));
 
   const f = fixture(t, { env });
@@ -583,22 +681,22 @@ test('#286 기존 워크트리를 재사용해도 .issue/<n>/ 를 덮어쓰지 �
   assert.equal(readFileSync(path.join(dest, 'issue.json'), 'utf8'), 'edited in worktree\n');
 });
 
-test('#286 원격에 닿지 않아도 로컬 브랜치는 경고만 하고 재사용한다', (t) => {
+test('#286 원격에 닿지 않으면 로컬 브랜치도 신규 워크트리에 연결하지 않는다', (t) => {
   const f = fixture(t);
   f.g('branch', BRANCH, 'main');
-  f.g('remote', 'set-url', 'origin', path.join(f.dir, 'missing.git'));
+  f.g('config', '--unset', `url.${f.origin}.insteadOf`);
+  f.g('config', `url.${path.join(f.dir, 'missing.git')}.insteadOf`, 'https://github.com/o/r.git');
 
   const r = f.run('worktree', '7', '--slug', 'demo', '--no-status');
-  assert.equal(r.code, 0, r.err);
-  assert.match(r.err, /git fetch origin main --prune 실패/);
-  const wt = keys(r.out).WORKTREE_PATH;
-  assert.equal(f.gitIn(wt, 'branch', '--show-current'), BRANCH);
+  assert.equal(r.code, 10, r.err);
+  assert.match(r.err, /DUPLICATE_START_HOLD/);
+  assert.equal(keys(r.out).WORKTREE_PATH, undefined);
 
   mkdirSync(path.join(f.repo, '.issue/8'), { recursive: true });
   writeFileSync(path.join(f.repo, '.issue/8/issue.json'), JSON.stringify({ number: 8, labels: [{ name: 'bug' }], body: '' }));
   const fresh = f.run('worktree', '8', '--slug', 'other', '--branch', 'fix/8-other', '--no-status');
-  assert.equal(fresh.code, 1, fresh.out);
-  assert.match(fresh.err, /git fetch origin main --prune 실패/);
+  assert.equal(fresh.code, 10, fresh.out);
+  assert.match(fresh.err, /DUPLICATE_START_HOLD/);
   assert.notEqual(sh(f.repo, 'git', ['show-ref', '--verify', '--quiet', 'refs/heads/fix/8-other']).code, 0);
 });
 

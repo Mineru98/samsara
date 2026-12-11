@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "issue": 548,
+  "mode": "delegate",
+  "status": "skipped",
+  "skipReason": "Markdown 문서만 변경되어 OCR 리뷰 대상 0개. 독립 문서 검토의 Low 1건을 반영했다.",
+  "base": "main",
+  "mergeBase": "8c239d915bce2bcde202e3c2d8a3cf731960781a",
+  "reviewedSha": "443d01f17155340a95adb3dc6e6bc6283ec48981",
+  "findings": []
+}

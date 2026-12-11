@@ -53,6 +53,7 @@ function fixture(t, {
   t.after(() => rmSync(bin, { recursive: true, force: true }));
   writeFileSync(path.join(bin, 'gh'), [
     '#!/bin/sh',
+    '[ "$1 $2" = "api --hostname" ] && exit 0',
     '[ "$1 $2" = "issue view" ] || exit 1',
     'case "$*" in',
     '  *blockedBy*) printf \'{"url":"https://github.com/o/r/issues/%s","parent":null,"subIssues":{"nodes":[],"totalCount":0},"blockedBy":{"nodes":[],"totalCount":0},"blocking":{"nodes":[],"totalCount":0}}\\n\' "$3" ;;',
@@ -87,7 +88,9 @@ function fixture(t, {
     symlinkSync(path.join(dir, 'workspace'), path.join(repo, '.issue'));
   }
   g('add', '-A'); g('commit', '-m', 'init');
-  g('remote', 'add', 'origin', path.join(dir, 'origin.git'));
+  // gate 기록은 origin 설정값을 판정 대상으로 본다(#518). 가짜 gh 의 o/r 로 적고 실제 전송은 로컬 bare 로 보낸다.
+  g('remote', 'add', 'origin', 'https://github.com/o/r.git');
+  g('config', `url.${path.join(dir, 'origin.git')}.insteadOf`, 'https://github.com/o/r.git');
   g('push', 'origin', 'main'); g('fetch', 'origin'); g('remote', 'set-head', 'origin', 'main');
 
   const snapshot = () => ({

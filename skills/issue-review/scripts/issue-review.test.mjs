@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
@@ -95,7 +95,7 @@ test('실행별 record 는 유효하지 않은 finding 위치와 분류를 거�
   const saved = path.join(f.dir, '.issue/7/evidence/review.json');
   const before = readFileSync(saved, 'utf8');
   const file = path.join(f.inputs, 'result.json');
-  const good = { path: 'a.js', content: 'problem', severity: 'high', start_line: 1, end_line: 2, category: 'bug' };
+  const good = { path: 'a.js', content: 'problem', severity: 'high', start_line: 1, end_line: 1, category: 'bug' };
   const body = { runId: 'run-1', targetSha: f.head,
     coverage: { total_files: 1, reviewed_files: 1, reviewed_paths: ['a.js'], skipped_files: [] }, findings: [good] };
   writeFileSync(file, JSON.stringify(body));
@@ -117,6 +117,105 @@ test('실행별 record 는 유효하지 않은 finding 위치와 분류를 거�
   assert.equal(run().status, 0);
   assert.deepEqual(JSON.parse(readFileSync(saved, 'utf8')).findings, [good]);
   assert.equal(f.run(['check', '--issue', '7']).status, 0);
+});
+
+test('실행별 record 오류 계약은 finding 입력과 Git 장애를 구분하고 기존 리뷰를 보존한다', async (t) => {
+  const f = fixture(t);
+  assert.equal(f.record([{ path: 'a.js', content: 'legacy', severity: 'low' }]).status, 0);
+  const saved = path.join(f.dir, '.issue/7/evidence/review.json');
+  const before = readFileSync(saved, 'utf8');
+  const file = path.join(f.inputs, 'result.json');
+  const good = { path: 'a.js', content: 'problem', severity: 'high', start_line: 1, end_line: 1, category: 'bug' };
+  const body = { runId: 'run-1', targetSha: f.head,
+    coverage: { total_files: 1, reviewed_files: 1, reviewed_paths: ['a.js'], skipped_files: [] }, findings: [good] };
+  writeFileSync(file, JSON.stringify(body));
+  const token = f.reserve(file);
+  const run = (env) => f.run(['record', '--issue', '7', '--target', f.head, '--input', file,
+    '--run-id', 'run-1', '--preview', f.preview, '--token', token, '--base', 'main'], { env });
+  await t.test('invalid finding: exit 2', () => {
+    for (const [change, reason] of [
+      [{ path: 'missing.js' }, 'missing_file'], [{ end_line: 2 }, 'line_out_of_range'], [{ start_line: 2, end_line: 2 }, 'line_out_of_range'],
+    ]) {
+      writeFileSync(file, JSON.stringify({ ...body, findings: [{ ...good, ...change }] }));
+      const out = run();
+      assert.deepEqual([out.status, out.stdout.trim()], [2, `REVIEW_RECORD_ERROR=${reason}`], out.stderr);
+      assert.equal(readFileSync(saved, 'utf8'), before);
+    }
+  });
+  writeFileSync(file, JSON.stringify(body));
+  for (const [reason, fault] of [['git_lookup_failed', 'exit 1'], ['git_timeout', 'exec sleep 30']]) {
+    await t.test(`${reason}: exit 3`, () => {
+      writeFileSync(path.join(f.inputs, 'git'), `#!/bin/sh\ncase " $* " in *' cat-file '*) ${fault};; esac\nPATH="$ORIGINAL_PATH" exec git "$@"\n`, { mode: 0o755 });
+      const out = run({ PATH: [f.inputs, process.env.PATH].join(path.delimiter), ORIGINAL_PATH: process.env.PATH });
+      assert.deepEqual([out.status, out.stdout.trim()], [3, `REVIEW_RECORD_ERROR=${reason}`], out.stderr);
+      assert.equal(readFileSync(saved, 'utf8'), before);
+    });
+  }
+  assert.equal(run().status, 0, 'valid current file location');
+  assert.deepEqual(JSON.parse(readFileSync(saved, 'utf8')).findings, [good]);
+});
+
+test('실행별 record 는 삭제된 파일의 지적을 merge-base 위치로 검증한다', (t) => {
+  const f = fixture(t);
+  f.git('checkout', '-q', 'main');
+  f.commit('gone.js', '1\n2\n3\n', 'add gone');
+  f.git('checkout', '-q', 'feat/7-x');
+  f.git('merge', '-q', '--no-edit', 'main');
+  const mergeBase = f.git('rev-parse', 'main');
+  f.git('rm', '-q', 'gone.js');
+  f.git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '-m', 'delete gone');
+  const head = f.git('rev-parse', 'HEAD');
+  writeFileSync(f.preview, JSON.stringify({ merge_base: mergeBase, to: head, reviewable_count: 1,
+    reviewable_files: [{ path: 'gone.js', status: 'deleted', insertions: 0, deletions: 3 }] }));
+  const saved = path.join(f.dir, '.issue/7/evidence/review.json');
+  const file = path.join(f.inputs, 'result.json');
+  const good = { path: 'gone.js', content: 'removed guard', severity: 'medium', start_line: 2, end_line: 3, category: 'bug' };
+  const body = { runId: 'run-1', targetSha: head,
+    coverage: { total_files: 1, reviewed_files: 1, reviewed_paths: ['gone.js'], skipped_files: [] }, findings: [good] };
+  writeFileSync(file, JSON.stringify(body));
+  const token = f.reserve(file, head);
+  const run = () => f.run(['record', '--issue', '7', '--target', head, '--input', file,
+    '--run-id', 'run-1', '--preview', f.preview, '--token', token, '--base', 'main']);
+  writeFileSync(file, JSON.stringify({ ...body, findings: [{ ...good, end_line: 4 }] }));
+  const out = run();
+  assert.equal(out.status, 2, out.stderr);
+  assert.equal(existsSync(saved), false);
+  writeFileSync(file, JSON.stringify(body));
+  const ok = run();
+  assert.equal(ok.status, 0, ok.stderr);
+  assert.deepEqual(JSON.parse(readFileSync(saved, 'utf8')).findings, [good]);
+  assert.equal(f.run(['check', '--issue', '7']).status, 0);
+});
+
+test('실행별 record 는 디렉터리로 바뀐 파일의 지적을 merge-base 위치로 검증한다', (t) => {
+  const f = fixture(t);
+  f.git('checkout', '-q', 'main');
+  f.commit('lib.js', '1\n2\n3\n', 'add lib');
+  f.git('checkout', '-q', 'feat/7-x');
+  f.git('merge', '-q', '--no-edit', 'main');
+  const mergeBase = f.git('rev-parse', 'main');
+  f.git('rm', '-q', 'lib.js');
+  const head = f.commit('lib.js/index.js', '1\n', 'split lib');
+  writeFileSync(f.preview, JSON.stringify({ merge_base: mergeBase, to: head, reviewable_count: 2, reviewable_files: [
+    { path: 'lib.js', status: 'deleted', insertions: 0, deletions: 3 },
+    { path: 'lib.js/index.js', status: 'added', insertions: 1, deletions: 0 }] }));
+  const saved = path.join(f.dir, '.issue/7/evidence/review.json');
+  const file = path.join(f.inputs, 'result.json');
+  const good = { path: 'lib.js', content: 'removed guard', severity: 'medium', start_line: 2, end_line: 3, category: 'bug' };
+  const body = { runId: 'run-1', targetSha: head,
+    coverage: { total_files: 2, reviewed_files: 2, reviewed_paths: ['lib.js', 'lib.js/index.js'], skipped_files: [] }, findings: [good] };
+  writeFileSync(file, JSON.stringify(body));
+  const token = f.reserve(file, head);
+  const run = () => f.run(['record', '--issue', '7', '--target', head, '--input', file,
+    '--run-id', 'run-1', '--preview', f.preview, '--token', token, '--base', 'main']);
+  writeFileSync(file, JSON.stringify({ ...body, findings: [{ ...good, end_line: 4 }] }));
+  const out = run();
+  assert.equal(out.status, 2, out.stderr);
+  assert.equal(existsSync(saved), false);
+  writeFileSync(file, JSON.stringify(body));
+  const ok = run();
+  assert.equal(ok.status, 0, ok.stderr);
+  assert.deepEqual(JSON.parse(readFileSync(saved, 'utf8')).findings, [good]);
 });
 
 test('다른 실행이나 대상, 없거나 손상된 결과는 기존 기록을 덮어쓰지 않는다', (t) => {

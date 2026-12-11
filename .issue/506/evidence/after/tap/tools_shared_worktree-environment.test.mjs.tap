@@ -1,0 +1,202 @@
+TAP version 13
+# Subtest: wt.toml 은 지원 hook(pre-start) 의 문자열·표 형식만 실행 대상으로 읽고 나머지는 이유와 함께 보고한다
+ok 1 - wt.toml 은 지원 hook(pre-start) 의 문자열·표 형식만 실행 대상으로 읽고 나머지는 이유와 함께 보고한다
+  ---
+  duration_ms: 1.443745
+  type: 'test'
+  ...
+# Subtest: 설정 git.worktrunk.hooksEnabled·autoSetup 은 기본 false 이고 override 로 켤 수 없다
+ok 2 - 설정 git.worktrunk.hooksEnabled·autoSetup 은 기본 false 이고 override 로 켤 수 없다
+  ---
+  duration_ms: 0.431915
+  type: 'test'
+  ...
+# Subtest: T15 승인 기록이 없는 hook 은 실행하지 않고 HOOK_NOT_APPROVED 로 남긴다. Worktrunk 승인과 --yes 는 승인으로 보지 않는다
+ok 3 - T15 승인 기록이 없는 hook 은 실행하지 않고 HOOK_NOT_APPROVED 로 남긴다. Worktrunk 승인과 --yes 는 승인으로 보지 않는다
+  ---
+  duration_ms: 80.758413
+  type: 'test'
+  ...
+# Subtest: T15 승인 뒤 명령이 바뀌면 승인이 무효이고, 같은 명령이면 실행된다
+ok 4 - T15 승인 뒤 명령이 바뀌면 승인이 무효이고, 같은 명령이면 실행된다
+  ---
+  duration_ms: 197.294176
+  type: 'test'
+  ...
+# Subtest: 승인 기록은 저장소 트리 밖(git common dir)에 있어 워크트리 파일로 만들어지지 않는다
+ok 5 - 승인 기록은 저장소 트리 밖(git common dir)에 있어 워크트리 파일로 만들어지지 않는다
+  ---
+  duration_ms: 67.247067
+  type: 'test'
+  ...
+# Subtest: T14 hook 이 실패하면 HOOK_FAILED 로 남고 before 증거·구현 진입이 막힌다. 로그는 secret 을 가린다
+ok 6 - T14 hook 이 실패하면 HOOK_FAILED 로 남고 before 증거·구현 진입이 막힌다. 로그는 secret 을 가린다
+  ---
+  duration_ms: 318.250853
+  type: 'test'
+  ...
+# Subtest: T14 시간 제한을 넘긴 hook 은 그룹째 정리되고 HOOK_FAILED(timeout) 다
+ok 7 - T14 시간 제한을 넘긴 hook 은 그룹째 정리되고 HOOK_FAILED(timeout) 다
+  ---
+  duration_ms: 609.955313
+  type: 'test'
+  ...
+# Subtest: T48 hook 이 백그라운드 프로세스를 남기면 시작을 완료로 보지 않고, 그 프로세스만 정리한 뒤 실패로 막는다
+ok 8 - T48 hook 이 백그라운드 프로세스를 남기면 시작을 완료로 보지 않고, 그 프로세스만 정리한 뒤 실패로 막는다
+  ---
+  duration_ms: 810.746672
+  type: 'test'
+  ...
+# Subtest: T48 setup 이 끝나기 전에는 before 캡처(capture.mjs)가 BEFORE_BLOCKED 로 막히고, 끝난 뒤에만 통과한다
+ok 9 - T48 setup 이 끝나기 전에는 before 캡처(capture.mjs)가 BEFORE_BLOCKED 로 막히고, 끝난 뒤에만 통과한다
+  ---
+  duration_ms: 1107.487768
+  type: 'test'
+  ...
+# Subtest: T48 setup 을 실행한 프로세스가 죽어 running 으로 남은 기록도 before 를 막는다
+ok 10 - T48 setup 을 실행한 프로세스가 죽어 running 으로 남은 기록도 before 를 막는다
+  ---
+  duration_ms: 28.446583
+  type: 'test'
+  ...
+# Subtest: 기록이 없으면 autoSetup 이 꺼진 기본값에서 before 는 그대로 통과하고, 켜져 있으면 SETUP_NOT_RUN 으로 막는다
+ok 11 - 기록이 없으면 autoSetup 이 꺼진 기본값에서 before 는 그대로 통과하고, 켜져 있으면 SETUP_NOT_RUN 으로 막는다
+  ---
+  duration_ms: 53.27418
+  type: 'test'
+  ...
+# Subtest: hooksEnabled 가 꺼져 있으면 승인된 hook 도 실행하지 않는다
+ok 12 - hooksEnabled 가 꺼져 있으면 승인된 hook 도 실행하지 않는다
+  ---
+  duration_ms: 103.041916
+  type: 'test'
+  ...
+# Subtest: 지원하지 않는 hook 종류(post-start)는 실행하지 않고 보고만 한다
+ok 13 - 지원하지 않는 hook 종류(post-start)는 실행하지 않고 보고만 한다
+  ---
+  duration_ms: 97.444614
+  type: 'test'
+  ...
+# Subtest: hook 이 추적 파일을 바꾸면 소스 트리 무결성 실패(SOURCE_TREE_CHANGED)로 막는다
+ok 14 - hook 이 추적 파일을 바꾸면 소스 트리 무결성 실패(SOURCE_TREE_CHANGED)로 막는다
+  ---
+  duration_ms: 107.290959
+  type: 'test'
+  ...
+# Subtest: T49 cache 는 승인된 무시 경로만 복사하고 .issue·secret·밖을 가리키는 링크·기존 파일은 옮기지 않는다
+ok 15 - T49 cache 는 승인된 무시 경로만 복사하고 .issue·secret·밖을 가리키는 링크·기존 파일은 옮기지 않는다
+  ---
+  duration_ms: 151.517106
+  type: 'test'
+  ...
+# Subtest: \#351 cache 승인은 주 체크아웃에 있고 git 이 무시하는 경로만 기록한다
+ok 16 - \#351 cache 승인은 주 체크아웃에 있고 git 이 무시하는 경로만 기록한다
+  ---
+  duration_ms: 82.806304
+  type: 'test'
+  ...
+# Subtest: \#351 잘못 승인한 cache·hook 을 철회하면 다음 준비가 그 경로·명령을 쓰지 않는다
+ok 17 - \#351 잘못 승인한 cache·hook 을 철회하면 다음 준비가 그 경로·명령을 쓰지 않는다
+  ---
+  duration_ms: 335.159854
+  type: 'test'
+  ...
+# Subtest: T49 워크트리 안 링크가 밖을 가리키면 cache 를 그 너머에 쓰지 않는다
+ok 18 - T49 워크트리 안 링크가 밖을 가리키면 cache 를 그 너머에 쓰지 않는다
+  ---
+  duration_ms: 123.745688
+  type: 'test'
+  ...
+# Subtest: cache 복사가 중간에 실패하면 반쯤 복사한 것을 지우고 CACHE_FAILED 로 닫는다
+ok 19 - cache 복사가 중간에 실패하면 반쯤 복사한 것을 지우고 CACHE_FAILED 로 닫는다
+  ---
+  duration_ms: 87.216324
+  type: 'test'
+  ...
+# Subtest: 준비 중 예외가 나도 기록을 running 으로 두지 않고 SETUP_ERROR 로 닫는다
+ok 20 - 준비 중 예외가 나도 기록을 running 으로 두지 않고 SETUP_ERROR 로 닫는다
+  ---
+  duration_ms: 72.824154
+  type: 'test'
+  ...
+# Subtest: 승인 기록의 timeout 을 손으로 범위 밖으로 바꾸면 승인으로 보지 않는다
+ok 21 - 승인 기록의 timeout 을 손으로 범위 밖으로 바꾸면 승인으로 보지 않는다
+  ---
+  duration_ms: 121.754797
+  type: 'test'
+  ...
+# Subtest: teardown 은 손으로 바뀐 기록의 경로가 승인 규칙·워크트리 밖이면 지우지 않는다
+ok 22 - teardown 은 손으로 바뀐 기록의 경로가 승인 규칙·워크트리 밖이면 지우지 않는다
+  ---
+  duration_ms: 51.736293
+  type: 'test'
+  ...
+# Subtest: torn-down 뒤 사용자가 같은 경로를 다시 만들면 다음 teardown 이 지우지 않는다
+ok 23 - torn-down 뒤 사용자가 같은 경로를 다시 만들면 다음 teardown 이 지우지 않는다
+  ---
+  duration_ms: 231.776148
+  type: 'test'
+  ...
+# Subtest: teardown 은 이 setup 이 복사한 cache 와 포트 기록만 되돌린다
+ok 24 - teardown 은 이 setup 이 복사한 cache 와 포트 기록만 되돌린다
+  ---
+  duration_ms: 266.98254
+  type: 'test'
+  ...
+# Subtest: 포트는 다른 워크트리가 기록한 포트와 실제로 쓰이는 포트를 피해서 고른다
+ok 25 - 포트는 다른 워크트리가 기록한 포트와 실제로 쓰이는 포트를 피해서 고른다
+  ---
+  duration_ms: 63.824042
+  type: 'test'
+  ...
+# Subtest: hook timeout 은 setTimeout 이 줄이지 않는 하루 이내로만 승인한다
+ok 26 - hook timeout 은 setTimeout 이 줄이지 않는 하루 이내로만 승인한다
+  ---
+  duration_ms: 48.056541
+  type: 'test'
+  ...
+# Subtest: T48 setup 프로세스가 신호로 끝나면 hook 그룹을 정리하고, 남은 running 기록은 before 를 막는다
+ok 27 - T48 setup 프로세스가 신호로 끝나면 hook 그룹을 정리하고, 남은 running 기록은 before 를 막는다
+  ---
+  duration_ms: 155.65904
+  type: 'test'
+  ...
+# Subtest: T48 hook 을 띄운 직후 같은 동기 구간에 온 신호도 hook 그룹을 정리한 뒤 setup 프로세스를 끝낸다
+ok 28 - T48 hook 을 띄운 직후 같은 동기 구간에 온 신호도 hook 그룹을 정리한 뒤 setup 프로세스를 끝낸다
+  ---
+  duration_ms: 215.989358
+  type: 'test'
+  ...
+# Subtest: 살아 있는 다른 프로세스가 준비 중이면 겹쳐 실행하지 않는다
+ok 29 - 살아 있는 다른 프로세스가 준비 중이면 겹쳐 실행하지 않는다
+  ---
+  duration_ms: 26.85401
+  type: 'test'
+  ...
+# Subtest: 실패 뒤 다시 준비해도 앞서 복사한 cache 는 이 이슈 소유로 남아 teardown 이 지운다
+ok 30 - 실패 뒤 다시 준비해도 앞서 복사한 cache 는 이 이슈 소유로 남아 teardown 이 지운다
+  ---
+  duration_ms: 618.219516
+  type: 'test'
+  ...
+# Subtest: completed 기록이 있으면 setup 을 다시 하지 않는다
+ok 31 - completed 기록이 있으면 setup 을 다시 하지 않는다
+  ---
+  duration_ms: 138.734932
+  type: 'test'
+  ...
+# Subtest: before 증거 경로에서 이슈 번호와 워크트리를 찾는다
+ok 32 - before 증거 경로에서 이슈 번호와 워크트리를 찾는다
+  ---
+  duration_ms: 0.465371
+  type: 'test'
+  ...
+1..32
+# tests 32
+# suites 0
+# pass 32
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 6425.223772

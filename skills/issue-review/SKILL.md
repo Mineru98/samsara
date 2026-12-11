@@ -153,15 +153,20 @@ node <issue-review>/scripts/run-review.mjs <절대-request.json>
 ```
 
 - `state` 가 `fallback` 이면 반환된 `token` 과 기존 `request.json` 을 예약 소유 증표로 비공개 보관한다. 구현 대화를 상속하지 않는 새 독립 서브에이전트 하나에 위와 동일한 `input` 을 전달한다. 별도로 원래 `runId`, `targetSha`, `resultPath` 를 전달한다. 실행기가 `resultPath` 를 빈 파일로 미리 만들고 권한을 `0600` 으로 설정한다. 서브에이전트는 리뷰 후 이 기존 파일에 아래 결과 봉투를 쓴다. 파일을 교체하거나 권한을 바꾸지 않는다. 부모는 서브에이전트의 종료를 확인한 뒤 아래 `finish-fallback` 을 실행한다.
-- `state` 가 `failed` 면 실행 종료가 확인됐지만 결과가 잘못됐거나 대상이 바뀐 것이다. 결과 오류의 `reason` 은 `fallback_result_invalid`, 대상 변경은 `target_mismatch` 다. 실행기는 소유한 예약을 해제한 뒤 반환한다. 이는 `check` 의 `REVIEW_STATE=failed` 가 뜻하는 차단 지적과 다르다. 사유를 보고하고 이 실행을 성공이나 건너뜀으로 기록하지 않는다. 원인을 해결한 뒤 1절부터 새 대상 SHA 와 preview 를 구하고 새 `runId`, `resultPath`, 요청으로 다시 리뷰한다.
-- `state` 가 `hold` 이거나 시간 초과, 명령 오류, 알 수 없는 출력이면 보류하고 이유를 호출자와 사용자에게 보고한다. 독립 리뷰가 진행 중일 수 있으므로 새 리뷰를 띄우지 않는다. 종료가 불명인 실행은 빈 결과 파일과 실행 예약이 남을 수 있고, 이때 레거시 `record` 와 `skip` 도 거부된다. 기동 전 `hold` 는 예약이 해제됐을 수도 있다. 예약 해제 실패는 `hold` 와 `claim_release_failed` 로 반환된다. 예약 파일을 직접 삭제하지 않는다.
+- `state` 가 `failed` 면 리뷰 실행은 끝났고 실행기는 예약을 해제했다. `check` 의 `REVIEW_STATE=failed` 가 뜻하는 차단 지적과 다르다. `reason` 에 따라 사유를 보고한다.
+  - `fallback_result_invalid`: 결과가 없거나 잘못됐다. finding 위치 오류라면 `findingNumber` 와 `locationReason` 을 함께 보고한다.
+  - `target_mismatch`: 리뷰 대상이 요청과 일치하지 않는다.
+  - `git_lookup_failed` 는 finding 위치를 확인하는 Git 조회 실패, `git_timeout` 은 그 조회의 시간 초과다. finding 입력 오류로 보고하지 않는다. 저장소 상태를 점검하고 대상 커밋을 읽을 수 있는지 확인한다.
+
+  `failed` 인 실행은 성공이나 건너뜀으로 기록하지 않는다. 원인을 해결한 뒤 1절부터 새 대상 SHA 와 preview 를 구하고 새 `runId`, `resultPath`, 요청으로 다시 리뷰한다.
+- `state` 가 `hold` 이거나 명령 자체의 시간 초과, 명령 오류, 알 수 없는 출력이면 보류하고 이유를 호출자와 사용자에게 보고한다. 독립 리뷰가 진행 중일 수 있으므로 새 리뷰를 띄우지 않는다. 종료가 불명인 실행은 빈 결과 파일과 실행 예약이 남을 수 있고, 이때 레거시 `record` 와 `skip` 도 거부된다. 기동 전 `hold` 는 예약이 해제됐을 수도 있다. 예약 해제 실패는 `hold` 와 `claim_release_failed` 로 반환된다. 예약 파일을 직접 삭제하지 않는다.
 - 결과 파일이 없거나 읽을 수 없어도 실행 종료가 불명이라면 보류한다. 결과를 만들어 내지 않는다.
 
 ```bash
 node <issue-review>/scripts/run-review.mjs finish-fallback <절대-request.json> <token> --agent-exited
 ```
 
-`finish-fallback` 은 서브에이전트의 종료가 확인된 뒤에만 호출한다. `--agent-exited` 는 종료를 확인했다는 부모의 선언이다. `completed` 를 반환하고 `resultPath` 가 요청과 일치할 때 반환된 `token` 을 비공개 보관하고 5절로 간다. 예약은 아직 유지된다. 종료가 확인된 서브에이전트의 결과가 없거나 잘못됐거나 대상이 바뀌면 `failed` 와 `reason` 을 반환하고 예약을 해제한다. 위 `failed` 절차에 따라 새 preview 와 대상 SHA 로 다시 리뷰한다. 잘못된 token 이나 요청 불일치 등으로 예약 소유권을 확인하지 못하면 `hold` 다. 보류 사유를 사용자에게 보고하고 예약 파일을 직접 삭제하거나 새 리뷰를 띄우지 않는다. 명령 오류나 알 수 없는 출력도 보류한다.
+`finish-fallback` 은 서브에이전트의 종료가 확인된 뒤에만 호출한다. `--agent-exited` 는 종료를 확인했다는 부모의 선언이다. `completed` 를 반환하고 `resultPath` 가 요청과 일치할 때 반환된 `token` 을 비공개 보관하고 5절로 간다. 예약은 아직 유지된다. `failed` 를 반환하면 예약은 이미 해제됐다. 위 `failed` 절차에 따라 `reason` 을 확인한 뒤 새 요청으로 다시 리뷰한다. 잘못된 token 이나 요청 불일치 등으로 예약 소유권을 확인하지 못하면 `hold` 다. 보류 사유를 사용자에게 보고하고 예약 파일을 직접 삭제하거나 새 리뷰를 띄우지 않는다. 명령 오류나 알 수 없는 출력도 보류한다.
 
 아래는 preview 대상이 `src/orders.js`, `src/cart.js`, `dist/app.min.js` 인 경우의 공통 결과 JSON 이다. 독립 서브에이전트가 이 형식을 사용한다.
 
@@ -193,6 +198,8 @@ severity   critical / high / medium / low
 category   bug / security / performance / maintainability / test / style / documentation / other
 ```
 
+finding 의 `path` 와 `start_line`~`end_line` 은 리뷰 대상 커밋(`REVIEW_TARGET`)에 있는 텍스트 파일과 그 줄 범위를 가리킨다. 대상 커밋에서 삭제된 파일은 `merge_base` 의 파일과 줄을 가리킨다. `finish-fallback`과 `--run-id`를 지정한 실행별 `record`는 없는 파일이나 범위를 벗어난 줄을 거부하며, 이때는 기존 `review.json`을 보존한다. `--run-id` 없이 호출하는 레거시 `record`는 이 위치 검증을 하지 않는다.
+
 ## 5. 결과 확정
 
 ```bash
@@ -202,6 +209,11 @@ node <issue-review>/scripts/issue-review.mjs record --issue {issue_number} \
 ```
 
 부모가 실행한 `record` 는 실행 ID, 대상 SHA, preview, 결과 파일과 token 으로 예약 소유권을 검증한다. 대상 파일을 전부 건너뛰면 `status: incomplete` 로 기록하며 통과로 처리하지 않는다. 경로 목록은 리뷰어의 보고다. 목록 일치는 파일을 실제로 읽거나 충분히 정독했다는 기계적 증명이 아니다. `--target` 에는 1절에서 받은 `REVIEW_TARGET` 을 그대로 넘긴다. 기록이 성공하면 실행기가 소유한 예약을 해제한다. 실패 시 결과를 완료나 건너뜀으로 처리하지 않는다. 오류를 해결해 같은 소유권으로 재시도하거나 아래 절차에 따라 결과를 포기한다. 리뷰하는 사이에 코드 커밋이 끼어 exit 4 로 거부되면 결과를 포기하고 1절부터 다시 한다. 기록이나 예약 해제 결과가 불명확하면 새 리뷰를 띄우지 않고 보류한다.
+
+`record --run-id` 가 finding 검증에 실패하면 stdout에 `REVIEW_RECORD_ERROR=<사유>`를, stderr에 첫 실패 finding의 번호와 설명을 출력한다. 기존 `review.json`과 실행 예약은 그대로 둔다.
+
+- exit 3: `git_lookup_failed`는 파일을 조회하지 못한 경우이고 `git_timeout`은 조회 시간이 초과된 경우다. finding을 수정하지 말고 Git 상태를 확인한 뒤 같은 결과와 token으로 재시도한다.
+- exit 2: `missing_file`, `line_out_of_range` 등은 finding 입력 오류다. 해당 finding을 확인한다. 인자나 결과 봉투 오류도 exit 2이지만 이 경우에는 `REVIEW_RECORD_ERROR`를 출력하지 않는다.
 
 종료가 확인되어 `completed` 를 받은 결과를 기록하지 않고 포기할 때만 원래 요청과 `completed` 의 token 으로 예약을 해제한다.
 

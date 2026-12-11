@@ -1,0 +1,182 @@
+TAP version 13
+# Subtest: portable timeout preserves command status and terminates timed out commands
+ok 1 - portable timeout preserves command status and terminates timed out commands
+  ---
+  duration_ms: 4086.362354
+  type: 'test'
+  ...
+# Subtest: --paginate 로 페이지가 이어 붙은 응답(JSON 문서 여러 개)도 한 목록으로 읽는다
+ok 2 - --paginate 로 페이지가 이어 붙은 응답(JSON 문서 여러 개)도 한 목록으로 읽는다
+  ---
+  duration_ms: 999.180875
+  type: 'test'
+  ...
+# Subtest: GraphQL 한도가 소진돼 gh issue·pr·run·release 가 모두 실패해도 REST 조회로 완료를 확정한다
+ok 3 - GraphQL 한도가 소진돼 gh issue·pr·run·release 가 모두 실패해도 REST 조회로 완료를 확정한다
+  ---
+  duration_ms: 1826.153029
+  type: 'test'
+  ...
+# Subtest: 필수 인자가 빠지면 한국어 사용법을 내고 exit 2
+ok 4 - 필수 인자가 빠지면 한국어 사용법을 내고 exit 2
+  ---
+  duration_ms: 155.282708
+  type: 'test'
+  ...
+# Subtest: 1회 점검: status.txt 가 한국어 섹션으로 나오고 조회 실패를 오류로 표시한다
+ok 5 - 1회 점검: status.txt 가 한국어 섹션으로 나오고 조회 실패를 오류로 표시한다
+  ---
+  duration_ms: 1000.297533
+  type: 'test'
+  ...
+# Subtest: 실행 중 issues.txt 에 더한 이슈와 새 tab 이 다음 회차 status.txt 에 나타난다
+ok 6 - 실행 중 issues.txt 에 더한 이슈와 새 tab 이 다음 회차 status.txt 에 나타난다
+  ---
+  duration_ms: 4141.468345
+  type: 'test'
+  ...
+# Subtest: issues.txt 파싱: 쉼표·여러 줄·\# 접두·--issues 중복은 합치고 잘못된 줄은 버린다
+ok 7 - issues.txt 파싱: 쉼표·여러 줄·\# 접두·--issues 중복은 합치고 잘못된 줄은 버린다
+  ---
+  duration_ms: 1124.973778
+  type: 'test'
+  ...
+# Subtest: 조회 실패 회차는 상태가 바뀌어도 진척으로 세지 않는다
+ok 8 - 조회 실패 회차는 상태가 바뀌어도 진척으로 세지 않는다
+  ---
+  duration_ms: 5447.240414
+  type: 'test'
+  ...
+# Subtest: 완료는 오류 없는 조회 2회 연속에서만 선언한다
+ok 9 - 완료는 오류 없는 조회 2회 연속에서만 선언한다
+  ---
+  duration_ms: 7649.234359
+  type: 'test'
+  ...
+# Subtest: 추적 목록의 없는 번호는 not found 로 표시만 하고 완료를 막지 않는다
+ok 10 - 추적 목록의 없는 번호는 not found 로 표시만 하고 완료를 막지 않는다
+  ---
+  duration_ms: 1867.780333
+  type: 'test'
+  ...
+# Subtest: 정체 처리: 깨우기 실패가 기준 횟수에 닿으면 교체 스폰, working·blocked 는 건드리지 않는다
+ok 11 - 정체 처리: 깨우기 실패가 기준 횟수에 닿으면 교체 스폰, working·blocked 는 건드리지 않는다
+  ---
+  duration_ms: 9554.93602
+  type: 'test'
+  ...
+# Subtest: herdr agent list 가 예상 밖 JSON({})이면 Traceback 없이 herdr 조회 오류로 센다
+ok 12 - herdr agent list 가 예상 밖 JSON({})이면 Traceback 없이 herdr 조회 오류로 센다
+  ---
+  duration_ms: 822.699974
+  type: 'test'
+  ...
+# Subtest: herdr agent list 가 예상 밖 JSON(null)이면 Traceback 없이 herdr 조회 오류로 센다
+ok 13 - herdr agent list 가 예상 밖 JSON(null)이면 Traceback 없이 herdr 조회 오류로 센다
+  ---
+  duration_ms: 778.827541
+  type: 'test'
+  ...
+# Subtest: herdr agent list 가 예상 밖 JSON(agents 가 객체)이면 Traceback 없이 herdr 조회 오류로 센다
+ok 14 - herdr agent list 가 예상 밖 JSON(agents 가 객체)이면 Traceback 없이 herdr 조회 오류로 센다
+  ---
+  duration_ms: 886.472307
+  type: 'test'
+  ...
+# Subtest: herdr agent list 가 예상 밖 JSON(상태 없는 오케스트레이터)이면 Traceback 없이 herdr 조회 오류로 센다
+ok 15 - herdr agent list 가 예상 밖 JSON(상태 없는 오케스트레이터)이면 Traceback 없이 herdr 조회 오류로 센다
+  ---
+  duration_ms: 913.465478
+  type: 'test'
+  ...
+# Subtest: 정수 옵션 오류는 그 옵션의 실제 하한을 말한다
+ok 16 - 정수 옵션 오류는 그 옵션의 실제 하한을 말한다
+  ---
+  duration_ms: 620.735366
+  type: 'test'
+  ...
+# Subtest: 값 옵션에 빈 문자열을 주면 값이 빠진 것으로 보고 원인·사용법과 exit 2 로 멈춘다
+ok 17 - 값 옵션에 빈 문자열을 주면 값이 빠진 것으로 보고 원인·사용법과 exit 2 로 멈춘다
+  ---
+  duration_ms: 148.90533
+  type: 'test'
+  ...
+# Subtest: \#524 회차 호출 예산 유예에는 깨우거나 교체하지 않고 회복 뒤 실제 정체만 깨운다
+ok 18 - \#524 회차 호출 예산 유예에는 깨우거나 교체하지 않고 회복 뒤 실제 정체만 깨운다
+  ---
+  duration_ms: 6808.74152
+  type: 'test'
+  ...
+# Subtest: \#524 REST 잔여량 부족 유예에는 깨우거나 교체하지 않고 회복 뒤 실제 정체만 깨운다
+ok 19 - \#524 REST 잔여량 부족 유예에는 깨우거나 교체하지 않고 회복 뒤 실제 정체만 깨운다
+  ---
+  duration_ms: 5737.762463
+  type: 'test'
+  ...
+# Subtest: \#524 성공 사이에 PR 조회 유예가 반복돼도 같은 상태를 재확인하면 정체로 깨운다
+ok 20 - \#524 성공 사이에 PR 조회 유예가 반복돼도 같은 상태를 재확인하면 정체로 깨운다
+  ---
+  duration_ms: 7065.784779
+  type: 'test'
+  ...
+# Subtest: \#524 PR이 정상일 때 이슈·관계 조회 실패는 정체에서 빼고 회복 뒤 같은 상태에서만 깨운다
+ok 21 - \#524 PR이 정상일 때 이슈·관계 조회 실패는 정체에서 빼고 회복 뒤 같은 상태에서만 깨운다
+  ---
+  duration_ms: 8862.823345
+  type: 'test'
+  ...
+# Subtest: \#524 릴리즈 조회 실패에는 깨우지 않지만 아직 발행하지 않은 태그는 정체 판정을 막지 않는다
+ok 22 - \#524 릴리즈 조회 실패에는 깨우지 않지만 아직 발행하지 않은 태그는 정체 판정을 막지 않는다
+  ---
+  duration_ms: 1747.698128
+  type: 'test'
+  ...
+# Subtest: \#524 열린 PR 1200개는 상세 조회를 시작하고 1201개는 지원 범위 초과로 보류한다
+ok 23 - \#524 열린 PR 1200개는 상세 조회를 시작하고 1201개는 지원 범위 초과로 보류한다
+  ---
+  duration_ms: 3143.389162
+  type: 'test'
+  ...
+# Subtest: 모의 시계: 17 PR/30초, 체크 1건을 예산 안에서 끝까지 조회한다
+ok 24 - 모의 시계: 17 PR/30초, 체크 1건을 예산 안에서 끝까지 조회한다
+  ---
+  duration_ms: 1495.048353
+  type: 'test'
+  ...
+# 5회차 전체 확인
+# Subtest: 모의 시계: 11 PR/65초, 체크 1건을 예산 안에서 끝까지 조회한다
+ok 25 - 모의 시계: 11 PR/65초, 체크 1건을 예산 안에서 끝까지 조회한다
+  ---
+  duration_ms: 1092.203517
+  type: 'test'
+  ...
+# 3회차 전체 확인
+# Subtest: 모의 시계: 1 PR/65초, 체크 1300건을 예산 안에서 끝까지 조회한다
+ok 26 - 모의 시계: 1 PR/65초, 체크 1300건을 예산 안에서 끝까지 조회한다
+  ---
+  duration_ms: 580.952855
+  type: 'test'
+  ...
+# 2회차 전체 확인
+# Subtest: 모의 시계: 보류 중인 PR 키가 바뀌거나 페이지 조회가 실패하면 이전 집계를 확정하지 않는다
+ok 27 - 모의 시계: 보류 중인 PR 키가 바뀌거나 페이지 조회가 실패하면 이전 집계를 확정하지 않는다
+  ---
+  duration_ms: 1127.532445
+  type: 'test'
+  ...
+# Subtest: 11 PR의 REST 호출 상한, 잔여량 유예, 실패 뒤 재조회와 완료를 회차별로 검증한다
+ok 28 - 11 PR의 REST 호출 상한, 잔여량 유예, 실패 뒤 재조회와 완료를 회차별로 검증한다
+  ---
+  duration_ms: 17861.76125
+  type: 'test'
+  ...
+# 회차별 호출: PR [14, 14, 14, 10, 2, 1, 3, 6, 2, 1, 2, 2, 2], 전체 [17, 17, 17, 13, 5, 3, 6, 9, 5, 3, 5, 5, 5]
+1..28
+# tests 28
+# suites 0
+# pass 28
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 97609.202306

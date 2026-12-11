@@ -1,0 +1,58 @@
+TAP version 13
+# Subtest: 이미 같은 이슈에 착수 agent 가 붙어 있으면 tab 을 만들지 않고 exit 4
+ok 1 - 이미 같은 이슈에 착수 agent 가 붙어 있으면 tab 을 만들지 않고 exit 4
+  ---
+  duration_ms: 211.673508
+  type: 'test'
+  ...
+# Subtest: 겹치는 agent 가 없으면 지금처럼 tab 을 만들고 착수한다
+ok 2 - 겹치는 agent 가 없으면 지금처럼 tab 을 만들고 착수한다
+  ---
+  duration_ms: 307.108532
+  type: 'test'
+  ...
+# Subtest: merge tab 은 같은 이슈의 merge agent 와만 겹친다
+ok 3 - merge tab 은 같은 이슈의 merge agent 와만 겹친다
+  ---
+  duration_ms: 582.406642
+  type: 'test'
+  ...
+# Subtest: agent 목록을 조회하지 못하면 띄우지 않고 exit 4
+ok 4 - agent 목록을 조회하지 못하면 띄우지 않고 exit 4
+  ---
+  duration_ms: 227.873547
+  type: 'test'
+  ...
+# Subtest: 다른 저장소의 같은 번호 이슈 agent 는 겹치지 않지만, 같은 이름은 herdr 전체에서 하나라 겹친다
+ok 5 - 다른 저장소의 같은 번호 이슈 agent 는 겹치지 않지만, 같은 이름은 herdr 전체에서 하나라 겹친다
+  ---
+  duration_ms: 549.603423
+  type: 'test'
+  ...
+# Subtest: 이슈 워크트리 안에서 도는 이름 없는 agent 와 겹치면 그 pane 을 알리고 멈춘다
+ok 6 - 이슈 워크트리 안에서 도는 이름 없는 agent 와 겹치면 그 pane 을 알리고 멈춘다
+  ---
+  duration_ms: 275.218237
+  type: 'test'
+  ...
+# Subtest: herdr-orch 와 issue-create 가 같은 이슈를 동시에 착수해도 tab 은 하나만 생기고 다른 쪽은 LAUNCH_IN_PROGRESS 로 멈춘다
+ok 7 - herdr-orch 와 issue-create 가 같은 이슈를 동시에 착수해도 tab 은 하나만 생기고 다른 쪽은 LAUNCH_IN_PROGRESS 로 멈춘다
+  ---
+  duration_ms: 1446.504644
+  type: 'test'
+  ...
+# Subtest: issue-create 의 herdr 착수 명령(next-actions.md)도 이미 붙은 agent 가 있으면 tab 을 만들지 않는다
+ok 8 - issue-create 의 herdr 착수 명령(next-actions.md)도 이미 붙은 agent 가 있으면 tab 을 만들지 않는다
+  ---
+  duration_ms: 1733.817583
+  type: 'test'
+  ...
+1..8
+# tests 8
+# suites 0
+# pass 8
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 5392.949946

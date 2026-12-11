@@ -1,0 +1,58 @@
+TAP version 13
+# Subtest: 도움말 요청은 사용법만 출력하고 gh 를 부르지 않는다
+ok 1 - 도움말 요청은 사용법만 출력하고 gh 를 부르지 않는다
+  ---
+  duration_ms: 547.310018
+  type: 'test'
+  ...
+# Subtest: close 코멘트에 attribution이 있으면 이슈 상태와 코멘트를 바꾸지 않는다
+ok 2 - close 코멘트에 attribution이 있으면 이슈 상태와 코멘트를 바꾸지 않는다
+  ---
+  duration_ms: 173.589449
+  type: 'test'
+  ...
+# Subtest: 모르는 옵션은 받는 옵션을 알리며 exit 2 로 끝나고 gh 를 부르지 않는다
+ok 3 - 모르는 옵션은 받는 옵션을 알리며 exit 2 로 끝나고 gh 를 부르지 않는다
+  ---
+  duration_ms: 448.667071
+  type: 'test'
+  ...
+# Subtest: 허용된 옵션만 쓰면 merge 는 그대로 실행된다
+ok 4 - 허용된 옵션만 쓰면 merge 는 그대로 실행된다
+  ---
+  duration_ms: 563.802151
+  type: 'test'
+  ...
+# Subtest: 번호가 아닌 이슈·PR 번호는 gh 를 부르기 전에 거부한다
+ok 5 - 번호가 아닌 이슈·PR 번호는 gh 를 부르기 전에 거부한다
+  ---
+  duration_ms: 2182.111816
+  type: 'test'
+  ...
+# Subtest: 값 없는 close --integration·ci --set 은 사용법 오류로 끝난다
+ok 6 - 값 없는 close --integration·ci --set 은 사용법 오류로 끝난다
+  ---
+  duration_ms: 198.332219
+  type: 'test'
+  ...
+# Subtest: merge --pr 는 예전처럼 앞의 \# 하나를 떼고 번호로 받는다
+ok 7 - merge --pr 는 예전처럼 앞의 \# 하나를 떼고 번호로 받는다
+  ---
+  duration_ms: 508.474026
+  type: 'test'
+  ...
+# Subtest: 빠지거나 잘못된 필수 인자는 원인 한 줄·사용법·exit 2 이고 아무것도 만들지 않는다
+ok 8 - 빠지거나 잘못된 필수 인자는 원인 한 줄·사용법·exit 2 이고 아무것도 만들지 않는다
+  ---
+  duration_ms: 1344.956629
+  type: 'test'
+  ...
+1..8
+# tests 8
+# suites 0
+# pass 8
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 6031.214791

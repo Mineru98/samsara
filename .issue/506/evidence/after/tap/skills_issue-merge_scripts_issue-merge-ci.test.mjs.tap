@@ -1,0 +1,52 @@
+TAP version 13
+# Subtest: 설정이 없으면 check 0개는 ask 로 한 번 묻게 한다
+ok 1 - 설정이 없으면 check 0개는 ask 로 한 번 묻게 한다
+  ---
+  duration_ms: 193.977203
+  type: 'test'
+  ...
+# Subtest: ci --set none 을 기록하면 check 0개 PR 은 검사 없음으로 후보에 남는다
+ok 2 - ci --set none 을 기록하면 check 0개 PR 은 검사 없음으로 후보에 남는다
+  ---
+  duration_ms: 292.458448
+  type: 'test'
+  ...
+# Subtest: ci --set 이 저장소 설정을 기록하지 못하면 실제 설정 파일 경로를 알린다
+ok 3 - ci --set 이 저장소 설정을 기록하지 못하면 실제 설정 파일 경로를 알린다
+  ---
+  duration_ms: 134.110334
+  type: 'test'
+  ...
+# Subtest: CI 있음으로 기록한 저장소에서 check 0개는 보류한다
+ok 4 - CI 있음으로 기록한 저장소에서 check 0개는 보류한다
+  ---
+  duration_ms: 273.230535
+  type: 'test'
+  ...
+# Subtest: CI 없음 설정이어도 실패한 check 와 조회 실패는 막고, 통과한 check 는 통과시킨다
+ok 5 - CI 없음 설정이어도 실패한 check 와 조회 실패는 막고, 통과한 check 는 통과시킨다
+  ---
+  duration_ms: 727.591518
+  type: 'test'
+  ...
+# Subtest: ci --set 은 모르는 값을 기록하지 않는다
+ok 6 - ci --set 은 모르는 값을 기록하지 않는다
+  ---
+  duration_ms: 274.161028
+  type: 'test'
+  ...
+# Subtest: inventory 는 체크아웃마다의 .issue/merge 보조 트리만 빼고, 저장소 밖 경로에 .issue/merge 가 들어 있어도 후보로 남긴다
+ok 7 - inventory 는 체크아웃마다의 .issue/merge 보조 트리만 빼고, 저장소 밖 경로에 .issue/merge 가 들어 있어도 후보로 남긴다
+  ---
+  duration_ms: 280.884112
+  type: 'test'
+  ...
+1..7
+# tests 7
+# suites 0
+# pass 7
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 2222.207575

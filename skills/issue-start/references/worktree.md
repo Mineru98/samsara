@@ -162,7 +162,7 @@ node <skill>/scripts/issue-start.mjs worktree {issue_number} --slug <영문-slug
 - `--branch` 로 이름 전체를 직접 지정한다. 다른 이슈 번호가 든 이름(`worktree 13 --branch fix/12-x`)과 `git check-ref-format --branch` 를 통과하지 못하는 이름(공백, `..`, `.lock`, `-x`)은 dry-run 과 실제 실행 모두 exit 1 로 거부한다. 기준 브랜치(`--branch main`)도 같은 이유로 거부한다.
 - `--base <branch>` 로 이번 실행의 분기 기준을 정한다. 기본은 위의 `detectBase` 순서.
 - `--allow-missing-paths` 로 영향 경로 검사를 건너뛴다.
-- 착수 게이트(`references/operations.md` 의 `착수 게이트`)가 ready 가 아니면 `fetch` 와 마찬가지로 `worktree` 도 exit 2 로 멈춘다. `issue.json` 을 쓰지 않고 트래커에서 실시간으로 본문·관계를 읽으므로 `fetch` 뒤에 건 Blocked by 도 잡는다. 조회하지 못하면 통과로 보지 않고 `GATE=unverified` 로 exit 2 다. 병행 착수가 맞으면 두 명령에 `--allow-pending-predecessors` 를 붙인다(닫힌 이슈·조상은 넘길 수 없다). 기존 워크트리 재사용과, 이 이슈에 끝나지 않은 생성 기록이 있을 때의 `--recover`·`--dismiss` 는 이미 착수한 이슈에 다시 들어가는 것이라 선행을 확인하지 않는다. 기록이 없으면 두 옵션을 붙여도 선행을 확인한다.
+- 착수 게이트(`references/operations.md` 의 `착수 게이트`)가 ready 가 아니면 `fetch` 와 마찬가지로 `worktree` 도 exit 2 로 멈춘다. `issue.json` 을 쓰지 않고 트래커에서 실시간으로 본문·관계를 읽으므로 `fetch` 뒤에 건 Blocked by 도 잡는다. 조회하지 못하면 통과로 보지 않고 `GATE=unverified` 로 exit 2 다. 병행 착수가 맞으면 두 명령에 `--allow-pending-predecessors` 를 붙인다(닫힌 이슈·조상·판정 대상 확인 실패는 넘길 수 없다). 기존 워크트리 재사용과, 이 이슈에 끝나지 않은 생성 기록이 있을 때의 `--recover`·`--dismiss` 는 이미 착수한 이슈에 다시 들어가는 것이라 선행을 확인하지 않는다. 기록이 없으면 두 옵션을 붙여도 선행을 확인한다.
 - `--layout` 으로 이번 실행만 배치를 강제한다(설정은 바뀌지 않는다).
 - `--path` 로 경로를 직접 지정한다. 설정과 다르면 경고가 뜨지만 진행한다.
 
@@ -170,7 +170,7 @@ node <skill>/scripts/issue-start.mjs worktree {issue_number} --slug <영문-slug
 
 브랜치 줄의 괄호는 생성 방식이다. `신규, origin/<base> 기준`, `기존 재사용`(로컬 브랜치·기존 워크트리), `원격 브랜치 재사용, origin/<branch> 추적`.
 
-`--dry-run` 은 받아오지 않는다. 새 브랜치나 원격 브랜치 재사용이면 기준 브랜치가 원격에 있는지 `git ls-remote` 로 묻는다. 없으면 실제 실행처럼 exit 1 이고, 원격에 닿지 못하면 `원격 미확인` 을 알린다. 실제 실행은 이때 받아오기에서 멈춘다.
+`--dry-run` 은 받아오지 않는다. 새 브랜치나 원격 브랜치 재사용이면 기준 브랜치가 원격에 있는지 `git ls-remote` 로 묻는다. 없으면 실제 실행처럼 exit 1 이고, 신규 착수에서 원격 브랜치나 열린 PR을 확인하지 못하면 dry-run과 실제 실행 모두 `DUPLICATE_START_HOLD`로 멈춘다.
 
 `WORKTREE_DISPLAY=` 도 함께 나온다. **사용자에게 경로를 보여줄 때는 이 값을 쓴다.** 배치에 맞는 형태라서 터미널에서 `ctrl+클릭` 으로 열린다. 자세한 이유는 각 SKILL.md 의 `링크와 경로 쓰는 법`.
 

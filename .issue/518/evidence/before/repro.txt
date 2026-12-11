@@ -1,0 +1,5 @@
+origin=acme/app, 조회 대상=other/app#42: GATE=ready GATE_REASONS=
+  gate 기록 존재: true
+다른 저장소 판정 뒤 편집: hook=allow
+식별자 없는 schemaVersion 1 ready 기록: hook=allow
+BASE=56910a5e (구현 전 코드)

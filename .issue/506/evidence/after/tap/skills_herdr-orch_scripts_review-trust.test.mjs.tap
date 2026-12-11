@@ -1,0 +1,64 @@
+TAP version 13
+# Subtest: explicit selection creates an ignored repository-local trust file
+ok 1 - explicit selection creates an ignored repository-local trust file
+  ---
+  duration_ms: 117.781975
+  type: 'test'
+  ...
+# Subtest: no explicit selection, different repository, or unverifiable account never creates trust
+ok 2 - no explicit selection, different repository, or unverifiable account never creates trust
+  ---
+  duration_ms: 343.749354
+  type: 'test'
+  ...
+# Subtest: GH_REPO accepts either GitHub repository form without overwriting trust
+ok 3 - GH_REPO accepts either GitHub repository form without overwriting trust
+  ---
+  duration_ms: 456.684769
+  type: 'test'
+  ...
+# Subtest: GH_REPO rejects another host or repository before any request
+ok 4 - GH_REPO rejects another host or repository before any request
+  ---
+  duration_ms: 201.746743
+  type: 'test'
+  ...
+# Subtest: GH_REPO cannot redirect the main checkout trust to another repository or host
+ok 5 - GH_REPO cannot redirect the main checkout trust to another repository or host
+  ---
+  duration_ms: 111.827329
+  type: 'test'
+  ...
+# Subtest: main checkout origin must be a matching GitHub remote
+ok 6 - main checkout origin must be a matching GitHub remote
+  ---
+  duration_ms: 425.428393
+  type: 'test'
+  ...
+# Subtest: an existing trust file is never overwritten, even if invalid
+ok 7 - an existing trust file is never overwritten, even if invalid
+  ---
+  duration_ms: 205.90036
+  type: 'test'
+  ...
+# Subtest: a linked worktree writes to the main checkout
+ok 8 - a linked worktree writes to the main checkout
+  ---
+  duration_ms: 158.174244
+  type: 'test'
+  ...
+# Subtest: an unignored trust file is never created
+ok 9 - an unignored trust file is never created
+  ---
+  duration_ms: 111.641915
+  type: 'test'
+  ...
+1..9
+# tests 9
+# suites 0
+# pass 9
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 2181.514108

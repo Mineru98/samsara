@@ -1,0 +1,6 @@
+RED d332a957
+CLI 입력별 관찰값 [exit, stdout]
+존재하지 않는 파일: actual: [ 2, '' ]
+Git 조회 실패: actual: [ 2, '' ]
+Git 시간 초과: actual: [ 2, '' ]
+세 하위 사례가 모두 실패했다.

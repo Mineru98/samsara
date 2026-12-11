@@ -1,0 +1,226 @@
+TAP version 13
+# Subtest: merge 되고 닫힌 깨끗한 워크트리는 auto 이고 dry-run 은 지우지 않는다
+ok 1 - merge 되고 닫힌 깨끗한 워크트리는 auto 이고 dry-run 은 지우지 않는다
+  ---
+  duration_ms: 170.24911
+  type: 'test'
+  ...
+# Subtest: 조건 밖의 워크트리는 사유와 함께 질문으로 남는다
+ok 2 - 조건 밖의 워크트리는 사유와 함께 질문으로 남는다
+  ---
+  duration_ms: 804.183644
+  type: 'test'
+  ...
+# Subtest: 미커밋 변경과 작업 중인 워크트리는 질문으로 남는다
+ok 3 - 미커밋 변경과 작업 중인 워크트리는 질문으로 남는다
+  ---
+  duration_ms: 307.14395
+  type: 'test'
+  ...
+# Subtest: 조건을 통과한 작업 브랜치는 로컬과 원격에서 모두 지운다
+ok 4 - 조건을 통과한 작업 브랜치는 로컬과 원격에서 모두 지운다
+  ---
+  duration_ms: 691.357344
+  type: 'test'
+  ...
+# Subtest: \#354 issue-end 가 남긴 pr-body.md 만 untracked 면 auto 이고 승인 없이 지운다
+ok 5 - \#354 issue-end 가 남긴 pr-body.md 만 untracked 면 auto 이고 승인 없이 지운다
+  ---
+  duration_ms: 1458.137411
+  type: 'test'
+  ...
+# Subtest: \#354 작업 파일 밖의 미커밋 변경은 작업 파일이 함께 있어도 질문으로 남는다
+ok 6 - \#354 작업 파일 밖의 미커밋 변경은 작업 파일이 함께 있어도 질문으로 남는다
+  ---
+  duration_ms: 260.299234
+  type: 'test'
+  ...
+# Subtest: \#354 커밋 안 된 증거는 작업 파일이 아니라 pr-body.md 와 함께 있어도 승인 없이 지우지 않는다
+ok 7 - \#354 커밋 안 된 증거는 작업 파일이 아니라 pr-body.md 와 함께 있어도 승인 없이 지우지 않는다
+  ---
+  duration_ms: 462.527945
+  type: 'test'
+  ...
+# Subtest: \#354 워크트리 HEAD 가 원격 브랜치와 다르면(push 안 된 커밋) 승인 없이 지우지 않는다
+ok 8 - \#354 워크트리 HEAD 가 원격 브랜치와 다르면(push 안 된 커밋) 승인 없이 지우지 않는다
+  ---
+  duration_ms: 464.678361
+  type: 'test'
+  ...
+# Subtest: \#354 squash merge 처럼 base 에 없는 로컬 브랜치를 남기면 reason 에 사유를 적는다
+ok 9 - \#354 squash merge 처럼 base 에 없는 로컬 브랜치를 남기면 reason 에 사유를 적는다
+  ---
+  duration_ms: 444.859339
+  type: 'test'
+  ...
+# Subtest: 워크트리 제거 명령이 실패하면 경로가 사라져도 로컬·원격 브랜치를 보존한다
+ok 10 - 워크트리 제거 명령이 실패하면 경로가 사라져도 로컬·원격 브랜치를 보존한다
+  ---
+  duration_ms: 400.530825
+  type: 'test'
+  ...
+# Subtest: 증거 URL 이 브랜치를 참조하거나 원격 HEAD 가 다르면 원격을 남기고 사유를 보고한다
+ok 11 - 증거 URL 이 브랜치를 참조하거나 원격 HEAD 가 다르면 원격을 남기고 사유를 보고한다
+  ---
+  duration_ms: 4871.124267
+  type: 'test'
+  ...
+# Subtest: evidence/issue-* 브랜치는 로컬과 원격 모두 지우지 않는다
+ok 12 - evidence/issue-* 브랜치는 로컬과 원격 모두 지우지 않는다
+  ---
+  duration_ms: 390.925493
+  type: 'test'
+  ...
+# Subtest: 원격 삭제가 실패해도 정리는 끝까지 진행하고 결과만 보고한다
+ok 13 - 원격 삭제가 실패해도 정리는 끝까지 진행하고 결과만 보고한다
+  ---
+  duration_ms: 419.313804
+  type: 'test'
+  ...
+# Subtest: --branch 없이 실행해도 워크트리의 브랜치로 원격을 판정한다
+ok 14 - --branch 없이 실행해도 워크트리의 브랜치로 원격을 판정한다
+  ---
+  duration_ms: 488.813689
+  type: 'test'
+  ...
+# Subtest: --branch 없이 조건을 통과하면 로컬과 원격 브랜치를 모두 지운다
+ok 15 - --branch 없이 조건을 통과하면 로컬과 원격 브랜치를 모두 지운다
+  ---
+  duration_ms: 530.011832
+  type: 'test'
+  ...
+# Subtest: evidence/issue-* 브랜치와 origin 없음은 gh 를 부르지 않고 끝난다
+ok 16 - evidence/issue-* 브랜치와 origin 없음은 gh 를 부르지 않고 끝난다
+  ---
+  duration_ms: 900.161901
+  type: 'test'
+  ...
+# Subtest: merge 되지 않은 PR 은 같은 원인을 한 번만 보고하고 원격을 남긴다
+ok 17 - merge 되지 않은 PR 은 같은 원인을 한 번만 보고하고 원격을 남긴다
+  ---
+  duration_ms: 638.823719
+  type: 'test'
+  ...
+# Subtest: 원격이 이미 지워졌으면 로컬만 정리하고 원격 없음으로 보고한다
+ok 18 - 원격이 이미 지워졌으면 로컬만 정리하고 원격 없음으로 보고한다
+  ---
+  duration_ms: 387.095947
+  type: 'test'
+  ...
+# Subtest: gh pr view 가 실패하면 원격을 남기고 사유를 보고한다
+ok 19 - gh pr view 가 실패하면 원격을 남기고 사유를 보고한다
+  ---
+  duration_ms: 456.139791
+  type: 'test'
+  ...
+# Subtest: T08 승인 없는 --force 와 승인 뒤 생긴 미커밋 변경은 지우지 않는다
+ok 20 - T08 승인 없는 --force 와 승인 뒤 생긴 미커밋 변경은 지우지 않는다
+  ---
+  duration_ms: 508.73009
+  type: 'test'
+  ...
+# Subtest: T08 승인한 미커밋 변경은 --force 가 있을 때만 버린다
+ok 21 - T08 승인한 미커밋 변경은 --force 가 있을 때만 버린다
+  ---
+  duration_ms: 744.338832
+  type: 'test'
+  ...
+# Subtest: 다른 이슈 몫 경로(<repo>-issue-<n>)의 워크트리는 승인이 있어도 지우지 않는다
+ok 22 - 다른 이슈 몫 경로(<repo>-issue-<n>)의 워크트리는 승인이 있어도 지우지 않는다
+  ---
+  duration_ms: 388.144786
+  type: 'test'
+  ...
+# Subtest: T37 symlink 경로와 .. 로 벗어난 경로는 거부하고 바깥 파일을 건드리지 않는다
+ok 23 - T37 symlink 경로와 .. 로 벗어난 경로는 거부하고 바깥 파일을 건드리지 않는다
+  ---
+  duration_ms: 439.785397
+  type: 'test'
+  ...
+# Subtest: R-06 작업 브랜치에만 있는 커밋의 SHA URL 이나 PR 코멘트의 브랜치 URL 이 있으면 원격을 남긴다
+ok 24 - R-06 작업 브랜치에만 있는 커밋의 SHA URL 이나 PR 코멘트의 브랜치 URL 이 있으면 원격을 남긴다
+  ---
+  duration_ms: 3340.587793
+  type: 'test'
+  ...
+# Subtest: base 에 들어간 커밋의 SHA URL 은 원격 삭제를 막지 않는다
+ok 25 - base 에 들어간 커밋의 SHA URL 은 원격 삭제를 막지 않는다
+  ---
+  duration_ms: 621.334048
+  type: 'test'
+  ...
+# Subtest: 원격에서 이미 지워진 브랜치의 낡은 추적 ref 는 SHA URL 커밋을 담은 것으로 보지 않는다
+ok 26 - 원격에서 이미 지워진 브랜치의 낡은 추적 ref 는 SHA URL 커밋을 담은 것으로 보지 않는다
+  ---
+  duration_ms: 261.372571
+  type: 'test'
+  ...
+# Subtest: T13 제거 뒤 evidence/issue-* 브랜치가 로컬·원격에 남고 evidencePreserved 로 확인된다
+ok 27 - T13 제거 뒤 evidence/issue-* 브랜치가 로컬·원격에 남고 evidencePreserved 로 확인된다
+  ---
+  duration_ms: 461.122375
+  type: 'test'
+  ...
+# Subtest: 현재 작업 중인 워크트리에서 부른 cleanup 은 승인 없이 지우지 않는다
+ok 28 - 현재 작업 중인 워크트리에서 부른 cleanup 은 승인 없이 지우지 않는다
+  ---
+  duration_ms: 276.438246
+  type: 'test'
+  ...
+# Subtest: merge.autoProceed 를 읽지 못하면 commit 뒤에도 멈추지 않고 false 로 알린다
+ok 29 - merge.autoProceed 를 읽지 못하면 commit 뒤에도 멈추지 않고 false 로 알린다
+  ---
+  duration_ms: 141.163432
+  type: 'test'
+  ...
+# Subtest: 실제 제거 경로에서 브랜치·HEAD 불일치, 다른 이슈 소유, dirty 워크트리는 지우지 않고 로컬·원격 브랜치도 남긴다
+ok 30 - 실제 제거 경로에서 브랜치·HEAD 불일치, 다른 이슈 소유, dirty 워크트리는 지우지 않고 로컬·원격 브랜치도 남긴다
+  ---
+  duration_ms: 1420.6718
+  type: 'test'
+  ...
+# Subtest: dry-run 이 판정한 HEAD 를 --head 로 주면 그대로일 때만 지우고 브랜치 삭제 계약은 같다
+ok 31 - dry-run 이 판정한 HEAD 를 --head 로 주면 그대로일 때만 지우고 브랜치 삭제 계약은 같다
+  ---
+  duration_ms: 580.47675
+  type: 'test'
+  ...
+# Subtest: \#212 lease: 원격 head 를 읽은 뒤 누가 push 하면 원격을 지우지 않고 remoteBranchReason 에 사유를 남긴다
+ok 32 - \#212 lease: 원격 head 를 읽은 뒤 누가 push 하면 원격을 지우지 않고 remoteBranchReason 에 사유를 남긴다
+  ---
+  duration_ms: 478.559148
+  type: 'test'
+  ...
+# Subtest: native·worktrunk Provider 는 issue-start 워크트리(.issue 사본 포함)에서 같은 cleanup 결과와 exit code 를 낸다
+ok 33 - native·worktrunk Provider 는 issue-start 워크트리(.issue 사본 포함)에서 같은 cleanup 결과와 exit code 를 낸다
+  ---
+  duration_ms: 6109.933928
+  type: 'test'
+  ...
+# Subtest: \#435 git.provider 미설정이면 쓸 수 있는 wt 로 native 가 만든 워크트리를 지우고, 버전 미달 wt 는 native 로 대체한다
+ok 34 - \#435 git.provider 미설정이면 쓸 수 있는 wt 로 native 가 만든 워크트리를 지우고, 버전 미달 wt 는 native 로 대체한다
+  ---
+  duration_ms: 907.065626
+  type: 'test'
+  ...
+# Subtest: \#438 git.provider 미설정에서 --version 이 실패하는 wt 면 native 로 지우고 대체 사유를 dry-run 과 결과에 남긴다
+ok 35 - \#438 git.provider 미설정에서 --version 이 실패하는 wt 면 native 로 지우고 대체 사유를 dry-run 과 결과에 남긴다
+  ---
+  duration_ms: 582.966828
+  type: 'test'
+  ...
+# Subtest: Worktrunk Provider 는 승인한 미커밋 변경을 --force 로 지우지 않고, 쓸 수 없으면 아무것도 지우지 않는다
+ok 36 - Worktrunk Provider 는 승인한 미커밋 변경을 --force 로 지우지 않고, 쓸 수 없으면 아무것도 지우지 않는다
+  ---
+  duration_ms: 782.235353
+  type: 'test'
+  ...
+1..36
+# tests 36
+# suites 0
+# pass 36
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 32638.788915

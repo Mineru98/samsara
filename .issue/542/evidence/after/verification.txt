@@ -1,0 +1,13 @@
+node --test (full suite, TAP summary)
+# tests 2584
+# suites 18
+# pass 2582
+# fail 0
+# cancelled 0
+# skipped 2
+# todo 0
+
+sh scripts/release-check.sh (summary)
+TOTAL tests=2584 pass=2582 fail=0 skipped=2 todo=0
+skip: pwsh 없음. PowerShell 경로 테스트는 위 skip 으로 집계됐다
+RELEASE_CHECK=pass

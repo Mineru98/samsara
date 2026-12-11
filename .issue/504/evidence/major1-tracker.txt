@@ -1,0 +1,53 @@
+PR #545 MAJOR 1 · tracker low 회귀 검증
+
+기준 df5ce340, Node v24.22.1. 실제 GitHub에는 게시하지 않았다. 가짜 gh가 받은 쓰기와 본문을 기록한다. report-comment 검증은 tracker 함수를 흉내 내지 않고 문서에 적힌 CLI를 자식 프로세스로 실행한다.
+
+RED (구현 변경 전)
+  node --test --test-reporter=tap tools/shared/issue-tracker-rest-fallback.test.mjs
+  # tests 23
+  # pass 13
+  # fail 10
+  exit 1
+  예: not ok 13 - 마커 없는 close 실패는 같은 작성자의 같은 본문이 있어도 재전송 없이 중단한다
+  예: not ok 14 - report-comment CLI는 시도마다 새 마커를 보내고 같은 호스트의 작성자가 게시한 이번 마커만 확인한다
+
+RED (최종 테스트를 같은 기준 소스로 재실행)
+  Node 모듈을 읽을 때 tools/shared/issue-tracker.mjs만 git show df5ce340:tools/shared/issue-tracker.mjs의 내용으로 교체했다. CLI 자식 프로세스에도 같은 소스를 적용했다.
+  # tests 28
+  # pass 13
+  # fail 15
+  # skipped 0
+  exit 1
+
+tracker low RED (각 분기를 메모리에서 한 번씩 제거한 변이)
+  gh-resolved=base 분기 비활성화: not ok 1 - 여러 remote 중 gh-resolved=base 인 upstream 호스트와 저장소로만 보낸다
+  GH_REPO 분기 제거: not ok 1 - -R 없이 GH_REPO 가 지정되면 remote 대신 그 호스트와 저장소를 쓴다
+  거부 문구에서 secondary rate limit 제거: not ok 1 - secondary rate limit 도 이슈 조회를 같은 대상의 REST 로 대체한다
+  세 단독 실행 각각 # tests 1, # pass 0, # fail 1, exit 1. 원래 소스는 이 세 테스트를 통과했다.
+
+독립 검토에서 찾은 두 결함의 RED → GREEN (같은 테스트, 앞뒤 소스만 변경)
+  node --test --test-reporter=tap --test-name-pattern='코드 remote 대신|gh exit 0이어도' tools/shared/issue-tracker-rest-fallback.test.mjs
+  RED: not ok 1 - report-comment CLI는 코드 remote 대신 설정한 provider.github.repo 이슈에 게시한다
+       not ok 2 - 리포트는 gh exit 0이어도 쓰기 도중 작성자가 바뀌면 성공을 반환하지 않는다
+       # pass 0, # fail 2, exit 1
+  GREEN: ok 1 - report-comment CLI는 코드 remote 대신 설정한 provider.github.repo 이슈에 게시한다
+         ok 2 - 리포트는 gh exit 0이어도 쓰기 도중 작성자가 바뀌면 성공을 반환하지 않는다
+         # pass 2, # fail 0, exit 0
+
+GREEN (수정된 원본)
+  node --test --test-reporter=tap tools/shared/issue-tracker-rest-fallback.test.mjs tools/shared/issue-tracker-redact.test.mjs
+  # tests 31
+  # pass 31
+  # fail 0
+  # skipped 0
+  exit 0
+
+확인한 동작
+  - 리포트 CLI에서 동일한 파일로 두 번 게시를 시도했다. 원본은 그대로였고 송신 본문의 UUID는 달랐다. 가짜 gh가 502를 반환했지만, 두 번째 REST 페이지에서 현재 마커와 같은 작성자 ID의 댓글 하나를 찾자 그 URL을 반환했다. 시도마다 쓰기 1회. 재전송 0회.
+  - 빈 목록, 타인 마커, 같은 본문, 이전 마커, 여러 후보, 도중에 바뀐 인증 계정, 전송 뒤 조회 실패, 불완전한 페이지는 모두 ok=false, uncertain=true. 재전송 0회.
+  - 보내기 전에 작성자 ID 또는 저장소를 확인할 수 없으면 쓰기 0회.
+  - 기존 close는 원문을 그대로 보낸다. 실패하면 같은 작성자의 같은 본문이 보여도 성공으로 처리하지 않으며 다시 쓰지 않는다.
+  - 생성 사본을 변경하지 않고 Node 로더로 수정 원본을 읽게 하여 issue-merge-guard의 기존 close 재시작 통합 사례 두 개도 확인했다.
+    ok 1 - close 가 코멘트를 단 뒤 죽으면 재실행은 같은 코멘트를 다시 달지 않고 닫기를 마친다
+    ok 2 - 코멘트 뒤 이슈 close 가 실패하면 재실행은 코멘트를 다시 달지 않고 닫기만 한다
+    # tests 2, # pass 2, # fail 0, exit 0
