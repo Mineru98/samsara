@@ -268,6 +268,10 @@ exit 8 이면 AskUserQuestion 으로 묻는다.
 3. native 로 되돌리기             git.provider 를 native 로 둡니다.
 ```
 
+## Herdr workspace
+
+워크트리를 생성하거나 재사용한 뒤 실행 중인 Herdr 서버가 있으면 `herdr worktree open` 으로 해당 경로를 별도 workspace로 연다. 기존 화면의 포커스는 바꾸지 않는다. `--dry-run` 에서는 실행하지 않는다. Herdr가 없거나 서버가 꺼져 있으면 건너뛴다. workspace 열기에 실패하면 경고하고 생성한 워크트리는 그대로 둔다. 자동 환경 준비가 켜져 있다면 workspace를 연 뒤 환경 준비를 시작한다.
+
 ## 환경 준비
 
 기본은 꺼져 있다. 두 설정은 따로 켠다. 켜는 값(`true`)은 사용자 설정(`~/.issue/settings.json`)에서만 받는다. 저장소 `.issue/settings.json` 은 커밋으로 들어오므로 끄는 값(`false`)만 반영된다. 저장소 설정에만 `true` 가 있으면 명령마다 한 번 `! <저장소 설정> 의 git.worktrunk.<키> = true 는 반영하지 않는다` 를 stderr 에 낸다. 한 곳이라도 false 면 false 다. `autoSetup` 만 켜면 승인된 cache 복사만 하고 hook 은 실행하지 않는다.
