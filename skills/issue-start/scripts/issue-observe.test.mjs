@@ -55,10 +55,31 @@ exit 1
 echo "gh $*" >> "${dir}/calls.log"
 case "$1 $2 $3 $4" in 'api --hostname github.com repos/o/r/pulls?state=open&per_page=100&page=1') exit 0 ;; esac
 [ "$1 $2" = "issue list" ] && [ -e "${dir}/open-issues.json" ] && exec cat "${dir}/open-issues.json"
+[ "$1 $2" = "issue view" ] && [ -d "${dir}/rest" ] && { echo 'GraphQL: API rate limit already exceeded' >&2; exit 1; }
 case "$*" in *blockedBy*) [ "$1 $2" = "issue view" ] && [ -e "${dir}/issues/$3.json" ] && { [ -e "${dir}/issues/$3.rel.json" ] && exec cat "${dir}/issues/$3.rel.json"; printf '{"url":"https://github.com/o/r/issues/%s","parent":null,"subIssues":{"nodes":[],"totalCount":0},"blockedBy":{"nodes":[],"totalCount":0},"blocking":{"nodes":[],"totalCount":0}}\\n' "$3"; exit 0; };; esac
 [ "$1 $2" = "issue view" ] && [ -e "${dir}/issues/$3.json" ] && exec cat "${dir}/issues/$3.json"
 [ "$1 $2" = "issue view" ] && [ -e "${dir}/issues/$3.missing" ] && { echo "GraphQL: Could not resolve to an issue or pull request with the number of $3." >&2; exit 1; }
-[ "$1 $2" = "pr list" ] && [ -e "${dir}/pulls.json" ] && exec cat "${dir}/pulls.json"
+case "$1 $2" in
+  'pr list'|'pr view')
+    if [ -e "${dir}/pulls-rate-limited" ]; then echo 'GraphQL: API rate limit already exceeded' >&2; exit 1; fi
+    if [ -e "${dir}/pulls.json" ]; then
+      exec node -e 'const rows = require(process.argv[1]); const number = Number(process.argv[2]);
+        const fields = process.argv.slice(3).join(" ");
+        const value = number ? { statusCheckRollup: rows.find(p => p.number === number)?.statusCheckRollup }
+          : fields.includes("statusCheckRollup") ? rows : rows.map(({ statusCheckRollup, ...pr }) => pr);
+        console.log(JSON.stringify(value));' "${dir}/pulls.json" "$3" "$@"
+    fi;;
+  'api --hostname')
+    if [ "$3" = github.com ]; then
+      case "$4" in
+        'repos/o/r') echo '{"full_name":"o/r"}'; exit 0;;
+        'repos/o/r/pulls?state=all&'*) exec cat "${dir}/pulls-rest.json";;
+        repos/o/r/issues/*)
+          endpoint="\${4#repos/o/r/issues/}"; endpoint="\${endpoint%%\\?*}"
+          if [ -f "${dir}/rest/$endpoint.json" ]; then exec cat "${dir}/rest/$endpoint.json"; fi;;
+      esac
+    fi;;
+esac
 echo "gh: injected failure" >&2; exit 1
 `);
   if (openIssues) writeFileSync(path.join(dir, 'open-issues.json'), JSON.stringify(openIssues));
@@ -1003,6 +1024,71 @@ test('#471 overview 는 본문에는 없고 Blocked by 에만 있는 선행도 �
   assert.deepEqual(out.dependencies.ready, [31]);
   assert.ok(out.dependencies.edges.some((e) => e.from === 31 && e.to === 30));
   assert.deepEqual(out.issues.find((i) => i.number === 30).waitingOn, [31]);
+});
+
+test('#535 overview 는 표시할 PR 의 CI 만 읽고 미검사 CI 와 구분한다', (t) => {
+  const f = fixture(t);
+  f.env.GH_REPO = 'github.com/o/r';
+  writeFileSync(path.join(f.dir, 'pulls.json'), JSON.stringify([
+    { number: 40, state: 'OPEN', url: 'https://github.com/o/r/pull/40', headRefName: 'fix/129-tab', isDraft: true, statusCheckRollup: [] },
+    { number: 41, state: 'MERGED', url: 'https://github.com/o/r/pull/41', headRefName: 'fix/128-old', isDraft: false, statusCheckRollup: [] },
+  ]));
+  const normal = f.json(['overview', '129']);
+  assert.equal(normal.issues[0].pr.ci, 'none');
+  assert.deepEqual(f.calls().split('\n').filter((line) => line.startsWith('gh pr view ')).map((line) => line.split(' ')[3]), ['40']);
+  assert.doesNotMatch(f.calls(), /^gh pr list .*statusCheckRollup/m);
+});
+
+test('#535 overview 의 GraphQL 제한은 PR 목록과 CI 실패를 구분한다', (t) => {
+  const f = fixture(t);
+  f.env.GH_REPO = 'github.com/o/r';
+  const mark = (name, body) => writeFileSync(path.join(f.dir, name), body);
+  mark('pulls-rate-limited', '');
+  mark('pulls-rest.json', JSON.stringify([
+    { number: 41, state: 'closed', merged_at: '2026-12-10T00:00:00Z', html_url: 'https://github.com/o/r/pull/41', head: { ref: 'fix/129-old' }, draft: false },
+    { number: 40, state: 'open', merged_at: null, html_url: 'https://github.com/o/r/pull/40', head: { ref: 'fix/129-tab' }, draft: true },
+  ]));
+  const out = f.json(['overview', '129']);
+  assert.equal(out.sources.pulls, 'ok');
+  assert.deepEqual(out.issues[0].pr, { number: 40, state: 'OPEN', url: 'https://github.com/o/r/pull/40', isDraft: true, ci: 'unknown' });
+  const merged = { number: 41, state: 'closed', merged_at: '2026-12-10T00:00:00Z', html_url: 'https://github.com/o/r/pull/41', head: { ref: 'fix/129-old' }, draft: false };
+  mark('pulls-rest.json', JSON.stringify([merged]));
+  assert.equal(f.json(['overview', '129']).issues[0].pr.state, 'MERGED');
+  mark('pulls-rest.json', JSON.stringify([{ ...merged, merged_at: null }]));
+  assert.equal(f.json(['overview', '129']).issues[0].pr.state, 'CLOSED');
+  mark('pulls-rest.json', JSON.stringify([{ ...merged, merged_at: undefined }]));
+  assert.equal(f.json(['overview', '129']).sources.pulls, 'unknown');
+});
+
+test('#535 착수 gate 는 REST 선행이 닫혔으면 ready, 열려 있으면 blocked, 관계를 읽지 못하면 unverified 다', (t) => {
+  const f = fixture(t);
+  f.env.GH_REPO = 'github.com/o/r';
+  const issue = (number, state, blockers) => ({
+    number, state, body: null, labels: [], html_url: `https://github.com/o/r/issues/${number}`,
+    parent_issue_url: null, sub_issues_summary: { total: 0 },
+    issue_dependencies_summary: { total_blocked_by: blockers, total_blocking: 0 },
+  });
+  mkdirSync(path.join(f.dir, 'rest/129/dependencies'), { recursive: true });
+  const rest = (endpoint, body) => writeFileSync(path.join(f.dir, 'rest', `${endpoint}.json`), JSON.stringify(body));
+  rest('129', issue(129, 'open', 1));
+  rest('128', issue(128, 'closed', 0));
+  rest('129/dependencies/blocked_by', [[issue(128, 'closed', 0)]]);
+  const gate = () => f.start(['gate', '129']);
+  const ready = gate();
+  assert.equal(ready.code, 0, ready.out + ready.err);
+  assert.match(ready.out, /^GATE=ready$/m);
+  rest('128', issue(128, 'open', 0));
+  rest('129/dependencies/blocked_by', [[issue(128, 'open', 0)]]);
+  const blocked = gate();
+  assert.equal(blocked.code, 2);
+  assert.match(blocked.out, /^GATE=blocked\nGATE_REASONS=BLOCKED_BY$/m);
+  rmSync(path.join(f.dir, 'rest/129/dependencies/blocked_by.json'));
+  const unverified = gate();
+  assert.equal(unverified.code, 2, unverified.out + unverified.err);
+  assert.match(unverified.out, /^GATE=unverified\nGATE_REASONS=UNVERIFIED$/m);
+  const override = f.start(['gate', '129', '--allow-pending-predecessors']);
+  assert.equal(override.code, 0, override.out + override.err);
+  assert.match(override.out, /^GATE_BYPASSED=UNVERIFIED$/m);
 });
 
 test('overview 는 조회하지 못한 원격 상태를 unknown 으로 내고 로컬 상태는 그대로 보여 준다', (t) => {

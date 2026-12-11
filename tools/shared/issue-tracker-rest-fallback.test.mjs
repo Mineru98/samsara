@@ -31,6 +31,16 @@ case "$*" in
     if [ -f "$HOME/sent" ] && [ -n "$VIEWER_AFTER" ]; then printf "%s\\n" "$VIEWER_AFTER"; else printf "%s\\n" "$VIEWER"; fi;;
   "repos/o/n") echo "{\\"full_name\\":\\"$REPO_NAME\\"}";;
   "repos/o/n/issues/5") echo '{"number":5,"title":"t","state":"open","body":"b","labels":[{"name":"status:in-process"}],"assignees":[{"login":"a"}],"milestone":null,"html_url":"https://github.com/o/n/issues/5","created_at":"c","updated_at":"u"}';;
+  "repos/o/n/issues/6") printf '%s\\n' "$ISSUE_SIX";;
+  "repos/o/n/issues/6/parent")
+    if [ -n "$PARENT_ERR" ]; then
+      printf '%s\\n' "$PARENT_ERR" >&2; exit 1
+    fi
+    printf '%s\\n' "$PARENT_BODY";;
+  "repos/o/n/issues/6/sub_issues"*' --paginate --slurp') printf '%s\\n' "$SUB_ISSUES";;
+  "repos/o/n/issues/6/dependencies/blocked_by"*' --paginate --slurp') printf '%s\\n' "$BLOCKED_BY";;
+  "repos/o/n/issues/6/dependencies/blocking"*' --paginate --slurp') printf '%s\\n' "$BLOCKING";;
+  "repos/o/n/issues/7") echo '{"number":7,"pull_request":{}}';;
   "repos/o/n/issues/5/comments --paginate --slurp"|"repos/o/n/issues/5/comments?since="*" --paginate --slurp")
     if [ -n "$COMMENTS_ERR" ]; then echo "$COMMENTS_ERR" >&2; exit 1; fi
     node -e 'const fs = require("node:fs"); process.stdout.write(process.env.COMMENTS.replaceAll(JSON.stringify("$sent"), () => JSON.stringify(fs.readFileSync(process.env.HOME + "/sent", "utf8"))))';;
@@ -43,7 +53,8 @@ case "$*" in
 esac
 `;
 
-const ENV_KEYS = ['PATH', 'HOME', 'CALLS', 'ISSUE_ERR', 'WANT_HOST', 'REPO_NAME', 'COMMENTS', 'COMMENTS_ERR', 'VIEWER', 'VIEWER_AFTER', 'LABELS_NOW', 'GH_REPO', 'GH_HOST'];
+const ENV_KEYS = ['PATH', 'HOME', 'CALLS', 'ISSUE_ERR', 'WANT_HOST', 'REPO_NAME', 'COMMENTS', 'COMMENTS_ERR', 'VIEWER', 'VIEWER_AFTER', 'LABELS_NOW', 'GH_REPO', 'GH_HOST',
+  'ISSUE_SIX', 'PARENT_ERR', 'PARENT_BODY', 'SUB_ISSUES', 'BLOCKED_BY', 'BLOCKING'];
 
 function fakeGh(t, issueErr, { repo = 'o/n', root, env = {} } = {}) {
   const dir = mkdtempSync(path.join(os.tmpdir(), 'tracker-rest-'));
@@ -176,6 +187,74 @@ test('GraphQL 이 rate limit 으로 거부하면 이슈 조회는 REST 응답을
   assert.equal(issue.url, 'https://github.com/o/n/issues/5');
   assert.deepEqual(issue.comments, [{ author: { login: 'u' }, body: 'hi', createdAt: '2026-12-10T00:00:00Z' }]);
 });
+
+test('#535 issueLookup 은 코멘트를 묻지 않고 REST 이슈, PR 번호, 조회 실패를 구분한다', (t) => {
+  const { tracker, calls } = fakeGh(t, RATE_LIMITED);
+  assert.deepEqual(tracker.issueLookup(5), { issue: {
+    number: 5, title: 't', state: 'OPEN', body: 'b', labels: [{ name: 'status:in-process' }],
+    url: 'https://github.com/o/n/issues/5', key: '#5',
+  } });
+  assert.deepEqual(tracker.issueLookup(7), { notIssue: true });
+  assert.match(tracker.issueLookup(8).error, /HTTP 404/);
+  assert.doesNotMatch(calls().join('\n'), /\/comments/);
+});
+
+const restNode = (number, state = 'open') => ({
+  number, state, url: `https://api.github.com/repos/o/n/issues/${number}`, html_url: `https://github.com/o/n/issues/${number}`,
+});
+const relationIssue = {
+  ...restNode(6), parent_issue_url: restNode(9).url,
+  sub_issues_summary: { total: 2 }, issue_dependencies_summary: { blocked_by: 0, total_blocked_by: 1, total_blocking: 1 },
+};
+const relationEnv = (issue) => ({
+  ISSUE_SIX: JSON.stringify(issue), PARENT_BODY: JSON.stringify(restNode(9)),
+  SUB_ISSUES: JSON.stringify([[restNode(10)], [restNode(11, 'closed')]]),
+  BLOCKED_BY: JSON.stringify([[restNode(12, 'closed')]]), BLOCKING: JSON.stringify([[restNode(13)]]),
+});
+
+test('#535 issueRelations 는 모든 관계 페이지를 기존 모양으로 반환한다', (t) => {
+  const { tracker } = fakeGh(t, RATE_LIMITED, { env: relationEnv(relationIssue) });
+  const node = (number, state = 'OPEN') => ({ number, state, url: restNode(number).html_url });
+  assert.deepEqual(tracker.issueRelations(6), { relations: {
+    url: restNode(6).html_url, parent: node(9), subIssues: { nodes: [node(10), node(11, 'CLOSED')], totalCount: 2 },
+    blockedBy: { nodes: [node(12, 'CLOSED')], totalCount: 1 }, blocking: { nodes: [node(13)], totalCount: 1 },
+  } });
+});
+
+const { parent_issue_url: _parent, ...noParentEvidence } = relationIssue;
+for (const [scenario, issue, parentError, expected] of [
+  ['명시적 null', { ...relationIssue, parent_issue_url: null }, 'gh: Not Found (HTTP 404)', null],
+  ['정확한 부모 없음 응답', noParentEvidence, 'gh: No parent issue found (HTTP 404)', null],
+  ['일반 404', noParentEvidence, 'gh: Not Found (HTTP 404)', 'QUERY_FAILED'],
+  ['확인된 부모를 읽지 못함', relationIssue, 'gh: No parent issue found (HTTP 404)', 'QUERY_FAILED'],
+]) {
+  test(`#535 parent REST 응답의 의미를 구분한다 (${scenario})`, (t) => {
+    const { tracker } = fakeGh(t, RATE_LIMITED, { env: { ...relationEnv(issue), PARENT_ERR: parentError } });
+    const result = tracker.issueRelations(6);
+    assert.equal(result.code ?? result.relations?.parent, expected);
+  });
+}
+
+test('#535 관계 건수보다 적게 읽히면 빈 관계로 간주하지 않는다', (t) => {
+  const { tracker } = fakeGh(t, RATE_LIMITED, { env: { ...relationEnv(relationIssue), BLOCKED_BY: '[[]]' } });
+  assert.equal(tracker.issueRelations(6).code, 'QUERY_FAILED');
+});
+
+for (const [error, lookup, relations] of [
+  ['Could not resolve to an issue', { missing: true }, { code: 'QUERY_FAILED' }],
+  ['Unknown JSON field: parent', { error: /Unknown JSON field/ }, { code: 'GH_TOO_OLD' }],
+  ['Cannot query field parent', { error: /Cannot query field/ }, { unsupported: true }],
+]) {
+  test(`#535 비-rate-limit gh 오류의 의미를 보존한다 (${error})`, (t) => {
+    const { tracker, calls } = fakeGh(t, error);
+    const actualLookup = tracker.issueLookup(6);
+    if (lookup.error) assert.match(actualLookup.error, lookup.error);
+    else assert.equal(actualLookup.missing, true);
+    const actualRelations = tracker.issueRelations(6);
+    for (const [key, value] of Object.entries(relations)) assert.equal(actualRelations[key], value);
+    assert.deepEqual(calls(), []);
+  });
+}
 
 const markerLine = /^<!-- samsara-comment-attempt:[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12} -->$/m;
 const marked = { markAttempt: true };
