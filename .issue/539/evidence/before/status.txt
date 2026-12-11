@@ -1,0 +1,2 @@
+      labels: [...labels, ...attachedVersions],
+    const status = setTrackerStatus(tracker, number, 'open', { quiet: true });
