@@ -71,7 +71,7 @@ function relationProblems(rel, n, provider) {
 
 /**
  * 한 이슈의 직접 blocker. 본문 선행(같은 저장소 번호) ∪ Blocked by.
- * 반환: { numbers: [같은 저장소 번호], external: [{ url, state }], relations | null, problems }
+ * 반환: { numbers: [같은 저장소 번호], external: [{ url, state }], relations | null, parent | null, problems }
  */
 export function directBlockers(tracker, n, issue) {
   const t = memoTracker(tracker);
@@ -87,7 +87,8 @@ export function directBlockers(tracker, n, issue) {
       else if (!numbers.includes(node.number)) numbers.push(node.number);
     }
   }
-  return { numbers, external, relations, problems };
+  const parent = problems.unverified ? rel.closedParent ?? null : relations?.parent ?? null;
+  return { numbers, external, relations, parent, problems };
 }
 
 /** 같은 저장소 blocker 하나의 상태. done | pending | unverified */
@@ -169,8 +170,8 @@ export function relationFacts(tracker, n, issue) {
   if (rel && !own.problems.unverified) {
     const open = rel.subIssues.nodes.filter((s) => !isClosed(s.state));
     if (open.length) reasons.push(reason('HAS_OPEN_SUB_ISSUES', `열린 sub-issue: ${open.map((s) => `#${s.number}`).join(' ')}`, open.map((s) => s.number)));
-    reasons.push(...ancestorReasons(t, n, issue, rel.parent, warnings, ancestry));
   }
+  reasons.push(...ancestorReasons(t, n, issue, own.parent, warnings, ancestry));
   const { ancestors, inherited, inheritedExternal, externalParent } = ancestry;
   return { numbers: own.numbers, external: own.external, ancestors, inherited: [...inherited],
     inheritedExternal: [...inheritedExternal], externalParent, reasons, warnings };
@@ -213,7 +214,8 @@ function ancestorReasons(t, n, issue, firstParent, warnings, ancestry) {
     if (blockers.problems.warning) warnings.push(blockers.problems.warning);
     if (blockers.problems.unverified) {
       reasons.push({ ...blockers.problems.unverified, ancestor: true });
-      break;
+      parent = blockers.parent;
+      continue;
     }
     // 조상의 하위 이슈끼리 건 의존은 상속하지 않는다. 상속하면 하위 이슈가 자기 자신이나 형제를 기다리는 교착이 생긴다.
     const { pending, pendingNumbers, pendingExternal, unverified, unverifiedNumbers } = pendingBlockers(t, blockers, (k) => isDescendant(t, k, p));
@@ -221,7 +223,7 @@ function ancestorReasons(t, n, issue, firstParent, warnings, ancestry) {
     for (const blocker of pendingExternal) ancestry.inheritedExternal.add(blocker);
     if (pending.length) reasons.push(reason('PARENT_BLOCKED', `조상 이슈 #${p} 가 ${pending.join(' ')} 를 기다린다.`, [p]));
     if (unverified.length) reasons.push({ ...reason('UNVERIFIED', `조상 이슈 #${p}: ${unverified.join(', ')}`, unverifiedNumbers), ancestor: true });
-    parent = blockers.relations?.parent ?? null;
+    parent = blockers.parent;
   }
   return reasons;
 }

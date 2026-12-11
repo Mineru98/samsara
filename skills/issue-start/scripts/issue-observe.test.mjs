@@ -1091,6 +1091,42 @@ test('#535 착수 gate 는 REST 선행이 닫혔으면 ready, 열려 있으면 b
   assert.match(override.out, /^GATE_BYPASSED=UNVERIFIED$/m);
 });
 
+for (const [scenario, failingIssue, closedParent] of [
+  ['자기 이슈', 129, 128],
+  ['접근한 조상', 128, 127],
+]) {
+  test(`#535 ${scenario}의 관계 목록 조회가 실패해도 확인된 닫힌 부모를 우회할 수 없다`, (t) => {
+    const f = fixture(t);
+    f.env.GH_REPO = 'github.com/o/r';
+    const issue = (number, state, parent, blocking) => ({
+      number, state, body: null, labels: [], html_url: `https://github.com/o/r/issues/${number}`,
+      url: `https://api.github.com/repos/o/r/issues/${number}`,
+      parent_issue_url: parent === null ? null : `https://api.github.com/repos/o/r/issues/${parent}`,
+      sub_issues_summary: { total: 0 }, issue_dependencies_summary: { total_blocked_by: 0, total_blocking: blocking },
+    });
+    const rest = (endpoint, body) => {
+      const file = path.join(f.dir, 'rest', `${endpoint}.json`);
+      mkdirSync(path.dirname(file), { recursive: true });
+      writeFileSync(file, JSON.stringify(body));
+    };
+    const closed = issue(closedParent, 'closed', null, 0);
+    rest(`${failingIssue}`, issue(failingIssue, 'open', closedParent, 1));
+    rest(`${failingIssue}/parent`, closed);
+    if (failingIssue === 128) {
+      rest('129', issue(129, 'open', 128, 0));
+      rest('129/parent', issue(128, 'open', 127, 1));
+    }
+
+    const override = f.start(['gate', '129', '--allow-pending-predecessors']);
+    const normal = f.start(['gate', '129']);
+    assert.equal(override.code, 2, override.out + override.err);
+    assert.match(override.out, /^GATE=blocked\nGATE_REASONS=PARENT_CLOSED$/m);
+    assert.match(override.out, /^GATE_BYPASSED=UNVERIFIED$/m);
+    assert.equal(normal.code, 2, normal.out + normal.err);
+    assert.match(normal.out, /^GATE=blocked\nGATE_REASONS=UNVERIFIED,PARENT_CLOSED$/m);
+  });
+}
+
 test('overview 는 조회하지 못한 원격 상태를 unknown 으로 내고 로컬 상태는 그대로 보여 준다', (t) => {
   const f = fixture(t);
   seedBundle(f);

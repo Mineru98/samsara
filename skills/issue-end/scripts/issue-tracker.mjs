@@ -457,11 +457,14 @@ const relationList = (list) => Array.isArray(list?.nodes) && list.nodes.every(re
 function restRelationNode(row) {
   const state = issueState(row?.state);
   if (!state || !Number.isSafeInteger(row.number) || row.number < 1 || Object.hasOwn(row, 'pull_request')
-    || typeof row.html_url !== 'string' || !URL.canParse(row.html_url)) return null;
+    || typeof row.html_url !== 'string') return null;
+  try { new URL(row.html_url); } catch { return null; }
   return { number: row.number, state, url: row.html_url };
 }
 
-const relationsFailed = (error) => ({ error, code: 'QUERY_FAILED' });
+const relationsFailed = (error, parent) => ({
+  error, code: 'QUERY_FAILED', ...(parent?.state === 'CLOSED' ? { closedParent: parent } : {}),
+});
 
 /** 관계 응답 모양. 목록은 { nodes, totalCount }, parent 는 null 이거나 노드다. */
 export function validRelations(r) {
@@ -568,7 +571,9 @@ function githubTracker(root, cfg) {
       ['blockedBy', 'dependencies/blocked_by', row.issue_dependencies_summary?.total_blocked_by],
       ['blocking', 'dependencies/blocking', row.issue_dependencies_summary?.total_blocking],
     ]) {
-      if (total !== undefined && (!Number.isSafeInteger(total) || total < 0)) return relationsFailed(`REST ${endpoint}: 관계 건수 오류`);
+      if (total !== undefined && (!Number.isSafeInteger(total) || total < 0)) {
+        return relationsFailed(`REST ${endpoint}: 관계 건수 오류`, relations.parent);
+      }
       if (total === 0) {
         relations[key] = { nodes: [], totalCount: 0 };
         continue;
@@ -576,12 +581,12 @@ function githubTracker(root, cfg) {
       const r = restGet(t, `${prefix}/${endpoint}?per_page=100`, '--paginate', '--slurp');
       const pages = jsonOut(r);
       if (!Array.isArray(pages) || !pages.length || !pages.every(Array.isArray)) {
-        return relationsFailed(`REST ${endpoint}: ${r.err || '관계 페이지를 읽지 못함'}`);
+        return relationsFailed(`REST ${endpoint}: ${r.err || '관계 페이지를 읽지 못함'}`, relations.parent);
       }
       const nodes = pages.flat().map(restRelationNode);
       if (nodes.some((node) => !node) || (total !== undefined && nodes.length < total)
         || new Set(nodes.map((node) => node.url)).size !== nodes.length) {
-        return relationsFailed(`REST ${endpoint}: 관계 목록이 불완전함`);
+        return relationsFailed(`REST ${endpoint}: 관계 목록이 불완전함`, relations.parent);
       }
       relations[key] = { nodes, totalCount: nodes.length };
     }
@@ -670,7 +675,7 @@ function githubTracker(root, cfg) {
     /**
      * GitHub Relationships(parent·subIssues·blockedBy·blocking). issueView·issueLookup 과 섞지 않고 따로 부른다.
      * 섞으면 이 필드를 모르는 gh(2.94.0 미만)에서 이슈 조회까지 실패해 모든 스킬이 깨진다.
-     * 반환: { relations } | { unsupported: true }(서버에 관계 필드가 없다 — GHES) | { error, code: 'GH_TOO_OLD' | 'QUERY_FAILED' }
+     * 반환: { relations } | { unsupported: true }(서버에 관계 필드가 없다 — GHES) | { error, code: 'GH_TOO_OLD' | 'QUERY_FAILED', closedParent? }
      */
     issueRelations(number) {
       return ghOrRest(['issue', 'view', String(number), '--json', 'url,parent,subIssues,blockedBy,blocking'], (t) => restRelations(t, number), (r) => {

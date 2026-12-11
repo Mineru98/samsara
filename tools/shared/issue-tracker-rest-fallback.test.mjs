@@ -39,7 +39,9 @@ case "$*" in
     printf '%s\\n' "$PARENT_BODY";;
   "repos/o/n/issues/6/sub_issues"*' --paginate --slurp') printf '%s\\n' "$SUB_ISSUES";;
   "repos/o/n/issues/6/dependencies/blocked_by"*' --paginate --slurp') printf '%s\\n' "$BLOCKED_BY";;
-  "repos/o/n/issues/6/dependencies/blocking"*' --paginate --slurp') printf '%s\\n' "$BLOCKING";;
+  "repos/o/n/issues/6/dependencies/blocking"*' --paginate --slurp')
+    if [ -n "$BLOCKING_ERR" ]; then printf '%s\\n' "$BLOCKING_ERR" >&2; exit 1; fi
+    printf '%s\\n' "$BLOCKING";;
   "repos/o/n/issues/7") echo '{"number":7,"pull_request":{}}';;
   "repos/o/n/issues/5/comments --paginate --slurp"|"repos/o/n/issues/5/comments?since="*" --paginate --slurp")
     if [ -n "$COMMENTS_ERR" ]; then echo "$COMMENTS_ERR" >&2; exit 1; fi
@@ -54,7 +56,7 @@ esac
 `;
 
 const ENV_KEYS = ['PATH', 'HOME', 'CALLS', 'ISSUE_ERR', 'WANT_HOST', 'REPO_NAME', 'COMMENTS', 'COMMENTS_ERR', 'VIEWER', 'VIEWER_AFTER', 'LABELS_NOW', 'GH_REPO', 'GH_HOST',
-  'ISSUE_SIX', 'PARENT_ERR', 'PARENT_BODY', 'SUB_ISSUES', 'BLOCKED_BY', 'BLOCKING'];
+  'ISSUE_SIX', 'PARENT_ERR', 'PARENT_BODY', 'SUB_ISSUES', 'BLOCKED_BY', 'BLOCKING', 'BLOCKING_ERR'];
 
 function fakeGh(t, issueErr, { repo = 'o/n', root, env = {} } = {}) {
   const dir = mkdtempSync(path.join(os.tmpdir(), 'tracker-rest-'));
@@ -219,6 +221,29 @@ test('#535 issueRelations 는 모든 관계 페이지를 기존 모양으로 반
     url: restNode(6).html_url, parent: node(9), subIssues: { nodes: [node(10), node(11, 'CLOSED')], totalCount: 2 },
     blockedBy: { nodes: [node(12, 'CLOSED')], totalCount: 1 }, blocking: { nodes: [node(13)], totalCount: 1 },
   } });
+});
+
+test('#535 URL.canParse 없이도 REST 이슈와 관계 URL을 검증한다', (t) => {
+  const descriptor = Object.getOwnPropertyDescriptor(URL, 'canParse');
+  delete URL.canParse;
+  t.after(() => { if (descriptor) Object.defineProperty(URL, 'canParse', descriptor); });
+  const { tracker } = fakeGh(t, RATE_LIMITED, { env: relationEnv(relationIssue) });
+  assert.equal(tracker.issueLookup(5).issue?.url, restNode(5).html_url);
+  assert.equal(tracker.issueRelations(6).relations?.parent.url, restNode(9).html_url);
+  process.env.ISSUE_SIX = JSON.stringify({ ...relationIssue, html_url: 'https://' });
+  assert.equal(tracker.issueRelations(6).code, 'QUERY_FAILED');
+});
+
+test('#535 REST 관계 목록 조회가 실패하면 검증된 닫힌 부모만 실패와 함께 반환한다', (t) => {
+  const { tracker } = fakeGh(t, RATE_LIMITED, { env: {
+    ...relationEnv(relationIssue), PARENT_BODY: JSON.stringify(restNode(9, 'closed')), BLOCKING_ERR: 'gh: Bad Gateway (HTTP 502)',
+  } });
+  const failure = { error: 'REST dependencies/blocking: gh: Bad Gateway (HTTP 502)', code: 'QUERY_FAILED' };
+  assert.deepEqual(tracker.issueRelations(6), { ...failure, closedParent: { number: 9, state: 'CLOSED', url: restNode(9).html_url } });
+  process.env.PARENT_BODY = JSON.stringify(restNode(9));
+  assert.deepEqual(tracker.issueRelations(6), failure);
+  process.env.PARENT_BODY = JSON.stringify(restNode(99, 'closed'));
+  assert.deepEqual(tracker.issueRelations(6), { error: 'REST parent: 부모 이슈를 확인하지 못함', code: 'QUERY_FAILED' });
 });
 
 const { parent_issue_url: _parent, ...noParentEvidence } = relationIssue;
