@@ -53,6 +53,7 @@ function fixture(t, {
   t.after(() => rmSync(bin, { recursive: true, force: true }));
   writeFileSync(path.join(bin, 'gh'), [
     '#!/bin/sh',
+    '[ "$1 $2" = "api --hostname" ] && exit 0',
     '[ "$1 $2" = "issue view" ] || exit 1',
     'case "$*" in',
     '  *blockedBy*) printf \'{"url":"https://github.com/o/r/issues/%s","parent":null,"subIssues":{"nodes":[],"totalCount":0},"blockedBy":{"nodes":[],"totalCount":0},"blocking":{"nodes":[],"totalCount":0}}\\n\' "$3" ;;',

@@ -1217,7 +1217,8 @@ export function mirrorEvidence({ root, key, issue, push = false, base: explicitB
   const gitAdmin = (fn) => withLocks([{ scope: 'git-admin' }], fn, { cwd: root, operation: 'evidence-mirror' });
 
   const add = gitAdmin(() => {
-    git(['fetch', 'origin', base, '--prune'], { cwd: root });
+    const fetched = git(['fetch', 'origin', base, '--prune'], { cwd: root });
+    if (fetched.code !== 0) return fetched;
     const added = git(['worktree', 'add', '--detach', tmp, `origin/${base}`], { cwd: root });
     if (added.code === 0) git(['checkout', '-B', tmpBranch], { cwd: tmp });
     return added;
@@ -1230,6 +1231,20 @@ export function mirrorEvidence({ root, key, issue, push = false, base: explicitB
       git(['branch', '-D', tmpBranch], { cwd: root });
     });
     if (existsSync(tmp)) rmSync(tmp, { recursive: true, force: true });
+  };
+
+  const owner = currentBranch(root);
+  const ownerHold = () => {
+    const rel = evidenceRel(root, key);
+    const tree = git(['ls-tree', 'HEAD', '--', rel], { cwd: tmp });
+    if (tree.code !== 0) throw new Error('미러 증거 트리 조회 실패');
+    if (!owner) return { held: true, holdCode: 'EVIDENCE_OWNER_CONFLICT', owner: null };
+    if (!tree.out) return null;
+    const last = git(['log', '-1', '--format=%(trailers:key=Evidence-Branch,valueonly)', '--', rel], { cwd: tmp });
+    if (last.code !== 0 || last.out.trim() !== owner) {
+      return { held: true, holdCode: 'EVIDENCE_OWNER_CONFLICT', owner: last.out.trim() || null };
+    }
+    return null;
   };
 
   const commitEvidence = () => {
@@ -1248,7 +1263,7 @@ export function mirrorEvidence({ root, key, issue, push = false, base: explicitB
       const subject = issue
         ? `docs(issue-${issue}): 증거 자료 ${base} 반영`
         : `docs(evidence): ${key} 증거 자료 ${base} 반영`;
-      const c = git(['commit', '-m', subject], { cwd: tmp });
+      const c = git(['commit', '-m', subject, '-m', `Evidence-Branch: ${owner}`], { cwd: tmp });
       if (c.code !== 0) throw new Error(`미러 commit 실패: ${c.err || c.out}`);
       return true;
     }
@@ -1269,6 +1284,11 @@ export function mirrorEvidence({ root, key, issue, push = false, base: explicitB
 
   try {
     const parent = push ? git(['rev-parse', 'HEAD'], { cwd: tmp }).out : null;
+    const ownership = ownerHold();
+    if (ownership) {
+      if (!push) cleanup();
+      return { ...result, ...ownership };
+    }
     if (!commitEvidence()) result.noChange = true;
 
     if (push) {
@@ -1289,6 +1309,8 @@ export function mirrorEvidence({ root, key, issue, push = false, base: explicitB
           });
           if (f.code !== 0) throw new Error(`${evidenceBranch} 를 받아 오지 못했다: ${f.err}`);
           if (co.code !== 0) throw new Error(`${evidenceBranch} 위로 옮기지 못했다: ${co.err}`);
+          const fallbackOwner = ownerHold();
+          if (fallbackOwner) return { ...result, ...fallbackOwner };
           if (commitEvidence()) delete result.noChange;
           else result.noChange = true;
           const fallbackHold = checkEvidence(expected);

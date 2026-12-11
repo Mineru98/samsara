@@ -170,7 +170,7 @@ node <skill>/scripts/issue-start.mjs worktree {issue_number} --slug <영문-slug
 
 브랜치 줄의 괄호는 생성 방식이다. `신규, origin/<base> 기준`, `기존 재사용`(로컬 브랜치·기존 워크트리), `원격 브랜치 재사용, origin/<branch> 추적`.
 
-`--dry-run` 은 받아오지 않는다. 새 브랜치나 원격 브랜치 재사용이면 기준 브랜치가 원격에 있는지 `git ls-remote` 로 묻는다. 없으면 실제 실행처럼 exit 1 이고, 원격에 닿지 못하면 `원격 미확인` 을 알린다. 실제 실행은 이때 받아오기에서 멈춘다.
+`--dry-run` 은 받아오지 않는다. 새 브랜치나 원격 브랜치 재사용이면 기준 브랜치가 원격에 있는지 `git ls-remote` 로 묻는다. 없으면 실제 실행처럼 exit 1 이고, 신규 착수에서 원격 브랜치나 열린 PR을 확인하지 못하면 dry-run과 실제 실행 모두 `DUPLICATE_START_HOLD`로 멈춘다.
 
 `WORKTREE_DISPLAY=` 도 함께 나온다. **사용자에게 경로를 보여줄 때는 이 값을 쓴다.** 배치에 맞는 형태라서 터미널에서 `ctrl+클릭` 으로 열린다. 자세한 이유는 각 SKILL.md 의 `링크와 경로 쓰는 법`.
 
