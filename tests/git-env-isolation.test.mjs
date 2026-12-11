@@ -32,7 +32,7 @@ test('Git 하위 프로세스는 물리적 소스 체크아웃 하나만 safe.di
       const { execFileSync } = require('node:child_process');
       const git = cwd => execFileSync('git', ['-C', cwd, 'rev-parse', '--git-dir'], {
         encoding: 'utf8',
-        env: { ...process.env, GIT_CONFIG_NOSYSTEM: '1', GIT_TEST_ASSUME_DIFFERENT_OWNER: '1', LC_ALL: 'C' },
+        env: { ...process.env, GIT_TEST_ASSUME_DIFFERENT_OWNER: '1', LC_ALL: 'C' },
       });
       git(process.argv[1]);
       assert.throws(() => git(process.argv[2]), { status: 128, stderr: /dubious ownership/ });
@@ -54,6 +54,7 @@ for (const [file, target, inheritedGitEnv] of [
   })],
   ['../scripts/platform-table.test.mjs', '측정한 행은 --check 를 통과한다'],
   ['../scripts/verify-distribution.test.mjs', 'linked worktree 검사에서 원본 Git 상태와 파일을 보존하고 보안 테스트를 실행한다'],
+  ['../skills/issue-create/scripts/issue-create.test.mjs', 'detectCurrentVersion 은 태그와 버전 파일 중 높은 값을 고른다'],
 ]) {
   const expectation = inheritedGitEnv ? '상속 Git 환경이 가리키는 별도 복제본을 변경하지 않고' : '상속 Git 환경 없이 전역 서명이 켜져 있어도';
   test(`${file.split('/').at(-1)}: ${expectation} 통과한다`, t => {
@@ -66,7 +67,7 @@ for (const [file, target, inheritedGitEnv] of [
     const xdgGit = join(home, 'git');
     mkdirSync(tmp);
     mkdirSync(xdgGit, { recursive: true });
-    writeFileSync(join(xdgGit, 'config'), '[commit]\n\tgpgsign = true\n[gpg]\n\tprogram = samsara-fixture-missing-gpg\n');
+    writeFileSync(join(xdgGit, 'config'), '[commit]\n\tgpgsign = true\n[tag]\n\tgpgsign = true\n[gpg]\n\tprogram = samsara-fixture-missing-gpg\n');
     git('init', '-q', '--template=', seed);
     writeFileSync(join(seed, 'outside.txt'), 'outside\n');
     git('-C', seed, 'add', 'outside.txt');
@@ -79,6 +80,7 @@ for (const [file, target, inheritedGitEnv] of [
       TMPDIR: tmp, TMP: tmp, TEMP: tmp,
       ...inheritedGitEnv?.(repo),
     };
+    delete env.GIT_CONFIG_GLOBAL;
     delete env.NODE_TEST_CONTEXT;
     const result = spawnSync(process.execPath, [
       '--test', '--test-reporter=tap', `--test-name-pattern=${target}`,
