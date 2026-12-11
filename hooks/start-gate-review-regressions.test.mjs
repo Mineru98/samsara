@@ -174,8 +174,9 @@ test('비관리 위치의 리터럴 읽기 명령은 호스트에 위임한다',
   const issue = init('unmanaged-issue', 'feat/42-test');
   const managed = init('managed-issue', 'feat/42-test');
   mkdirSync(path.join(managed, '.issue'));
-  const reads = ['printenv HERDR_ENV', 'env', 'find docs -maxdepth 3', 'gh repo view', 'herdr --help', 'grep -n needle README.md | head'];
+  const reads = ['printenv HERDR_ENV', 'printenv PATH SHELL', 'find docs -maxdepth 3', 'gh repo view', 'herdr --help', 'grep -n needle README.md | head'];
   const other = [
+    'env', 'printenv', 'printenv GH_TOKEN', 'printenv HERDR_ENV GH_TOKEN', 'printenv -0 HERDR_ENV',
     'env -i', 'env -- printenv HERDR_ENV', 'printenv "$(printf HERDR_ENV)"',
     'env < input', 'find docs -maxdepth 3 -delete', 'find docs -maxdepth "$DEPTH"',
     'gh repo clone example/example', 'herdr --help extra',
@@ -201,6 +202,38 @@ test('비관리 위치의 리터럴 읽기 명령은 호스트에 위임한다',
     }
     await t.test(`${tool} 비관리 main에서 읽기 목록 밖의 명령 거부`, () => {
       assert.deepEqual(other.map(command => [command, decide(command, main, tool)]), other.map(command => [command, 'deny']));
+    });
+  }
+});
+
+test('비관리 위치의 환경 조회는 합성 자격 증명을 노출하지 않는다', async t => {
+  const outside = mkdtempSync(path.join(tmpdir(), 'start-gate-env-read-'));
+  t.after(() => rmSync(outside, { recursive: true, force: true }));
+  const cwd = path.join(outside, 'unmanaged-main');
+  const init = spawnSync('git', ['init', '-q', '-b', 'main', cwd], { encoding: 'utf8' });
+  assert.equal(init.status, 0, init.stderr);
+  const secret = 'fake-secret-value-571';
+  const env = {
+    PATH: process.env.PATH, HOME: process.env.HOME, SHELL: '/bin/bash', HERDR_ENV: '1', HERDR_WORKSPACE_ID: 'w-571',
+    GH_TOKEN: secret, GITHUB_TOKEN: secret, ANTHROPIC_API_KEY: secret, AWS_SECRET_ACCESS_KEY: secret,
+  };
+  const lookups = {
+    'printenv HERDR_ENV HERDR_WORKSPACE_ID': 'delegate', 'printenv SHELL': 'delegate',
+    env: 'deny', printenv: 'deny', 'printenv GH_TOKEN': 'deny', 'printenv GITHUB_TOKEN': 'deny', 'printenv HERDR_ENV ANTHROPIC_API_KEY': 'deny',
+  };
+  for (const tool of ['Bash', 'run_terminal_command']) {
+    await t.test(tool, () => {
+      for (const [command, expected] of Object.entries(lookups)) {
+        const hookRun = spawnSync(process.execPath, [hook], { encoding: 'utf8', env, input: JSON.stringify({ cwd, tool_name: tool, tool_input: { command } }) });
+        assert.equal(hookRun.status, 0, hookRun.stderr);
+        assert.ok(!(hookRun.stdout + hookRun.stderr).includes(secret), command);
+        assert.equal(hookRun.stdout === '' ? 'delegate' : JSON.parse(hookRun.stdout).hookSpecificOutput.permissionDecision, expected, command);
+        if (expected !== 'delegate') continue;
+        const shellRun = spawnSync('/bin/sh', ['-c', command], { cwd, encoding: 'utf8', env });
+        assert.equal(shellRun.status, 0, shellRun.stderr);
+        assert.ok(!shellRun.stdout.includes(secret), command);
+        assert.match(shellRun.stdout, command === 'printenv SHELL' ? /^\/bin\/bash\n$/ : /^1\nw-571\n$/);
+      }
     });
   }
 });

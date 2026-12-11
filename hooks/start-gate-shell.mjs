@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const harmlessAssignments = new Set(['LANG', 'LC_ALL', 'TZ', 'TERM', 'NO_COLOR']);
+const diagnosticVariables = new Set(['HERDR_ENV', 'HERDR_WORKSPACE_ID', 'HERDR_TAB_ID', 'HERDR_PANE_ID', 'PATH', 'SHELL']);
 const issueRef = value => /^[^/]+\/\d+-[^/]+$/.test(value);
 const assignment = value => /^[a-zA-Z_][a-zA-Z0-9_]*=/.test(value);
 const name = value => path.basename(value);
@@ -51,8 +52,7 @@ function isUnmanagedRead(segments, cwd) {
   if (segments.length !== 1) return false;
   const [command, ...args] = segments[0].words.map(word => word.text);
   switch (command) {
-    case 'printenv': return true;
-    case 'env': return args.length === 0;
+    case 'printenv': return args.length > 0 && args.every(arg => diagnosticVariables.has(arg));
     case 'find': return args.length === 3 && Boolean(args[0]) && !args[0].startsWith('-') && args[1] === '-maxdepth' && /^\d+$/.test(args[2]);
     case 'gh': return args.length === 2 && args[0] === 'repo' && args[1] === 'view';
     case 'herdr': return args.length === 1 && args[0] === '--help';
