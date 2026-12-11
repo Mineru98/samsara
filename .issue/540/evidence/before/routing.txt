@@ -1,0 +1,7 @@
+기준 커밋: e7536557
+조건: 호스트 실행 파일을 노출하지 않은 임시 PATH.
+✔ fallback routing mismatch holds before calling CLI
+ℹ tests 2
+ℹ pass 2
+ℹ fail 0
+기존 테스트는 fallback 선택 지점에 도달했는지 검사하지 않는다. 승인 전 bwrap 누락 전용 테스트가 없다.
