@@ -63,6 +63,18 @@ export function closeHerdrWorktree(root, worktree) {
       return;
     }
   }
+  const panes = response(herdr(root, ['pane', 'list', '--workspace', id]))?.result?.panes;
+  if (!Array.isArray(panes) || panes.length === 0 || panes.some((pane) =>
+    typeof pane?.pane_id !== 'string' || !pane.pane_id || /[\s\0]/.test(pane.pane_id)
+    || pane.workspace_id !== id || !['idle', 'done', 'working', 'blocked'].includes(pane.agent_status))) {
+    console.error('! Herdr workspace를 닫지 않았다. 대상 workspace의 pane 목록 또는 상태를 확인하지 못했다.');
+    return;
+  }
+  const active = panes.find(({ agent_status }) => agent_status !== 'idle' && agent_status !== 'done');
+  if (active) {
+    console.error(`! Herdr workspace를 닫지 않았다. 대상 workspace에 ${active.agent_status} 상태의 pane이 있다.`);
+    return;
+  }
   const closed = herdr(root, ['workspace', 'close', id]);
   if (closed.code !== 0) {
     console.error(`! Herdr workspace를 닫지 못했다. Git 워크트리는 제거됐다: ${closed.err || `exit ${closed.code}`}`);
