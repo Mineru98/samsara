@@ -74,6 +74,14 @@
       "phaseId": "issue-end.pr"
     }
   ],
+  "prLookupInput": {
+    "phaseIds": ["issue-end.context", "issue-end.pr"],
+    "required": ["openPr"],
+    "optional": ["openPrError"],
+    "openPrError": { "type": ["null", "string"], "minLength": 1 },
+    "onMissingOpenPrError": { "reason": "pr-lookup-input-missing", "missingField": "openPrError", "proposedEffect": null },
+    "onLookupError": { "phaseId": "issue-end.pr", "reason": "pr-lookup-unconfirmed", "proposedEffect": null }
+  },
   "idempotency": {
     "publishedEvidenceSuppresses": [
       "branch-push"

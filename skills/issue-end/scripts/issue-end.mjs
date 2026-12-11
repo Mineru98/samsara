@@ -39,7 +39,7 @@ import {
 import path from 'node:path';
 import process from 'node:process';
 import {
-  git, fail, parseArgs, parseIssueNumber, unknownOptionReason, repoRoot, currentBranch, isLinkedWorktree, detectBase,
+  git, run, fail, parseArgs, parseIssueNumber, unknownOptionReason, repoRoot, currentBranch, isLinkedWorktree, detectBase,
   evidenceKey, evidenceDir, evidenceRel, evidenceSummary, listEvidence, stageEvidence, ensureIgnoreBlock, issueWorkFiles,
   mirrorEvidence, listWorktrees, issueDir, WORKSPACE_DIR, syncBaseCheckout, readProjectSettings, removeTemporaryWorktree,
 } from './issue-common.mjs';
@@ -64,6 +64,7 @@ import { reportSettingsError } from './issue-settings.mjs';
 import { redact } from './issue-redact.mjs';
 
 const USAGE = `사용법: node issue-end.mjs <context|init|commit|mirror|urls|report-check|pr-body-check|ontology-guard|commit-check|branch-push|pure-tree|sync-base|status> [options]
+       node issue-end.mjs pr-recover --repo <HOST/OWNER/REPO> --base <branch> --head <branch>
        node issue-end.mjs phase --request <절대 경로 JSON>   자동 오케스트레이터용 단계 API
 
   --issue <n>        이슈 번호 (생략 시 브랜치에서 추론)
@@ -127,6 +128,62 @@ function pureTreePath(root, key) {
 
 // ---------------------------------------------------------------- commands
 
+function readGhJson(argv) {
+  const r = run('gh', argv);
+  if (r.code !== 0) return null;
+  try { return JSON.parse(r.out); } catch { return null; }
+}
+
+function originPrTarget(root) {
+  const cwd = { cwd: root };
+  const origin = (...flags) => {
+    const r = git(['remote', 'get-url', ...flags, '--all', 'origin'], cwd);
+    if (r.code !== 0) return null;
+    const url = r.out.replace(/^git@([\w.-]+):/, 'https://$1/').replace(/^ssh:\/\/git@/, 'https://');
+    const m = /^https:\/\/([a-z0-9][a-z0-9.-]*)\/([\w-]+)\/([\w.-]+?)(?:\.git)?\/?$/i.exec(url);
+    return m && m[3] !== '.' && m[3] !== '..' ? `${m[1]}/${m[2]}/${m[3]}` : null;
+  };
+  const target = origin();
+  if (!target || target.toLowerCase() !== origin('--push')?.toLowerCase()) return null;
+  const { GH_HOST, GH_REPO } = process.env;
+  const host = target.split('/')[0];
+  if (GH_HOST && GH_HOST.toLowerCase() !== host.toLowerCase()) return null;
+  if (GH_REPO) {
+    const selected = GH_REPO.split('/').length === 2 ? `${GH_HOST || 'github.com'}/${GH_REPO}` : GH_REPO;
+    return selected.toLowerCase() === target.toLowerCase() ? target : null;
+  }
+  if (!GH_HOST && host.toLowerCase() !== 'github.com') {
+    const hosts = readGhJson(['auth', 'status', '--active', '--json', 'hosts', '--jq', '.hosts | keys']);
+    if (!Array.isArray(hosts) || !hosts.some((h) => typeof h === 'string' && h.toLowerCase() === host.toLowerCase())) return null;
+  }
+  const base = git(['config', '--get-regexp', '^remote\\..*\\.gh-resolved$'], cwd);
+  if (base.code === 0) return base.out === 'remote.origin.gh-resolved base' ? target : null;
+  const remotes = git(['remote'], cwd);
+  return base.code === 1 && remotes.code === 0 && remotes.out === 'origin' ? target : null;
+}
+
+// gh pr create --head <branch> 와 같은 저장소 안의 PR 만 재사용한다. 빈 목록과 확인 실패를 구분한다.
+function lookupOpenPr(repo, base, head) {
+  const target = /^([\w.-]+)\/([\w.-]+)\/([\w.-]+)$/.exec(repo ?? '');
+  if (!target || !base || !head) return { openPr: null, openPrError: 'PR 대상 호스트·저장소·브랜치 미확인' };
+  const [, host, owner, name] = target;
+  const slug = `${owner}/${name}`;
+  const pages = readGhJson(['api', '--hostname', host, '-X', 'GET', `repos/${slug}/pulls`,
+    '-f', 'state=open', '-f', `head=${owner}:${head}`, '--paginate', '--slurp']);
+  if (!Array.isArray(pages) || !pages.length || !pages.every(Array.isArray)) return { openPr: null, openPrError: 'PR 목록 조회 실패' };
+  const rows = pages.flat();
+  if (!rows.length) return { openPr: null, openPrError: null };
+  const [pr] = rows;
+  const sameRepo = (value) => typeof value === 'string' && value.toLowerCase() === slug.toLowerCase();
+  if (rows.length !== 1 || pr?.state !== 'open' || pr.base?.ref !== base || pr.head?.ref !== head
+      || !sameRepo(pr.base.repo?.full_name) || !sameRepo(pr.head.repo?.full_name)
+      || !Number.isSafeInteger(pr.number) || pr.number < 1
+      || typeof pr.html_url !== 'string' || pr.html_url.toLowerCase() !== `https://${repo}/pull/${pr.number}`.toLowerCase()) {
+    return { openPr: null, openPrError: '단 하나의 열린 PR 이 대상 저장소·base·head와 일치하지 않음' };
+  }
+  return { openPr: { number: pr.number, state: 'OPEN', url: pr.html_url, isDraft: pr.draft, headRefOid: pr.head.sha }, openPrError: null };
+}
+
 function cmdContext(args) {
   if (args._.length) {
     console.error(`✗ context 는 이슈 번호를 --issue <번호> 로 받는다. 받은 값: ${redact(args._.join(' '))}\n\n${USAGE}`);
@@ -136,7 +193,9 @@ function cmdContext(args) {
   const branch = currentBranch();
   const base = detectBase(root, 'origin', args.base);
   const { key, issue } = evidenceKey(args, branch);
-  const repo = gitHost.repoInfo(root);
+  const repo = readGhJson(['repo', 'view', '--json', 'url,nameWithOwner,isPrivate']);
+  const prRepo = repo === null ? originPrTarget(root)
+    : repo.url?.match(/^https:\/\/([\w.-]+\/[\w.-]+\/[\w.-]+)\/?$/)?.[1] ?? null;
   const tracker = createTracker(root);
   const trackerAuth = tracker.auth();
   const evidence = evidenceSummary(root, key);
@@ -145,7 +204,7 @@ function cmdContext(args) {
 
   const ctx = {
     repoRoot: root,
-    repo: repo?.nameWithOwner ?? null,
+    repo: repo?.nameWithOwner ?? prRepo?.split('/').slice(1).join('/') ?? null,
     isPrivate: repo?.isPrivate ?? null,
     isLinkedWorktree: isLinkedWorktree(),
     branch,
@@ -174,7 +233,9 @@ function cmdContext(args) {
     issueState: null,
     issueTitle: null,
     issueUrl: null,
+    prRepo,
     openPr: null,
+    openPrError: '인증 또는 head 브랜치 미확인',
     pureTree: existsSync(pureTreePath(root, key)) ? pureTreePath(root, key) : null,
     worktrees: listWorktrees(root),
   };
@@ -196,7 +257,7 @@ function cmdContext(args) {
 
   // PR 은 코드 호스트 소관이다. 트래커가 Jira 여도 여기는 GitHub 을 본다.
   if (ctx.ghAuth && branch) {
-    ctx.openPr = gitHost.prForBranch(branch, { state: 'open' });
+    Object.assign(ctx, lookupOpenPr(prRepo, base, branch));
   }
 
   console.log(JSON.stringify(ctx, null, 2));
@@ -520,27 +581,18 @@ const localEffect = (type, effectRequest) => ({
 
 function phaseContext(request) {
   const input = request.input;
-  requireExactKeys(input, [
-    'branch', 'dirty', 'expectedHeadSha', 'headSha', 'isLinkedWorktree', 'issue', 'openPr',
-  ], 'input');
+  validatePrLookup(input, ['branch', 'dirty', 'expectedHeadSha', 'headSha', 'isLinkedWorktree', 'issue']);
   requireString(input.branch, 'input.branch');
   requireBoolean(input.dirty, 'input.dirty');
   requireString(input.expectedHeadSha, 'input.expectedHeadSha', /^[0-9a-f]{40}$/);
   requireString(input.headSha, 'input.headSha', /^[0-9a-f]{40}$/);
   requireBoolean(input.isLinkedWorktree, 'input.isLinkedWorktree');
   if (!Number.isSafeInteger(input.issue) || input.issue < 1) throw new Error('input.issue 가 잘못됐다');
-  requireNullableRecord(input.openPr, 'input.openPr', ['headSha', 'number', 'url']);
-  if (input.openPr !== null) {
-    requireString(input.openPr.headSha, 'input.openPr.headSha', /^[0-9a-f]{40}$/);
-    if (!Number.isSafeInteger(input.openPr.number) || input.openPr.number < 1) {
-      throw new Error('input.openPr.number 가 잘못됐다');
-    }
-    requireString(input.openPr.url, 'input.openPr.url');
-  }
   const observedFacts = [
     { kind: 'head-sha', value: input.headSha },
     { kind: 'issue', value: input.issue },
   ];
+  if (input.openPrError === undefined) return held(request, MISSING_PR_LOOKUP, null, observedFacts);
   if (!input.isLinkedWorktree) {
     return held(request, { reason: 'linked-worktree-required' }, null, observedFacts);
   }
@@ -552,6 +604,7 @@ function phaseContext(request) {
     branch: input.branch,
     issue: input.issue,
     openPr: input.openPr,
+    openPrError: input.openPrError,
   }, observedFacts);
 }
 
@@ -700,7 +753,12 @@ function phaseReviewApproval(request) {
   return completed(request, { reportDigest: input.reportDigest, reviewApproved: true });
 }
 
-function validateOpenPr(openPr) {
+const MISSING_PR_LOOKUP = { reason: 'pr-lookup-input-missing', missingField: 'openPrError' };
+
+function validatePrLookup({ openPrError, ...requiredInput }, phaseKeys) {
+  requireExactKeys(requiredInput, [...phaseKeys, 'openPr'], 'input');
+  if (openPrError !== undefined && openPrError !== null) requireString(openPrError, 'input.openPrError');
+  const { openPr } = requiredInput;
   requireNullableRecord(openPr, 'input.openPr', ['headSha', 'number', 'url']);
   if (openPr === null) return;
   requireString(openPr.headSha, 'input.openPr.headSha', /^[0-9a-f]{40}$/);
@@ -712,17 +770,19 @@ function validateOpenPr(openPr) {
 
 function phasePr(request) {
   const input = request.input;
-  requireExactKeys(input, [
-    'branchPushed', 'expectedHeadSha', 'headSha', 'openPr', 'prCreateApproved',
-    'reviewApproved', 'statusReview',
-  ], 'input');
+  validatePrLookup(input, [
+    'branchPushed', 'expectedHeadSha', 'headSha', 'prCreateApproved', 'reviewApproved', 'statusReview',
+  ]);
   requireBoolean(input.branchPushed, 'input.branchPushed');
   requireString(input.expectedHeadSha, 'input.expectedHeadSha', /^[0-9a-f]{40}$/);
   requireString(input.headSha, 'input.headSha', /^[0-9a-f]{40}$/);
-  validateOpenPr(input.openPr);
   requireBoolean(input.prCreateApproved, 'input.prCreateApproved');
   requireBoolean(input.reviewApproved, 'input.reviewApproved');
   requireBoolean(input.statusReview, 'input.statusReview');
+  if (input.openPrError === undefined) return held(request, MISSING_PR_LOOKUP);
+  if (input.openPrError !== null) {
+    return held(request, { reason: 'pr-lookup-unconfirmed', openPrError: input.openPrError });
+  }
   if (!input.reviewApproved) return held(request, { reason: 'review-approval-required' });
   if (!input.branchPushed) return held(request, { reason: 'branch-push-required' });
   if (input.headSha !== input.expectedHeadSha) return held(request, { reason: 'stale-head' });
@@ -809,7 +869,7 @@ function cmdPhase(args) {
 
 const [, , sub, ...rest] = process.argv;
 const COMMANDS = ['context', 'init', 'commit', 'mirror', 'urls', 'report-check', 'pr-body-check', 'ontology-guard',
-  'commit-check', 'branch-push', 'sync-base', 'status', 'pure-tree', 'phase'];
+  'commit-check', 'branch-push', 'sync-base', 'status', 'pure-tree', 'pr-recover', 'phase'];
 if ([sub, ...rest].includes('--help') || [sub, ...rest].includes('-h')) {
   console.log(USAGE);
   process.exit(0);
@@ -822,6 +882,7 @@ const args = parseArgs(rest, ['push', 'json', 'dry-run', 'remove']);
 // 명령마다 받는 옵션만 허용한다. 오타 옵션(--remvoe)이 조용히 무시돼 반대 동작이 성공처럼 끝나지 않게 한다.
 const ALLOWED_OPTIONS = {
   context: ['issue', 'base'],
+  'pr-recover': ['repo', 'base', 'head'],
   init: ['issue'],
   commit: ['issue'],
   mirror: ['issue', 'push', 'base'],
@@ -859,6 +920,15 @@ if (sub !== 'status' && Object.hasOwn(args, 'issue') && !parseIssueNumber(args.i
 reportSettingsError(() => {
   switch (sub) {
     case 'context': cmdContext(args); break;
+    case 'pr-recover': {
+      const { openPr, openPrError } = lookupOpenPr(args.repo, args.base, args.head);
+      if (openPr) console.log(openPr.url);
+      else {
+        console.error(`PR 생성 미확인: ${openPrError ?? '열린 후보 없음'}`);
+        process.exitCode = 3;
+      }
+      break;
+    }
     case 'init': cmdInit(args); break;
     case 'commit': cmdCommit(args); break;
     case 'mirror': cmdMirror(args); break;
