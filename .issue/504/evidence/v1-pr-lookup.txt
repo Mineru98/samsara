@@ -1,0 +1,17 @@
+# #504 v1 PR 조회 상태 호환성
+
+재현 명령
+node --test --test-name-pattern='holds legacy v1|holds a failed pulls GET' skills/issue-end/scripts/issue-end-phase.test.mjs
+
+RED (4b5651bd 구현에 새 회귀 적용)
+- 구형 context와 PR 입력 모두 종료 코드 3 대신 2. 두 회귀 실패.
+- 최신 입력의 pulls GET 실패 대조군 통과.
+
+GREEN
+- openPrError 누락: context와 PR 모두 종료 코드 3, reason=pr-lookup-input-missing, missingField=openPrError.
+- 실제 조회 실패: context가 오류 문자열을 전달하고 PR은 reason=pr-lookup-unconfirmed로 보류한다.
+- 보류 응답은 proposedEffect=null. 가짜 gh 호출 기록에서 원격 쓰기가 없다.
+- 명시적인 null은 기존 조회 성공 경로다. openPr 자체는 여전히 필수다.
+- 위 회귀 3건 통과. issue-end-phase.test.mjs 전체 27건 및 issue-end.pr 온톨로지 가드 1건 통과.
+
+이전 LOW 6건은 4b5651bd에 반영돼 있었다. 후보 필터, HOLD 재조회, 상세 누락, REST 폴백, 열린 PR 단일 후보, watchdog 조회 실패 안내를 코드·테스트·가이드와 대조했다. 이번 dots:review에는 새 LOW가 없다.

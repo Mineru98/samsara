@@ -1,0 +1,36 @@
+{
+  "issue": 514,
+  "base": "67c0504c",
+  "originalBase": "df3f226d",
+  "baseTreesIdentical": true,
+  "revision": "unstaged working tree",
+  "trackedBinaryDiffSha256": "8fefc5140bd3ddc342616157b1e43bfb57229a714c4bf98fb84e99d8016cd7ae",
+  "red": {
+    "unchangedImplementation": {"pass": 10, "fail": 6},
+    "failures": ["structured review context", "missing exit marker", "signal exit with delayed result cleanup", "lost creation response", "unconfirmed creation cleanup", "parent dies after dispatch"],
+    "additionalReproduction": "During the fix, a stopped launcher with a still-running create child incorrectly returned isolated_tab_unavailable. The regression now requires cleanup_pending and launch_conflict until the create operation settles."
+  },
+  "green": [
+    {"mode": "required Linux sandbox and default routing", "pass": 21, "fail": 0, "skipped": 0},
+    {"mode": "nested user namespaces disabled", "pass": 18, "fail": 0, "skipped": 0},
+    {"mode": "private real Herdr servers", "pass": 3, "fail": 0, "skipped": 0},
+    {"mode": "selected fallback and PR contracts", "pass": 5, "fail": 0, "skipped": 0}
+  ],
+  "observed": [
+    "Normal private-server run sent one synthetic gateway request with the issue summary and criteria, omitted the workspace location, restored prior tabs, and recorded the verified result.",
+    "A truncated real creation reply was reconciled by label without dispatch, leaving the original tabs and no claim.",
+    "An ambiguous real pane reply held the claim. Closing the owned test tab on that server allowed recovery without an exit marker or another gateway request.",
+    "Synthetic parent termination during create and after dispatch was recovered with the pre-existing private ticket. A different server did not prove exit.",
+    "Signal termination did not need a rewritten marker. Delayed cleanup preserved both a modified result and a separately recreated result file.",
+    "Unavailable sandbox returned hold without gateway access, tab creation or a remaining claim."
+  ],
+  "generated": {
+    "changedRunnerCopies": 2,
+    "sharedModuleCheck": "24 sources, 100 copies match",
+    "changedCapabilityBundles": 3,
+    "capabilityBundleCheck": "152 of 152 closure entries and all 3 copies match",
+    "platformTableCheck": "failed: documented 92 test files, HEAD has 93; code tree differs",
+    "platformTableRegeneration": "official generator refused a dirty worktree before measurement; table unchanged"
+  },
+  "restrictions": "Synthetic homes, repositories, keys and local gateways only. No production authentication, external model, extra agent, full release check, staging, commit, push or publication."
+}
