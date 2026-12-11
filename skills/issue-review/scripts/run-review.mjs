@@ -12,7 +12,7 @@ try {
     throw new Error('usage: node run-review.mjs <request.json> | --isolated-tab <request.json> <socket> <model> | recheck-isolated-tab <request.json> <recheckToken> | finish-fallback <request.json> <token> --agent-exited | discard-completed <request.json> <token>');
   }
   const request = JSON.parse(await readFile(args.length === 1 ? args[0] : args[1], 'utf8'));
-  const outcome = tab ? await createReviewRunner({ isolatedTab: async (request, claim) => {
+  const outcome = tab ? await createReviewRunner({ isolatedTab: async (request, claim, saveOwner) => {
     let key;
     try {
       const info = fstatSync(3);
@@ -21,7 +21,7 @@ try {
       if (readSync(3, buffer, 0, buffer.length, 0) !== buffer.length) return { state: 'not_started' };
       key = buffer.toString('utf8').replace(/\n$/, '');
     } catch { return { state: 'not_started' }; }
-    return isolatedReview(request, { claim, socket: args[2], model: args[3], key });
+    return isolatedReview(request, { claim, saveOwner, socket: args[2], model: args[3], key });
   } })(request) : args.length === 1 ? await createReviewRunner()(request)
     : args[0] === 'recheck-isolated-tab' ? await recheckTab(request, args[2], recheckIsolatedTab)
     : args[0] === 'finish-fallback' ? await finishFallback(request, args[2], { agentExited: true })

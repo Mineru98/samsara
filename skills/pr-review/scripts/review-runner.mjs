@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { access, lstat, mkdir, open, readFile, realpath, rm, writeFile } from 'node:fs/promises';
+import { access, lstat, mkdir, open, readFile, realpath, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 function command(binary, args, timeout, json = true, buffer = false) {
@@ -240,23 +240,35 @@ export async function recheckTab(request, token, recheck) {
   validate(request);
   const claim = path.join(await realpath(request.workspacePath), '.issue', 'review-runner', 'active');
   const lock = path.join(claim, 'finishing');
-  try { await mkdir(lock); } catch { return { state: 'hold', reason: 'finish_conflict' }; }
-  let released = false;
+  let locked = false, released = false;
   try {
-    const saved = await readFile(path.join(claim, 'request.json'), 'utf8');
-    const pending = JSON.parse(await readFile(path.join(claim, 'tab-pending.json'), 'utf8'));
-    if (saved !== JSON.stringify(request) || token !== pending.recheckToken) return { state: 'hold', reason: 'ownership_invalid' };
-    const outcome = await recheck(request, claim, pending.tab);
-    if (outcome.state !== 'exited') return pendingOutcome(pending, outcome.state);
-    const result = await releaseClaim(request, claim, pending.reserved, 'failed', 'isolated_tab_failed');
-    released = result.state === 'failed';
+    const readTicket = async () => JSON.parse(await readFile(path.join(claim, 'tab-pending.json'), 'utf8'));
+    const pending = await readTicket();
+    if (pending.recheckToken !== token || await readFile(path.join(claim, 'request.json'), 'utf8') !== JSON.stringify(request)) {
+      return { state: 'hold', reason: 'ownership_invalid' };
+    }
+    if (pending.launcherPid) {
+      try { process.kill(pending.launcherPid, 0); return { state: 'hold', reason: 'launch_in_progress' }; }
+      catch (error) { if (error.code !== 'ESRCH') throw error; }
+    }
+    try { await mkdir(lock); locked = true; } catch { return { state: 'hold', reason: 'finish_conflict' }; }
+    const current = await readTicket();
+    if (current.recheckToken !== token || await access(path.join(claim, 'ready')).then(() => true, e => { if (e.code !== 'ENOENT') throw e; return false; })) {
+      return { state: 'hold', reason: 'ownership_invalid' };
+    }
+    const outcome = current.tab ? await recheck(request, claim, current.tab) : { state:'not_started' };
+    if (!['exited', 'not_started'].includes(outcome.state)) return pendingOutcome(current, outcome.state);
+    // The original result handle is gone. A matching inode may have been reused.
+    const result = outcome.state === 'exited' ? await releaseClaim(request, claim, null, 'failed', 'isolated_tab_failed')
+      : await releaseClaim(request, claim, null, 'hold', 'isolated_tab_unavailable');
+    released = result.reason !== 'claim_release_failed';
     return result;
   } catch { return { state: 'hold', reason: 'ownership_invalid' }; }
-  finally { if (!released) await rm(lock, { recursive: true, force: true }); }
+  finally { if (locked && !released) await rm(lock, { recursive: true, force: true }); }
 }
 
-function pendingOutcome({ recheckToken, tab: { tabId, paneId } }, state) {
-  return { state: 'hold', reason: state === 'cleanup_pending' ? 'isolated_tab_cleanup_pending' : 'agent_exit_unconfirmed', tabId, paneId, recheckToken };
+function pendingOutcome({ recheckToken, tab }, state) {
+  return { state: 'hold', reason: state === 'cleanup_pending' ? 'isolated_tab_cleanup_pending' : 'agent_exit_unconfirmed', tabId: tab?.tabId, paneId: tab?.paneId, recheckToken };
 }
 
 export function createReviewRunner({ timeoutMs = 10000, isolatedTab } = {}) {
@@ -269,12 +281,20 @@ export function createReviewRunner({ timeoutMs = 10000, isolatedTab } = {}) {
 
     const stateDirectory = path.join(workspace, '.issue', 'review-runner');
     const claim = path.join(stateDirectory, 'active');
+    const pending = isolatedTab && { launcherPid: process.pid, recheckToken: randomBytes(32).toString('hex'), tab: null };
+    const saveOwner = async tab => {
+      const next = path.join(claim, 'tab-pending.next');
+      await writeFile(next, JSON.stringify({ ...pending, tab }), { mode: 0o600 });
+      await rename(next, path.join(claim, 'tab-pending.json'));
+      pending.tab = tab;
+    };
     let ownsClaim = false;
     try {
       await mkdir(stateDirectory, { recursive: true, mode: 0o700 });
       await mkdir(claim, { mode: 0o700 });
       ownsClaim = true;
       await writeFile(path.join(claim, 'request.json'), JSON.stringify(request), { flag: 'wx', mode: 0o600 });
+      if (pending) await saveOwner(null);
     } catch (error) {
       if (ownsClaim) {
         try { await rm(claim, { recursive: true }); } catch { return { state: 'hold', reason: 'claim_release_failed' }; }
@@ -293,20 +313,19 @@ export function createReviewRunner({ timeoutMs = 10000, isolatedTab } = {}) {
       reserved = identity(await file.stat({ bigint: true }));
       await file.chmod(0o600);
     } catch (error) {
-      await file?.close().catch(() => {});
-      return release('hold', error.code === 'EEXIST' ? 'result_exists' : 'result_create_failed');
+      try { return await release('hold', error.code === 'EEXIST' ? 'result_exists' : 'result_create_failed'); }
+      finally { await file?.close(); }
     }
     try {
       if (!await targetMatches(request, workspace, timeoutMs)) return await release('hold', 'target_mismatch');
       if (!isolatedTab) return { state: 'fallback', reason: 'independent_review', token };
       let tab;
-      try { tab = await isolatedTab(request, claim); } catch {}
+      try { tab = await isolatedTab(request, claim, saveOwner); } catch {}
       if (tab?.state === 'not_started') return await release('hold', 'isolated_tab_unavailable');
       if (tab?.state !== 'exited') {
-        if (!tab?.owner) return { state: 'hold', reason: 'agent_exit_unconfirmed' };
-        const pending = { tab: tab.owner, reserved, recheckToken: randomBytes(32).toString('hex') };
-        await writeFile(path.join(claim, 'tab-pending.json'), JSON.stringify(pending), { flag: 'wx', mode: 0o600 });
-        return pendingOutcome(pending, tab.state);
+        pending.launcherPid = null;
+        await saveOwner(pending.tab);
+        return pendingOutcome(pending, tab?.state);
       }
       if (!tab.output) return await release('failed', 'isolated_tab_failed');
       if (!await stillReserved(request.resultPath, reserved)) return await release('failed', 'result_reservation_lost');
