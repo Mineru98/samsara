@@ -14,23 +14,9 @@ const providerCli = `
   const args = { repositoryRoot: process.cwd(), worktreePath: process.argv[1] };
   console.log(JSON.stringify(p.remove(p.planRemove(args))));
 `;
+const lookupCalls = [['status', '--json'], ['workspace', 'list']];
 
-function paneListResponse(...statuses) {
-  return {
-    result: {
-      type: 'pane_list',
-      panes: statuses.map((agent_status, index) => ({
-        pane_id: `w7:p${index + 1}`, workspace_id: 'w7', agent_status,
-      })),
-    },
-  };
-}
-
-function fixture(t, {
-  kind = 'provider', running = true, match = true, foreign = false, closeFails = false,
-  current = { result: { pane: { workspace_id: 'w0' } } },
-  paneResponse = paneListResponse('idle'),
-} = {}) {
+function fixture(t, { kind = 'provider', running = true, matchingIds = ['w7'] } = {}) {
   const dir = mkdtempSync(path.join(realpathSync(tmpdir()), 'worktree-herdr-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const repo = path.join(dir, 'repo');
@@ -41,35 +27,24 @@ function fixture(t, {
   mkdirSync(repo);
   mkdirSync(bin);
   writeFileSync(log, '');
-  const foreignRepo = path.join(dir, 'other-repo');
   const worktree = (workspace_id, checkout_path, is_linked_worktree = true, repo_key = path.join(repo, '.git')) => ({
     workspace_id, worktree: { checkout_path, is_linked_worktree, repo_key },
   });
-
   const workspaces = [
     worktree('w2', `${target}-neighbor`),
     worktree('w3', target, false),
     { workspace_id: 'w4', name: path.basename(target) },
-    ...(match ? [worktree('w7', target)] : []),
-    ...(foreign ? [worktree('w8', target, true, path.join(foreignRepo, '.git'))] : []),
+    worktree('w8', target, true, path.join(dir, 'other-repo', '.git')),
+    ...matchingIds.map((id) => worktree(id, target)),
   ];
-  const paneOutput = typeof paneResponse === 'string' ? paneResponse : JSON.stringify(paneResponse);
   writeFileSync(path.join(bin, 'herdr'), `#!${process.execPath}
 const { appendFileSync, existsSync } = require('node:fs');
 const args = process.argv.slice(2);
 appendFileSync(${JSON.stringify(log)}, JSON.stringify(args) + '\\n');
 if (args.join(' ') === 'status --json') {
   console.log(${JSON.stringify(JSON.stringify({ server: { running } }))});
-} else if (args.join(' ') === 'workspace list') {
+} else if (args.join(' ') === 'workspace list' && !existsSync(${JSON.stringify(target)})) {
   console.log(${JSON.stringify(JSON.stringify({ result: { workspaces } }))});
-} else if (args.join(' ') === 'pane current --current') {
-  if (${current === null}) process.exitCode = 1;
-  else console.log(${JSON.stringify(JSON.stringify(current))});
-} else if (args.join(' ') === 'pane list --workspace w7') {
-  if (${paneResponse === null}) { console.error('pane list refused'); process.exitCode = 1; }
-  else console.log(${JSON.stringify(paneOutput)});
-} else if (args[0] === 'workspace' && args[1] === 'close' && ['w7', 'w8'].includes(args[2]) && !existsSync(${JSON.stringify(target)})) {
-  if (${closeFails}) { console.error('close refused'); process.exitCode = 1; }
 } else {
   console.error('unexpected Herdr command or worktree still exists');
   process.exitCode = 1;
@@ -89,35 +64,40 @@ if (args.join(' ') === 'status --json') {
   git('init', '-b', 'main');
   git('commit', '--allow-empty', '-m', 'init');
   git('worktree', 'add', '--detach', target);
-  if (foreign) git('init', foreignRepo);
   const commands = {
     pure: [end, 'pure-tree', '--issue', '7', '--remove'],
     base: [merge, 'base-tree', '--remove'],
     provider: ['--input-type=module', '-e', providerCli, target],
   };
-  const calls = () => readFileSync(log, 'utf8').split('\n').filter(Boolean).map(JSON.parse);
   return {
-    target, env, git, calls,
+    target, env, git,
+    calls: () => readFileSync(log, 'utf8').split('\n').filter(Boolean).map(JSON.parse),
     remove: () => spawnSync(process.execPath, commands[kind], { cwd: repo, env, encoding: 'utf8' }),
-    closes: () => calls().filter(([command, sub]) => command === 'workspace' && sub === 'close'),
     registered: () => git('worktree', 'list', '--porcelain').split('\n').includes(`worktree ${target}`),
   };
 }
 
 for (const kind of ['provider', 'pure', 'base']) {
-  test(`${kind} 제거 후 pane이 idle/done인 연결 Herdr workspace ID만 닫는다`, (t) => {
-    const f = fixture(t, { kind, paneResponse: paneListResponse('idle', 'done') });
-    f.env.HERDR_WORKSPACE_ID = 'w0';
-    const removed = f.remove();
-    assert.equal(removed.status, 0, removed.stderr);
+  test(`${kind} 제거 뒤 연결 Herdr workspace를 닫지 않고 수동 종료를 stderr로 안내한다`, (t) => {
+    const f = fixture(t, { kind });
+    if (kind === 'pure') f.env.HERDR_WORKSPACE_ID = 'w7';
+    const result = f.remove();
+    assert.equal(result.status, 0, result.stderr);
+    const output = JSON.parse(result.stdout);
+    if (kind === 'provider') {
+      assert.equal(output.status, 'ok');
+      assert.equal(output.worktreeRemoved, true);
+    } else {
+      assert.deepEqual(output, { removed: true, path: f.target });
+    }
     assert.equal(f.registered(), false);
     assert.equal(existsSync(f.target), false);
-    assert.deepEqual(f.closes(), [['workspace', 'close', 'w7']]);
-    assert.doesNotMatch(removed.stderr, /Herdr/);
+    assert.deepEqual(f.calls(), lookupCalls, result.stderr);
+    assert.deepEqual(result.stderr.match(/herdr workspace close [^\r\n]+/g), ['herdr workspace close w7']);
   });
 }
 
-test('Git이 pure-tree 제거를 거부하면 워크트리와 Herdr workspace를 보존한다', (t) => {
+test('Git이 pure-tree 제거를 거부하면 워크트리를 보존하고 Herdr를 호출하지 않는다', (t) => {
   const f = fixture(t, { kind: 'pure' });
   f.git('worktree', 'lock', f.target);
   const result = f.remove();
@@ -125,101 +105,26 @@ test('Git이 pure-tree 제거를 거부하면 워크트리와 Herdr workspace를
   assert.equal(f.registered(), true);
   assert.equal(existsSync(f.target), true);
   assert.deepEqual(f.calls(), []);
+  assert.doesNotMatch(result.stderr, /herdr workspace close/);
 });
 
-test('Herdr 닫기 실패는 경고하지만 Git 제거는 성공한다', (t) => {
-  const f = fixture(t, { closeFails: true });
-  const result = f.remove();
-  assert.equal(result.status, 0, result.stderr);
-  assert.equal(JSON.parse(result.stdout).status, 'ok');
-  assert.equal(f.registered(), false);
-  assert.deepEqual(f.closes(), [['workspace', 'close', 'w7']]);
-  assert.match(result.stderr, /Herdr.*닫지 못했다.*close refused/);
-});
-
-test('이동한 pane은 이전 환경 ID가 아니라 현재 Herdr workspace를 보호한다', (t) => {
-  const f = fixture(t, { current: { result: { pane: { workspace_id: 'w7' } } } });
-  f.env.HERDR_PANE_ID = 'w0:p1';
-  f.env.HERDR_WORKSPACE_ID = 'w0';
-  const result = f.remove();
-  assert.equal(result.status, 0, result.stderr);
-  assert.equal(JSON.parse(result.stdout).status, 'ok');
-  assert.equal(f.registered(), false);
-  assert.deepEqual(f.calls(), [['status', '--json'], ['workspace', 'list'], ['pane', 'current', '--current']]);
-  assert.match(result.stderr, /Herdr.*현재 pane.*w7/);
-});
-
-for (const [name, envKey, current] of [
-  ['실패', 'HERDR_PANE_ID', null],
-  ['부적합한 응답', 'HERDR_WORKSPACE_ID', { result: { pane: { workspace_id: 7 } } }],
+for (const [name, options, expectedCalls = lookupCalls] of [
+  ['경로, 연결 여부 또는 저장소가 다른 workspace만 있음', { matchingIds: [] }],
+  ['일치하는 연결 workspace가 여러 개', { matchingIds: ['w7', 'w9'] }],
+  ['셸 구문이 섞인 ID', { matchingIds: ['w7;id'] }],
+  ['옵션처럼 보이는 ID', { matchingIds: ['--help'] }],
+  ['개행이 포함된 ID', { matchingIds: ['w7\n'] }],
+  ['서버 중지', { running: false }, [['status', '--json']]],
+  ['비활성 환경', { disabled: true }, []],
 ]) {
-  test(`현재 pane 조회 ${name} 시 경고하고 Herdr workspace는 남긴다`, (t) => {
-    const f = fixture(t, { current });
-    f.env[envKey] = envKey === 'HERDR_PANE_ID' ? 'w0:p1' : 'w0';
-    const result = f.remove();
-    assert.equal(result.status, 0, result.stderr);
-    assert.equal(JSON.parse(result.stdout).status, 'ok');
-    assert.equal(f.registered(), false);
-    assert.deepEqual(f.calls(), [['status', '--json'], ['workspace', 'list'], ['pane', 'current', '--current']]);
-    assert.match(result.stderr, /Herdr.*닫지 않았다.*현재 pane.*확인/);
-  });
-}
-
-for (const [name, outside, status, paneResponse] of [
-  ['Herdr 환경 변수 없음', true, 'working', paneListResponse('working')],
-  ['다른 workspace에서 호출', false, 'working', paneListResponse('idle', 'working')],
-  ['다른 workspace에서 호출', false, 'blocked', paneListResponse('idle', 'blocked')],
-]) {
-  test(`${name}: 대상 pane이 ${status}이면 workspace를 남긴다`, (t) => {
-    const f = fixture(t, { paneResponse });
-    if (!outside) {
-      f.env.HERDR_WORKSPACE_ID = 'w0';
-      f.env.HERDR_PANE_ID = 'w0:p1';
-    }
-    const result = f.remove();
-    assert.equal(result.status, 0, result.stderr);
-    assert.equal(f.registered(), false);
-    assert.deepEqual(f.closes(), []);
-    assert.match(result.stderr, /pane/);
-    assert.match(result.stderr, new RegExp(`\\b${status}\\b`));
-  });
-}
-
-for (const [name, paneResponse] of [
-  ['명령 실패', null],
-  ['잘못된 JSON', '{'],
-  ['panes가 배열이 아님', { result: { type: 'pane_list', panes: {} } }],
-  ['빈 목록', paneListResponse()],
-  ['미분류 상태', paneListResponse('idle', 'unknown')],
-  ['상태 필드 누락', paneListResponse('idle', undefined)],
-  ['pane ID 누락', { result: { type: 'pane_list', panes: [{ workspace_id: 'w7', agent_status: 'idle' }] } }],
-]) {
-  test(`대상 pane 목록 조회에서 ${name}이면 경고하고 workspace를 남긴다`, (t) => {
-    const f = fixture(t, { paneResponse });
-    const result = f.remove();
-    assert.equal(result.status, 0, result.stderr);
-    assert.equal(f.registered(), false);
-    assert.deepEqual(f.closes(), []);
-    assert.match(result.stderr, /pane/);
-    assert.match(result.stderr, /확인/);
-  });
-}
-
-for (const [name, options] of [
-  ['일치하는 연결 workspace 없음', { match: false }],
-  ['같은 경로를 쓴 다른 저장소의 workspace만 있음', { match: false, foreign: true }],
-  ['서버 중지', { running: false }],
-  ['비활성 환경', { disabled: true }],
-]) {
-  test(`${name}이면 workspace를 닫지 않는다`, (t) => {
+  test(`${name}: 수동 종료를 안내하지 않는다`, (t) => {
     const f = fixture(t, options);
     if (options.disabled) f.env.SAMSARA_DISABLE_HERDR = '1';
     const result = f.remove();
     assert.equal(result.status, 0, result.stderr);
     assert.equal(JSON.parse(result.stdout).status, 'ok');
     assert.equal(f.registered(), false);
-    assert.deepEqual(f.calls(), options.disabled ? [] : options.running === false
-      ? [['status', '--json']] : [['status', '--json'], ['workspace', 'list']]);
-    assert.doesNotMatch(result.stderr, /Herdr/);
+    assert.deepEqual(f.calls(), expectedCalls, result.stderr);
+    assert.doesNotMatch(result.stderr, /Herdr|herdr workspace close/);
   });
 }

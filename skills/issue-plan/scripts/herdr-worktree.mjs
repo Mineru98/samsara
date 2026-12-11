@@ -32,7 +32,7 @@ export function openHerdrWorktree(root, worktree) {
   console.log('✓ Herdr workspace 준비 완료');
 }
 
-export function closeHerdrWorktree(root, worktree) {
+export function suggestHerdrWorkspaceClose(root, worktree) {
   if (!serverRunning(root)) return;
   const workspaces = response(herdr(root, ['workspace', 'list']))?.result?.workspaces;
   if (!Array.isArray(workspaces)) return;
@@ -51,32 +51,6 @@ export function closeHerdrWorktree(root, worktree) {
     && item.worktree.repo_key === repoKey && item.worktree.checkout_path === target);
   if (matches.length !== 1) return;
   const id = matches[0].workspace_id;
-  if (typeof id !== 'string' || !id || id.startsWith('-') || id.includes('\0')) return;
-  if (process.env.HERDR_PANE_ID || process.env.HERDR_WORKSPACE_ID) {
-    const currentId = response(herdr(root, ['pane', 'current', '--current']))?.result?.pane?.workspace_id;
-    if (typeof currentId !== 'string' || !currentId || currentId.startsWith('-') || /[\s\0]/.test(currentId)) {
-      console.error('! Herdr workspace를 닫지 않았다. 현재 pane의 workspace ID를 확인하지 못했다.');
-      return;
-    }
-    if (id === currentId) {
-      console.error(`! Herdr workspace를 닫지 않았다. 현재 pane의 workspace ID: ${id}`);
-      return;
-    }
-  }
-  const panes = response(herdr(root, ['pane', 'list', '--workspace', id]))?.result?.panes;
-  if (!Array.isArray(panes) || panes.length === 0 || panes.some((pane) =>
-    typeof pane?.pane_id !== 'string' || !pane.pane_id || /[\s\0]/.test(pane.pane_id)
-    || pane.workspace_id !== id || !['idle', 'done', 'working', 'blocked'].includes(pane.agent_status))) {
-    console.error('! Herdr workspace를 닫지 않았다. 대상 workspace의 pane 목록 또는 상태를 확인하지 못했다.');
-    return;
-  }
-  const active = panes.find(({ agent_status }) => agent_status !== 'idle' && agent_status !== 'done');
-  if (active) {
-    console.error(`! Herdr workspace를 닫지 않았다. 대상 workspace에 ${active.agent_status} 상태의 pane이 있다.`);
-    return;
-  }
-  const closed = herdr(root, ['workspace', 'close', id]);
-  if (closed.code !== 0) {
-    console.error(`! Herdr workspace를 닫지 못했다. Git 워크트리는 제거됐다: ${closed.err || `exit ${closed.code}`}`);
-  }
+  if (typeof id !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9_-]*$/.test(id)) return;
+  console.error(`! Herdr workspace가 남아 있다. 필요하면 직접 실행: herdr workspace close ${id}`);
 }

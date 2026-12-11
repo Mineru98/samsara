@@ -27,7 +27,7 @@ import { redact } from './issue-redact.mjs';
 import { GH_TIMEOUT_MS, isGhWrite, run } from './issue-exec.mjs';
 import { evaluateGate, memoTracker, relationFacts } from './issue-relations.mjs';
 import { markdownLines } from './issue-media.mjs';
-import { closeHerdrWorktree } from './herdr-worktree.mjs';
+import { suggestHerdrWorkspaceClose } from './herdr-worktree.mjs';
 
 /* ------------------------------------------------------------------ 상수 */
 
@@ -124,7 +124,7 @@ export function removeTemporaryWorktree(root, target) {
   const checkout = canonical(path.join(canonical(path.dirname(target)), path.basename(target)));
   const removed = git(['worktree', 'remove', '--force', '--', target], { cwd: root });
   if (removed.code === 0) {
-    closeHerdrWorktree(root, checkout);
+    suggestHerdrWorkspaceClose(root, checkout);
     return null;
   }
   const listed = readWorktreeList(root, ['-z']);

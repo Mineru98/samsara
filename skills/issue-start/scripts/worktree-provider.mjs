@@ -24,7 +24,7 @@ import path from 'node:path';
 import { git, issueWorkFiles, run, WORKSPACE_DIR } from './issue-common.mjs';
 import { readWorktreeList, withLocks } from './issue-lock.mjs';
 import { redact } from './issue-redact.mjs';
-import { closeHerdrWorktree } from './herdr-worktree.mjs';
+import { suggestHerdrWorkspaceClose } from './herdr-worktree.mjs';
 
 export const PROVIDER_NATIVE = 'native';
 export const PROVIDER_WORKTRUNK = 'worktrunk';
@@ -467,7 +467,7 @@ function removeWith(provider, drop) {
       }
 
       const removed = gone();
-      if (removed) closeHerdrWorktree(root, worktreePath);
+      if (removed) suggestHerdrWorkspaceClose(root, worktreePath);
       const lost = branchLost();
       const verified = removed && (preserveBranch ? !lost : (!branchDeleted || lost));
       return result({
