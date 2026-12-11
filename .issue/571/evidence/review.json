@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "issue": 571,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "b985d51c5751afe1912c0882e8e58a2ea67b56e7",
+  "reviewedSha": "2704a1153643a69ddc032ecce70da5584b451157",
+  "coverage": {
+    "total_files": 2,
+    "reviewed_files": 2,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "hooks/start-gate-shell.mjs",
+      "start_line": 44,
+      "end_line": 51,
+      "category": "bug",
+      "severity": "medium",
+      "content": "기존 지적 유지: 입력 끝의 LF 하나가 빈 세그먼트를 추가해 실제 명령이 한 개뿐이어도 읽기 예외에서 탈락합니다. Git 밖에서 `env` 뒤에 LF를 붙인 입력은 Bash와 run_terminal_command 훅 모두 거부했습니다. 뒤에 실제 명령이 이어진 경우는 계속 차단하되, 명령 끝의 빈 세그먼트와는 구분해야 합니다."
+    },
+    {
+      "path": "hooks/start-gate-shell.mjs",
+      "start_line": 505,
+      "end_line": 509,
+      "category": "bug",
+      "severity": "low",
+      "content": "기존 지적 유지: `reinterpretedWords(allWords)`가 실행어뿐 아니라 검색 인자도 검사해 `grep -n bash README.md | head`와 `grep -n 'source' README.md | head`를 리터럴 읽기로 인정하지 않습니다. Git 밖에서 두 도구의 훅이 모두 거부했습니다. 검증된 리터럴 파이프에서는 실행어와 데이터 인자를 구분해야 합니다."
+    },
+    {
+      "path": "hooks/start-gate-shell.mjs",
+      "start_line": 46,
+      "end_line": 49,
+      "category": "bug",
+      "severity": "low",
+      "content": "새 지적: `grep | head`는 기존 `supportedSegment`의 짧은 옵션 목록을 그대로 사용해, 검색어가 평범해도 `grep -e needle README.md | head`나 `grep -A 1 needle README.md | head` 같은 읽기 전용 파이프를 여전히 거부합니다. Git 밖에서 두 도구의 훅으로 확인했습니다. 검증할 수 있는 조회 옵션을 늘리거나 지원 범위를 명시해야 합니다."
+    },
+    {
+      "path": "hooks/start-gate-shell.mjs",
+      "start_line": 55,
+      "end_line": 55,
+      "category": "bug",
+      "severity": "low",
+      "content": "새 지적: `find`는 `경로 -maxdepth 숫자` 세 인자만 인정하여 깊이를 제한하며 파일 종류만 거르는 `find docs -maxdepth 3 -type f`도 여전히 거부합니다. Git 밖에서 두 도구의 훅으로 확인했습니다. 쓰기 동작을 허용하지 않으면서 검증 가능한 조회 조건의 조합을 지원하거나 지원 범위를 명시해야 합니다."
+    }
+  ]
+}
