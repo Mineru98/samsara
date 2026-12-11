@@ -18,6 +18,7 @@ const ISSUE_SKILLS = ['issue-create', 'issue-end', 'issue-merge', 'issue-start']
 
 export const SHARED_MODULES = [
   { file: 'issue-common.mjs', skills: [...ISSUE_SKILLS, 'issue-plan'] },
+  { file: 'herdr-worktree.mjs', skills: [...ISSUE_SKILLS, 'issue-plan'] },
   { file: 'issue-relations.mjs', skills: [...ISSUE_SKILLS, 'issue-plan'] },
   { file: 'issue-gate-contract.mjs', skills: [...ISSUE_SKILLS, 'issue-plan'] },
   { file: 'issue-exec.mjs', skills: [...ISSUE_SKILLS, 'issue-plan', 'issue-version'] },

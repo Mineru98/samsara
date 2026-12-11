@@ -29,13 +29,13 @@
  * 요구사항: git, Node 18+, (github 면 gh 로그인 / jira 면 baseUrl·projectKey·토큰)
  */
 import { createHash } from 'node:crypto';
-import { mkdirSync, existsSync, rmSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import { mkdirSync, existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import {
   git, run, fail, parseArgs, repoRoot, currentBranch, detectBase, resolveSetting, continueError,
   inferIssue, listWorktrees, evidenceSummary, evidenceRel, setTerminalTitle, unblockedSuccessors, WORKSPACE_DIR,
-  dependencyGraph, analyzeDependencies, parseIssueNumber, issueWorkFiles, unknownOptionReason,
+  dependencyGraph, analyzeDependencies, parseIssueNumber, issueWorkFiles, unknownOptionReason, removeTemporaryWorktree,
 } from './issue-common.mjs';
 import { createTracker, gitHost, reportStatusFailure, setTrackerStatus, validRelations } from './issue-tracker.mjs';
 import { cmdPhase, triggerIssues } from './issue-merge-phase.mjs';
@@ -253,8 +253,8 @@ function cmdBaseTree(args) {
   const target = baseTreePath(root);
 
   if (args.remove) {
-    gitAdmin(root, 'issue-merge base-tree', () => git(['worktree', 'remove', '--force', target], { cwd: root }));
-    if (existsSync(target)) rmSync(target, { recursive: true, force: true });
+    const error = gitAdmin(root, 'issue-merge base-tree', () => removeTemporaryWorktree(root, target));
+    if (error) fail(`base-tree 제거 실패: ${redact(error)}`);
     console.log(JSON.stringify({ removed: true, path: target }, null, 2));
     return;
   }
@@ -402,8 +402,8 @@ function cmdPreflight(args) {
 function preflightViaWorktree(root, onto, branch) {
   const probe = path.join(root, WORKSPACE_DIR, 'merge', '.preflight');
   const outcome = gitAdmin(root, 'issue-merge preflight', () => {
-    git(['worktree', 'remove', '--force', probe], { cwd: root });
-    if (existsSync(probe)) rmSync(probe, { recursive: true, force: true });
+    const cleanupError = removeTemporaryWorktree(root, probe);
+    if (cleanupError) return { error: cleanupError };
 
     mkdirSync(path.dirname(probe), { recursive: true });
     const add = git(['worktree', 'add', '--detach', probe, onto], { cwd: root });
@@ -416,11 +416,11 @@ function preflightViaWorktree(root, onto, branch) {
       git(['merge', '--abort'], { cwd: probe });
       return { clean: m.code === 0, tree: null, conflicts, conflictCount: conflicts.length };
     } finally {
-      git(['worktree', 'remove', '--force', probe], { cwd: root });
-      if (existsSync(probe)) rmSync(probe, { recursive: true, force: true });
+      const error = removeTemporaryWorktree(root, probe);
+      if (error) console.error(`! 시험 워크트리 제거 실패: ${redact(error)}`);
     }
   });
-  if (outcome.error !== undefined) fail(`시험 워크트리 생성 실패: ${outcome.error}`);
+  if (outcome.error !== undefined) fail(`시험 워크트리 준비 실패: ${outcome.error}`);
   return outcome;
 }
 
