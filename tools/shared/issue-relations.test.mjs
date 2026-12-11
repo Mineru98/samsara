@@ -569,6 +569,10 @@ test('#518 연결된 워크트리는 같은 대상의 판정을 공유한다', (
 test('#518 다른 대상의 판정은 fetch·worktree 착수도 막고, 같은 대상이면 통과한다', (t) => {
   const { repo, home } = gateFixture(t);
   assert.equal(spawnSync('git', ['-C', repo, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'init']).status, 0);
+  const origin = path.join(home, 'origin.git');
+  assert.equal(spawnSync('git', ['init', '--bare', origin]).status, 0);
+  assert.equal(spawnSync('git', ['-C', repo, 'push', origin, 'HEAD:refs/heads/main']).status, 0);
+  assert.equal(spawnSync('git', ['-C', repo, 'config', `url.${origin}.insteadOf`, 'https://github.com/o/r.git']).status, 0);
   const run = startCli(repo, home);
   for (const args of [['fetch', '42', '--dry-run'], ['worktree', '42', '--dry-run', '--layout', 'sibling']]) {
     const other = run([...args, '--repo', 'x/y']);
@@ -589,7 +593,7 @@ const args = process.argv.slice(2);
 const repo = args.includes('--repo') ? args[args.indexOf('--repo') + 1] : 'o/r';
 const url = 'https://github.com/' + repo + '/issues/42';
 const list = { nodes: [], totalCount: 0 };
-if (args[0] === 'auth') process.exit(0);
+if (args[0] === 'auth' || args[0] === 'api') process.exit(0);
 console.log(JSON.stringify(args.includes('url,parent,subIssues,blockedBy,blocking')
   ? { url, parent: null, subIssues: list, blockedBy: list, blocking: list }
   : { number: 42, state: 'OPEN', body: '', labels: [], url }));

@@ -106,6 +106,7 @@ fs.renameSync = function renameSync(from, to) {
 const GH = `#!/bin/sh
 case "$1 $2" in
   "auth status") exit 0;;
+  "api --hostname") exit 0;;
   "issue view") case "$*" in
     *blockedBy*) echo "{\\"url\\":\\"https://github.com/o/r/issues/$3\\",\\"parent\\":null,\\"subIssues\\":{\\"nodes\\":[],\\"totalCount\\":0},\\"blockedBy\\":{\\"nodes\\":[],\\"totalCount\\":0},\\"blocking\\":{\\"nodes\\":[],\\"totalCount\\":0}}";;
     *comments*) echo "{\\"number\\":$3,\\"state\\":\\"CLOSED\\",\\"labels\\":[],\\"body\\":\\"\\",\\"comments\\":[]}";;
