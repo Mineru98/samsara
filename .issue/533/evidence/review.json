@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "issue": 533,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "5ddcc087db922a56e14676421fd7c26c31442518",
+  "reviewedSha": "d6fc554eddd2bcf86a996322b834b3df78f708d2",
+  "coverage": {
+    "total_files": 1,
+    "reviewed_files": 1,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "skills/herdr-orch/scripts/start-tab.test.mjs",
+      "start_line": 353,
+      "end_line": 354,
+      "category": "test",
+      "severity": "medium",
+      "content": "stub은 첫 Enter가 `attempted`를 만들자마자 `agent get`에 `working`을 반환한다. `wait-fails`는 대기만 실패시키고 상태를 늦추지 않는다. 따라서 재시도 화면을 읽기 전에 조회한 상태를 재사용하도록 바뀌어도 이 테스트는 통과한다. 실제로 화면을 읽는 사이 `idle`에서 `working`으로 바뀌면 오래된 `idle`로 두 번째 Enter를 보낼 수 있다. 첫 대기 실패 뒤에도 재시도 화면을 읽기 전에는 `idle`, 읽은 뒤에는 `working`을 반환하도록 fixture의 전환을 늦춰야 한다."
+    },
+    {
+      "path": "skills/herdr-orch/scripts/start-tab.test.mjs",
+      "start_line": 356,
+      "end_line": 357,
+      "category": "test",
+      "severity": "low",
+      "content": "종료 코드 0과 Enter 1회만 검사하므로 표준 출력이 비거나 마지막 상태가 `working`이 아니어도 통과한다. 호출자는 표준 출력의 마지막 상태와 종료 코드를 함께 사용하므로, 이 케이스에서도 `working`이 보고되는지 단언해야 한다."
+    }
+  ]
+}
