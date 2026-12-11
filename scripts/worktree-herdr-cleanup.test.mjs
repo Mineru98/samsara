@@ -15,7 +15,22 @@ const providerCli = `
   console.log(JSON.stringify(p.remove(p.planRemove(args))));
 `;
 
-function fixture(t, { kind = 'provider', running = true, match = true, foreign = false, closeFails = false, current = { result: { pane: { workspace_id: 'w0' } } } } = {}) {
+function paneListResponse(...statuses) {
+  return {
+    result: {
+      type: 'pane_list',
+      panes: statuses.map((agent_status, index) => ({
+        pane_id: `w7:p${index + 1}`, workspace_id: 'w7', agent_status,
+      })),
+    },
+  };
+}
+
+function fixture(t, {
+  kind = 'provider', running = true, match = true, foreign = false, closeFails = false,
+  current = { result: { pane: { workspace_id: 'w0' } } },
+  paneResponse = paneListResponse('idle'),
+} = {}) {
   const dir = mkdtempSync(path.join(realpathSync(tmpdir()), 'worktree-herdr-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const repo = path.join(dir, 'repo');
@@ -38,6 +53,7 @@ function fixture(t, { kind = 'provider', running = true, match = true, foreign =
     ...(match ? [worktree('w7', target)] : []),
     ...(foreign ? [worktree('w8', target, true, path.join(foreignRepo, '.git'))] : []),
   ];
+  const paneOutput = typeof paneResponse === 'string' ? paneResponse : JSON.stringify(paneResponse);
   writeFileSync(path.join(bin, 'herdr'), `#!${process.execPath}
 const { appendFileSync, existsSync } = require('node:fs');
 const args = process.argv.slice(2);
@@ -49,6 +65,9 @@ if (args.join(' ') === 'status --json') {
 } else if (args.join(' ') === 'pane current --current') {
   if (${current === null}) process.exitCode = 1;
   else console.log(${JSON.stringify(JSON.stringify(current))});
+} else if (args.join(' ') === 'pane list --workspace w7') {
+  if (${paneResponse === null}) { console.error('pane list refused'); process.exitCode = 1; }
+  else console.log(${JSON.stringify(paneOutput)});
 } else if (args[0] === 'workspace' && args[1] === 'close' && ['w7', 'w8'].includes(args[2]) && !existsSync(${JSON.stringify(target)})) {
   if (${closeFails}) { console.error('close refused'); process.exitCode = 1; }
 } else {
@@ -61,7 +80,7 @@ if (args.join(' ') === 'status --json') {
     GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t',
   };
   for (const key of Object.keys(env)) if (key.startsWith('HERDR_')) delete env[key];
-  for (const key of ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'NODE_TEST_CONTEXT', 'SAMSARA_DISABLE_HERDR']) delete env[key];
+  for (const key of ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_COMMON_DIR', 'NODE_TEST_CONTEXT', 'SAMSARA_DISABLE_HERDR']) delete env[key];
   const git = (...args) => {
     const result = spawnSync('git', args, { cwd: repo, env, encoding: 'utf8' });
     assert.equal(result.status, 0, result.stderr);
@@ -76,23 +95,24 @@ if (args.join(' ') === 'status --json') {
     base: [merge, 'base-tree', '--remove'],
     provider: ['--input-type=module', '-e', providerCli, target],
   };
+  const calls = () => readFileSync(log, 'utf8').split('\n').filter(Boolean).map(JSON.parse);
   return {
-    target, env, git,
+    target, env, git, calls,
     remove: () => spawnSync(process.execPath, commands[kind], { cwd: repo, env, encoding: 'utf8' }),
-    calls: () => readFileSync(log, 'utf8').split('\n').filter(Boolean).map(JSON.parse),
+    closes: () => calls().filter(([command, sub]) => command === 'workspace' && sub === 'close'),
     registered: () => git('worktree', 'list', '--porcelain').split('\n').includes(`worktree ${target}`),
   };
 }
 
 for (const kind of ['provider', 'pure', 'base']) {
-  test(`${kind} 제거 후 정확히 연결된 Herdr workspace ID만 닫는다`, (t) => {
-    const f = fixture(t, { kind });
+  test(`${kind} 제거 후 pane이 idle/done인 연결 Herdr workspace ID만 닫는다`, (t) => {
+    const f = fixture(t, { kind, paneResponse: paneListResponse('idle', 'done') });
     f.env.HERDR_WORKSPACE_ID = 'w0';
     const removed = f.remove();
     assert.equal(removed.status, 0, removed.stderr);
     assert.equal(f.registered(), false);
     assert.equal(existsSync(f.target), false);
-    assert.deepEqual(f.calls().filter(([command, sub]) => command === 'workspace' && sub === 'close'), [['workspace', 'close', 'w7']]);
+    assert.deepEqual(f.closes(), [['workspace', 'close', 'w7']]);
     assert.doesNotMatch(removed.stderr, /Herdr/);
   });
 }
@@ -113,7 +133,7 @@ test('Herdr 닫기 실패는 경고하지만 Git 제거는 성공한다', (t) =>
   assert.equal(result.status, 0, result.stderr);
   assert.equal(JSON.parse(result.stdout).status, 'ok');
   assert.equal(f.registered(), false);
-  assert.deepEqual(f.calls(), [['status', '--json'], ['workspace', 'list'], ['workspace', 'close', 'w7']]);
+  assert.deepEqual(f.closes(), [['workspace', 'close', 'w7']]);
   assert.match(result.stderr, /Herdr.*닫지 못했다.*close refused/);
 });
 
@@ -142,6 +162,46 @@ for (const [name, envKey, current] of [
     assert.equal(f.registered(), false);
     assert.deepEqual(f.calls(), [['status', '--json'], ['workspace', 'list'], ['pane', 'current', '--current']]);
     assert.match(result.stderr, /Herdr.*닫지 않았다.*현재 pane.*확인/);
+  });
+}
+
+for (const [name, outside, status, paneResponse] of [
+  ['Herdr 환경 변수 없음', true, 'working', paneListResponse('working')],
+  ['다른 workspace에서 호출', false, 'working', paneListResponse('idle', 'working')],
+  ['다른 workspace에서 호출', false, 'blocked', paneListResponse('idle', 'blocked')],
+]) {
+  test(`${name}: 대상 pane이 ${status}이면 workspace를 남긴다`, (t) => {
+    const f = fixture(t, { paneResponse });
+    if (!outside) {
+      f.env.HERDR_WORKSPACE_ID = 'w0';
+      f.env.HERDR_PANE_ID = 'w0:p1';
+    }
+    const result = f.remove();
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(f.registered(), false);
+    assert.deepEqual(f.closes(), []);
+    assert.match(result.stderr, /pane/);
+    assert.match(result.stderr, new RegExp(`\\b${status}\\b`));
+  });
+}
+
+for (const [name, paneResponse] of [
+  ['명령 실패', null],
+  ['잘못된 JSON', '{'],
+  ['panes가 배열이 아님', { result: { type: 'pane_list', panes: {} } }],
+  ['빈 목록', paneListResponse()],
+  ['미분류 상태', paneListResponse('idle', 'unknown')],
+  ['상태 필드 누락', paneListResponse('idle', undefined)],
+  ['pane ID 누락', { result: { type: 'pane_list', panes: [{ workspace_id: 'w7', agent_status: 'idle' }] } }],
+]) {
+  test(`대상 pane 목록 조회에서 ${name}이면 경고하고 workspace를 남긴다`, (t) => {
+    const f = fixture(t, { paneResponse });
+    const result = f.remove();
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(f.registered(), false);
+    assert.deepEqual(f.closes(), []);
+    assert.match(result.stderr, /pane/);
+    assert.match(result.stderr, /확인/);
   });
 }
 
