@@ -34,14 +34,14 @@
  * 요구사항: git, Node 18+, (github 면 gh 로그인 / jira 면 baseUrl·projectKey·토큰)
  */
 import {
-  mkdirSync, existsSync, readFileSync, rmSync, writeFileSync,
+  mkdirSync, existsSync, readFileSync, writeFileSync,
 } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import {
   git, run, fail, parseArgs, parseIssueNumber, unknownOptionReason, repoRoot, currentBranch, isLinkedWorktree, detectBase,
   evidenceKey, evidenceDir, evidenceRel, evidenceSummary, listEvidence, stageEvidence, ensureIgnoreBlock, issueWorkFiles,
-  mirrorEvidence, listWorktrees, issueDir, WORKSPACE_DIR, syncBaseCheckout, readProjectSettings,
+  mirrorEvidence, listWorktrees, issueDir, WORKSPACE_DIR, syncBaseCheckout, readProjectSettings, removeTemporaryWorktree,
 } from './issue-common.mjs';
 import { createTracker, gitHost, evidenceUrls, reportStatusFailure, setTrackerStatus } from './issue-tracker.mjs';
 import { publishDocumentation } from './issue-docs.mjs';
@@ -385,8 +385,8 @@ function cmdPureTree(args) {
   const target = pureTreePath(root, key);
 
   if (args.remove) {
-    gitAdmin(root, 'issue-end pure-tree', () => git(['worktree', 'remove', '--force', target], { cwd: root }));
-    if (existsSync(target)) rmSync(target, { recursive: true, force: true });
+    const error = gitAdmin(root, 'issue-end pure-tree', () => removeTemporaryWorktree(root, target));
+    if (error) fail(`pure-tree 제거 실패: ${redact(error)}`);
     console.log(JSON.stringify({ removed: true, path: target }, null, 2));
     return;
   }
