@@ -1,0 +1,9 @@
+fixture=targeted test_exit=1
+not ok 1 - R4b R4c resolve 최초 충돌 기록은 같은 병합의 stage 0 경로에만 적용된다
+# tests 15
+# pass 0
+# fail 15
+# skipped 0
+# todo 0
+copy_config=changed copy_worktrees=changed copy_status=changed
+real_config=same real_worktrees=same real_status=same
