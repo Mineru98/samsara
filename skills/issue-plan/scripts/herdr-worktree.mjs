@@ -1,3 +1,5 @@
+import { spawnSync } from 'node:child_process';
+import { realpathSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import { run } from './issue-exec.mjs';
@@ -34,11 +36,26 @@ export function closeHerdrWorktree(root, worktree) {
   if (!serverRunning(root)) return;
   const workspaces = response(herdr(root, ['workspace', 'list']))?.result?.workspaces;
   if (!Array.isArray(workspaces)) return;
+  const git = spawnSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: root, encoding: 'utf8' });
+  if (git.status !== 0) return;
+  const commonDir = git.stdout.replace(/\n$/, '');
+  if (!path.isAbsolute(commonDir)) return;
+  let repoKey;
+  try {
+    repoKey = realpathSync(commonDir);
+  } catch {
+    return;
+  }
   const target = path.resolve(root, worktree);
-  const matches = workspaces.filter((item) => item?.worktree?.is_linked_worktree === true && item.worktree.checkout_path === target);
+  const matches = workspaces.filter((item) => item?.worktree?.is_linked_worktree === true
+    && item.worktree.repo_key === repoKey && item.worktree.checkout_path === target);
   if (matches.length !== 1) return;
   const id = matches[0].workspace_id;
   if (typeof id !== 'string' || !id || id.startsWith('-') || id.includes('\0')) return;
+  if (id === process.env.HERDR_WORKSPACE_ID) {
+    console.error(`! Herdr workspace를 닫지 않았다. 현재 pane의 workspace ID: ${id}`);
+    return;
+  }
   const closed = herdr(root, ['workspace', 'close', id]);
   if (closed.code !== 0) {
     console.error(`! Herdr workspace를 닫지 못했다. Git 워크트리는 제거됐다: ${closed.err || `exit ${closed.code}`}`);
