@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "issue": 516,
+  "mode": "delegate",
+  "status": "skipped",
+  "skipReason": "리뷰 대상 파일 0개: 문서만 변경",
+  "base": "main",
+  "mergeBase": "9632991309846f76399aead49ef74af575b35827",
+  "reviewedSha": "d19e063592187743b62d5ab7e94a3a8862f55d2d",
+  "findings": []
+}
