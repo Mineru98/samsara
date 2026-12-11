@@ -1314,6 +1314,30 @@ test('approval identifies custom endpoint hosts without exposing URL components'
   } finally { if (previous === undefined) delete process.env.ANTHROPIC_BASE_URL; else process.env.ANTHROPIC_BASE_URL = previous; }
 });
 
+test('missing bwrap holds before approval and releases the shared PR lock', async t => {
+  const f = await fixture(t);
+  const gitPath = path.resolve(execFileSync('/bin/sh', ['-c', 'command -v git'], { encoding: 'utf8' }).trim());
+  const bin = path.resolve(f.root, 'bin');
+  await mkdir(bin);
+  await symlink(gitPath, path.join(bin, 'git'));
+  await writeFile(path.join(bin, 'claude'), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+  const saved = { PATH: process.env.PATH, HOME: process.env.HOME };
+  t.after(() => { for (const [key, value] of Object.entries(saved)) { if (value === undefined) delete process.env[key]; else process.env[key] = value; } });
+  Object.assign(process.env, { PATH: bin, HOME: f.root });
+  const lockRoot = path.join(f.root, 'locks');
+  const options = { target: 17, repo: 'owner/repo', workspacePath: f.bare, runDirectory: path.join(f.root, 'before-approval'), host: 'claude' };
+  let approvalCalls = 0, runnerCalls = 0;
+  const outcome = await guardedReviewPr(options, {
+    request: f.request, lockRoot,
+    approveTransmission: async manifest => { approvalCalls++; return manifest.sha256; },
+    run: async () => { runnerCalls++; },
+  });
+  assert.deepEqual(outcome, { state: 'hold', reason: 'routing_environment_unavailable' });
+  assert.equal(approvalCalls, 0);
+  assert.equal(runnerCalls, 0);
+  assert.deepEqual(await readdir(lockRoot), []);
+});
+
 test('approval-time environment changes hold before invoking runner', async t => {
   const f = await fixture(t); let called = false;
   const previous = process.env.ANTHROPIC_BASE_URL;
