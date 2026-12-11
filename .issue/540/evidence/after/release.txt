@@ -1,0 +1,11 @@
+첫 전체 실행: env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE sh scripts/release-check.sh
+TOTAL tests=2601 pass=2599 fail=0 skipped=2 todo=0
+check-shared exit=0
+capability-bundle exit=0
+platform-table exit=1
+verify-distribution exit=0
+RELEASE_CHECK=fail platform-table
+
+플랫폼 표의 코드 트리 기록만 달라 공식 생성기로 다시 측정했다.
+| Linux aarch64 · 저장소 검사 | 확인 | 기준 커밋 `e0ea107`(main `e753655` 에 이 브랜치를 얹은 커밋), 코드 트리 `b9fff00dd59d`. 전체 `*.test.mjs` 92개 파일 2601건 중 2599 통과, 실패 0, skip 2. `node scripts/verify-distribution.mjs` 는 pass 12, fail 0, not-run 2(T40). skip 사유는 pwsh 없음 1건, pwsh 없음 (SAMSARA_TEST_PWSH 로 경로를 줄 수 있다) 1건 |
+표 갱신 커밋 1e59d3a9에서 git diff --check와 node scripts/platform-table.mjs --check 통과.
