@@ -17,7 +17,7 @@ const BRANCH = 'fix/7-demo';
  * wt 가 git·gh 와 같은 폴더(/usr/bin, /opt/homebrew/bin)에 있어도 git·gh 는 그대로 찾는다(#437).
  */
 function pathWithoutWt() {
-  const hidden = ['wt', 'git-wt'];
+  const hidden = ['wt', 'git-wt', 'herdr'];
   let shadowRoot = null;
   const dirs = (process.env.PATH ?? '').split(path.delimiter).filter(Boolean).map((dir) => {
     if (!hidden.some((name) => existsSync(path.join(dir, name)))) return dir;
@@ -112,6 +112,61 @@ function fixture(t, { layout = 'sibling', git = null, env: extraEnv = {} } = {})
   const worktreeCount = () => g('worktree', 'list', '--porcelain').split('\n').filter((l) => l.startsWith('worktree ')).length;
   return { dir, repo, origin, env, g, gitIn, run, worktreeCount };
 }
+
+function stubHerdr(f, { running = true, fail = false } = {}) {
+  const bin = path.join(f.dir, 'herdr-bin');
+  const log = path.join(f.dir, 'herdr-calls');
+  mkdirSync(bin);
+  writeFileSync(path.join(bin, 'herdr'), `#!/bin/sh
+printf '%s\\n' "$*" >> "$HERDR_TEST_LOG"
+if [ "$1" = status ]; then printf '{"server":{"running":${running}}}\\n'; exit 0; fi
+${fail ? 'printf "open failed\\n" >&2; exit 1' : 'printf "{}\\n"; exit 0'}
+`, { mode: 0o755 });
+  f.env.PATH = `${bin}${path.delimiter}${f.env.PATH}`;
+  f.env.HERDR_TEST_LOG = log;
+  return () => existsSync(log) ? readFileSync(log, 'utf8') : '';
+}
+
+test('Herdr 서버가 실행 중이면 children 생성과 재사용 시 실제 경로를 연다', (t) => {
+  const f = fixture(t, { layout: 'children' });
+  const calls = stubHerdr(f);
+  const wt = path.join(f.repo, '.issue/worktrees/7-demo');
+  const first = f.run('worktree', '7', '--slug', 'demo', '--no-status');
+  assert.equal(first.code, 0, first.err);
+  const again = f.run('worktree', '7', '--slug', 'demo', '--path', path.join(f.dir, 'other'), '--no-status');
+  assert.equal(again.code, 0, again.err);
+  assert.equal(calls().split('\n').filter((line) => line === `worktree open --cwd ${f.repo} --path ${wt} --no-focus`).length, 2);
+});
+
+test('dry-run과 중지된 Herdr 서버는 workspace를 열지 않는다', (t) => {
+  const f = fixture(t);
+  const calls = stubHerdr(f, { running: false });
+  const dry = f.run('worktree', '7', '--slug', 'demo', '--no-status', '--dry-run');
+  assert.equal(dry.code, 0, dry.err);
+  assert.equal(calls(), '');
+  const result = f.run('worktree', '7', '--slug', 'demo', '--no-status');
+  assert.equal(result.code, 0, result.err);
+  assert.equal(calls(), 'status --json\n');
+});
+
+test('worktree 생성이 실패하면 Herdr를 호출하지 않는다', (t) => {
+  const f = fixture(t);
+  const calls = stubHerdr(f);
+  writeFileSync(path.join(f.dir, 'repo-issue-7'), 'occupied');
+  const result = f.run('worktree', '7', '--slug', 'demo', '--no-status');
+  assert.notEqual(result.code, 0);
+  assert.equal(calls(), '');
+});
+
+test('Herdr 열기 실패는 경고하고 생성된 worktree를 유지한다', (t) => {
+  const f = fixture(t);
+  const calls = stubHerdr(f, { fail: true });
+  const result = f.run('worktree', '7', '--slug', 'demo', '--no-status');
+  assert.equal(result.code, 0, result.err);
+  assert.match(result.err, /Herdr workspace를 자동으로 열지 못했다/);
+  assert.match(calls(), /worktree open/);
+  assert.equal(f.worktreeCount(), 2);
+});
 
 test('T10 sibling: 저장소 옆에 <repo>-issue-<n> 을 만들고 세 키를 출력한다', (t) => {
   const f = fixture(t);

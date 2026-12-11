@@ -255,20 +255,24 @@ test('worker routing hold permits a later matching retry', async t => {
   } finally { for (const [key, value] of Object.entries(saved)) { if (value === undefined) delete process.env[key]; else process.env[key] = value; } }
 });
 
-test('fallback holds on CLI realpath or HOME change before calling CLI', async t => {
+test('fallback holds on CLI or wrapper realpath or HOME change before calling CLI', async t => {
   const dir = await fixture(t, '');
   const other = await mkdtemp(path.join(os.tmpdir(), 'herdr-fallback-'));
   t.after(() => rm(other, {recursive:true, force:true}));
   await writeFile(path.join(other, 'claude'), '#!/bin/sh\nexit 0\n', {mode:0o755});
+  const otherWrapper = await mkdtemp(path.join(os.tmpdir(), 'herdr-fallback-wrapper-'));
+  t.after(() => rm(otherWrapper, {recursive:true, force:true}));
+  for (const bin of [dir, otherWrapper]) await writeFile(path.join(bin, 'bwrap'), '#!/bin/sh\nexit 0\n', {mode:0o755});
   const saved = {PATH:process.env.PATH, HOME:process.env.HOME};
   try {
-    for (const name of ['cli', 'home']) {
+    for (const name of ['cli', 'wrapper', 'home']) {
       process.env.PATH = `${dir}:${saved.PATH}`; process.env.HOME = saved.HOME;
       let called = false, first = true;
       const run = createHerdrReview({transport:{available:async () => {
         if (first) {
           first = false;
           if (name === 'cli') process.env.PATH = `${other}:${process.env.PATH}`;
+          else if (name === 'wrapper') process.env.PATH = `${otherWrapper}:${process.env.PATH}`;
           else process.env.HOME = other;
         }
         return false;
