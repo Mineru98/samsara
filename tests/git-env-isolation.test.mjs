@@ -1,17 +1,19 @@
 import './isolate-git-env.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-const git = (...args) => execFileSync('git', args, { stdio: ['ignore', 'pipe', 'pipe'] });
+const git = (...args) => execFileSync('git', ['--no-optional-locks', ...args], { stdio: ['ignore', 'pipe', 'pipe'] });
 const snapshot = repo => ({
   config: readFileSync(join(repo, '.git', 'config')),
+  index: readFileSync(join(repo, '.git', 'index')),
   worktrees: git('-C', repo, 'worktree', 'list', '--porcelain'),
   status: git('-C', repo, 'status', '--porcelain=v1', '--untracked-files=all'),
+  refs: git('-C', repo, 'for-each-ref', '--format=%(refname) %(objectname)'),
 });
 
 for (const [file, target, inheritWorktree] of [
@@ -24,30 +26,40 @@ for (const [file, target, inheritWorktree] of [
     const seed = join(root, 'seed');
     const repo = join(root, 'outside');
     const tmp = join(root, 'tmp');
+    const home = join(root, 'home');
+    const xdgGit = join(home, 'git');
     mkdirSync(tmp);
+    mkdirSync(xdgGit, { recursive: true });
+    writeFileSync(join(xdgGit, 'config'), '[commit]\n\tgpgsign = true\n[gpg]\n\tprogram = samsara-fixture-missing-gpg\n');
     git('init', '-q', '--template=', seed);
-    git('-C', seed, '-c', 'user.name=fixture', '-c', 'user.email=fixture@example.invalid', '-c', 'commit.gpgsign=false', 'commit', '-q', '--allow-empty', '-m', 'seed');
+    writeFileSync(join(seed, 'outside.txt'), 'outside\n');
+    git('-C', seed, 'add', 'outside.txt');
+    git('-C', seed, '-c', 'user.name=fixture', '-c', 'user.email=fixture@example.invalid', '-c', 'commit.gpgsign=false', 'commit', '-qm', 'seed');
     git('clone', '-q', '--no-local', '--template=', seed, repo);
     const before = snapshot(repo);
     const env = {
       ...process.env,
+      HOME: home, XDG_CONFIG_HOME: home,
       TMPDIR: tmp, TMP: tmp, TEMP: tmp,
       GIT_DIR: join(repo, '.git'),
-      ...(inheritWorktree && {
+      ...(inheritWorktree ? {
         GIT_WORK_TREE: repo,
-        GIT_INDEX_FILE: join(repo, '.git', 'index'),
-        GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'core.bare', GIT_CONFIG_VALUE_0: 'false',
-      }),
+        GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'init.defaultBranch', GIT_CONFIG_VALUE_0: 'invalid fixture branch',
+      } : { GIT_INDEX_FILE: join(repo, '.git', 'index') }),
     };
     delete env.NODE_TEST_CONTEXT;
     const result = spawnSync(process.execPath, [
       '--test', '--test-reporter=tap', `--test-name-pattern=${target}`,
       fileURLToPath(new URL(`../hooks/${file}`, import.meta.url)),
     ], { cwd: repo, env, encoding: 'utf8', timeout: 120_000 });
+    const targetPassed = result.stdout?.split('\n').some(line => line.match(/^ok \d+ - (.+)$/)?.[1] === target);
+    if (result.status !== 0 || !targetPassed) {
+      t.diagnostic([result.error, result.stdout, result.stderr].filter(Boolean).join('\n'));
+    }
     const after = snapshot(repo);
     assert.deepEqual(Object.keys(before).filter(key => !after[key].equals(before[key])), [], '변경된 복제본 상태');
     if (result.error) throw result.error;
     assert.equal(result.status, 0, '대상 테스트 프로세스 종료 코드');
-    assert.ok(result.stdout.split('\n').some(line => line.match(/^ok \d+ - (.+)$/)?.[1] === target), '대상 테스트가 건너뛰지 않고 통과해야 한다');
+    assert.ok(targetPassed, '대상 테스트가 건너뛰지 않고 통과해야 한다');
   });
 }
