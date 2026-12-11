@@ -1,9 +1,9 @@
 import './isolate-git-env.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join, sep } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
@@ -14,6 +14,27 @@ const snapshot = repo => ({
   worktrees: git('-C', repo, 'worktree', 'list', '--porcelain'),
   status: git('-C', repo, 'status', '--porcelain=v1', '--untracked-files=all'),
   refs: git('-C', repo, 'for-each-ref', '--format=%(refname) %(objectname) %(symref)'),
+});
+
+test('Git 하위 프로세스는 물리적 소스 체크아웃 하나만 safe.directory 로 받는다', t => {
+  const root = mkdtempSync(join(tmpdir(), 'test-git-safe-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const config = join(root, 'caller.gitconfig');
+  git('config', '--file', config, 'safe.directory', join(root, 'outside'));
+  const output = execFileSync(process.execPath, [
+    '--import', new URL('./isolate-git-env.mjs', import.meta.url).href,
+    '--eval', `
+      require('node:child_process').execFileSync('git', ['config', '--null', '--show-scope', '--get-all', 'safe.directory'], {
+        stdio: 'inherit', env: { ...process.env, GIT_CONFIG_NOSYSTEM: '1' },
+      });
+    `,
+  ], { cwd: root, encoding: 'utf8', env: {
+    ...process.env, HOME: root, XDG_CONFIG_HOME: root,
+    GIT_CONFIG_GLOBAL: config,
+    GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'safe.directory', GIT_CONFIG_VALUE_0: root,
+  } });
+  const checkout = realpathSync(join(dirname(fileURLToPath(import.meta.url)), '..')).split(sep).join('/');
+  assert.equal(output, `command\0${checkout}\0`);
 });
 
 for (const [file, target, inheritedGitEnv] of [
