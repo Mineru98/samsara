@@ -1,7 +1,7 @@
 export const GATE_REASON_CODES = [
-  'BLOCKED_BY', 'HAS_OPEN_SUB_ISSUES', 'PARENT_BLOCKED', 'PARENT_CLOSED', 'ISSUE_CLOSED', 'UNVERIFIED',
+  'BLOCKED_BY', 'HAS_OPEN_SUB_ISSUES', 'PARENT_BLOCKED', 'PARENT_CLOSED', 'ISSUE_CLOSED', 'UNVERIFIED', 'DUPLICATE_START_HOLD',
 ];
-export const UNBYPASSABLE = new Set(['PARENT_CLOSED', 'ISSUE_CLOSED']);
+export const UNBYPASSABLE = new Set(['PARENT_CLOSED', 'ISSUE_CLOSED', 'DUPLICATE_START_HOLD']);
 
 const positive = (n) => Number.isSafeInteger(n) && n > 0;
 const targetNumber = (n) => positive(n) && n <= 999999;
@@ -108,18 +108,24 @@ export function sameTarget(target, expected) {
 
 const identity = (value) => value === null || (typeof value === 'string' && /^\S{1,512}$/.test(value));
 
+export function isDuplicateStartReason({ code, detail }) {
+  return code === 'DUPLICATE_START_HOLD' || (code === 'UNVERIFIED' && detail.startsWith('DUPLICATE_START_HOLD='));
+}
+
 function validReason(reason, issue, bypassed) {
-  if (!objectWithKeys(reason, ['code', 'detail', 'issues'], ['ancestor'])
+  if (!objectWithKeys(reason, ['code', 'detail', 'issues'], ['ancestor', 'requestedBranch'])
     || !GATE_REASON_CODES.includes(reason.code) || (bypassed && UNBYPASSABLE.has(reason.code))
     || typeof reason.detail !== 'string' || !reason.detail.trim()
     || !Array.isArray(reason.issues) || reason.issues.length === 0) return false;
+  if (Object.hasOwn(reason, 'requestedBranch') && (bypassed || !isDuplicateStartReason(reason)
+    || (reason.requestedBranch !== null && (typeof reason.requestedBranch !== 'string' || !reason.requestedBranch.length)))) return false;
   if (Object.hasOwn(reason, 'ancestor') && (reason.code !== 'UNVERIFIED' || reason.ancestor !== true)) return false;
   if (reason.code === 'BLOCKED_BY') {
     return reason.issues.every((entry) => typeof entry === 'string'
       && ((/^#[0-9]+$/.test(entry) && positive(Number(entry.slice(1)))) || httpUrl(entry)));
   }
   if (!reason.issues.every(positive)) return false;
-  if (reason.code === 'ISSUE_CLOSED') return reason.issues.length === 1 && reason.issues[0] === issue;
+  if (reason.code === 'ISSUE_CLOSED' || reason.code === 'DUPLICATE_START_HOLD') return reason.issues.length === 1 && reason.issues[0] === issue;
   if (reason.code === 'PARENT_BLOCKED' || reason.code === 'PARENT_CLOSED') return reason.issues.length === 1;
   return true;
 }
