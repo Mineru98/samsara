@@ -8,6 +8,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
+import '../../../scripts/test-helpers/disable-herdr.mjs';
 import { IGNORE_BLOCK, IGNORE_MARKER } from './issue-common.mjs';
 
 const SCRIPT = fileURLToPath(new URL('./issue-start.mjs', import.meta.url));
@@ -113,7 +114,7 @@ function fixture(t, { layout = 'sibling', git = null, env: extraEnv = {} } = {})
   return { dir, repo, origin, env, g, gitIn, run, worktreeCount };
 }
 
-function stubHerdr(f, { running = true, fail = false } = {}) {
+function stubHerdr(f, { running = true, fail = false, enable = true } = {}) {
   const bin = path.join(f.dir, 'herdr-bin');
   const log = path.join(f.dir, 'herdr-calls');
   mkdirSync(bin);
@@ -124,8 +125,22 @@ ${fail ? 'printf "open failed\\n" >&2; exit 1' : 'printf "{}\\n"; exit 0'}
 `, { mode: 0o755 });
   f.env.PATH = `${bin}${path.delimiter}${f.env.PATH}`;
   f.env.HERDR_TEST_LOG = log;
+  if (enable) {
+    delete f.env.NODE_TEST_CONTEXT;
+    delete f.env.SAMSARA_DISABLE_HERDR;
+  }
   return () => existsSync(log) ? readFileSync(log, 'utf8') : '';
 }
+
+test('NODE_TEST_CONTEXT 없이도 일반 테스트의 자식 CLI는 Herdr를 호출하지 않는다', (t) => {
+  const f = fixture(t);
+  const calls = stubHerdr(f, { enable: false });
+  delete f.env.NODE_TEST_CONTEXT;
+  const result = f.run('worktree', '7', '--slug', 'demo', '--no-status');
+  assert.equal(result.code, 0, result.err);
+  assert.equal(f.worktreeCount(), 2);
+  assert.equal(calls(), '');
+});
 
 test('Herdr 서버가 실행 중이면 children 생성과 재사용 시 실제 경로를 연다', (t) => {
   const f = fixture(t, { layout: 'children' });
