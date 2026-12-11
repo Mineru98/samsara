@@ -10,7 +10,7 @@ Windows 네이티브 환경의 저장소 검사는 지원하지 않습니다. PO
 
 | 플랫폼 | 결과 | 확인한 내용 |
 | --- | --- | --- |
-| Linux aarch64 · 저장소 검사 | 확인 | 기준 커밋 `714d6e1`(main `9632991` 에 이 브랜치를 얹은 커밋), 코드 트리 `1fa167d61d59`. 전체 `*.test.mjs` 93개 파일 2640건 중 2638 통과, 실패 0, skip 2. `node scripts/verify-distribution.mjs` 는 pass 12, fail 0, not-run 2(T40). skip 사유는 pwsh 없음 1건, pwsh 없음 (SAMSARA_TEST_PWSH 로 경로를 줄 수 있다) 1건 |
+| Linux aarch64 · 저장소 검사 | 확인 | 기준 커밋 `120e837`(main `a311449` 에 이 브랜치를 얹은 커밋), 코드 트리 `ad4fd97da7bf`. 전체 `*.test.mjs` 92개 파일 2600건 중 2598 통과, 실패 0, skip 2. `node scripts/verify-distribution.mjs` 는 pass 12, fail 0, not-run 2(T40). skip 사유는 pwsh 없음 1건, pwsh 없음 (SAMSARA_TEST_PWSH 로 경로를 줄 수 있다) 1건 |
 
 ### macOS·Windows 실행 결과 (2026-12-05)
 

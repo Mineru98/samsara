@@ -1,0 +1,15 @@
+{
+  "baseline": "9632991309846f76399aead49ef74af575b35827",
+  "platform": "linux",
+  "command": "codex sandbox -c 'sandbox_mode=\"workspace-write\"' -- <로컬 파일 열기 검사>",
+  "fixture": "빈 임시 HOME 아래 CODEX_HOME에 만든 가짜 auth.json과 별도 작업 폴더의 대조 파일",
+  "help_exit": 0,
+  "legacy": false,
+  "sandbox_exit": 0,
+  "control_open": true,
+  "fixture_open": true,
+  "fixture_not_open": false,
+  "temporary_directory_absent": true,
+  "real_auth_used": false,
+  "model_called": false
+}
