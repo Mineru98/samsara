@@ -160,3 +160,47 @@ test('셸 조회와 불확정 Git 대상의 공개 hook 판정', async t => {
     }
   }
 });
+
+test('비관리 위치의 리터럴 읽기 명령은 호스트에 위임한다', async t => {
+  const outside = mkdtempSync(path.join(tmpdir(), 'start-gate-unmanaged-read-'));
+  t.after(() => rmSync(outside, { recursive: true, force: true }));
+  const init = (name, branch) => {
+    const cwd = path.join(outside, name);
+    const result = spawnSync('git', ['init', '-q', '-b', branch, cwd], { encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+    return cwd;
+  };
+  const main = init('unmanaged-main', 'main');
+  const issue = init('unmanaged-issue', 'feat/42-test');
+  const managed = init('managed-issue', 'feat/42-test');
+  mkdirSync(path.join(managed, '.issue'));
+  const reads = ['printenv HERDR_ENV', 'env', 'find docs -maxdepth 3', 'gh repo view', 'herdr --help', 'grep -n needle README.md | head'];
+  const other = [
+    'env -i', 'env -- printenv HERDR_ENV', 'printenv "$(printf HERDR_ENV)"',
+    'env < input', 'find docs -maxdepth 3 -delete', 'find docs -maxdepth "$DEPTH"',
+    'gh repo clone example/example', 'herdr --help extra',
+    'grep -n needle README.md | head > output', 'grep -n needle README.md |& head',
+    'grep -n needle README.md | head | head', 'env && printenv HERDR_ENV',
+    'env \r', 'env # comment\\\nprintenv HERDR_ENV',
+  ];
+  const decide = (command, cwd, tool_name) => {
+    const result = spawnSync(process.execPath, [hook], { encoding: 'utf8', input: JSON.stringify({ cwd, tool_name, tool_input: { command } }) });
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout === '' ? 'delegate' : JSON.parse(result.stdout).hookSpecificOutput.permissionDecision;
+  };
+  for (const tool of ['Bash', 'run_terminal_command']) {
+    for (const [label, cwd, expected] of [
+      ['비관리 main', main, 'delegate'],
+      ['비관리 이슈 브랜치', issue, 'delegate'],
+      ['Git 밖', outside, 'delegate'],
+      ['gate 없는 관리 이슈 브랜치', managed, 'deny'],
+    ]) {
+      await t.test(`${tool} ${label}`, () => {
+        assert.deepEqual(reads.map(command => [command, decide(command, cwd, tool)]), reads.map(command => [command, expected]));
+      });
+    }
+    await t.test(`${tool} 비관리 main에서 읽기 목록 밖의 명령 거부`, () => {
+      assert.deepEqual(other.map(command => [command, decide(command, main, tool)]), other.map(command => [command, 'deny']));
+    });
+  }
+});
