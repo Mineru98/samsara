@@ -1,0 +1,131 @@
+94ecff45b31b39fbc772a30e118f90f1e2bd3937
+TAP version 13
+# Subtest: \#504 번호 없는 브랜치·미소유 이슈·다른 base·닫힌 이슈는 PR 상세를 읽지 않고 제외한다
+ok 1 - \#504 번호 없는 브랜치·미소유 이슈·다른 base·닫힌 이슈는 PR 상세를 읽지 않고 제외한다
+  ---
+  duration_ms: 288.906323
+  type: 'test'
+  ...
+# Subtest: \#535 candidates 는 GraphQL 제한 뒤 REST 다음 페이지를 읽고 이슈 목록의 PR 을 제외한다
+ok 2 - \#535 candidates 는 GraphQL 제한 뒤 REST 다음 페이지를 읽고 이슈 목록의 PR 을 제외한다
+  ---
+  duration_ms: 577.980919
+  type: 'test'
+  ...
+# Subtest: \#535 overview 는 표시할 PR 의 CI 만 읽고 미검사 CI 와 구분한다
+ok 3 - \#535 overview 는 표시할 PR 의 CI 만 읽고 미검사 CI 와 구분한다
+  ---
+  duration_ms: 251.203883
+  type: 'test'
+  ...
+# Subtest: \#535 overview 의 GraphQL 제한은 PR 목록과 CI 실패를 구분한다
+ok 4 - \#535 overview 의 GraphQL 제한은 PR 목록과 CI 실패를 구분한다
+  ---
+  duration_ms: 563.000318
+  type: 'test'
+  ...
+# Subtest: \#535 착수 gate 는 REST 선행이 닫혔으면 ready, 열려 있으면 blocked, 관계를 읽지 못하면 unverified 다
+ok 5 - \#535 착수 gate 는 REST 선행이 닫혔으면 ready, 열려 있으면 blocked, 관계를 읽지 못하면 unverified 다
+  ---
+  duration_ms: 520.725471
+  type: 'test'
+  ...
+# Subtest: \#535 자기 이슈의 관계 목록 조회가 실패해도 확인된 닫힌 부모를 우회할 수 없다
+ok 6 - \#535 자기 이슈의 관계 목록 조회가 실패해도 확인된 닫힌 부모를 우회할 수 없다
+  ---
+  duration_ms: 280.57369
+  type: 'test'
+  ...
+# Subtest: \#535 접근한 조상의 관계 목록 조회가 실패해도 확인된 닫힌 부모를 우회할 수 없다
+ok 7 - \#535 접근한 조상의 관계 목록 조회가 실패해도 확인된 닫힌 부모를 우회할 수 없다
+  ---
+  duration_ms: 279.074819
+  type: 'test'
+  ...
+# Subtest: \#535 번호가 같은 외부 부모를 둔 자기 이슈의 관계 목록 조회가 실패해도 확인된 닫힌 부모를 우회할 수 없다
+ok 8 - \#535 번호가 같은 외부 부모를 둔 자기 이슈의 관계 목록 조회가 실패해도 확인된 닫힌 부모를 우회할 수 없다
+  ---
+  duration_ms: 251.125722
+  type: 'test'
+  ...
+# Subtest: \#535 issueLookup 은 코멘트를 묻지 않고 REST 이슈, PR 번호, 조회 실패를 구분한다
+ok 9 - \#535 issueLookup 은 코멘트를 묻지 않고 REST 이슈, PR 번호, 조회 실패를 구분한다
+  ---
+  duration_ms: 25.116363
+  type: 'test'
+  ...
+# Subtest: \#535 issueRelations 는 모든 관계 페이지를 기존 모양으로 반환한다
+ok 10 - \#535 issueRelations 는 모든 관계 페이지를 기존 모양으로 반환한다
+  ---
+  duration_ms: 14.462294
+  type: 'test'
+  ...
+# Subtest: \#535 URL.canParse 없이도 REST 이슈와 관계 URL을 검증한다
+ok 11 - \#535 URL.canParse 없이도 REST 이슈와 관계 URL을 검증한다
+  ---
+  duration_ms: 30.101123
+  type: 'test'
+  ...
+# Subtest: \#535 REST 관계 목록 조회가 실패하면 검증된 닫힌 부모만 실패와 함께 반환한다
+ok 12 - \#535 REST 관계 목록 조회가 실패하면 검증된 닫힌 부모만 실패와 함께 반환한다
+  ---
+  duration_ms: 37.707672
+  type: 'test'
+  ...
+# Subtest: \#535 parent REST 응답의 의미를 구분한다 (명시적 null)
+ok 13 - \#535 parent REST 응답의 의미를 구분한다 (명시적 null)
+  ---
+  duration_ms: 16.082175
+  type: 'test'
+  ...
+# Subtest: \#535 parent REST 응답의 의미를 구분한다 (정확한 부모 없음 응답)
+ok 14 - \#535 parent REST 응답의 의미를 구분한다 (정확한 부모 없음 응답)
+  ---
+  duration_ms: 19.934866
+  type: 'test'
+  ...
+# Subtest: \#535 parent REST 응답의 의미를 구분한다 (일반 404)
+ok 15 - \#535 parent REST 응답의 의미를 구분한다 (일반 404)
+  ---
+  duration_ms: 11.85137
+  type: 'test'
+  ...
+# Subtest: \#535 parent REST 응답의 의미를 구분한다 (확인된 부모를 읽지 못함)
+ok 16 - \#535 parent REST 응답의 의미를 구분한다 (확인된 부모를 읽지 못함)
+  ---
+  duration_ms: 16.273823
+  type: 'test'
+  ...
+# Subtest: \#535 관계 건수보다 적게 읽히면 빈 관계로 간주하지 않는다
+ok 17 - \#535 관계 건수보다 적게 읽히면 빈 관계로 간주하지 않는다
+  ---
+  duration_ms: 14.88428
+  type: 'test'
+  ...
+# Subtest: \#535 비-rate-limit gh 오류의 의미를 보존한다 (Could not resolve to an issue)
+ok 18 - \#535 비-rate-limit gh 오류의 의미를 보존한다 (Could not resolve to an issue)
+  ---
+  duration_ms: 5.350698
+  type: 'test'
+  ...
+# Subtest: \#535 비-rate-limit gh 오류의 의미를 보존한다 (Unknown JSON field: parent)
+ok 19 - \#535 비-rate-limit gh 오류의 의미를 보존한다 (Unknown JSON field: parent)
+  ---
+  duration_ms: 6.526448
+  type: 'test'
+  ...
+# Subtest: \#535 비-rate-limit gh 오류의 의미를 보존한다 (Cannot query field parent)
+ok 20 - \#535 비-rate-limit gh 오류의 의미를 보존한다 (Cannot query field parent)
+  ---
+  duration_ms: 6.095421
+  type: 'test'
+  ...
+1..20
+# tests 20
+# suites 0
+# pass 20
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 2199.593478
