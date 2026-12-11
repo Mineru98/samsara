@@ -1,4 +1,5 @@
-import { execFile } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
+import { closeSync, existsSync, mkdirSync, openSync, rmSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { access, lstat, mkdir, open, readFile, realpath, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -160,6 +161,20 @@ async function releaseClaim(request, claim, reserved, state, reason) {
   } catch { return { state: 'hold', reason: 'claim_release_failed' }; }
 }
 
+export function lockReviewClaim(claim, isolated = existsSync(path.join(claim, 'tab-pending.json'))) {
+  if (isolated && process.platform === 'linux') {
+    const fd = openSync(claim, 'r');
+    try {
+      // flock inherits the same open file description. Closing our fd releases the lock, even on process exit.
+      execFileSync('/usr/bin/flock', ['-n', '3'], { stdio: ['ignore', 'ignore', 'ignore', fd] });
+      return () => closeSync(fd);
+    } catch (error) { closeSync(fd); throw error; }
+  }
+  const dir = path.join(claim, 'finishing');
+  mkdirSync(dir);
+  return removed => { if (!removed) rmSync(dir, { recursive: true, force: true }); };
+}
+
 export function finishFallback(request, token, options) {
   return finishResult(request, token, options);
 }
@@ -169,8 +184,8 @@ async function finishResult(request, token, { timeoutMs = 10000, agentExited = f
   if (!agentExited) return { state: 'hold', reason: 'agent_exit_unconfirmed' };
   const workspace = await realpath(request.workspacePath);
   const claim = path.join(workspace, '.issue', 'review-runner', 'active');
-  const finishLock = path.join(claim, 'finishing');
-  try { await mkdir(finishLock); } catch { return { state: 'hold', reason: 'finish_conflict' }; }
+  let unlock;
+  try { if (!collected) unlock = lockReviewClaim(claim); } catch { return { state: 'hold', reason: 'finish_conflict' }; }
   let removed = false;
   try {
     const [saved, expected] = await Promise.all([
@@ -210,15 +225,15 @@ async function finishResult(request, token, { timeoutMs = 10000, agentExited = f
     await writeFile(path.join(claim, 'ready'), '', { flag: 'wx', mode: 0o600 });
     return { state: 'completed', resultPath: request.resultPath, token };
   } catch { return { state: 'hold', reason: 'fallback_result_invalid' }; }
-  finally { if (!removed) await rm(finishLock, { recursive: true, force: true }); }
+  finally { unlock?.(removed); }
 }
 
 export async function discardCompleted(request, token) {
   validate(request);
   const workspace = await realpath(request.workspacePath);
   const claim = path.join(workspace, '.issue', 'review-runner', 'active');
-  const lock = path.join(claim, 'finishing');
-  try { await mkdir(lock); } catch { return { state: 'hold', reason: 'finish_conflict' }; }
+  let unlock;
+  try { unlock = lockReviewClaim(claim); } catch { return { state: 'hold', reason: 'finish_conflict' }; }
   let removed = false;
   try {
     const [saved, expected] = await Promise.all([
@@ -233,28 +248,23 @@ export async function discardCompleted(request, token) {
     removed = true;
     return { state: 'discarded' };
   } catch { return { state: 'hold', reason: 'ownership_invalid' }; }
-  finally { if (!removed) await rm(lock, { recursive: true, force: true }); }
+  finally { unlock(removed); }
 }
 
 export async function recheckTab(request, token, recheck) {
   validate(request);
   const claim = path.join(await realpath(request.workspacePath), '.issue', 'review-runner', 'active');
-  const lock = path.join(claim, 'finishing');
-  let locked = false, released = false;
+  let unlock, released = false;
   try {
     const readTicket = async () => JSON.parse(await readFile(path.join(claim, 'tab-pending.json'), 'utf8'));
-    const pending = await readTicket();
-    if (pending.recheckToken !== token || await readFile(path.join(claim, 'request.json'), 'utf8') !== JSON.stringify(request)) {
-      return { state: 'hold', reason: 'ownership_invalid' };
-    }
-    if (pending.launcherPid) {
-      try { process.kill(pending.launcherPid, 0); return { state: 'hold', reason: 'launch_in_progress' }; }
-      catch (error) { if (error.code !== 'ESRCH') throw error; }
-    }
-    try { await mkdir(lock); locked = true; } catch { return { state: 'hold', reason: 'finish_conflict' }; }
+    if ((await readTicket()).recheckToken !== token) return { state: 'hold', reason: 'ownership_invalid' };
+    try { unlock = lockReviewClaim(claim, true); } catch { return { state: 'hold', reason: 'launch_in_progress' }; }
     const current = await readTicket();
-    if (current.recheckToken !== token || await access(path.join(claim, 'ready')).then(() => true, e => { if (e.code !== 'ENOENT') throw e; return false; })) {
+    if (current.recheckToken !== token || await readFile(path.join(claim, 'request.json'), 'utf8') !== JSON.stringify(request)) {
       return { state: 'hold', reason: 'ownership_invalid' };
+    }
+    if (existsSync(path.join(claim, 'ready'))) {
+      return { state: 'completed', resultPath: request.resultPath, token: await readFile(path.join(claim, 'fallback-token'), 'utf8') };
     }
     const outcome = current.tab ? await recheck(request, claim, current.tab) : { state:'not_started' };
     if (!['exited', 'not_started'].includes(outcome.state)) return pendingOutcome(current, outcome.state);
@@ -264,7 +274,7 @@ export async function recheckTab(request, token, recheck) {
     released = result.reason !== 'claim_release_failed';
     return result;
   } catch { return { state: 'hold', reason: 'ownership_invalid' }; }
-  finally { if (locked && !released) await rm(lock, { recursive: true, force: true }); }
+  finally { unlock?.(released); }
 }
 
 function pendingOutcome({ recheckToken, tab }, state) {
@@ -281,32 +291,40 @@ export function createReviewRunner({ timeoutMs = 10000, isolatedTab } = {}) {
 
     const stateDirectory = path.join(workspace, '.issue', 'review-runner');
     const claim = path.join(stateDirectory, 'active');
-    const pending = isolatedTab && { launcherPid: process.pid, recheckToken: randomBytes(32).toString('hex'), tab: null };
+    try {
+      await mkdir(stateDirectory, { recursive: true, mode: 0o700 });
+      await mkdir(claim, { mode: 0o700 });
+    } catch (error) { return { state:'hold', reason:error.code === 'EEXIST' ? 'launch_conflict' : 'claim_failed' }; }
+    let unlock;
+    try { if (isolatedTab) unlock = lockReviewClaim(claim, true); }
+    catch { return releaseClaim(request, claim, null, 'hold', 'isolated_tab_unavailable'); }
+    return runClaimed(request, workspace, claim, timeoutMs, isolatedTab, unlock);
+  };
+}
+
+async function runClaimed(request, workspace, claim, timeoutMs, isolatedTab, unlock) {
+  let removed = false;
+  try {
+    const pending = isolatedTab && { recheckToken: randomBytes(32).toString('hex'), tab: null };
     const saveOwner = async tab => {
       const next = path.join(claim, 'tab-pending.next');
       await writeFile(next, JSON.stringify({ ...pending, tab }), { mode: 0o600 });
       await rename(next, path.join(claim, 'tab-pending.json'));
       pending.tab = tab;
     };
-    let ownsClaim = false;
-    try {
-      await mkdir(stateDirectory, { recursive: true, mode: 0o700 });
-      await mkdir(claim, { mode: 0o700 });
-      ownsClaim = true;
-      await writeFile(path.join(claim, 'request.json'), JSON.stringify(request), { flag: 'wx', mode: 0o600 });
-      if (pending) await saveOwner(null);
-    } catch (error) {
-      if (ownsClaim) {
-        try { await rm(claim, { recursive: true }); } catch { return { state: 'hold', reason: 'claim_release_failed' }; }
-      }
-      return { state: 'hold', reason: !ownsClaim && error.code === 'EEXIST' ? 'launch_conflict' : 'claim_failed' };
-    }
     let reserved;
-    const release = (state, reason) => releaseClaim(request, claim, reserved, state, reason);
-    if (!await targetMatches(request, workspace, timeoutMs)) return release('hold', 'target_mismatch');
+    const release = async (state, reason) => {
+      const out = await releaseClaim(request, claim, reserved, state, reason);
+      removed = out.reason !== 'claim_release_failed';
+      return out;
+    };
     const token = randomBytes(32).toString('hex');
-    try { await writeFile(path.join(claim, 'fallback-token'), token, { flag: 'wx', mode: 0o600 }); }
-    catch { return release('hold', 'claim_failed'); }
+    try {
+      await writeFile(path.join(claim, 'request.json'), JSON.stringify(request), { flag:'wx', mode:0o600 });
+      if (pending) await saveOwner(null);
+      await writeFile(path.join(claim, 'fallback-token'), token, { flag:'wx', mode:0o600 });
+    } catch { return await release('hold', 'claim_failed'); }
+    if (!await targetMatches(request, workspace, timeoutMs)) return await release('hold', 'target_mismatch');
     let file;
     try {
       file = await open(request.resultPath, isolatedTab ? 'wx+' : 'wx', 0o600);
@@ -322,11 +340,7 @@ export function createReviewRunner({ timeoutMs = 10000, isolatedTab } = {}) {
       let tab;
       try { tab = await isolatedTab(request, claim, saveOwner); } catch {}
       if (tab?.state === 'not_started') return await release('hold', 'isolated_tab_unavailable');
-      if (tab?.state !== 'exited') {
-        pending.launcherPid = null;
-        await saveOwner(pending.tab);
-        return pendingOutcome(pending, tab?.state);
-      }
+      if (tab?.state !== 'exited') return pendingOutcome(pending, tab?.state);
       if (!tab.output) return await release('failed', 'isolated_tab_failed');
       if (!await stillReserved(request.resultPath, reserved)) return await release('failed', 'result_reservation_lost');
       try {
@@ -336,7 +350,9 @@ export function createReviewRunner({ timeoutMs = 10000, isolatedTab } = {}) {
         const { bytesWritten } = await file.write(bytes, 0, bytes.length, 0);
         if (bytesWritten !== bytes.length) return await release('failed', 'result_write_failed');
       } catch { return await release('failed', 'result_write_failed'); }
-      return await finishResult(request, token, { timeoutMs, agentExited: true }, { handle: file, reserved });
+      const outcome = await finishResult(request, token, { timeoutMs, agentExited: true }, { handle: file, reserved });
+      removed = outcome.state === 'failed';
+      return outcome;
     } finally { await file.close(); }
-  };
+  } finally { unlock?.(removed); }
 }

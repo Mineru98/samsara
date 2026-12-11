@@ -156,22 +156,7 @@ git --no-pager show --no-ext-diff --no-textconv --no-color "<REVIEW_TARGET>:<pat
 node <issue-review>/scripts/run-review.mjs <절대-request.json>
 ```
 
-**격리 탭을 명시적으로 선택할 때** 위 명령 대신 아래 명령을 한 번만 실행한다. `workspaceId`는 현재 `HERDR_WORKSPACE_ID`와 같아야 한다. `HERDR_SOCKET_PATH`는 이 Herdr 서버의 Unix 소켓 절대 경로여야 한다. 소켓·모델·키는 신뢰하는 운영자가 정한다. 리뷰할 저장소, preview, 모델 출력에서 가져오지 않는다.
-
-```bash
-node <issue-review>/scripts/run-review.mjs --isolated-tab <절대-request.json> <게이트웨이의-절대-Unix-소켓> <모델> 3<"$REVIEW_KEY_FILE"
-```
-
-- 게이트웨이는 현재 사용자 전용 디렉터리의 Unix 소켓에서 `POST /v1/chat/completions`를 받고 `choices[0].message.content`에 JSON 결과를 반환해야 한다. 소켓의 정규 절대 경로를 사용한다. 상위 디렉터리와 소켓은 root 또는 현재 사용자 소유여야 한다. 그룹이나 다른 사용자가 쓰는 상위 디렉터리는 sticky bit가 있어야 한다. FD 3은 현재 사용자만 읽을 수 있는 전용 bearer 파일이다. 키는 RFC 6750 bearer 문자로 된 16~4096자 문자열이어야 한다. 기존 계정의 로그인 파일을 대신 넘기지 않는다. 게이트웨이가 어디로 리뷰 자료를 보내는지 먼저 확인한다.
-- 탭의 bwrap 안에는 시스템 Node와 로드에 필요한 라이브러리, 리뷰 클라이언트, 실행별 중개 소켓만 읽기 전용으로 보인다. 호스트 홈·저장소·네트워크·환경은 상속하지 않는다. 키는 부모만 게이트웨이 요청에 붙인다. 탭은 본문 없는 `/review` 요청 한 번만 보낼 수 있고 모델·목적지·헤더·프롬프트를 고를 수 없다. 중개기는 대상 경로·규칙·diff·원본·지시를 보낸다. 공통 `input.context`에서는 `issueSummary` 문자열과 `acceptanceCriteria` 문자열 배열만 보낸다. 두 필드에 로컬 경로를 넣지 않는다. 배경이 없으면 빈 문자열과 빈 배열을 쓴다. 이전 형식인 단일 `context` 문자열은 격리 탭에서 거부한다. 이 경계는 리뷰 클라이언트를 격리한다. 호스트의 herdr, 시작 셸, 운영자가 지정한 게이트웨이는 신뢰 대상이다.
-- `completed`이면 `resultPath`가 요청과 같은지 확인하고 반환된 token으로 바로 5절의 `record`를 실행한다. `finish-fallback`을 다시 부르지 않는다. `hold/isolated_tab_unavailable`은 시작 전 전제 실패다. `failed/isolated_tab_failed`는 종료를 확인했지만 채택할 결과가 없다는 뜻이다. `failed/result_reservation_lost`이면 예약 파일이 사라졌거나 바뀌었다. 경로를 재사용하지 않는다. 어느 경우에도 자동으로 독립 리뷰로 바꾸지 않는다.
-- `hold/agent_exit_unconfirmed`이면 중개 소켓은 닫히지만 예약과 종료 표식 디렉터리는 남는다. `hold/isolated_tab_cleanup_pending`이면 생성이나 정리를 확인하지 못했다. 반환된 `recheckToken`과 확인된 `tabId`, `paneId`를 비공개로 보관한다. 부모가 응답 전에 종료됐다면 원래 요청의 워크트리에서 비공개 `.issue/review-runner/active/tab-pending.json`의 `recheckToken`을 읽는다. 실행 중인 부모가 아직 예약을 소유하면 재확인은 `hold/launch_in_progress`를 반환한다. 같은 herdr 서버와 워크스페이스에서 다음 명령으로 재확인한다. FD 3이나 모델 호출은 필요 없다.
-
-```bash
-node <issue-review>/scripts/run-review.mjs recheck-isolated-tab <절대-request.json> <recheckToken>
-```
-
-재확인은 같은 서버에서 소유한 탭만 닫는다. 생성 응답을 잃었으면 고유 라벨로 탭을 찾는다. 명령을 보내기 전이었다면 정리 후 `hold/isolated_tab_unavailable`을 반환한다. 종료 표식이 없거나 신호 종료이면 탭이 사라졌거나 실행이 시작됐다는 증거와 실행 잠금 해제를 함께 확인한다. 종료를 확인하면 늦은 출력을 기록하지 않고 `failed/isolated_tab_failed`를 반환한다. 재확인으로 실행 예약을 해제해도 `resultPath`는 삭제하지 않는다. 다음 요청에는 새 경로를 쓴다. 종료나 소유권이 불명이면 예약을 직접 지우거나 새 리뷰를 띄우지 않는다.
+운영자가 Linux 격리 탭을 명시적으로 선택했다면 위 기본 명령을 실행하지 않는다. 먼저 [격리 탭 실행과 복구](references/isolated-tab.md)를 읽고 `--isolated-tab` 명령을 한 번만 실행한다. 격리 탭의 결과가 `hold`여도 독립 리뷰로 자동 전환하지 않는다.
 
 - `state` 가 `fallback` 이면 반환된 `token` 과 기존 `request.json` 을 예약 소유 증표로 비공개 보관한다. 구현 대화를 상속하지 않는 새 독립 서브에이전트 하나에 위와 동일한 `input` 을 전달한다. 별도로 원래 `runId`, `targetSha`, `resultPath` 를 전달한다. 실행기가 `resultPath` 를 빈 파일로 미리 만들고 권한을 `0600` 으로 설정한다. 서브에이전트는 리뷰 후 이 기존 파일에 아래 결과 봉투를 쓴다. 파일을 교체하거나 권한을 바꾸지 않는다. 부모는 서브에이전트의 종료를 확인한 뒤 아래 `finish-fallback` 을 실행한다.
 - `state` 가 `failed` 면 리뷰 실행은 끝났고 실행기는 예약을 해제했다. `check` 의 `REVIEW_STATE=failed` 가 뜻하는 차단 지적과 다르다. `reason` 에 따라 사유를 보고한다.

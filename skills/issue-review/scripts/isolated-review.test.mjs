@@ -5,11 +5,11 @@ import { once } from 'node:events';
 import { randomBytes } from 'node:crypto';
 import http from 'node:http';
 import { access, chmod, mkdtemp, mkdir, readFile, readdir, realpath, rename, rm, symlink, writeFile } from 'node:fs/promises';
-import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { createReviewRunner } from './review-runner.mjs';
+import { isolatedReview, sandboxCommand } from './isolated-review.mjs';
 
 const exec = promisify(execFile);
 const cli = fileURLToPath(new URL('./run-review.mjs', import.meta.url));
@@ -20,12 +20,11 @@ test.before(async () => {
   process.env = { HOME:home, TMPDIR:home, PATH:'/usr/bin:/bin', GIT_CONFIG_GLOBAL:'/dev/null', GIT_CONFIG_NOSYSTEM:'1', HOST_CANARY:'synthetic' };
   sandboxAvailable = false;
   if (process.platform === 'linux') {
-    try {
-      await exec('/usr/bin/ldd', ['/usr/bin/node']);
-      await exec('/usr/bin/bwrap', ['--unshare-all','--unshare-user','--disable-userns','--cap-drop','ALL','--ro-bind','/usr','/usr',
-        '--ro-bind','/lib','/lib','--ro-bind-try','/lib64','/lib64','--clearenv','--','/usr/bin/node','-e','0']);
-      sandboxAvailable = true;
-    } catch {}
+    const socket = path.join(home, 'probe.sock');
+    const server = http.createServer();
+    await new Promise((resolve, reject) => server.once('error', reject).listen(socket, resolve));
+    try { await sandboxCommand(socket); sandboxAvailable = true; }
+    catch {} finally { await new Promise(resolve => server.close(resolve)); }
   }
   if (inherited.SAMSARA_REQUIRE_ISOLATED_TAB === '1') assert.ok(sandboxAvailable, 'Linux isolated-tab integration is required');
 });
@@ -37,8 +36,7 @@ async function unavailable(f, outcome) {
 }
 test.after(async () => { process.env = inherited; await rm(home, {recursive:true,force:true}); });
 async function fixture(t, paneRun = '/bin/sh -c "$4"') {
-  const root = await mkdtemp(path.join(os.tmpdir(), 'ir-'));
-  t.after(() => rm(root, { recursive: true, force: true }));
+  const root = await mkdtemp(path.join(home, 'ir-'));
   const workspace = path.join(root, 'repo');
   await mkdir(workspace);
   const git = async (...args) => (await exec('git', args, { cwd: workspace })).stdout.trim();
@@ -50,7 +48,7 @@ async function fixture(t, paneRun = '/bin/sh -c "$4"') {
   const targetSha = await git('rev-parse', 'HEAD');
   const preview = { to: targetSha, merge_base: targetSha, reviewable_count: 1, reviewable_files: [{ path: 'source' }] };
   const request = { issue: 514, host: 'claude', runId: 'fixture', targetSha, workspaceId: 'w', workspacePath: workspace,
-    resultPath: path.join(root, 'result'), input: { preview, targetSha, rules: [], sources: 'text', diffs: 'diff', instructions: 'review',
+    resultPath: path.join(root, 'result'), input: { preview, targetSha, rules: 'Review changed lines', sources: 'text', diffs: 'diff', instructions: 'review',
       context:{workspacePath:workspace, issueSummary:'Protect the session', acceptanceCriteria:['Do not expose account files']} } };
   const reqFile = path.join(root, 'req');
   await writeFile(reqFile, JSON.stringify(request));
@@ -89,10 +87,9 @@ case "$1 $2" in
 esac\n`, {mode:0o700});
   process.env.HERDR_SOCKET_PATH = socket; // Stable synthetic endpoint for the Herdr double.
   const opts = { socket, model: 'fixture-model', key, herdr, workspace:'w', timeoutMs: 4000 };
-  const run = async (extra={}) => {
-    const { isolatedReview } = await import('./isolated-review.mjs');
-    return createReviewRunner({ isolatedTab: (req, claim, saveOwner) => isolatedReview(req, { claim, saveOwner, ...opts, ...extra }) })(request);
-  };
+  const run = (extra={}) => createReviewRunner({
+    isolatedTab: (req, claim, saveOwner) => isolatedReview(req, { claim, saveOwner, ...opts, ...extra }),
+  })(request);
   const claim = path.join(workspace,'.issue/review-runner/active');
   const recheck = async token => JSON.parse((await exec(process.execPath, [cli, 'recheck-isolated-tab', reqFile, token],
     {env:{...process.env, PATH:`${root}:/usr/bin:/bin`, HERDR_WORKSPACE_ID:'w'}})).stdout);
@@ -121,7 +118,7 @@ test('explicit CLI tab uses one authenticated local review and feeds record', as
   const f = await fixture(t);
   const env = { ...process.env, PATH: `${f.root}:/usr/bin:/bin`, HOME:f.root, HERDR_WORKSPACE_ID:'w' };
   let listTabs, before;
-  if (binary) {
+  if (binary && sandboxAvailable) {
     ({listTabs} = await privateHerdr(t, f, env));
     await rm(path.join(f.root,'herdr'));
     await symlink(binary, path.join(f.root,'herdr'));
@@ -137,6 +134,9 @@ test('explicit CLI tab uses one authenticated local review and feeds record', as
     return;
   }
   assert.equal(out.state, 'completed');
+  const {recheckToken} = JSON.parse(await readFile(path.join(f.claim, 'tab-pending.json')));
+  const replay = await exec(process.execPath, [cli, 'recheck-isolated-tab', f.reqFile, recheckToken], {env});
+  assert.deepEqual(JSON.parse(replay.stdout), out);
   const commands = binary ? '' : await readFile(f.commandLog, 'utf8');
   if (binary) assert.deepEqual(await listTabs(), before);
   else assert.match(commands, /tab\nclose\nt\n$/);
@@ -162,6 +162,7 @@ test('explicit CLI tab uses one authenticated local review and feeds record', as
 
 if (binary) for (const lost of ['create', 'dispatch']) test(`private Herdr reconciles lost ${lost} reply`, async t => {
   const f = await fixture(t);
+  if (!sandboxAvailable) return unavailable(f, await f.run());
   const env = {...process.env, PATH:`${f.root}:/usr/bin:/bin`};
   const {call, listTabs} = await privateHerdr(t, f, env);
   const before = await listTabs();
@@ -184,6 +185,20 @@ if (binary) for (const lost of ['create', 'dispatch']) test(`private Herdr recon
   assert.deepEqual(await listTabs(), before);
   await assert.rejects(access(f.claim), {code:'ENOENT'});
   assert.equal(f.seen.length, 0);
+});
+
+if (binary) test('private Herdr stays unchanged when its live socket has no CLI on PATH', async t => {
+  const f = await fixture(t);
+  if (!sandboxAvailable) return unavailable(f, await f.run());
+  const env = {...process.env};
+  const {listTabs} = await privateHerdr(t, f, env);
+  const before = await listTabs();
+  const bin = path.join(f.root, 'bin');
+  await mkdir(bin);
+  await symlink('/usr/bin/git', path.join(bin, 'git'));
+  const {stdout} = await exec('/bin/sh', ['-c', 'exec "$1" "$2" --isolated-tab "$3" "$4" fixture-model 3<"$5"', 'sh', process.execPath, cli, f.reqFile, f.socket, f.keyFile], {env:{...env, PATH:bin}});
+  await unavailable(f, JSON.parse(stdout));
+  assert.deepEqual(await listTabs(), before);
 });
 
 test('sandbox missing: no tab, no upstream, reservation released', async t => {
@@ -308,9 +323,44 @@ test('unconfirmed creation cleanup stays reserved until the owned tab is closed'
   assert.equal(f.seen.length, 0);
 });
 
+for (const field of ['diffs', 'rules']) test(`missing or empty ${field} stops before tab creation`, async t => {
+  const f = await fixture(t);
+  for (const value of [undefined, null, '', '  ', [], {}]) {
+    f.request.input[field] = value;
+    await unavailable(f, await f.run());
+  }
+});
+
+test('Herdr preflight needs a working CLI and valid workspace inventory before creating a tab', async t => {
+  const f = await fixture(t);
+  await unavailable(f, await f.run({herdr:path.join(f.root, 'missing-herdr')}));
+  await writeFile(path.join(f.root, 'list-error'), '');
+  const out = await f.run();
+  if (!sandboxAvailable) return unavailable(f, out);
+  assert.deepEqual(out, {state:'hold', reason:'isolated_tab_unavailable'});
+  assert.equal(await readFile(f.commandLog, 'utf8'), 'tab\nlist\n--workspace\nw\n');
+  assert.equal(f.seen.length, 0);
+  for (const p of [f.claim, f.request.resultPath]) await assert.rejects(access(p), {code:'ENOENT'});
+});
+
+test('only the ready owner can replay the same completed result until discard', async t => {
+  const f = await fixture(t);
+  const out = await createReviewRunner({isolatedTab:async () => ({state:'exited', output:JSON.stringify(f.result)})})(f.request);
+  assert.equal(out.state, 'completed');
+  const {recheckToken} = JSON.parse(await readFile(path.join(f.claim, 'tab-pending.json')));
+  assert.equal((await f.recheck('wrong-token')).reason, 'ownership_invalid');
+  await writeFile(f.reqFile, JSON.stringify({...f.request, runId:'other'}));
+  assert.equal((await f.recheck(recheckToken)).reason, 'ownership_invalid');
+  await writeFile(f.reqFile, JSON.stringify(f.request));
+  for (let i = 0; i < 2; i++) assert.deepEqual(await f.recheck(recheckToken), out);
+  const {stdout} = await exec(process.execPath, [cli,'discard-completed', f.reqFile, out.token]);
+  assert.deepEqual(JSON.parse(stdout), {state:'discarded'});
+  await assert.rejects(access(f.claim), {code:'ENOENT'});
+});
+
 async function interruptLauncher(t, f, phase) {
   const child = spawn('/bin/sh', ['-c', 'exec "$1" "$2" --isolated-tab "$3" "$4" fixture-model 3<"$5"', 'sh', process.execPath, cli, f.reqFile, f.socket, f.keyFile],
-    {env:{...process.env, PATH:`${f.root}:/usr/bin:/bin`, HERDR_WORKSPACE_ID:'w'}, stdio:'ignore'});
+    {env:{...process.env, TMPDIR:f.root, PATH:`${f.root}:/usr/bin:/bin`, HERDR_WORKSPACE_ID:'w'}, stdio:'ignore'});
   const stopped = once(child, 'exit');
   t.after(async () => { child.kill(); await stopped; });
   for (let i=0; i<150 && !(await readFile(f.commandLog,'utf8').catch(() => '')).includes(phase); i++) {
@@ -318,7 +368,7 @@ async function interruptLauncher(t, f, phase) {
   }
   assert.ok((await readFile(f.commandLog,'utf8')).includes(phase));
   const {recheckToken} = JSON.parse(await readFile(path.join(f.claim,'tab-pending.json')));
-  assert.equal((await f.recheck(recheckToken)).state, 'hold');
+  assert.deepEqual(await f.recheck(recheckToken), {state:'hold', reason:'launch_in_progress'});
   child.kill('SIGKILL'); await stopped;
   return recheckToken;
 }
@@ -340,9 +390,25 @@ test('parent death during creation cannot release ahead of a delayed Herdr mutat
   await assert.rejects(access(f.claim), {code:'ENOENT'});
 });
 
+test('recheck releases the reservation after the final validator dies', async t => {
+  const f = await fixture(t);
+  if (!sandboxAvailable) return unavailable(f, await f.run());
+  const pause = path.join(f.root, 'pause-git');
+  await writeFile(pause, '');
+  await writeFile(path.join(f.root, 'git'), `#!/bin/sh\nroot=\${0%/*}\nif test -s "$root/result" && test -f "$root/pause-git"; then\n  printf 'validating\\n' >> "$root/calls"\n  while test -f "$root/pause-git"; do /bin/sleep 0.02; done\nfi\nexec /usr/bin/git "$@"\n`, {mode:0o700});
+  let token;
+  try { token = await interruptLauncher(t, f, 'validating\n'); }
+  finally { await rm(pause, {force:true}); }
+  assert.deepEqual(await f.recheck(token), {state:'failed', reason:'isolated_tab_failed'});
+  await assert.rejects(access(f.claim), {code:'ENOENT'});
+  assert.equal(f.seen.length, 1);
+});
+
 test('owner recovers after the launching CLI dies without returning a token', async t => {
   const f = await fixture(t, 'true');
   if (!sandboxAvailable) return unavailable(f, await f.run());
+  const preserved = path.join(f.root, 'irt-unrelated');
+  await mkdir(preserved);
   const recheckToken = await interruptLauncher(t, f, 'pane\nrun\n');
   await rm(f.request.resultPath);
   await writeFile(f.request.resultPath, 'replacement after parent exit');
@@ -352,6 +418,7 @@ test('owner recovers after the launching CLI dies without returning a token', as
   assert.deepEqual(await f.recheck(recheckToken), {state:'failed',reason:'isolated_tab_failed'});
   assert.equal(await readFile(f.request.resultPath, 'utf8'), 'replacement after parent exit');
   await assert.rejects(access(f.claim), {code:'ENOENT'});
+  assert.deepEqual((await readdir(f.root)).filter(name => name.startsWith('irt-')), ['irt-unrelated']);
 });
 
 for (const replace of [false, true]) test(`collection respects a ${replace ? 'reassigned' : 'missing'} reservation`, async t => {

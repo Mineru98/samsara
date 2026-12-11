@@ -6,7 +6,7 @@ import path from 'node:path';
 import { BLOCKING_SEVERITIES, CODE_PATHS, reviewState } from './issue-history.mjs';
 import { readSettingsFile, repoSettingsLocation, reportSettingsError } from './issue-settings.mjs';
 import { redact } from './issue-redact.mjs';
-import { isGitLookupFailure, SEVERITIES, validateResultFindings } from './review-runner.mjs';
+import { isGitLookupFailure, lockReviewClaim, SEVERITIES, validateResultFindings } from './review-runner.mjs';
 
 const USAGE = `사용법:
   node issue-review.mjs target [--base <branch>]
@@ -289,8 +289,8 @@ function cmdRecord(opts) {
         fail(`finding #${location.index + 1}${file}${range}: ${FINDING_ERRORS[location.reason]}`, isGitLookupFailure(location.reason) ? 3 : 2);
       }
       const claim = path.join(workspace, '.issue', 'review-runner', 'active');
-      const lock = path.join(claim, 'finishing');
-      try { mkdirSync(lock); } catch { fail('실행 예약을 잠그지 못했다'); }
+      let unlock;
+      try { unlock = lockReviewClaim(claim); } catch { fail('실행 예약을 잠그지 못했다'); }
       let committed = false;
       try {
         const request = JSON.parse(readFileSync(path.join(claim, 'request.json'), 'utf8'));
@@ -309,9 +309,10 @@ function cmdRecord(opts) {
         rmSync(claim, { recursive: true });
         printSummary(review, file);
       } catch (error) {
-        if (!committed) rmSync(lock, { recursive: true, force: true });
+        unlock(committed);
         fail(`실행 결과를 확정하지 못했다: ${error.message}`);
       }
+      unlock(true);
     });
   }
   printSummary(review, writeLegacy(opts.issue, review));

@@ -1,8 +1,7 @@
 import { execFile } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { lstat, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, open, readFile, stat, writeFile } from 'node:fs/promises';
 import http from 'node:http';
-import os from 'node:os';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
@@ -93,7 +92,7 @@ export async function recheckIsolatedTab(request, claim, owner, { herdr = 'herdr
   } catch { return { state:finished ? 'cleanup_pending' : 'unknown' }; }
 }
 
-async function sandbox(wrapper, worker, socket) {
+export async function sandboxCommand(socket, {wrapper = '/usr/bin/bwrap', worker = client} = {}) {
   const args = ['--unshare-all', '--unshare-user', '--unshare-net', '--unshare-pid', '--disable-userns', '--cap-drop', 'ALL', '--new-session', '--die-with-parent', '--clearenv', '--ro-bind', node, '/node'];
   const {stdout} = await exec('/usr/bin/ldd', [node], {env:{PATH:'/usr/bin:/bin', LC_ALL:'C'}, timeout:3000});
   for (const line of stdout.trim().split('\n')) {
@@ -134,6 +133,7 @@ function completion(socket, key, body, signal) {
 
 function reviewBody({runId, targetSha, workspacePath, input}, model) {
   const {preview, rules, diffs, sources, instructions} = input;
+  if (![rules, diffs].every(text => typeof text === 'string' && text.trim())) throw new Error('missing review material');
   const {issueSummary, acceptanceCriteria} = input.context ?? {};
   if (typeof issueSummary !== 'string' || !Array.isArray(acceptanceCriteria) ||
       !acceptanceCriteria.every(c => typeof c === 'string') ||
@@ -155,9 +155,11 @@ export async function isolatedReview(request, { claim, saveOwner, socket, key, m
         key.length < 16 || key.length > 4096 || !/^[A-Za-z0-9._~+/-]+=*$/.test(key) || !await trustedSocket(socket)) return notStarted;
     const body = reviewBody(request, model);
     if (Buffer.byteLength(body) > 4 * limit || body.includes(key)) return notStarted;
-    relayDir = await mkdtemp(path.join(os.tmpdir(), 'irt-'));
-    const relay = path.join(relayDir, 's');
-    if (Buffer.byteLength(relay) >= 104) return notStarted;
+    const label = `review-${randomBytes(12).toString('hex')}`;
+    const dir = path.join(claim, label);
+    await mkdir(dir, { mode: 0o700 });
+    relayDir = await open(dir, 'r');
+    const relay = path.join(dir, 's');
     server = http.createServer(async (req,res) => {
       if (used || req.method !== 'POST' || req.url !== '/review' || req.headers['transfer-encoding'] || Number(req.headers['content-length'] ?? 0) !== 0) {
         res.writeHead(403, {connection:'close'}).end(); return;
@@ -169,18 +171,16 @@ export async function isolatedReview(request, { claim, saveOwner, socket, key, m
         res.writeHead(200, {connection:'close'}).end(result);
       } catch { res.writeHead(502, {connection:'close'}).end(); }
     });
-    await new Promise((resolve,reject) => { server.once('error',reject); server.listen(relay,resolve); });
-    const args = await sandbox(wrapper, worker, relay);
-    const label = `review-${randomBytes(12).toString('hex')}`;
-    const dir = path.join(claim, label);
-    await mkdir(dir, { mode: 0o700 });
+    // Bind through the directory fd so a long worktree path fits in sockaddr_un.
+    await new Promise((resolve,reject) => { server.once('error',reject); server.listen(`/proc/self/fd/${relayDir.fd}/s`,resolve); });
+    const args = await sandboxCommand(relay, {wrapper, worker});
     const permit = path.join(dir, 'permit');
     await writeFile(permit, '', { flag:'wx', mode:0o600 });
     await exec('/usr/bin/flock', ['-n', dir + '/', '/usr/bin/true']);
     const call = herdrCall(herdr);
     const endpoint = await herdrEndpoint();
-    if (!endpoint) return notStarted;
     const intent = { label, endpoint };
+    if (!endpoint || await ownedTab(call, workspace, intent) || endpoint !== await herdrEndpoint()) return notStarted;
     await saveOwner(intent);
     owner = intent;
     const tab = await herdrCall('/usr/bin/flock')(['-F', dir + '/', '/bin/sh', '-c', 'test -f "$1" || exit 1; shift; exec "$@"',
@@ -219,7 +219,11 @@ export async function isolatedReview(request, { claim, saveOwner, socket, key, m
   }
   finally {
     abort.abort();
-    server?.close(); server?.closeAllConnections();
-    if (relayDir) await rm(relayDir, {recursive:true,force:true});
+    if (server) {
+      const closed = new Promise(resolve => server.close(resolve));
+      server.closeAllConnections();
+      await closed;
+    }
+    await relayDir?.close();
   }
 }
