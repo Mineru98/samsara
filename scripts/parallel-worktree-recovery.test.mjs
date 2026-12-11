@@ -134,7 +134,7 @@ function fixture(t, { issues, git = {}, pathPrefix = '' }) {
   writeFileSync(journalFault, JOURNAL_FAULT);
   const env = {
     ...process.env, HOME: home, PATH: [bin, pathPrefix, PATH_WITHOUT_WT].filter(Boolean).join(path.delimiter),
-    XDG_CONFIG_HOME: path.join(home, '.config'),
+    XDG_CONFIG_HOME: path.join(home, '.config'), SAMSARA_DISABLE_HERDR: '1',
     GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t',
   };
   delete env.SAMSARA_LOCK_OWNERS;

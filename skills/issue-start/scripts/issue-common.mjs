@@ -27,6 +27,7 @@ import { redact } from './issue-redact.mjs';
 import { GH_TIMEOUT_MS, isGhWrite, run } from './issue-exec.mjs';
 import { evaluateGate, memoTracker, relationFacts } from './issue-relations.mjs';
 import { markdownLines } from './issue-media.mjs';
+import { closeHerdrWorktree } from './herdr-worktree.mjs';
 
 /* ------------------------------------------------------------------ 상수 */
 
@@ -117,6 +118,21 @@ export { GH_TIMEOUT_MS, isGhWrite, run };
 
 export function git(args, opts = {}) {
   return run('git', args, opts);
+}
+
+export function removeTemporaryWorktree(root, target) {
+  const checkout = canonical(path.join(canonical(path.dirname(target)), path.basename(target)));
+  const removed = git(['worktree', 'remove', '--force', '--', target], { cwd: root });
+  if (removed.code === 0) {
+    closeHerdrWorktree(root, checkout);
+    return null;
+  }
+  const listed = readWorktreeList(root, ['-z']);
+  if (listed.code !== 0 || listed.out.split('\0').some((row) => row === `worktree ${target}` || row === `worktree ${checkout}`)) {
+    return removed.err || removed.out || `git worktree remove exit ${removed.code}`;
+  }
+  rmSync(target, { recursive: true, force: true });
+  return null;
 }
 
 export function fail(msg) {
@@ -1227,10 +1243,10 @@ export function mirrorEvidence({ root, key, issue, push = false, base: explicitB
 
   const cleanup = () => {
     gitAdmin(() => {
-      git(['worktree', 'remove', '--force', tmp], { cwd: root });
-      git(['branch', '-D', tmpBranch], { cwd: root });
+      const error = removeTemporaryWorktree(root, tmp);
+      if (error) console.error(`! 미러 워크트리를 지우지 못했다: ${redact(error)}`);
+      else git(['branch', '-D', tmpBranch], { cwd: root });
     });
-    if (existsSync(tmp)) rmSync(tmp, { recursive: true, force: true });
   };
 
   const owner = currentBranch(root);

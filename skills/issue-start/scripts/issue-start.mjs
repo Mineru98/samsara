@@ -48,7 +48,6 @@ import {
   realpathSync, lstatSync, readlinkSync, symlinkSync,
 } from 'node:fs';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import {
@@ -87,8 +86,9 @@ import { reportSettingsError } from './issue-settings.mjs';
 import { COMMANDS as OBSERVE_COMMANDS, runObserveCli } from './issue-observe.mjs';
 import { runAgentLaunchCli } from './issue-agent-launch.mjs';
 import { redact } from './issue-redact.mjs';
+import { openHerdrWorktree } from './herdr-worktree.mjs';
 
-export { affectedPaths };
+export { affectedPaths, openHerdrWorktree };
 
 function usage(exitCode = 2, reason = '') {
   const write = exitCode === 0 ? console.log : console.error;
@@ -928,25 +928,6 @@ async function runEnvironmentSetup(worktree, number) {
     process.exit(ENVIRONMENT_HOLD_EXIT);
   }
   console.log('ENVIRONMENT=completed');
-}
-
-/** 실행 중인 Herdr가 있으면 준비된 워크트리를 별도 workspace로 연다. 실패해도 워크트리는 유지한다. */
-export function openHerdrWorktree(root, worktree) {
-  if (!worktree) return;
-  const options = { cwd: root, encoding: 'utf8', timeout: 10000, maxBuffer: 1024 * 1024 };
-  const status = spawnSync('herdr', ['status', '--json'], options);
-  if (status.error || status.status !== 0) return;
-  try {
-    if (JSON.parse(status.stdout).server?.running !== true) return;
-  } catch {
-    return;
-  }
-  const opened = spawnSync('herdr', ['worktree', 'open', '--cwd', root, '--path', worktree, '--no-focus'], options);
-  if (opened.error || opened.status !== 0) {
-    console.error(`! Herdr workspace를 자동으로 열지 못했다. 워크트리는 유지된다: ${redact(opened.stderr?.trim() || opened.error?.message || '알 수 없는 오류')}`);
-    return;
-  }
-  console.log('✓ Herdr workspace 준비 완료');
 }
 
 /** worktree 직후 자동 준비. git.worktrunk.autoSetup 이 꺼져 있으면(기본) 아무것도 하지 않는다. */
