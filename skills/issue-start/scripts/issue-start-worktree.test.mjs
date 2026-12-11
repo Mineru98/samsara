@@ -8,6 +8,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
+import '../../../scripts/test-helpers/disable-herdr.mjs';
 import { IGNORE_BLOCK, IGNORE_MARKER } from './issue-common.mjs';
 
 const SCRIPT = fileURLToPath(new URL('./issue-start.mjs', import.meta.url));
@@ -131,9 +132,10 @@ ${fail ? 'printf "open failed\\n" >&2; exit 1' : 'printf "{}\\n"; exit 0'}
   return () => existsSync(log) ? readFileSync(log, 'utf8') : '';
 }
 
-test('일반 node --test 환경의 자식 CLI는 Herdr를 호출하지 않는다', (t) => {
+test('NODE_TEST_CONTEXT 없이도 일반 테스트의 자식 CLI는 Herdr를 호출하지 않는다', (t) => {
   const f = fixture(t);
   const calls = stubHerdr(f, { enable: false });
+  delete f.env.NODE_TEST_CONTEXT;
   const result = f.run('worktree', '7', '--slug', 'demo', '--no-status');
   assert.equal(result.code, 0, result.err);
   assert.equal(f.worktreeCount(), 2);
