@@ -12,7 +12,7 @@ watchdog 은 상태를 저장하지 않는 관측자다. 판정은 0.4.0 명령�
 
 | 상태 항목 | 정본 | 판정하는 곳 | watchdog 이 하는 일 | watchdog 저장 |
 | --- | --- | --- | --- | --- |
-| 배치 이슈 열림·닫힘 | GitHub 이슈 | gh (`issue list`·`issue view --json state`) | 버전 라벨 + 추적 목록을 읽는다. 없는 번호는 `없음(not found)`, 조회 실패는 미해결로 남긴다(#239) | 없음 |
+| 배치 이슈 열림·닫힘 | GitHub 이슈 | `gh api` (버전 라벨 이슈 목록·추적 이슈 상태) | 없는 번호는 `없음(not found)` 으로 표시한다. 상태를 읽지 못한 추적 이슈는 `확인 못 함` 으로 구분하고 미해결로 세지 않는다. 버전 라벨 목록 조회가 실패하면 미해결·착수 가능은 `알 수 없음` 이다. 조회 오류가 있는 회차는 완료로 세지 않는다. | 없음 |
 | 선행 게이트 | 이슈 본문 `## 선행 이슈` (ADR-012) | `issue-merge deps` 의 `dependencyGraph`·`analyzeDependencies` | 미해결 이슈 본문과 선행 이슈 상태·라벨을 gh 로 읽어 `deps --facts` 에 넘기고 결과를 표시한다 | 없음. `deps-facts.*` 는 회차마다 덮어쓰는 입력 파일이다 |
 | PR·체크·merge 가능 여부 | GitHub PR | GitHub (`mergeable`, `mergeStateStatus`, check rollup) | 원래 값을 한국어로 옮겨 표시한다. MERGE·HOLD 를 판정하지 않는다 | 없음 |
 | merge 후보 판정과 진행 상태 | merge scheduler `<git-common-dir>/samsara/scheduler/` (#215) | `issue-merge schedule` | `issue-start queue --json` 으로 읽어 `[merge 대기열]` 에 표시하고 진척 서명에 넣는다 | 없음 |
