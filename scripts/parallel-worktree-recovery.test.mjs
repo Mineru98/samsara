@@ -8,6 +8,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
+import './test-helpers/disable-herdr.mjs';
 import { listOperations } from '../tools/shared/issue-journal.mjs';
 
 /*
@@ -134,7 +135,7 @@ function fixture(t, { issues, git = {}, pathPrefix = '' }) {
   writeFileSync(journalFault, JOURNAL_FAULT);
   const env = {
     ...process.env, HOME: home, PATH: [bin, pathPrefix, PATH_WITHOUT_WT].filter(Boolean).join(path.delimiter),
-    XDG_CONFIG_HOME: path.join(home, '.config'), SAMSARA_DISABLE_HERDR: '1',
+    XDG_CONFIG_HOME: path.join(home, '.config'),
     GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t',
   };
   delete env.SAMSARA_LOCK_OWNERS;

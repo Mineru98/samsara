@@ -52,9 +52,16 @@ export function closeHerdrWorktree(root, worktree) {
   if (matches.length !== 1) return;
   const id = matches[0].workspace_id;
   if (typeof id !== 'string' || !id || id.startsWith('-') || id.includes('\0')) return;
-  if (id === process.env.HERDR_WORKSPACE_ID) {
-    console.error(`! Herdr workspace를 닫지 않았다. 현재 pane의 workspace ID: ${id}`);
-    return;
+  if (process.env.HERDR_PANE_ID || process.env.HERDR_WORKSPACE_ID) {
+    const currentId = response(herdr(root, ['pane', 'current', '--current']))?.result?.pane?.workspace_id;
+    if (typeof currentId !== 'string' || !currentId || currentId.startsWith('-') || /[\s\0]/.test(currentId)) {
+      console.error('! Herdr workspace를 닫지 않았다. 현재 pane의 workspace ID를 확인하지 못했다.');
+      return;
+    }
+    if (id === currentId) {
+      console.error(`! Herdr workspace를 닫지 않았다. 현재 pane의 workspace ID: ${id}`);
+      return;
+    }
   }
   const closed = herdr(root, ['workspace', 'close', id]);
   if (closed.code !== 0) {

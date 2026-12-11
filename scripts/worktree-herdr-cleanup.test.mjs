@@ -15,7 +15,7 @@ const providerCli = `
   console.log(JSON.stringify(p.remove(p.planRemove(args))));
 `;
 
-function fixture(t, { kind = 'provider', running = true, match = true, foreign = false, closeFails = false } = {}) {
+function fixture(t, { kind = 'provider', running = true, match = true, foreign = false, closeFails = false, current = { result: { pane: { workspace_id: 'w0' } } } } = {}) {
   const dir = mkdtempSync(path.join(realpathSync(tmpdir()), 'worktree-herdr-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const repo = path.join(dir, 'repo');
@@ -46,6 +46,9 @@ if (args.join(' ') === 'status --json') {
   console.log(${JSON.stringify(JSON.stringify({ server: { running } }))});
 } else if (args.join(' ') === 'workspace list') {
   console.log(${JSON.stringify(JSON.stringify({ result: { workspaces } }))});
+} else if (args.join(' ') === 'pane current --current') {
+  if (${current === null}) process.exitCode = 1;
+  else console.log(${JSON.stringify(JSON.stringify(current))});
 } else if (args[0] === 'workspace' && args[1] === 'close' && ['w7', 'w8'].includes(args[2]) && !existsSync(${JSON.stringify(target)})) {
   if (${closeFails}) { console.error('close refused'); process.exitCode = 1; }
 } else {
@@ -110,19 +113,37 @@ test('Herdr 닫기 실패는 경고하지만 Git 제거는 성공한다', (t) =>
   assert.equal(result.status, 0, result.stderr);
   assert.equal(JSON.parse(result.stdout).status, 'ok');
   assert.equal(f.registered(), false);
+  assert.deepEqual(f.calls(), [['status', '--json'], ['workspace', 'list'], ['workspace', 'close', 'w7']]);
   assert.match(result.stderr, /Herdr.*닫지 못했다.*close refused/);
 });
 
-test('현재 pane의 Herdr workspace는 경고하고 남긴다', (t) => {
-  const f = fixture(t);
-  f.env.HERDR_WORKSPACE_ID = 'w7';
+test('이동한 pane은 이전 환경 ID가 아니라 현재 Herdr workspace를 보호한다', (t) => {
+  const f = fixture(t, { current: { result: { pane: { workspace_id: 'w7' } } } });
+  f.env.HERDR_PANE_ID = 'w0:p1';
+  f.env.HERDR_WORKSPACE_ID = 'w0';
   const result = f.remove();
   assert.equal(result.status, 0, result.stderr);
   assert.equal(JSON.parse(result.stdout).status, 'ok');
   assert.equal(f.registered(), false);
-  assert.deepEqual(f.calls(), [['status', '--json'], ['workspace', 'list']]);
+  assert.deepEqual(f.calls(), [['status', '--json'], ['workspace', 'list'], ['pane', 'current', '--current']]);
   assert.match(result.stderr, /Herdr.*현재 pane.*w7/);
 });
+
+for (const [name, envKey, current] of [
+  ['실패', 'HERDR_PANE_ID', null],
+  ['부적합한 응답', 'HERDR_WORKSPACE_ID', { result: { pane: { workspace_id: 7 } } }],
+]) {
+  test(`현재 pane 조회 ${name} 시 경고하고 Herdr workspace는 남긴다`, (t) => {
+    const f = fixture(t, { current });
+    f.env[envKey] = envKey === 'HERDR_PANE_ID' ? 'w0:p1' : 'w0';
+    const result = f.remove();
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(JSON.parse(result.stdout).status, 'ok');
+    assert.equal(f.registered(), false);
+    assert.deepEqual(f.calls(), [['status', '--json'], ['workspace', 'list'], ['pane', 'current', '--current']]);
+    assert.match(result.stderr, /Herdr.*닫지 않았다.*현재 pane.*확인/);
+  });
+}
 
 for (const [name, options] of [
   ['일치하는 연결 workspace 없음', { match: false }],
