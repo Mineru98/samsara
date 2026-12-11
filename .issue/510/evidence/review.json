@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "issue": 510,
+  "mode": "delegate",
+  "status": "skipped",
+  "skipReason": "부분 증거만 추가하며 리뷰 대상 코드 변경이 없음",
+  "base": "main",
+  "mergeBase": "9632991309846f76399aead49ef74af575b35827",
+  "reviewedSha": "a311449d4438be50bbdcae7da2a73ae94c2d3ab2",
+  "findings": []
+}
