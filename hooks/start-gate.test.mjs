@@ -729,7 +729,6 @@ test('R4b R4c resolve 최초 충돌 기록은 같은 병합의 stage 0 경로에
     git(root, 'config', `url.${origin}.insteadOf`, 'https://github.com/o/r.git');
     git(root, 'config', 'user.name', 'test');
     git(root, 'config', 'user.email', 'test@example.invalid');
-    git(root, 'config', 'commit.gpgsign', 'false');
     for (const file of [...conflicts, 'automatic']) writeFileSync(path.join(root, file), 'base\n');
     git(root, 'add', '--', ...conflicts, 'automatic');
     git(root, 'commit', '-qm', 'base');

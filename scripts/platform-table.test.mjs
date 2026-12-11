@@ -23,7 +23,6 @@ function repo(t) {
   const write = (file, text) => writeFileSync(path.join(root, file), text);
   const table = () => readFileSync(path.join(root, TABLE), 'utf8');
   git('init', '-q', '-b', 'main');
-  git('config', 'commit.gpgsign', 'false');
   mkdirSync(path.join(root, 'a'));
   mkdirSync(path.join(root, 'scripts'));
   mkdirSync(path.join(root, 'docs'));

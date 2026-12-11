@@ -1,9 +1,9 @@
 import './isolate-git-env.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, sep } from 'node:path';
+import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
@@ -19,22 +19,29 @@ const snapshot = repo => ({
 test('Git 하위 프로세스는 물리적 소스 체크아웃 하나만 safe.directory 로 받는다', t => {
   const root = mkdtempSync(join(tmpdir(), 'test-git-safe-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
+  const checkout = fileURLToPath(new URL('..', import.meta.url));
+  const outside = join(root, 'outside');
+  git('clone', '-q', '--no-local', '--no-checkout', '--template=', checkout, outside);
+  git('config', '--file', join(root, '.gitconfig'), 'safe.directory', '*');
   const config = join(root, 'caller.gitconfig');
-  git('config', '--file', config, 'safe.directory', join(root, 'outside'));
-  const output = execFileSync(process.execPath, [
+  git('config', '--file', config, 'safe.directory', outside);
+  execFileSync(process.execPath, [
     '--import', new URL('./isolate-git-env.mjs', import.meta.url).href,
     '--eval', `
-      require('node:child_process').execFileSync('git', ['config', '--null', '--show-scope', '--get-all', 'safe.directory'], {
-        stdio: 'inherit', env: { ...process.env, GIT_CONFIG_NOSYSTEM: '1' },
+      const assert = require('node:assert/strict');
+      const { execFileSync } = require('node:child_process');
+      const git = cwd => execFileSync('git', ['-C', cwd, 'rev-parse', '--git-dir'], {
+        encoding: 'utf8',
+        env: { ...process.env, GIT_CONFIG_NOSYSTEM: '1', GIT_TEST_ASSUME_DIFFERENT_OWNER: '1', LC_ALL: 'C' },
       });
-    `,
-  ], { cwd: root, encoding: 'utf8', env: {
+      git(process.argv[1]);
+      assert.throws(() => git(process.argv[2]), { status: 128, stderr: /dubious ownership/ });
+    `, checkout, outside,
+  ], { cwd: root, env: {
     ...process.env, HOME: root, XDG_CONFIG_HOME: root,
     GIT_CONFIG_GLOBAL: config,
     GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'safe.directory', GIT_CONFIG_VALUE_0: root,
   } });
-  const checkout = realpathSync(join(dirname(fileURLToPath(import.meta.url)), '..')).split(sep).join('/');
-  assert.equal(output, `command\0${checkout}\0`);
 });
 
 for (const [file, target, inheritedGitEnv] of [
@@ -46,6 +53,7 @@ for (const [file, target, inheritedGitEnv] of [
     GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'init.defaultBranch', GIT_CONFIG_VALUE_0: 'invalid fixture branch',
   })],
   ['../scripts/platform-table.test.mjs', '측정한 행은 --check 를 통과한다'],
+  ['../scripts/verify-distribution.test.mjs', 'linked worktree 검사에서 원본 Git 상태와 파일을 보존하고 보안 테스트를 실행한다'],
 ]) {
   const expectation = inheritedGitEnv ? '상속 Git 환경이 가리키는 별도 복제본을 변경하지 않고' : '상속 Git 환경 없이 전역 서명이 켜져 있어도';
   test(`${file.split('/').at(-1)}: ${expectation} 통과한다`, t => {
