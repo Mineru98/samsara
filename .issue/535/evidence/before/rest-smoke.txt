@@ -1,0 +1,28 @@
+gate exit=2
+  ✗ UNVERIFIED: #535 조회 실패: GraphQL: API rate limit already exceeded
+  ✗ UNVERIFIED: #535 판정 대상 확인 실패: 조회한 트래커 확인 불가, 현재 저장소·트래커 github:github.com/mineru98/samsara
+GATE=unverified
+GATE_REASONS=UNVERIFIED
+overview exit=0
+{
+  "issues": [
+    {
+      "number": 535,
+      "pr": {
+        "number": null,
+        "state": "unknown",
+        "url": null,
+        "isDraft": null,
+        "ci": "unknown"
+      }
+    }
+  ],
+  "dependencyEdges": []
+}
+candidates exit=2
+✗ GH_QUERY_FAILED: gh issue list: GraphQL: API rate limit already exceeded
+
+GitHub 조회 기록
+거부: gh issue list
+거부: gh issue view
+거부: gh pr list
