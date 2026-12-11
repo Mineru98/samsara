@@ -145,7 +145,26 @@ async function targetMatches(request, workspace, timeoutMs) {
   } catch { return false; }
 }
 
-export async function finishFallback(request, token, { timeoutMs = 10000, agentExited = false } = {}) {
+const identity = file => ({ dev: String(file.dev), ino: String(file.ino) });
+
+async function stillReserved(resultPath, reserved) {
+  const current = await lstat(resultPath, { bigint: true }).catch(error => { if (error.code !== 'ENOENT') throw error; });
+  return current?.isFile() && String(current.dev) === reserved.dev && String(current.ino) === reserved.ino;
+}
+
+async function releaseClaim(request, claim, reserved, state, reason) {
+  try {
+    if (reserved && await stillReserved(request.resultPath, reserved)) await rm(request.resultPath);
+    await rm(claim, { recursive: true });
+    return { state, reason };
+  } catch { return { state: 'hold', reason: 'claim_release_failed' }; }
+}
+
+export function finishFallback(request, token, options) {
+  return finishResult(request, token, options);
+}
+
+async function finishResult(request, token, { timeoutMs = 10000, agentExited = false } = {}, collected) {
   validate(request);
   if (!agentExited) return { state: 'hold', reason: 'agent_exit_unconfirmed' };
   const workspace = await realpath(request.workspacePath);
@@ -163,8 +182,10 @@ export async function finishFallback(request, token, { timeoutMs = 10000, agentE
     }
     let result;
     try {
-      const file = await lstat(request.resultPath);
-      if (file.isFile() && (file.mode & 0o777) === 0o600) result = JSON.parse(await readFile(request.resultPath, 'utf8'));
+      const file = collected ? await collected.handle.stat() : await lstat(request.resultPath);
+      if (file.isFile() && (file.mode & 0o777) === 0o600) {
+        result = JSON.parse(await (collected ? collected.handle.readFile('utf8') : readFile(request.resultPath, 'utf8')));
+      }
     } catch {}
     let failure;
     if (result?.runId !== request.runId || result?.targetSha !== request.targetSha ||
@@ -179,6 +200,7 @@ export async function finishFallback(request, token, { timeoutMs = 10000, agentE
           : { reason: 'fallback_result_invalid', findingNumber: location.index + 1, locationReason: location.reason };
       }
     }
+    if (collected && !await stillReserved(request.resultPath, collected.reserved)) failure = { reason: 'result_reservation_lost' };
     if (failure) {
       try { await rm(claim, { recursive: true }); }
       catch { return { state: 'hold', reason: 'claim_release_failed' }; }
@@ -214,6 +236,29 @@ export async function discardCompleted(request, token) {
   finally { if (!removed) await rm(lock, { recursive: true, force: true }); }
 }
 
+export async function recheckTab(request, token, recheck) {
+  validate(request);
+  const claim = path.join(await realpath(request.workspacePath), '.issue', 'review-runner', 'active');
+  const lock = path.join(claim, 'finishing');
+  try { await mkdir(lock); } catch { return { state: 'hold', reason: 'finish_conflict' }; }
+  let released = false;
+  try {
+    const saved = await readFile(path.join(claim, 'request.json'), 'utf8');
+    const pending = JSON.parse(await readFile(path.join(claim, 'tab-pending.json'), 'utf8'));
+    if (saved !== JSON.stringify(request) || token !== pending.recheckToken) return { state: 'hold', reason: 'ownership_invalid' };
+    const outcome = await recheck(request, claim, pending.tab);
+    if (outcome.state !== 'exited') return pendingOutcome(pending, outcome.state);
+    const result = await releaseClaim(request, claim, pending.reserved, 'failed', 'isolated_tab_failed');
+    released = result.state === 'failed';
+    return result;
+  } catch { return { state: 'hold', reason: 'ownership_invalid' }; }
+  finally { if (!released) await rm(lock, { recursive: true, force: true }); }
+}
+
+function pendingOutcome({ recheckToken, tab: { tabId, paneId } }, state) {
+  return { state: 'hold', reason: state === 'cleanup_pending' ? 'isolated_tab_cleanup_pending' : 'agent_exit_unconfirmed', tabId, paneId, recheckToken };
+}
+
 export function createReviewRunner({ timeoutMs = 10000, isolatedTab } = {}) {
   if (!Number.isSafeInteger(timeoutMs) || timeoutMs <= 0) throw new TypeError('invalid timeout');
   return async function runReview(request) {
@@ -237,39 +282,42 @@ export function createReviewRunner({ timeoutMs = 10000, isolatedTab } = {}) {
       return { state: 'hold', reason: !ownsClaim && error.code === 'EEXIST' ? 'launch_conflict' : 'claim_failed' };
     }
     let reserved;
-    const release = async (state, reason) => {
-      try {
-        if (reserved) {
-          const current = await lstat(request.resultPath).catch((error) => { if (error.code !== 'ENOENT') throw error; });
-          if (current?.dev === reserved.dev && current?.ino === reserved.ino) await rm(request.resultPath);
-        }
-        await rm(claim, { recursive: true });
-        return { state, reason };
-      } catch { return { state: 'hold', reason: 'claim_release_failed' }; }
-    };
+    const release = (state, reason) => releaseClaim(request, claim, reserved, state, reason);
     if (!await targetMatches(request, workspace, timeoutMs)) return release('hold', 'target_mismatch');
     const token = randomBytes(32).toString('hex');
     try { await writeFile(path.join(claim, 'fallback-token'), token, { flag: 'wx', mode: 0o600 }); }
     catch { return release('hold', 'claim_failed'); }
     let file;
     try {
-      file = await open(request.resultPath, 'wx', 0o600);
-      reserved = await file.stat();
+      file = await open(request.resultPath, isolatedTab ? 'wx+' : 'wx', 0o600);
+      reserved = identity(await file.stat({ bigint: true }));
       await file.chmod(0o600);
-      await file.close();
     } catch (error) {
       await file?.close().catch(() => {});
       return release('hold', error.code === 'EEXIST' ? 'result_exists' : 'result_create_failed');
     }
-    if (!await targetMatches(request, workspace, timeoutMs)) return release('hold', 'target_mismatch');
-    if (!isolatedTab) return { state: 'fallback', reason: 'independent_review', token };
-    let tab;
-    try { tab = await isolatedTab(request); } catch {}
-    if (tab?.state === 'not_started') return release('hold', 'isolated_tab_unavailable');
-    if (tab?.state !== 'exited') return { state: 'hold', reason: 'agent_exit_unconfirmed' };
-    if (!tab.output) return release('failed', 'isolated_tab_failed');
-    try { await writeFile(request.resultPath, tab.output); }
-    catch { return release('failed', 'result_write_failed'); }
-    return finishFallback(request, token, { timeoutMs, agentExited: true });
+    try {
+      if (!await targetMatches(request, workspace, timeoutMs)) return await release('hold', 'target_mismatch');
+      if (!isolatedTab) return { state: 'fallback', reason: 'independent_review', token };
+      let tab;
+      try { tab = await isolatedTab(request, claim); } catch {}
+      if (tab?.state === 'not_started') return await release('hold', 'isolated_tab_unavailable');
+      if (tab?.state !== 'exited') {
+        if (!tab?.owner) return { state: 'hold', reason: 'agent_exit_unconfirmed' };
+        const pending = { tab: tab.owner, reserved, recheckToken: randomBytes(32).toString('hex') };
+        await writeFile(path.join(claim, 'tab-pending.json'), JSON.stringify(pending), { flag: 'wx', mode: 0o600 });
+        return pendingOutcome(pending, tab.state);
+      }
+      if (!tab.output) return await release('failed', 'isolated_tab_failed');
+      if (!await stillReserved(request.resultPath, reserved)) return await release('failed', 'result_reservation_lost');
+      try {
+        const info = await file.stat();
+        if ((info.mode & 0o777) !== 0o600 || info.size !== 0 || info.nlink !== 1) return await release('failed', 'result_reservation_lost');
+        const bytes = Buffer.from(tab.output);
+        const { bytesWritten } = await file.write(bytes, 0, bytes.length, 0);
+        if (bytesWritten !== bytes.length) return await release('failed', 'result_write_failed');
+      } catch { return await release('failed', 'result_write_failed'); }
+      return await finishResult(request, token, { timeoutMs, agentExited: true }, { handle: file, reserved });
+    } finally { await file.close(); }
   };
 }

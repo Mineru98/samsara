@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
+import { once } from 'node:events';
 import { randomBytes } from 'node:crypto';
 import http from 'node:http';
-import { access, mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { access, chmod, mkdtemp, mkdir, readFile, readdir, realpath, rename, rm, symlink, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
@@ -13,13 +14,29 @@ import { createReviewRunner } from './review-runner.mjs';
 const exec = promisify(execFile);
 const cli = fileURLToPath(new URL('./run-review.mjs', import.meta.url));
 const inherited = process.env;
-let home;
+let home, sandboxAvailable;
 test.before(async () => {
-  home = await mkdtemp(path.join(os.tmpdir(), 'it-'));
+  home = await mkdtemp(path.join(await realpath('/tmp'), 'it-'));
   process.env = { HOME:home, TMPDIR:home, PATH:'/usr/bin:/bin', GIT_CONFIG_GLOBAL:'/dev/null', GIT_CONFIG_NOSYSTEM:'1', HOST_CANARY:'synthetic' };
+  sandboxAvailable = false;
+  if (process.platform === 'linux') {
+    try {
+      await exec('/usr/bin/ldd', ['/usr/bin/node']);
+      await exec('/usr/bin/bwrap', ['--unshare-all','--unshare-user','--disable-userns','--cap-drop','ALL','--ro-bind','/usr','/usr',
+        '--ro-bind','/lib','/lib','--ro-bind-try','/lib64','/lib64','--clearenv','--','/usr/bin/node','-e','0']);
+      sandboxAvailable = true;
+    } catch {}
+  }
+  if (inherited.SAMSARA_REQUIRE_ISOLATED_TAB === '1') assert.ok(sandboxAvailable, 'Linux isolated-tab integration is required');
 });
+
+async function unavailable(f, outcome) {
+  assert.deepEqual(outcome, {state:'hold', reason:'isolated_tab_unavailable'});
+  assert.equal(f.seen.length, 0);
+  for (const name of [f.commandLog, f.request.resultPath, f.claim]) await assert.rejects(access(name), {code:'ENOENT'});
+}
 test.after(async () => { process.env = inherited; await rm(home, {recursive:true,force:true}); });
-async function fixture(t) {
+async function fixture(t, paneRun = '/bin/sh -c "$4"') {
   const root = await mkdtemp(path.join(os.tmpdir(), 'ir-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   const workspace = path.join(root, 'repo');
@@ -40,7 +57,9 @@ async function fixture(t) {
   const key = randomBytes(32).toString('hex');
   const keyFile = path.join(root, 'synthetic-key');
   await writeFile(keyFile, key, { mode: 0o600 });
-  const socket = path.join(root, 'up');
+  const gateway = path.join(root, 'gateway');
+  await mkdir(gateway, {mode:0o700});
+  const socket = path.join(gateway, 'up');
   const seen = [];
   let answer = result;
   const server = http.createServer(async (req, res) => {
@@ -53,34 +72,80 @@ async function fixture(t) {
   t.after(() => server.close());
   const herdr = path.join(root, 'herdr');
   const commandLog = path.join(root, 'calls');
-  await writeFile(herdr, `#!/bin/sh\nprintf '%s\\n' "$@" >> '${commandLog}'\ncase "$1 $2" in 'tab create') printf '{"result":{"root_pane":{"pane_id":"p"}}}';; 'pane run') /bin/sh -c "$4";; *) exit 1;; esac\n`, {mode:0o700});
+  await writeFile(herdr, `#!/bin/sh
+root=\${0%/*}
+printf '%s\\n' "$@" >> "$root/calls"
+case "$1 $2" in
+  'tab create') printf '{"result":{"tab":{"workspace_id":"w","tab_id":"t","label":"%s"},"root_pane":{"pane_id":"p","tab_id":"t"}}}' "$8" > "$root/tab-info"; /bin/cat "$root/tab-info";;
+  'pane run') ${paneRun};;
+  'tab get') /bin/cat "$root/tab-info";;
+  'tab close') test "$3" = t;;
+  *) exit 1;;
+esac\n`, {mode:0o700});
   const opts = { socket, model: 'fixture-model', key, herdr, workspace:'w', timeoutMs: 4000 };
   const run = async (extra={}) => {
     const { isolatedReview } = await import('./isolated-review.mjs');
-    return createReviewRunner({ isolatedTab: req => isolatedReview(req, { ...opts, ...extra }) })(request);
+    return createReviewRunner({ isolatedTab: (req, claim) => isolatedReview(req, { claim, ...opts, ...extra }) })(request);
   };
-  return { root, workspace, request, reqFile, result, keyFile, key, socket, seen, run, commandLog, setAnswer: value => { answer = value; } };
+  const claim = path.join(workspace,'.issue/review-runner/active');
+  const recheck = async token => JSON.parse((await exec(process.execPath, [cli, 'recheck-isolated-tab', reqFile, token],
+    {env:{...process.env, PATH:`${root}:/usr/bin:/bin`, HERDR_WORKSPACE_ID:'w'}})).stdout);
+  return { root, workspace, request, reqFile, result, keyFile, key, socket, seen, run, recheck, claim, commandLog, setAnswer: value => { answer = value; } };
 }
 
 test('explicit CLI tab uses one authenticated local review and feeds record', async t => {
   const f = await fixture(t);
+  const env = { ...process.env, PATH: `${f.root}:/usr/bin:/bin`, HOME:f.root, HERDR_WORKSPACE_ID:'w' };
+  const binary = inherited.SAMSARA_TEST_HERDR_BINARY;
+  let listTabs, before;
+  if (binary) {
+    assert.ok(path.isAbsolute(binary) && sandboxAvailable);
+    Object.assign(env, {SHELL:'/bin/sh', TERM:'xterm-256color', XDG_RUNTIME_DIR:f.root, HERDR_SOCKET_PATH:path.join(f.root,'herdr.sock')});
+    await rm(path.join(f.root,'herdr'));
+    await symlink(binary, path.join(f.root,'herdr'));
+    const server = spawn(binary, ['server'], {cwd:f.root, env, stdio:'ignore'});
+    const stopped = once(server, 'exit');
+    t.after(async () => { server.kill(); await stopped; });
+    for (let i = 0; i < 100; ++i) {
+      if (await access(env.HERDR_SOCKET_PATH).then(() => true, () => false)) break;
+      await new Promise(resolve => setTimeout(resolve, 30));
+    }
+    const call = async args => JSON.parse((await exec(binary, args, {env, cwd:f.root, timeout:3000})).stdout).result;
+    const {workspace} = await call(['workspace','create','--cwd',f.root]);
+    env.HERDR_WORKSPACE_ID = f.request.workspaceId = workspace.workspace_id;
+    await writeFile(f.reqFile, JSON.stringify(f.request));
+    listTabs = async () => (await call(['tab','list','--workspace',workspace.workspace_id])).tabs.map(tab => tab.tab_id);
+    before = await listTabs();
+  }
   const {stdout, stderr} = await exec('/bin/sh', ['-c', 'exec "$1" "$2" --isolated-tab "$3" "$4" "$5" 3<"$6"', 'sh', process.execPath, cli, f.reqFile, f.socket, 'fixture-model', f.keyFile], {
-    env: { ...process.env, PATH: `${f.root}:/usr/bin:/bin`, HOME:f.root, HERDR_WORKSPACE_ID:'w', HOST_CANARY:f.key },
+    env: {...env, HOST_CANARY:f.key}, timeout:15000,
   });
   const out = JSON.parse(stdout);
+  if (!sandboxAvailable) {
+    await unavailable(f, out);
+    t.diagnostic('isolated_tab_unavailable; no gateway request, tab, or reservation');
+    return;
+  }
   assert.equal(out.state, 'completed');
+  const commands = binary ? '' : await readFile(f.commandLog, 'utf8');
+  if (binary) assert.deepEqual(await listTabs(), before);
+  else assert.match(commands, /tab\nclose\nt\n$/);
   assert.equal(f.seen.length, 1);
   assert.deepEqual(f.seen[0].slice(0,3), ['POST', '/v1/chat/completions', true]);
   assert.equal(f.seen[0][3].model, 'fixture-model');
   assert.ok(f.seen[0][3].messages[1].content.includes('text'));
   assert.ok(!JSON.stringify(f.seen).includes(f.workspace));
-  assert.ok(!(stdout + stderr + await readFile(f.commandLog, 'utf8') + await readFile(f.request.resultPath, 'utf8')).includes(f.key));
+  assert.ok(!(stdout + stderr + commands + await readFile(f.request.resultPath, 'utf8')).includes(f.key));
   assert.deepEqual(JSON.parse(await readFile(f.request.resultPath)), f.result);
   const preview = path.join(f.root, 'preview');
   await writeFile(preview, JSON.stringify(f.request.input.preview));
   const record = fileURLToPath(new URL('./issue-review.mjs', import.meta.url));
   await exec(process.execPath, [record, 'record', '--issue','514','--base','baseline','--target',f.request.targetSha,'--input',f.request.resultPath,'--run-id','fixture','--preview',preview,'--token',out.token], {cwd:f.workspace});
-  await access(path.join(f.workspace,'.issue/514/evidence/review.json'));
+  const saved = JSON.parse(await readFile(path.join(f.workspace,'.issue/514/evidence/review.json'), 'utf8'));
+  assert.equal(saved.status, 'reviewed');
+  assert.equal(saved.reviewedSha, f.request.targetSha);
+  await assert.rejects(access(f.claim), {code:'ENOENT'});
+  t.diagnostic(`${binary ? 'private Herdr server' : 'Herdr double'}; one gateway request, owned tab closed, record verified`);
 });
 
 test('sandbox missing: no tab, no upstream, reservation released', async t => {
@@ -92,16 +157,18 @@ test('sandbox missing: no tab, no upstream, reservation released', async t => {
 });
 
 test('ambiguous pane dispatch holds the reservation and never starts fallback', async t => {
-  const f = await fixture(t);
-  const ambiguous = path.join(f.root,'ambiguous');
-  await writeFile(ambiguous, `#!/bin/sh\nif [ "$1" = tab ]; then printf '{"result":{"root_pane":{"pane_id":"p"}}}'; else exit 1; fi\n`, {mode:0o700});
-  assert.deepEqual(await f.run({herdr:ambiguous}), {state:'hold',reason:'agent_exit_unconfirmed'});
+  const f = await fixture(t, 'exit 1');
+  const out = await f.run();
+  if (!sandboxAvailable) return unavailable(f, out);
+  assert.equal(out.reason, 'agent_exit_unconfirmed');
+  assert.equal(out.paneId, 'p');
   assert.deepEqual(await createReviewRunner()(f.request), {state:'hold',reason:'launch_conflict'});
   assert.equal(f.seen.length, 0);
 });
 
 test('sandbox client sees only runtime files and a one-use review capability', async t => {
   const f = await fixture(t);
+  if (!sandboxAvailable) return unavailable(f, await f.run());
   const listener = http.createServer((req,res) => res.end());
   await new Promise(resolve => listener.listen(0, '127.0.0.1', resolve));
   t.after(() => listener.close());
@@ -136,20 +203,82 @@ test('sandbox client sees only runtime files and a one-use review capability', a
   assert.deepEqual(JSON.parse(await readFile(f.request.resultPath)),f.result);
 });
 
-test('acknowledged dispatch without an exit marker keeps the claim after timeout', async t => {
-  const f = await fixture(t);
-  const silent = path.join(f.root,'silent');
-  await writeFile(silent, `#!/bin/sh\nif [ "$1" = tab ]; then printf '{"result":{"root_pane":{"pane_id":"p"}}}'; fi\n`, {mode:0o700});
-  assert.deepEqual(await f.run({herdr:silent,timeoutMs:100}), {state:'hold',reason:'agent_exit_unconfirmed'});
+test('timeout revokes relay but retains owned tab and late exit evidence until recheck', async t => {
+  const f = await fixture(t, 'true');
+  const out = await f.run({timeoutMs:100});
+  if (!sandboxAvailable) return unavailable(f, out);
+  assert.equal(out.state, 'hold');
+  assert.equal(out.reason, 'agent_exit_unconfirmed');
+  assert.equal(out.paneId, 'p');
+  assert.equal(out.tabId, 't');
   assert.deepEqual(await createReviewRunner()(f.request), {state:'hold',reason:'launch_conflict'});
   assert.equal(f.seen.length,0);
+  assert.ok(!(await readdir(home)).some(name => name.startsWith('irt-')));
+  assert.deepEqual(await f.recheck(out.recheckToken), out);
+  assert.doesNotMatch(await readFile(f.commandLog,'utf8'), /tab\nclose\n/);
+  await writeFile(path.join(f.claim, 'tab', 'exit'), '143\n');
+  assert.deepEqual(await f.recheck(out.recheckToken), out);
+  await writeFile(path.join(f.claim, 'tab', 'exit'), '0\n');
+  assert.equal((await f.recheck('not-owner')).reason, 'ownership_invalid');
+  assert.deepEqual(await f.recheck(out.recheckToken), {state:'failed',reason:'isolated_tab_failed'});
+  assert.match(await readFile(f.commandLog,'utf8'), /tab\nclose\nt\n$/);
+  await assert.rejects(access(f.claim), {code:'ENOENT'});
+  await assert.rejects(access(f.request.resultPath), {code:'ENOENT'});
+});
+
+for (const replace of [false, true]) test(`collection respects a ${replace ? 'reassigned' : 'missing'} reservation`, async t => {
+  const f = await fixture(t);
+  const outcome = await createReviewRunner({ isolatedTab: async () => {
+    await rename(f.request.resultPath, path.join(f.root, 'original'));
+    if (replace) await writeFile(f.request.resultPath, 'another reservation', {mode:0o600});
+    return {state:'exited', output:JSON.stringify(f.result)};
+  } })(f.request);
+  assert.deepEqual(outcome, {state:'failed', reason:'result_reservation_lost'});
+  if (replace) assert.equal(await readFile(f.request.resultPath, 'utf8'), 'another reservation');
+  else await assert.rejects(access(f.request.resultPath), {code:'ENOENT'});
+  await assert.rejects(access(f.claim), {code:'ENOENT'});
+});
+
+test('private gateway must also have a protected directory chain', async t => {
+  const f = await fixture(t);
+  await chmod(f.root, 0o770);
+  await unavailable(f, await f.run());
+});
+
+test('non-bearer punctuation is refused before contacting the gateway', async t => {
+  const f = await fixture(t);
+  for (const suffix of ['"', '\\']) await unavailable(f, await f.run({key:f.key + suffix}));
+});
+
+test('unconfirmed tab ownership keeps cleanup pending without closing another tab', async t => {
+  const f = await fixture(t, '/bin/sh -c "$4" && mv "$root/tab-info" "$root/saved-tab"');
+  const out = await f.run();
+  if (!sandboxAvailable) return unavailable(f, out);
+  assert.equal(out.reason, 'isolated_tab_cleanup_pending');
+  assert.deepEqual(await f.recheck(out.recheckToken), out);
+  assert.doesNotMatch(await readFile(f.commandLog, 'utf8'), /tab\nclose\n/);
+  await rename(path.join(f.root,'saved-tab'), path.join(f.root,'tab-info'));
+  assert.deepEqual(await f.recheck(out.recheckToken), {state:'failed', reason:'isolated_tab_failed'});
+  assert.match(await readFile(f.commandLog, 'utf8'), /tab\nclose\nt\n$/);
+});
+
+test('confirmed exit with unavailable output closes the owned tab and releases the claim', async t => {
+  const f = await fixture(t, '/bin/sh -c "$4" && rm "$root/repo/.issue/review-runner/active/tab/out"');
+  const out = await f.run();
+  if (!sandboxAvailable) return unavailable(f, out);
+  assert.equal(f.seen.length, 1);
+  assert.deepEqual(out, {state:'failed', reason:'isolated_tab_failed'});
+  assert.match(await readFile(f.commandLog, 'utf8'), /tab\nclose\nt\n$/);
+  await assert.rejects(access(f.claim), {code:'ENOENT'});
 });
 
 test('provider echo and malformed review results cannot become ready', async t => {
   for (const reply of ['key','invalid']) {
     const f = await fixture(t);
     f.setAnswer(reply === 'key' ? {...f.result, extra:f.key} : { findings:[] });
-    assert.equal((await f.run()).state, 'failed');
+    const outcome = await f.run();
+    if (!sandboxAvailable) { await unavailable(f, outcome); continue; }
+    assert.equal(outcome.state, 'failed');
     assert.ok(!(await readFile(f.request.resultPath,'utf8').catch(() => '')).includes(f.key));
     await assert.rejects(access(path.join(f.workspace,'.issue/review-runner/active')), {code:'ENOENT'});
   }
