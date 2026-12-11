@@ -4,27 +4,50 @@
   "mode": "delegate",
   "status": "reviewed",
   "base": "main",
-  "mergeBase": "5ddcc087db922a56e14676421fd7c26c31442518",
-  "reviewedSha": "941185de261d88e4d28d98be34c9c05a828dc8ea",
+  "mergeBase": "0a47f76256505b2af15d299124a0d0b7b3892e90",
+  "reviewedSha": "5a0c4cc834e9b7b6806d79e29d4dd080a7c35a2b",
   "coverage": {
     "total_files": 36,
     "reviewed_files": 36,
+    "reviewed_paths": [
+      "docs/platforms.md",
+      "scripts/benchmark-worktree.mjs",
+      "scripts/benchmark-worktree.test.mjs",
+      "scripts/build-shared-modules.mjs",
+      "scripts/parallel-worktree-recovery.test.mjs",
+      "scripts/test-helpers/disable-herdr.mjs",
+      "scripts/worktree-herdr-cleanup.test.mjs",
+      "skills/issue-create/scripts/herdr-worktree.mjs",
+      "skills/issue-create/scripts/issue-common.mjs",
+      "skills/issue-end/contracts/issue-phase-capability-bundle-v1.json",
+      "skills/issue-end/scripts/herdr-worktree.mjs",
+      "skills/issue-end/scripts/issue-common.mjs",
+      "skills/issue-end/scripts/issue-end.mjs",
+      "skills/issue-merge/contracts/issue-phase-capability-bundle-v1.json",
+      "skills/issue-merge/scripts/herdr-worktree.mjs",
+      "skills/issue-merge/scripts/issue-common.mjs",
+      "skills/issue-merge/scripts/issue-merge-cleanup.test.mjs",
+      "skills/issue-merge/scripts/issue-merge-guard.test.mjs",
+      "skills/issue-merge/scripts/issue-merge.mjs",
+      "skills/issue-merge/scripts/worktree-provider.mjs",
+      "skills/issue-plan/scripts/herdr-worktree.mjs",
+      "skills/issue-plan/scripts/issue-common.mjs",
+      "skills/issue-start/contracts/issue-phase-capability-bundle-v1.json",
+      "skills/issue-start/references/worktree.md",
+      "skills/issue-start/scripts/herdr-worktree.mjs",
+      "skills/issue-start/scripts/issue-common.mjs",
+      "skills/issue-start/scripts/issue-start-base.test.mjs",
+      "skills/issue-start/scripts/issue-start-dryrun.test.mjs",
+      "skills/issue-start/scripts/issue-start-recovery.test.mjs",
+      "skills/issue-start/scripts/issue-start-worktree.test.mjs",
+      "skills/issue-start/scripts/issue-start.mjs",
+      "skills/issue-start/scripts/worktree-provider.mjs",
+      "skills/issue-start/scripts/worktree-provider.test.mjs",
+      "tools/shared/herdr-worktree.mjs",
+      "tools/shared/issue-common.mjs",
+      "tools/shared/worktree-provider.mjs"
+    ],
     "skipped_files": []
   },
-  "findings": [
-    {
-      "severity": "high",
-      "path": "tools/shared/herdr-worktree.mjs",
-      "start_line": 66,
-      "end_line": 78,
-      "content": "Herdr의 pane 목록 조회와 workspace 종료는 원자적이지 않다. 다른 호출이 두 요청 사이에 작업을 시작하거나 호출 pane을 옮기면 종료 시점에 다시 판정하지 않는다. 현재 workspace.close API는 조건부 종료를 지원하지 않는다."
-    },
-    {
-      "severity": "low",
-      "path": "skills/issue-start/references/worktree.md",
-      "start_line": 275,
-      "end_line": 276,
-      "content": "기존 참조 문서에는 대상의 모든 pane 상태를 확인하는 새 조건이나 이동한 호출 pane의 현재 workspace를 기준으로 삼는 동작이 없다."
-    }
-  ]
+  "findings": []
 }
