@@ -13,14 +13,21 @@ const snapshot = repo => ({
   index: readFileSync(join(repo, '.git', 'index')),
   worktrees: git('-C', repo, 'worktree', 'list', '--porcelain'),
   status: git('-C', repo, 'status', '--porcelain=v1', '--untracked-files=all'),
-  refs: git('-C', repo, 'for-each-ref', '--format=%(refname) %(objectname)'),
+  refs: git('-C', repo, 'for-each-ref', '--format=%(refname) %(objectname) %(symref)'),
 });
 
-for (const [file, target, inheritWorktree] of [
-  ['start-gate.test.mjs', 'R4b R4c resolve 최초 충돌 기록은 같은 병합의 stage 0 경로에만 적용된다', false],
-  ['check-cli.test.mjs', 'wt 가 없으면 사용자 설정보다 저장소 설정의 git.provider 로 가이드 여부를 정한다', true],
+for (const [file, target, inheritedGitEnv] of [
+  ['../hooks/start-gate.test.mjs', 'R4b R4c resolve 최초 충돌 기록은 같은 병합의 stage 0 경로에만 적용된다', repo => ({
+    GIT_DIR: join(repo, '.git'), GIT_INDEX_FILE: join(repo, '.git', 'index'),
+  })],
+  ['../hooks/check-cli.test.mjs', 'wt 가 없으면 사용자 설정보다 저장소 설정의 git.provider 로 가이드 여부를 정한다', repo => ({
+    GIT_DIR: join(repo, '.git'), GIT_WORK_TREE: repo,
+    GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'init.defaultBranch', GIT_CONFIG_VALUE_0: 'invalid fixture branch',
+  })],
+  ['../scripts/platform-table.test.mjs', '측정한 행은 --check 를 통과한다'],
 ]) {
-  test(`${file}은 상속 Git 환경이 가리키는 별도 복제본을 변경하지 않고 통과한다`, t => {
+  const expectation = inheritedGitEnv ? '상속 Git 환경이 가리키는 별도 복제본을 변경하지 않고' : '상속 Git 환경 없이 전역 서명이 켜져 있어도';
+  test(`${file.split('/').at(-1)}: ${expectation} 통과한다`, t => {
     const root = mkdtempSync(join(tmpdir(), 'test-git-env-'));
     t.after(() => rmSync(root, { recursive: true, force: true }));
     const seed = join(root, 'seed');
@@ -41,20 +48,16 @@ for (const [file, target, inheritWorktree] of [
       ...process.env,
       HOME: home, XDG_CONFIG_HOME: home,
       TMPDIR: tmp, TMP: tmp, TEMP: tmp,
-      GIT_DIR: join(repo, '.git'),
-      ...(inheritWorktree ? {
-        GIT_WORK_TREE: repo,
-        GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'init.defaultBranch', GIT_CONFIG_VALUE_0: 'invalid fixture branch',
-      } : { GIT_INDEX_FILE: join(repo, '.git', 'index') }),
+      ...inheritedGitEnv?.(repo),
     };
     delete env.NODE_TEST_CONTEXT;
     const result = spawnSync(process.execPath, [
       '--test', '--test-reporter=tap', `--test-name-pattern=${target}`,
-      fileURLToPath(new URL(`../hooks/${file}`, import.meta.url)),
+      fileURLToPath(new URL(file, import.meta.url)),
     ], { cwd: repo, env, encoding: 'utf8', timeout: 120_000 });
     const targetPassed = result.stdout?.split('\n').some(line => line.match(/^ok \d+ - (.+)$/)?.[1] === target);
     if (result.status !== 0 || !targetPassed) {
-      t.diagnostic([result.error, result.stdout, result.stderr].filter(Boolean).join('\n'));
+      t.diagnostic([result.error, result.signal && `signal=${result.signal}`, result.stdout, result.stderr].filter(Boolean).join('\n'));
     }
     const after = snapshot(repo);
     assert.deepEqual(Object.keys(before).filter(key => !after[key].equals(before[key])), [], '변경된 복제본 상태');
