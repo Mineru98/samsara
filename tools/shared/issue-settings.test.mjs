@@ -1,3 +1,4 @@
+import '../../tests/isolate-git-env.mjs';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -845,7 +846,7 @@ test('#355 저장소 git.baseBranch 가 문자열이 아니면 경고하고 그 
   spawnSync('git', ['update-ref', 'refs/remotes/origin/main', 'HEAD'], { cwd: s.repo, env: s.env });
   for (const bad of [{ git: { baseBranch: 123 } }, { git: 'main' }]) {
     put(s.project, bad);
-    const r = nodeIn({ ...s.env, GIT_DIR: undefined }, `
+    const r = nodeIn(s.env, `
       process.chdir(${JSON.stringify(s.repo)});
       const { detectBase } = await import(${JSON.stringify(COMMON_URL)});
       console.log(JSON.stringify(detectBase(${JSON.stringify(s.repo)})));

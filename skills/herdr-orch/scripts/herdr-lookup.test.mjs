@@ -1,3 +1,4 @@
+import '../../../tests/isolate-git-env.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -13,8 +14,10 @@ case "$1 $2" in
   "agent list") echo '{"result":{"agents":[]}}';;
   "agent get") echo '{"error":{"code":"agent_not_found"}}'; exit 1;;
   "tab create") echo '{"result":{"tab":{"tab_id":"w9:tNEW"},"root_pane":{"pane_id":"w9:pNEW"}}}';;
-  "pane get") echo '{"result":{"pane":{"agent":"claude","agent_status":"idle"}}}';;
-  "agent prompt"|"agent wait") exit 1;;
+  "pane get") echo '{"result":{"pane":{"agent":"claude","agent_status":"idle","scroll":{"offset_from_bottom":0}}}}';;
+  "pane read") printf '──────────\\n❯ \\n──────────\\n';;
+  "agent prompt") exit 0;;
+  "agent wait") exit 1;;
   *) :;;
 esac
 `;
@@ -48,9 +51,11 @@ for (const [script, args] of [['end-tab.sh', ['gone-agent']], ['start-finish.sh'
 }
 
 test('start-tab.sh 는 agent 상태 조회가 실패해도 NOT_STARTED 값을 비우지 않는다', (t) => {
-  const r = run(t, 'start-tab.sh', ['issue-909', 'issue-909 label', '/issue-start']);
+  const r = run(t, 'start-tab.sh', ['issue-909', 'issue-909 label', '$issue-start']);
   assert.equal(r.status, 3, r.stderr);
   assert.equal(r.stdout.trim(), 'issue-909 w9:tNEW w9:pNEW NOT_STARTED:unknown');
+  assert.match(r.calls, /^herdr agent prompt issue-909 /m);
+  assert.doesNotMatch(r.calls, /agent send-keys/);
   assert.doesNotMatch(r.stderr, /Traceback/);
 });
 

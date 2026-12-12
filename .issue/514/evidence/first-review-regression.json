@@ -1,0 +1,98 @@
+{
+  "issue": 514,
+  "base": "bf045600",
+  "revision": "uncommitted working tree",
+  "diffSha256": "e79c251b6c2062b2069ca2e394c5dac4d221d1e8308f03677b2d2f400761f50a",
+  "firstReview": {
+    "high": 3,
+    "medium": 4
+  },
+  "runs": [
+    {
+      "mode": "linux-required",
+      "tests": 15,
+      "pass": 15,
+      "fail": 0,
+      "skipped": 0,
+      "assertions": [
+        "explicit CLI tab uses one authenticated local review and feeds record",
+        "sandbox missing: no tab, no upstream, reservation released",
+        "ambiguous pane dispatch holds the reservation and never starts fallback",
+        "sandbox client sees only runtime files and a one-use review capability",
+        "timeout revokes relay but retains owned tab and late exit evidence until recheck",
+        "collection respects a missing reservation",
+        "collection respects a reassigned reservation",
+        "private gateway must also have a protected directory chain",
+        "non-bearer punctuation is refused before contacting the gateway",
+        "unconfirmed tab ownership keeps cleanup pending without closing another tab",
+        "confirmed exit with unavailable output closes the owned tab and releases the claim",
+        "provider echo and malformed review results cannot become ready",
+        "claude uses independent review without launching a tab or host",
+        "codex uses independent review without launching a tab or host",
+        "agy uses independent review without launching a tab or host"
+      ],
+      "observed": [
+        "Herdr double; one gateway request, owned tab closed, record verified"
+      ]
+    },
+    {
+      "mode": "linux-userns-disabled",
+      "tests": 12,
+      "pass": 12,
+      "fail": 0,
+      "skipped": 0,
+      "assertions": [
+        "explicit CLI tab uses one authenticated local review and feeds record",
+        "sandbox missing: no tab, no upstream, reservation released",
+        "ambiguous pane dispatch holds the reservation and never starts fallback",
+        "sandbox client sees only runtime files and a one-use review capability",
+        "timeout revokes relay but retains owned tab and late exit evidence until recheck",
+        "collection respects a missing reservation",
+        "collection respects a reassigned reservation",
+        "private gateway must also have a protected directory chain",
+        "non-bearer punctuation is refused before contacting the gateway",
+        "unconfirmed tab ownership keeps cleanup pending without closing another tab",
+        "confirmed exit with unavailable output closes the owned tab and releases the claim",
+        "provider echo and malformed review results cannot become ready"
+      ],
+      "observed": [
+        "isolated_tab_unavailable; no gateway request, tab, or reservation"
+      ]
+    },
+    {
+      "mode": "private-herdr-server",
+      "tests": 1,
+      "pass": 1,
+      "fail": 0,
+      "skipped": 0,
+      "assertions": [
+        "explicit CLI tab uses one authenticated local review and feeds record"
+      ],
+      "observed": [
+        "private Herdr server; one gateway request, owned tab closed, record verified"
+      ]
+    },
+    {
+      "mode": "fallback-and-pr-selection",
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "skipped": 0,
+      "assertions": [
+        "CLI preserves the fallback claim until finish-fallback succeeds",
+        "CLI reports failed results with exit zero and releases the finished reservation",
+        "completed owner can discard after failed record without modifying evidence",
+        "explicit PR target runs without an issue and finishes at the pinned head",
+        "PR review can use a bare repository without checking out PR files"
+      ],
+      "observed": []
+    }
+  ],
+  "generatedRunnerCopiesMatched": 2,
+  "actualHerdr": "Dedicated local headless server; private filesystem and HOME, synthetic Unix gateway and bearer, initial tab IDs restored, persisted review checked.",
+  "notTested": [
+    "macOS host",
+    "production credentials or model",
+    "release-check"
+  ]
+}

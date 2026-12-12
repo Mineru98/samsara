@@ -1,0 +1,6 @@
+GREEN 136fcda3
+CLI 입력별 관찰값 [exit, stdout]
+존재하지 않는 파일: [ 2, 'REVIEW_RECORD_ERROR=missing_file' ]
+Git 조회 실패: [ 3, 'REVIEW_RECORD_ERROR=git_lookup_failed' ]
+Git 시간 초과: [ 3, 'REVIEW_RECORD_ERROR=git_timeout' ]
+상위 테스트를 포함해 pass 4, fail 0. 실패 중 기존 증거를 보존했고 같은 token을 사용한 재시도가 성공했다.

@@ -1,3 +1,4 @@
+import '../../../tests/isolate-git-env.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, realpathSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
@@ -6,6 +7,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
+import '../../../scripts/test-helpers/disable-herdr.mjs';
 import { IGNORE_BLOCK, IGNORE_MARKER } from './issue-common.mjs';
 
 const SCRIPT = fileURLToPath(new URL('./issue-start.mjs', import.meta.url));
@@ -53,6 +55,7 @@ function fixture(t, {
   t.after(() => rmSync(bin, { recursive: true, force: true }));
   writeFileSync(path.join(bin, 'gh'), [
     '#!/bin/sh',
+    '[ "$1 $2" = "api --hostname" ] && exit 0',
     '[ "$1 $2" = "issue view" ] || exit 1',
     'case "$*" in',
     '  *blockedBy*) printf \'{"url":"https://github.com/o/r/issues/%s","parent":null,"subIssues":{"nodes":[],"totalCount":0},"blockedBy":{"nodes":[],"totalCount":0},"blocking":{"nodes":[],"totalCount":0}}\\n\' "$3" ;;',

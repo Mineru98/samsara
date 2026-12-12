@@ -186,6 +186,8 @@ flowchart TD
 재조정 계약과 raw-byte 폐쇄는 `contracts/issue-phase-capability-bundle-v1.json`이다.
 사람의 증거/리포트 승인, branch push 승인, PR 생성 승인은 합치지 않으며, 계약 또는
 폐쇄 검증이 실패하면 active 실행을 시작하지 않는다.
+`issue-end.context`·`issue-end.pr`는 `openPrError` 누락 시 보류한다. 입력과 재개 조건은 `references/context-triage.md`를 따른다.
+
 폐쇄 경로는 플러그인 루트(`skills/<name>/…` 가 있는 폴더) 기준이며 `node <플러그인 루트>/scripts/build-phase-capability-bundle.mjs --check` 로 검증한다.
 
 # 스크립트 경로
@@ -316,7 +318,7 @@ node <skill>/scripts/issue-end.mjs context
 ```
 
 출력의 `isLinkedWorktree` / `issue` / `evidenceComplete` / `evidencePublished` /
-`evidencePublishedRef` / `onBaseBranch` / `openPr` / `isPrivate` 를 읽고 분기한다.
+`evidencePublishedRef` / `onBaseBranch` / `openPr` / `openPrError` / `isPrivate` 를 읽고 분기한다.
 `isPrivate: true` 면 5단계에서 이미지 URL 을 확정할 수 없다. 7.5단계가 생긴다는 뜻이므로 1단계 체크리스트에 미리 넣는다.
 세부는 `references/context-triage.md`.
 

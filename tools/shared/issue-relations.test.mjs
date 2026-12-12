@@ -1,3 +1,4 @@
+import '../../tests/isolate-git-env.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
@@ -555,6 +556,33 @@ test('#518 schemaVersion 1 기록은 재판정 전까지 막히고 CLI 재판정
   assert.equal(hookDecision(repo), null);
 });
 
+test('#536 SSH 별칭의 gate는 사용자 연결만 신뢰하고 변경·삭제된 연결의 기록을 거부한다', (t) => {
+  const { repo, home, record } = gateFixture(t);
+  const cli = gateCli(repo, home);
+  const code = 'ssh://github-work/Team/Fork';
+  assert.equal(spawnSync('git', ['-C', repo, 'remote', 'set-url', 'origin', 'git@github-work:Team/Fork.git']).status, 0);
+  const settings = (root, target, override) => writeFileSync(path.join(root, '.issue', 'settings.json'), JSON.stringify({
+    provider: { github: { trustedIssueRepos: { [code]: target }, repo: override } },
+  }));
+  mkdirSync(path.join(repo, '.issue'), { recursive: true });
+  settings(repo, 'github.com/o/r');
+  assert.equal(cli().status, 2);
+  writeFileSync(path.join(repo, '.issue', 'settings.json'), '{}');
+  settings(home, 'github.com/o/r');
+  assert.equal(cli().status, 0);
+  assert.deepEqual(JSON.parse(readFileSync(record, 'utf8')).target, { code, tracker: 'github:github.com/o/r' });
+  assert.equal(hookDecision(repo), null);
+  assert.equal(cli('x/y').status, 2);
+  settings(home, 'github.com/x/y', 'x/y');
+  assert.equal(cli().status, 0);
+  assert.equal(hookDecision(repo), null);
+  settings(home, 'github.com/o/r');
+  assert.equal(hookDecision(repo)?.permissionDecision, 'deny');
+  assert.equal(cli().status, 0);
+  settings(home, undefined);
+  assert.equal(hookDecision(repo)?.permissionDecision, 'deny');
+});
+
 test('#542 다른 대상의 blocked CLI 판정이 현재 ready 기록을 교체하면 hook이 편집을 거부한다', (t) => {
   const { repo, home, record } = gateFixture(t);
   const gate = gateCli(repo, home);
@@ -658,6 +686,10 @@ test('#518 연결된 워크트리는 같은 대상의 판정을 공유한다', (
 test('#518 다른 대상의 판정은 fetch·worktree 착수도 막고, 같은 대상이면 통과한다', (t) => {
   const { repo, home } = gateFixture(t);
   assert.equal(spawnSync('git', ['-C', repo, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'init']).status, 0);
+  const origin = path.join(home, 'origin.git');
+  assert.equal(spawnSync('git', ['init', '--bare', origin]).status, 0);
+  assert.equal(spawnSync('git', ['-C', repo, 'push', origin, 'HEAD:refs/heads/main']).status, 0);
+  assert.equal(spawnSync('git', ['-C', repo, 'config', `url.${origin}.insteadOf`, 'https://github.com/o/r.git']).status, 0);
   const run = startCli(repo, home);
   for (const args of [['fetch', '42', '--dry-run'], ['worktree', '42', '--dry-run', '--layout', 'sibling']]) {
     const other = run([...args, '--repo', 'x/y']);
@@ -680,7 +712,7 @@ const args = process.argv.slice(2);
 const repo = args.includes('--repo') ? args[args.indexOf('--repo') + 1] : 'o/r';
 const url = 'https://github.com/' + repo + '/issues/42';
 const list = { nodes: [], totalCount: 0 };
-if (args[0] === 'auth') process.exit(0);
+if (args[0] === 'auth' || args[0] === 'api') process.exit(0);
 console.log(JSON.stringify(args.includes('url,parent,subIssues,blockedBy,blocking')
   ? { url, parent: null, subIssues: list, blockedBy: list, blocking: list }
   : { number: 42, state: repo === 'o/archived' ? 'CLOSED' : 'OPEN', body: '', labels: [], url }));

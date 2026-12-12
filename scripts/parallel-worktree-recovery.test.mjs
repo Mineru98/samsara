@@ -1,3 +1,4 @@
+import '../tests/isolate-git-env.mjs';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import {
@@ -8,6 +9,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
+import './test-helpers/disable-herdr.mjs';
 import { listOperations } from '../tools/shared/issue-journal.mjs';
 
 /*
@@ -106,6 +108,7 @@ fs.renameSync = function renameSync(from, to) {
 const GH = `#!/bin/sh
 case "$1 $2" in
   "auth status") exit 0;;
+  "api --hostname") exit 0;;
   "issue view") case "$*" in
     *blockedBy*) echo "{\\"url\\":\\"https://github.com/o/r/issues/$3\\",\\"parent\\":null,\\"subIssues\\":{\\"nodes\\":[],\\"totalCount\\":0},\\"blockedBy\\":{\\"nodes\\":[],\\"totalCount\\":0},\\"blocking\\":{\\"nodes\\":[],\\"totalCount\\":0}}";;
     *comments*) echo "{\\"number\\":$3,\\"state\\":\\"CLOSED\\",\\"labels\\":[],\\"body\\":\\"\\",\\"comments\\":[]}";;

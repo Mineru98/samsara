@@ -1,3 +1,4 @@
+import '../../../tests/isolate-git-env.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
@@ -119,7 +120,7 @@ test('실행별 record 는 유효하지 않은 finding 위치와 분류를 거�
   assert.equal(f.run(['check', '--issue', '7']).status, 0);
 });
 
-test('실행별 record 는 대상 커밋에 없는 파일과 범위 밖 줄을 거부하고 기존 리뷰를 보존한다', (t) => {
+test('실행별 record 오류 계약은 finding 입력과 Git 장애를 구분하고 기존 리뷰를 보존한다', async (t) => {
   const f = fixture(t);
   assert.equal(f.record([{ path: 'a.js', content: 'legacy', severity: 'low' }]).status, 0);
   const saved = path.join(f.dir, '.issue/7/evidence/review.json');
@@ -130,15 +131,27 @@ test('실행별 record 는 대상 커밋에 없는 파일과 범위 밖 줄을 �
     coverage: { total_files: 1, reviewed_files: 1, reviewed_paths: ['a.js'], skipped_files: [] }, findings: [good] };
   writeFileSync(file, JSON.stringify(body));
   const token = f.reserve(file);
-  const run = () => f.run(['record', '--issue', '7', '--target', f.head, '--input', file,
-    '--run-id', 'run-1', '--preview', f.preview, '--token', token, '--base', 'main']);
-  for (const change of [{ path: 'missing.js' }, { end_line: 2 }, { start_line: 2, end_line: 2 }]) {
-    writeFileSync(file, JSON.stringify({ ...body, findings: [{ ...good, ...change }] }));
-    const out = run();
-    assert.equal(out.status, 2, `${JSON.stringify(change)}: ${out.stderr}`);
-    assert.equal(readFileSync(saved, 'utf8'), before);
-  }
+  const run = (env) => f.run(['record', '--issue', '7', '--target', f.head, '--input', file,
+    '--run-id', 'run-1', '--preview', f.preview, '--token', token, '--base', 'main'], { env });
+  await t.test('invalid finding: exit 2', () => {
+    for (const [change, reason] of [
+      [{ path: 'missing.js' }, 'missing_file'], [{ end_line: 2 }, 'line_out_of_range'], [{ start_line: 2, end_line: 2 }, 'line_out_of_range'],
+    ]) {
+      writeFileSync(file, JSON.stringify({ ...body, findings: [{ ...good, ...change }] }));
+      const out = run();
+      assert.deepEqual([out.status, out.stdout.trim()], [2, `REVIEW_RECORD_ERROR=${reason}`], out.stderr);
+      assert.equal(readFileSync(saved, 'utf8'), before);
+    }
+  });
   writeFileSync(file, JSON.stringify(body));
+  for (const [reason, fault] of [['git_lookup_failed', 'exit 1'], ['git_timeout', 'exec sleep 30']]) {
+    await t.test(`${reason}: exit 3`, () => {
+      writeFileSync(path.join(f.inputs, 'git'), `#!/bin/sh\ncase " $* " in *' cat-file '*) ${fault};; esac\nPATH="$ORIGINAL_PATH" exec git "$@"\n`, { mode: 0o755 });
+      const out = run({ PATH: [f.inputs, process.env.PATH].join(path.delimiter), ORIGINAL_PATH: process.env.PATH });
+      assert.deepEqual([out.status, out.stdout.trim()], [3, `REVIEW_RECORD_ERROR=${reason}`], out.stderr);
+      assert.equal(readFileSync(saved, 'utf8'), before);
+    });
+  }
   assert.equal(run().status, 0, 'valid current file location');
   assert.deepEqual(JSON.parse(readFileSync(saved, 'utf8')).findings, [good]);
 });
@@ -148,7 +161,7 @@ test('실행별 record 는 삭제된 파일의 지적을 merge-base 위치로 �
   f.git('checkout', '-q', 'main');
   f.commit('gone.js', '1\n2\n3\n', 'add gone');
   f.git('checkout', '-q', 'feat/7-x');
-  f.git('merge', '-q', '--no-edit', 'main');
+  f.git('-c', 'user.name=t', '-c', 'user.email=t@t', 'merge', '-q', '--no-edit', 'main');
   const mergeBase = f.git('rev-parse', 'main');
   f.git('rm', '-q', 'gone.js');
   f.git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '-m', 'delete gone');
@@ -180,7 +193,7 @@ test('실행별 record 는 디렉터리로 바뀐 파일의 지적을 merge-base
   f.git('checkout', '-q', 'main');
   f.commit('lib.js', '1\n2\n3\n', 'add lib');
   f.git('checkout', '-q', 'feat/7-x');
-  f.git('merge', '-q', '--no-edit', 'main');
+  f.git('-c', 'user.name=t', '-c', 'user.email=t@t', 'merge', '-q', '--no-edit', 'main');
   const mergeBase = f.git('rev-parse', 'main');
   f.git('rm', '-q', 'lib.js');
   const head = f.commit('lib.js/index.js', '1\n', 'split lib');

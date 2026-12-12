@@ -15,7 +15,11 @@ import { git, inferIssue, issueWorkFiles, run, unknownOptionReason } from './iss
 import { ciGate, readNoCi } from './issue-merge-ci.mjs';
 import { readWorktreeList } from './issue-lock.mjs';
 
-const PR_FIELDS = 'number,title,headRefName,headRefOid,baseRefName,isDraft,mergeable,mergeStateStatus,statusCheckRollup,files';
+// 열린 PR 전부에 files·checks 를 한 쿼리로 물으면 동시 배치에서 GraphQL 이 거부한다(#504). 목록은 가볍게, 상세는 판정할 PR 만 읽는다.
+const PR_LIST_FIELDS = 'number,title,headRefName,headRefOid,baseRefName,isDraft';
+// 상세는 목록과 다른 시점이라 같은 PR·head·base·열림·non-draft 인지 다시 받아 목록과 맞춘다
+const PR_DETAIL_FIELDS = 'number,state,headRefName,headRefOid,baseRefName,isDraft,mergeable,mergeStateStatus,statusCheckRollup,files';
+const SNAPSHOT_FIELDS = ['number', 'headRefName', 'headRefOid', 'baseRefName', 'isDraft'];
 const PASSING_CHECK = ['SUCCESS', 'NEUTRAL', 'SKIPPED'];
 const CLEAN_STATES = ['CLEAN', 'HAS_HOOKS', 'UNSTABLE'];
 const UNKNOWN_RETRIES = 7;
@@ -32,21 +36,45 @@ export class CandidatesError extends Error {
 
 const named = (list, key) => Array.isArray(list) && list.every((entry) => typeof entry?.[key] === 'string');
 
-/** gh 목록 조회. 항목마다 valid 를 통과해야 한다. 모양이 다르면 판정하지 않고 멈춘다. */
-function ghList(args, cwd, valid) {
+/** gh JSON 조회. 응답이 valid 를 통과해야 한다. 모양이 다르면 판정하지 않고 멈춘다. */
+function ghJson(args, cwd, valid) {
   const r = run('gh', args, { cwd });
   const what = `gh ${args.slice(0, 2).join(' ')}`;
   if (r.code !== 0) throw new CandidatesError('GH_QUERY_FAILED', `${what}: ${r.err || `exit ${r.code}`}`);
-  let list;
+  let value;
   try {
-    list = JSON.parse(r.out);
+    value = JSON.parse(r.out);
   } catch {
     throw new CandidatesError('GH_QUERY_FAILED', `${what}: 출력이 JSON 이 아님`);
   }
-  if (!Array.isArray(list) || !list.every((item) => item && typeof item === 'object' && valid(item))) {
-    throw new CandidatesError('GH_QUERY_FAILED', `${what}: 응답이 예상한 목록 모양이 아님`);
+  if (!valid(value)) throw new CandidatesError('GH_QUERY_FAILED', `${what}: 응답이 예상한 모양이 아님`);
+  return value;
+}
+
+/** gh 목록 조회. 항목마다 valid 를 통과해야 한다. */
+const ghList = (args, cwd, valid) => ghJson(args, cwd, (list) => Array.isArray(list)
+  && list.every((item) => item && typeof item === 'object' && valid(item)));
+
+function snapshotChanges(pr, detail) {
+  const moved = SNAPSHOT_FIELDS.filter((key) => detail[key] !== pr[key]);
+  if (detail.state !== 'OPEN') moved.push(`state=${detail.state}`);
+  return moved;
+}
+
+function prDetails(root, prs) {
+  const details = new Map();
+  let pending = prs;
+  for (let attempt = 1; ; attempt += 1) {
+    for (const { number } of pending) {
+      details.set(number, ghJson(['pr', 'view', String(number), '--json', PR_DETAIL_FIELDS], root, (d) => named(d?.files, 'path')));
+    }
+    pending = pending.filter((pr) => {
+      const detail = details.get(pr.number);
+      return detail.mergeable === 'UNKNOWN' && snapshotChanges(pr, detail).length === 0;
+    });
+    if (!pending.length || attempt === UNKNOWN_RETRIES) return details;
+    sleep(UNKNOWN_WAIT_MS);
   }
-  return list;
 }
 
 /** 워크트리 브랜치 → 경로. 조회에 실패하면 null 이다. 빈 맵과 섞지 않는다. */
@@ -97,15 +125,14 @@ const sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 
 
 /** 분류만 한다. gh 조회가 실패하면 CandidatesError 를 던진다. */
 export function classifyCandidates(root, { base, live = [], owned = [], merging = false, skill = '/issue-merge' }) {
-  let prs;
-  // GitHub 는 push·base 이동 뒤 mergeable 을 늦게 다시 계산한다. UNKNOWN 이면 다시 묻는다.
-  for (let attempt = 0; attempt < UNKNOWN_RETRIES; attempt += 1) {
-    prs = ghList(['pr', 'list', '--state', 'open', '--limit', '200', '--json', PR_FIELDS], root, (pr) => named(pr.files, 'path'));
-    if (!prs.some((p) => p.mergeable === 'UNKNOWN')) break;
-    sleep(UNKNOWN_WAIT_MS);
-  }
+  const prs = ghList(['pr', 'list', '--state', 'open', '--limit', '200', '--json', PR_LIST_FIELDS], root, (pr) => typeof pr.headRefName === 'string');
   const issues = new Map(ghList(['issue', 'list', '--state', 'all', '--limit', '500', '--json', 'number,state,labels'], root, (issue) => named(issue.labels, 'name'))
     .map((i) => [i.number, i]));
+  // 이슈 번호가 없거나, 맡지 않았거나, base 가 다르거나, 이슈가 열려 있지 않은 PR 은 제외가 정해져 상세를 읽지 않는다
+  const details = prDetails(root, prs.filter((pr) => {
+    const n = issueNo(pr.headRefName);
+    return n !== null && owned.includes(n) && pr.baseRefName === base && issues.get(n)?.state === 'OPEN';
+  }));
   const worktrees = worktreesByBranch(root);
   let noCiValue;
   // merge.noCi 는 check 0개 PR 이 있을 때만 읽는다. 읽지 못하면 판정하지 않고 멈춘다.
@@ -134,15 +161,21 @@ export function classifyCandidates(root, { base, live = [], owned = [], merging 
     if (live.includes(n)) hold.push('tab 이 아직 작업 중');
     if (pr.baseRefName !== base) exclude.push(`base 가 ${pr.baseRefName}`);
     if (pr.isDraft) hold.push('draft PR');
-    if (pr.mergeable !== 'MERGEABLE') hold.push(`mergeable=${pr.mergeable}`);
-    if (!CLEAN_STATES.includes(pr.mergeStateStatus)) hold.push(`mergeState=${pr.mergeStateStatus}`);
-    const ci = ciReason(pr.statusCheckRollup ?? [], noCi);
-    if (ci) hold.push(ci);
+    const detail = details.get(pr.number) ?? null;
+    if (detail) {
+      const moved = snapshotChanges(pr, detail);
+      if (moved.length) hold.push(`목록 조회 뒤 PR 이 바뀜(${moved.join(',')}) — 다시 조회`);
+      if (detail.mergeable !== 'MERGEABLE') hold.push(`mergeable=${detail.mergeable}`);
+      if (!CLEAN_STATES.includes(detail.mergeStateStatus)) hold.push(`mergeState=${detail.mergeStateStatus}`);
+      const ci = ciReason(detail.statusCheckRollup ?? [], noCi);
+      if (ci) hold.push(ci);
+    }
     if (n !== null) {
       if (issueState(n) !== 'OPEN') exclude.push(`이슈 #${n} 이 ${issueState(n)}`);
       else if (statusLabel(n) !== 'status:review') hold.push(`이슈 상태 ${statusLabel(n)} (status:review 아님)`);
-      if (!pr.files.some((f) => f.path.startsWith(`.issue/${n}/evidence/`))) hold.push('PR 에 증거 파일 없음');
+      if (detail && !detail.files.some((f) => f.path.startsWith(`.issue/${n}/evidence/`))) hold.push('PR 에 증거 파일 없음');
     }
+    if (!detail && !exclude.length) hold.push('PR 상세를 읽지 않음');
     if (worktrees === null) {
       hold.push('워크트리 목록을 조회하지 못함(미push 커밋·저장 안 된 변경 확인 불가)');
     } else if (worktrees.has(pr.headRefName)) {
@@ -156,7 +189,7 @@ export function classifyCandidates(root, { base, live = [], owned = [], merging 
     rows.push({
       kind: 'pr', issue: n, pr: pr.number, branch: pr.headRefName, head: pr.headRefOid, baseRef: pr.baseRefName,
       verdict, reasons: [...exclude, ...hold, ...notes],
-      files: pr.files.map((f) => f.path).filter((f) => !f.startsWith('.issue/')),
+      files: (detail?.files ?? []).map((f) => f.path).filter((f) => !f.startsWith('.issue/')),
     });
   }
 

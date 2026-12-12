@@ -2,19 +2,19 @@ TAP version 13
 # Subtest: 전부 건너뛴 기존 reviewed 결과는 완료된 리뷰가 아니다
 ok 1 - 전부 건너뛴 기존 reviewed 결과는 완료된 리뷰가 아니다
   ---
-  duration_ms: 0.420869
+  duration_ms: 0.47121
   type: 'test'
   ...
 # Subtest: 명시적 incomplete 결과는 불완전 상태다
 ok 2 - 명시적 incomplete 결과는 불완전 상태다
   ---
-  duration_ms: 0.065393
+  duration_ms: 0.071599
   type: 'test'
   ...
 # Subtest: 기존 reviewed 및 명시적 skip 결과는 기존 상태를 유지한다
 ok 3 - 기존 reviewed 및 명시적 skip 결과는 기존 상태를 유지한다
   ---
-  duration_ms: 0.188866
+  duration_ms: 0.179454
   type: 'test'
   ...
 1..3
@@ -25,4 +25,4 @@ ok 3 - 기존 reviewed 및 명시적 skip 결과는 기존 상태를 유지한�
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 42.912939
+# duration_ms 52.001532
