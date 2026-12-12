@@ -242,8 +242,14 @@ Co-Authored-By: Claude <...@anthropic.com>
 
 ```bash
 node <skill>/scripts/issue-start.mjs report-check {issue_number} \
-  && gh issue comment {issue_number} --body-file .issue/{issue_number}/evidence/comment.md
+  && node <skill>/scripts/issue-tracker.mjs report-comment {issue_number} .issue/{issue_number}/evidence/comment.md
 ```
+
+GitHub에서 `report-comment`는 tracker와 같은 설정으로 대상 저장소를 정한다. `provider.github.repo`가 있으면 그 저장소에 게시한다. 없으면 `GH_REPO`, 그다음 gh 기본 remote를 쓴다. 대상 저장소나 같은 호스트의 `gh api user`에서 작성자 ID를 확인하지 못하면 게시하지 않는다.
+
+`report-comment`는 보낼 본문 끝에 이번 시도만의 `<!-- samsara-comment-attempt:<UUID> -->` 줄을 붙인다. 증거 원본 `comment.md`는 바꾸지 않는다. `gh issue comment`가 exit 0이어도 아직 게시 확인은 끝나지 않았다. 명령 결과와 무관하게 같은 호스트에서 인증 사용자 ID가 그대로인지 확인하고, 같은 저장소·이슈의 최근 댓글을 마지막 페이지까지 읽는다. 이번 마커가 붙은 댓글이 정확히 하나이고 작성자 ID가 같을 때만 게시 성공이다. 이전 시도의 같은 본문, 다른 작성자, 빈 목록, 여러 후보, 조회 실패는 게시 증거가 아니다.
+
+모호한 실패로 끝나면 해당 이슈에서 게시 결과를 확인한다. `API rate limit`이나 `secondary rate limit`이어도 명령을 다시 실행하거나 REST POST/PATCH로 재전송하지 않는다.
 
 ```text
 exit 5   리포트를 고친다 — errors 를 보고 comment.md 를 수정해 다시 검사
@@ -327,7 +333,7 @@ exit 6   사람이 이미지를 올려야 한다 — 수동 업로드 뒤 다시
 2. `--mirrorRef` 를 안 넘겼다 → 폴백 브랜치인데 기본 브랜치 URL 을 썼다
 3. private 저장소다 → 웹 UI 업로드로 전환
 
-수정은 `gh issue comment {issue_number} --edit-last --body-file ...` 으로 한다.
+기존 리포트를 수정할 때는 [report-and-pr 8단계의 리포트 코멘트 갱신 절차](../../issue-end/references/report-and-pr.md)를 따른다. 게시 전에 수정할 댓글 ID를 고정한다. 쓰기 결과와 무관하게 그 ID에서 이번 마커와 작성자를 확인할 때만 성공이다. 확인하지 못하면 다시 쓰지 않는다.
 
 ## 9. 메인 체크아웃 최신화
 

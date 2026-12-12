@@ -1,0 +1,48 @@
+PR #531 | pane read 회귀 GREEN | Node v24.22.1
+
+대상은 d326d788 위의 미커밋 코드다. RED와 같은 start-tab.test.mjs 로 실제 start-tab.sh 를 실행했다.
+
+$ node --test --test-name-pattern='pane read ' --test-reporter=tap skills/herdr-orch/scripts/start-tab.test.mjs
+exit 0
+ok 1 - pane read error / idle / /issue-start initial 에서 다음 입력을 보류한다
+ok 3 - pane read error / idle / /issue-start first-enter 에서 다음 입력을 보류한다
+ok 4 - pane read error / idle / /issue-start retry 에서 다음 입력을 보류한다
+ok 5 - pane read error / idle / $issue-start retry 에서 다음 입력을 보류한다
+ok 31 - pane read 첫 Enter 직전에 TRUST_PROMPT 화면이 뜨면 원문이 남아 있어도 제출하지 않는다
+ok 32 - pane read 첫 Enter 직전에 HOOKS_REVIEW 화면이 뜨면 원문이 남아 있어도 제출하지 않는다
+ok 33 - pane read 첫 Enter 직전에 UPDATE_PROMPT 화면이 뜨면 원문이 남아 있어도 제출하지 않는다
+ok 34 - pane read 재전송 직전에 색상 코드와 공백만 있으면 이후 working 으로 바꾸지 않는다
+ok 35 - pane read 첫 Enter 직전에 보낸 명령만 보호화면 문구를 인용하면 제출한다
+# tests 35
+# pass 35
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+
+1~30번은 Herdr 대역의 pane read 한 번만 바꾼다. error 는 정상 화면을 출력한 뒤 exit 1, empty 는 0바이트에 exit 0, blank 는 공백·탭·개행에 exit 0 이다. idle 과 done 모두 stdout 은 'issue-901 w9:tNEW w9:pNEW SCREEN_UNREADABLE', exit 는 3 이다. 각 경우에 대역이 받은 입력 명령 전체를 다음 목록과 대조했다. 판독 오류 뒤에는 어느 경로도 입력을 보내지 않았다.
+
+  최초 (슬래시·일반)          없음
+  첫 Enter 전 (슬래시)        pane send-text
+  재전송 전 (슬래시)          pane send-text, agent send-keys enter
+  재전송 전 (일반)            agent prompt
+
+31~33번은 슬래시 원문이 입력창에 남은 채 보호화면이 나타나는 경우다. 각각 해당 상태와 exit 2, Enter 0회였다. 34번은 화면에 ANSI 서식과 공백만 있고 agent 상태는 working 인 경우에도 SCREEN_UNREADABLE, exit 3 을 확인한다. 35번은 입력창 원문만 보호화면 문구를 인용하면 Enter 1회로 정상 제출하는 대조군이다.
+
+$ node --test --test-reporter=tap skills/herdr-orch/scripts/*.test.mjs
+exit 0
+# tests 306
+# pass 306
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+
+$ node --test --test-reporter=tap scripts/skill-size.test.mjs
+exit 0 (3/3)
+$ sh scripts/check-shared.sh
+shared modules: 24 sources, 100 copies match
+skill agents: 7 copies match
+$ node scripts/build-phase-capability-bundle.mjs --check
+closure: 152/152 match
+capability bundle: 3 copies match

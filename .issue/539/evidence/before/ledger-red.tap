@@ -1,0 +1,30 @@
+✖ 최초 상태 라벨 준비는 중복만 허용하고 다른 실패 원인은 생성 전에 보고한다 (1989.794477ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2042.220685
+
+✖ failing tests:
+
+test at skills/issue-plan/scripts/issue-plan-register.test.mjs:2342:1
+✖ 최초 상태 라벨 준비는 중복만 허용하고 다른 실패 원인은 생성 전에 보고한다 (1989.794477ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  true !== false
+  
+      at TestContext.<anonymous> (<WORKTREE>/skills/issue-plan/scripts/issue-plan-register.test.mjs:2346:10)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: true,
+    expected: false,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }

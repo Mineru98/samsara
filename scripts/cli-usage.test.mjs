@@ -1,3 +1,4 @@
+import '../tests/isolate-git-env.mjs';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { chmodSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -581,9 +582,14 @@ test('scripts/ 유지보수 CLI 는 --help·-h 를 무작업 stdout·exit 0 으�
   const spawnLog = path.join(hookDir, 'spawn.log');
   writeFileSync(hook, SPAWN_HOOK);
   const env = { ...process.env, HOME: tmp, TMPDIR: tmp, SPAWN_LOG: spawnLog };
-  const tracked = spawnSync('git', ['ls-files', '-z'], { cwd: repo, encoding: 'utf8' }).stdout.split('\0').filter(Boolean);
+  const git = (...args) => {
+    const result = spawnSync('git', ['--no-optional-locks', ...args], { cwd: repo, encoding: 'utf8' });
+    assert.equal(result.status, 0, `git ${args.join(' ')}: ${result.error ?? result.signal ?? ''} ${result.stderr}`);
+    return result.stdout;
+  };
+  const tracked = git('ls-files', '-z').split('\0').filter(Boolean);
   const mtimes = () => tracked.map((f) => { try { return statSync(path.join(repo, f)).mtimeMs; } catch { return -1; } }).join(',');
-  const status = () => spawnSync('git', ['status', '--porcelain', '--untracked-files=all'], { cwd: repo, encoding: 'utf8' }).stdout;
+  const status = () => git('status', '--porcelain', '--untracked-files=all');
   const before = mtimes();
   const statusBefore = status();
   for (const name of MAINTENANCE_SCRIPTS) {

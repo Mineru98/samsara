@@ -1,3 +1,4 @@
+import '../../../tests/isolate-git-env.mjs';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { createHmac } from 'node:crypto';
@@ -6,6 +7,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+
+import '../../../scripts/test-helpers/disable-herdr.mjs';
 import { findAttribution } from './issue-media.mjs';
 import { ciGate } from './issue-merge-ci.mjs';
 import { canonicalJsonBytes } from './issue-phase-contract.mjs';

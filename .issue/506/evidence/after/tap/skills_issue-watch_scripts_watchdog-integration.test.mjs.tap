@@ -2,97 +2,97 @@ TAP version 13
 # Subtest: watchdog 두 개가 같은 회차에 오케스트레이터 없음을 봐도 교체 오케스트레이터는 하나만 생긴다
 ok 1 - watchdog 두 개가 같은 회차에 오케스트레이터 없음을 봐도 교체 오케스트레이터는 하나만 생긴다
   ---
-  duration_ms: 2325.506555
+  duration_ms: 2373.625883
   type: 'test'
   ...
 # Subtest: 한 watchdog 의 교체가 끝난 뒤 낡은 관측으로 도착한 다른 watchdog 도 다시 띄우지 않는다
 ok 2 - 한 watchdog 의 교체가 끝난 뒤 낡은 관측으로 도착한 다른 watchdog 도 다시 띄우지 않는다
   ---
-  duration_ms: 191.636265
+  duration_ms: 275.243704
   type: 'test'
   ...
 # Subtest: 깨우기에 답하지 않는 오케스트레이터를 교체하면 이전 세션의 이름을 비우고 새 세션이 이름과 첫 프롬프트를 받는다
 ok 3 - 깨우기에 답하지 않는 오케스트레이터를 교체하면 이전 세션의 이름을 비우고 새 세션이 이름과 첫 프롬프트를 받는다
   ---
-  duration_ms: 935.019947
+  duration_ms: 952.175785
   type: 'test'
   ...
 # Subtest: 다른 workspace 에 같은 이름의 오케스트레이터가 살아 있으면 없음으로 보지 않고 교체하지 않는다
 ok 4 - 다른 workspace 에 같은 이름의 오케스트레이터가 살아 있으면 없음으로 보지 않고 교체하지 않는다
   ---
-  duration_ms: 545.33458
+  duration_ms: 596.272119
   type: 'test'
   ...
 # Subtest: \#471 본문에는 없고 Blocked by 에만 있는 의존과 조상의 선행을 watchdog 이 deps 와 같이 대기로 보고한다
 ok 5 - \#471 본문에는 없고 Blocked by 에만 있는 의존과 조상의 선행을 watchdog 이 deps 와 같이 대기로 보고한다
   ---
-  duration_ms: 1558.681546
+  duration_ms: 1468.784022
   type: 'test'
   ...
 # Subtest: \#519 관계 요약이 불완전하거나 하위 조회가 실패하면 해당 이슈의 판정을 보류한다
 ok 6 - \#519 관계 요약이 불완전하거나 하위 조회가 실패하면 해당 이슈의 판정을 보류한다
   ---
-  duration_ms: 1156.175956
+  duration_ms: 1182.002041
   type: 'test'
   ...
 # Subtest: \#519 관계 미지원 GHES에서만 요약 없는 이슈를 본문 선행으로 판정한다
 ok 7 - \#519 관계 미지원 GHES에서만 요약 없는 이슈를 본문 선행으로 판정한다
   ---
-  duration_ms: 1232.300298
+  duration_ms: 1343.850372
   type: 'test'
   ...
 # Subtest: 선행 게이트는 같은 이슈 집합에서 issue-merge deps 와 같은 판정이다(목록 밖 언급·status:close·없는 번호·PR 번호·본문 조회 실패)
 ok 8 - 선행 게이트는 같은 이슈 집합에서 issue-merge deps 와 같은 판정이다(목록 밖 언급·status:close·없는 번호·PR 번호·본문 조회 실패)
   ---
-  duration_ms: 1631.20085
+  duration_ms: 1821.620534
   type: 'test'
   ...
 # Subtest: 선행 이슈 상태를 읽지 못하면 조회 오류로 남기고 그 이슈를 착수 가능으로 세지 않는다
 ok 9 - 선행 이슈 상태를 읽지 못하면 조회 오류로 남기고 그 이슈를 착수 가능으로 세지 않는다
   ---
-  duration_ms: 608.991896
+  duration_ms: 746.382035
   type: 'test'
   ...
 # Subtest: merge 대기열은 issue-merge schedule 이 저장한 상태를 보여 주고, 바뀌면 진척으로 센다
 ok 10 - merge 대기열은 issue-merge schedule 이 저장한 상태를 보여 주고, 바뀌면 진척으로 센다
   ---
-  duration_ms: 1106.687523
+  duration_ms: 1216.111967
   type: 'test'
   ...
 # Subtest: 끝난 배치라도 merge 대기열 파일을 읽지 못하면 조회 오류라 DONE 을 쓰지 않는다
 ok 11 - 끝난 배치라도 merge 대기열 파일을 읽지 못하면 조회 오류라 DONE 을 쓰지 않는다
   ---
-  duration_ms: 6261.484427
+  duration_ms: 6401.214992
   type: 'test'
   ...
 # Subtest: herdr 조회가 실패한 회차는 오케스트레이터를 없음으로 보지 않아 교체하지 않는다
 ok 12 - herdr 조회가 실패한 회차는 오케스트레이터를 없음으로 보지 않아 교체하지 않는다
   ---
-  duration_ms: 2942.485865
+  duration_ms: 3039.707203
   type: 'test'
   ...
 # Subtest: herdr 가 유효한 목록을 출력하고도 실패하면 끝난 배치에 DONE 을 쓰지 않는다
 ok 13 - herdr 가 유효한 목록을 출력하고도 실패하면 끝난 배치에 DONE 을 쓰지 않는다
   ---
-  duration_ms: 1764.631913
+  duration_ms: 1813.557254
   type: 'test'
   ...
 # Subtest: 교체 모드는 lock 안에서 오케스트레이터를 다시 보고, 살아 있으면 tab 을 만들지 않는다
 ok 14 - 교체 모드는 lock 안에서 오케스트레이터를 다시 보고, 살아 있으면 tab 을 만들지 않는다
   ---
-  duration_ms: 432.951512
+  duration_ms: 533.584275
   type: 'test'
   ...
 # Subtest: 교체 모드의 lock 안 재확인에서 herdr 조회가 실패하면 없음으로 보지 않고 이번 회차는 만들지 않는다
 ok 15 - 교체 모드의 lock 안 재확인에서 herdr 조회가 실패하면 없음으로 보지 않고 이번 회차는 만들지 않는다
   ---
-  duration_ms: 374.049242
+  duration_ms: 429.533757
   type: 'test'
   ...
 # Subtest: 새 세션이 아직 기동 중이라 이름을 거부하면 기다렸다가 붙이고, 다른 세션이 이름을 쓰면 tab 을 닫고 프롬프트를 보내지 않는다
 ok 16 - 새 세션이 아직 기동 중이라 이름을 거부하면 기다렸다가 붙이고, 다른 세션이 이름을 쓰면 tab 을 닫고 프롬프트를 보내지 않는다
   ---
-  duration_ms: 4482.332296
+  duration_ms: 4623.192204
   type: 'test'
   ...
 1..16
@@ -103,4 +103,4 @@ ok 16 - 새 세션이 아직 기동 중이라 이름을 거부하면 기다렸�
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 27592.781334
+# duration_ms 28854.24148

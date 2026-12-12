@@ -1,0 +1,1 @@
+finding 의 `path` 와 `start_line`~`end_line` 은 리뷰 대상 커밋(`REVIEW_TARGET`)에 있는 텍스트 파일과 그 줄 범위를 가리킨다. 대상 커밋에서 삭제된 파일은 `merge_base` 의 파일과 줄을 가리킨다. `finish-fallback` 과 `record` 는 없는 파일이나 범위를 벗어난 줄을 거부하고 기존 `review.json` 을 덮어쓰지 않는다.

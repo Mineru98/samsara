@@ -1,3 +1,4 @@
+import '../../../tests/isolate-git-env.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -6,12 +7,12 @@ import path from 'node:path';
 import test from 'node:test';
 import { mergeEditAllowed, recordMergeConflictEvidence } from './merge-conflict-evidence.mjs';
 
-const cleanEnv = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')));
-Object.assign(cleanEnv, {
+const cleanEnv = {
+  ...process.env,
   GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null',
   GIT_AUTHOR_NAME: 'test', GIT_AUTHOR_EMAIL: 'test@example.invalid',
   GIT_COMMITTER_NAME: 'test', GIT_COMMITTER_EMAIL: 'test@example.invalid',
-});
+};
 
 function git(root, args, options = {}) {
   const result = spawnSync('git', args, { cwd: root, encoding: 'utf8', env: cleanEnv, ...options });

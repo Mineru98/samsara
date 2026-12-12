@@ -1,0 +1,19 @@
+검증한 커밋: 5a0c4cc834e9b7b6806d79e29d4dd080a7c35a2b
+
+Git 워크트리 정리에 성공하면 일치하는 workspace의 수동 종료 명령을 안내했다. 종료 요청은 없었다. Git 제거가 실패하거나 일치하는 workspace가 없을 때는 안내하지 않았다.
+
+# tests 11
+# pass 11
+# fail 0
+# skipped 0
+
+Git 경로 환경 변수를 해제한 일반 셸에서 `sh scripts/release-check.sh`를 실행했다.
+TOTAL tests=2727 pass=2725 fail=0 skipped=2 todo=0
+check-shared exit=0
+capability-bundle exit=0
+platform-table exit=0
+verify-distribution exit=0
+RELEASE_CHECK=pass
+
+플랫폼 표 재생성과 release-check의 테스트 프로세스는 실제 Herdr를 호출하지 못하도록 격리했다.
+release-check 직전 workspace 5개, 직후 5개였다. 이 실행이 만든 workspace는 0개였다. 종료 확인 때 임시 체크아웃 workspace는 총 0개였다.

@@ -3,505 +3,505 @@ TAP version 13
     # Subtest: 독립: 선행 작업을 먼저 완료한다.
     ok 1 - 독립: 선행 작업을 먼저 완료한다.
       ---
-      duration_ms: 102.866651
+      duration_ms: 111.886627
       type: 'test'
       ...
     # Subtest: 독립: <table><tr><td>내용</td></tr></table>
     ok 2 - 독립: <table><tr><td>내용</td></tr></table>
       ---
-      duration_ms: 99.1376
+      duration_ms: 97.335681
       type: 'test'
       ...
     # Subtest: 독립: <p><code>예시</code></p>
     ok 3 - 독립: <p><code>예시</code></p>
       ---
-      duration_ms: 76.961918
+      duration_ms: 82.078584
       type: 'test'
       ...
     # Subtest: 독립: <div style="color: \#123">설명</div>
     ok 4 - 독립: <div style="color: \#123">설명</div>
       ---
-      duration_ms: 59.129694
+      duration_ms: 87.546494
       type: 'test'
       ...
     # Subtest: 독립: https://example.com/TODO
     ok 5 - 독립: https://example.com/TODO
       ---
-      duration_ms: 96.700883
+      duration_ms: 84.72141
       type: 'test'
       ...
     # Subtest: 독립: [문서](\#789) https://example.com/\#123
     ok 6 - 독립: [문서](\#789) https://example.com/\#123
       ---
-      duration_ms: 82.053768
+      duration_ms: 87.441902
       type: 'test'
       ...
     # Subtest: 관계: 선행 작업을 먼저 완료한다.
     ok 7 - 관계: 선행 작업을 먼저 완료한다.
       ---
-      duration_ms: 82.035705
+      duration_ms: 77.957151
       type: 'test'
       ...
     # Subtest: 관계: <table><tr><td>내용</td></tr></table>
     ok 8 - 관계: <table><tr><td>내용</td></tr></table>
       ---
-      duration_ms: 83.487417
+      duration_ms: 69.105814
       type: 'test'
       ...
     # Subtest: 관계: <p><code>예시</code></p>
     ok 9 - 관계: <p><code>예시</code></p>
       ---
-      duration_ms: 94.609866
+      duration_ms: 86.388147
       type: 'test'
       ...
     # Subtest: 관계: <div style="color: \#123">설명</div>
     ok 10 - 관계: <div style="color: \#123">설명</div>
       ---
-      duration_ms: 64.576974
+      duration_ms: 87.756113
       type: 'test'
       ...
     # Subtest: 관계: https://example.com/TODO
     ok 11 - 관계: https://example.com/TODO
       ---
-      duration_ms: 99.512068
+      duration_ms: 90.232266
       type: 'test'
       ...
     # Subtest: 관계: [문서](\#789) https://example.com/\#123
     ok 12 - 관계: [문서](\#789) https://example.com/\#123
       ---
-      duration_ms: 100.122522
+      duration_ms: 91.355669
       type: 'test'
       ...
     1..12
 ok 1 - 정규 독립·관계 계획과 허용 HTML, URL, anchor, 일반 서술은 통과한다
   ---
-  duration_ms: 1042.97704
+  duration_ms: 1056.270779
   type: 'test'
   ...
 # Subtest: 제목은 목록이나 구분선 형태로 시작할 수 없다
     # Subtest: 거부: - nested
     ok 1 - 거부: - nested
       ---
-      duration_ms: 49.441951
+      duration_ms: 32.663192
       type: 'test'
       ...
     # Subtest: 거부: + nested
     ok 2 - 거부: + nested
       ---
-      duration_ms: 45.821605
+      duration_ms: 54.988264
       type: 'test'
       ...
     # Subtest: 거부: 1. nested
     ok 3 - 거부: 1. nested
       ---
-      duration_ms: 30.16171
+      duration_ms: 56.180324
       type: 'test'
       ...
     # Subtest: 거부: 1) nested
     ok 4 - 거부: 1) nested
       ---
-      duration_ms: 33.881289
+      duration_ms: 56.877307
       type: 'test'
       ...
     # Subtest: 거부: - - -
     ok 5 - 거부: - - -
       ---
-      duration_ms: 30.032973
+      duration_ms: 32.402789
       type: 'test'
       ...
     # Subtest: 거부: = = =
     ok 6 - 거부: = = =
       ---
-      duration_ms: 46.735582
+      duration_ms: 52.764625
       type: 'test'
       ...
     # Subtest: 허용: nested
     ok 7 - 허용: nested
       ---
-      duration_ms: 51.518182
+      duration_ms: 56.039106
       type: 'test'
       ...
     # Subtest: 허용: -named
     ok 8 - 허용: -named
       ---
-      duration_ms: 54.525657
+      duration_ms: 52.650849
       type: 'test'
       ...
     # Subtest: 허용: 1.version
     ok 9 - 허용: 1.version
       ---
-      duration_ms: 54.100068
+      duration_ms: 33.102412
       type: 'test'
       ...
     1..9
 ok 2 - 제목은 목록이나 구분선 형태로 시작할 수 없다
   ---
-  duration_ms: 397.650872
+  duration_ms: 429.009618
   type: 'test'
   ...
 # Subtest: 헤더와 목록 문법은 관계 유무와 무관하게 원인과 위치를 보고한다
     # Subtest: 헤더 뒤 공백 / 독립
     ok 1 - 헤더 뒤 공백 / 독립
       ---
-      duration_ms: 46.358906
+      duration_ms: 34.072214
       type: 'test'
       ...
     # Subtest: 헤더 뒤 공백 / 관계
     ok 2 - 헤더 뒤 공백 / 관계
       ---
-      duration_ms: 45.009226
+      duration_ms: 51.552501
       type: 'test'
       ...
     # Subtest: 닫는 제목 / 독립
     ok 3 - 닫는 제목 / 독립
       ---
-      duration_ms: 44.366658
+      duration_ms: 53.340311
       type: 'test'
       ...
     # Subtest: 닫는 제목 / 관계
     ok 4 - 닫는 제목 / 관계
       ---
-      duration_ms: 48.905016
+      duration_ms: 54.833126
       type: 'test'
       ...
     # Subtest: 제목 들여쓰기 / 독립
     ok 5 - 제목 들여쓰기 / 독립
       ---
-      duration_ms: 48.941112
+      duration_ms: 34.562427
       type: 'test'
       ...
     # Subtest: 제목 들여쓰기 / 관계
     ok 6 - 제목 들여쓰기 / 관계
       ---
-      duration_ms: 55.076175
+      duration_ms: 56.271989
       type: 'test'
       ...
     # Subtest: setext / 독립
     ok 7 - setext / 독립
       ---
-      duration_ms: 31.558254
+      duration_ms: 56.075282
       type: 'test'
       ...
     # Subtest: setext / 관계
     ok 8 - setext / 관계
       ---
-      duration_ms: 45.520017
+      duration_ms: 33.73141
       type: 'test'
       ...
     # Subtest: 탭 / 독립
     ok 9 - 탭 / 독립
       ---
-      duration_ms: 54.475752
+      duration_ms: 56.717593
       type: 'test'
       ...
     # Subtest: 탭 / 관계
     ok 10 - 탭 / 관계
       ---
-      duration_ms: 29.199027
+      duration_ms: 58.603564
       type: 'test'
       ...
     # Subtest: CRLF / 독립
     ok 11 - CRLF / 독립
       ---
-      duration_ms: 30.418081
+      duration_ms: 88.298038
       type: 'test'
       ...
     # Subtest: CRLF / 관계
     ok 12 - CRLF / 관계
       ---
-      duration_ms: 53.472237
+      duration_ms: 41.564146
       type: 'test'
       ...
     # Subtest: 숨긴 제목 / 독립
     ok 13 - 숨긴 제목 / 독립
       ---
-      duration_ms: 31.257131
+      duration_ms: 47.942657
       type: 'test'
       ...
     # Subtest: 숨긴 제목 / 관계
     ok 14 - 숨긴 제목 / 관계
       ---
-      duration_ms: 46.00191
+      duration_ms: 55.193226
       type: 'test'
       ...
     # Subtest: 숨긴 토큰 / 독립
     ok 15 - 숨긴 토큰 / 독립
       ---
-      duration_ms: 28.014565
+      duration_ms: 45.216614
       type: 'test'
       ...
     # Subtest: 숨긴 토큰 / 관계
     ok 16 - 숨긴 토큰 / 관계
       ---
-      duration_ms: 32.698892
+      duration_ms: 35.041247
       type: 'test'
       ...
     # Subtest: 별표 목록 / 독립
     ok 17 - 별표 목록 / 독립
       ---
-      duration_ms: 50.890911
+      duration_ms: 35.272402
       type: 'test'
       ...
     # Subtest: 별표 목록 / 관계
     ok 18 - 별표 목록 / 관계
       ---
-      duration_ms: 54.553257
+      duration_ms: 47.460076
       type: 'test'
       ...
     # Subtest: 더하기 목록 / 독립
     ok 19 - 더하기 목록 / 독립
       ---
-      duration_ms: 29.474886
+      duration_ms: 42.195399
       type: 'test'
       ...
     # Subtest: 더하기 목록 / 관계
     ok 20 - 더하기 목록 / 관계
       ---
-      duration_ms: 30.263695
+      duration_ms: 57.886469
       type: 'test'
       ...
     # Subtest: 맨 key / 독립
     ok 21 - 맨 key / 독립
       ---
-      duration_ms: 48.192671
+      duration_ms: 54.709317
       type: 'test'
       ...
     # Subtest: 맨 key / 관계
     ok 22 - 맨 key / 관계
       ---
-      duration_ms: 30.880614
+      duration_ms: 55.627071
       type: 'test'
       ...
     # Subtest: 잘못된 중괄호 / 독립
     ok 23 - 잘못된 중괄호 / 독립
       ---
-      duration_ms: 44.48562
+      duration_ms: 58.196936
       type: 'test'
       ...
     # Subtest: 잘못된 중괄호 / 관계
     ok 24 - 잘못된 중괄호 / 관계
       ---
-      duration_ms: 44.097423
+      duration_ms: 53.562106
       type: 'test'
       ...
     1..24
 ok 3 - 헤더와 목록 문법은 관계 유무와 무관하게 원인과 위치를 보고한다
   ---
-  duration_ms: 1006.876468
+  duration_ms: 1212.056212
   type: 'test'
   ...
 # Subtest: 설명 구역의 예약 관계 표기는 관계 유무와 무관하게 거부한다
     # Subtest: 선행 이슈: 123 / 독립
     ok 1 - 선행 이슈: 123 / 독립
       ---
-      duration_ms: 50.303223
+      duration_ms: 56.140883
       type: 'test'
       ...
     # Subtest: 선행 이슈: 123 / 관계
     ok 2 - 선행 이슈: 123 / 관계
       ---
-      duration_ms: 28.194951
+      duration_ms: 34.723213
       type: 'test'
       ...
     # Subtest: 후행 이슈: CORE / 독립
     ok 3 - 후행 이슈: CORE / 독립
       ---
-      duration_ms: 48.373649
+      duration_ms: 53.528826
       type: 'test'
       ...
     # Subtest: 후행 이슈: CORE / 관계
     ok 4 - 후행 이슈: CORE / 관계
       ---
-      duration_ms: 31.738097
+      duration_ms: 54.20072
       type: 'test'
       ...
     # Subtest: P99 작업 이후 시작한다. / 독립
     ok 5 - P99 작업 이후 시작한다. / 독립
       ---
-      duration_ms: 44.48786
+      duration_ms: 55.093353
       type: 'test'
       ...
     # Subtest: P99 작업 이후 시작한다. / 관계
     ok 6 - P99 작업 이후 시작한다. / 관계
       ---
-      duration_ms: 44.033246
+      duration_ms: 63.706655
       type: 'test'
       ...
     # Subtest: <issue title> / 독립
     ok 7 - <issue title> / 독립
       ---
-      duration_ms: 28.77627
+      duration_ms: 46.466323
       type: 'test'
       ...
     # Subtest: <issue title> / 관계
     ok 8 - <issue title> / 관계
       ---
-      duration_ms: 47.588584
+      duration_ms: 59.3621
       type: 'test'
       ...
     # Subtest: https://example.com/TODO TODO / 독립
     ok 9 - https://example.com/TODO TODO / 독립
       ---
-      duration_ms: 42.551262
+      duration_ms: 32.765641
       type: 'test'
       ...
     # Subtest: https://example.com/TODO TODO / 관계
     ok 10 - https://example.com/TODO TODO / 관계
       ---
-      duration_ms: 45.317246
+      duration_ms: 45.328695
       type: 'test'
       ...
     # Subtest: 이슈 \#123 / 독립
     ok 11 - 이슈 \#123 / 독립
       ---
-      duration_ms: 30.296063
+      duration_ms: 42.45945
       type: 'test'
       ...
     # Subtest: 이슈 \#123 / 관계
     ok 12 - 이슈 \#123 / 관계
       ---
-      duration_ms: 32.083284
+      duration_ms: 32.415782
       type: 'test'
       ...
     # Subtest: [문서](\#P01) / 독립
     ok 13 - [문서](\#P01) / 독립
       ---
-      duration_ms: 34.137132
+      duration_ms: 32.2825
       type: 'test'
       ...
     # Subtest: [문서](\#P01) / 관계
     ok 14 - [문서](\#P01) / 관계
       ---
-      duration_ms: 31.912594
+      duration_ms: 55.293499
       type: 'test'
       ...
     # Subtest: https://example.com/issues/123 / 독립
     ok 15 - https://example.com/issues/123 / 독립
       ---
-      duration_ms: 57.475947
+      duration_ms: 51.706983
       type: 'test'
       ...
     # Subtest: https://example.com/issues/123 / 관계
     ok 16 - https://example.com/issues/123 / 관계
       ---
-      duration_ms: 52.28819
+      duration_ms: 45.047572
       type: 'test'
       ...
     1..16
 ok 4 - 설명 구역의 예약 관계 표기는 관계 유무와 무관하게 거부한다
   ---
-  duration_ms: 651.331316
+  duration_ms: 763.256619
   type: 'test'
   ...
 # Subtest: 중복 및 존재하지 않는 관계는 출처와 원인을 보고한다
     # Subtest: 중복 토큰
     ok 1 - 중복 토큰
       ---
-      duration_ms: 46.531916
+      duration_ms: 45.235334
       type: 'test'
       ...
     # Subtest: 없는 key
     ok 2 - 없는 key
       ---
-      duration_ms: 33.11616
+      duration_ms: 32.052081
       type: 'test'
       ...
     1..2
 ok 5 - 중복 및 존재하지 않는 관계는 출처와 원인을 보고한다
   ---
-  duration_ms: 80.092641
+  duration_ms: 77.629787
   type: 'test'
   ...
 # Subtest: JSON 필드의 타입, 미등록 필드와 디코딩 후 중복 키를 거부한다
     # Subtest: key 배열
     ok 1 - key 배열
       ---
-      duration_ms: 53.183897
+      duration_ms: 31.427163
       type: 'test'
       ...
     # Subtest: 최상위 미등록 필드
     ok 2 - 최상위 미등록 필드
       ---
-      duration_ms: 47.458902
+      duration_ms: 28.862754
       type: 'test'
       ...
     # Subtest: 항목 미등록 필드
     ok 3 - 항목 미등록 필드
       ---
-      duration_ms: 55.233632
+      duration_ms: 59.61119
       type: 'test'
       ...
     # Subtest: 일반 중복 필드
     ok 4 - 일반 중복 필드
       ---
-      duration_ms: 44.688438
+      duration_ms: 58.509499
       type: 'test'
       ...
     # Subtest: escape된 중복 필드
     ok 5 - escape된 중복 필드
       ---
-      duration_ms: 43.314775
+      duration_ms: 56.380502
       type: 'test'
       ...
     1..5
 ok 6 - JSON 필드의 타입, 미등록 필드와 디코딩 후 중복 키를 거부한다
   ---
-  duration_ms: 244.593908
+  duration_ms: 235.474522
   type: 'test'
   ...
 # Subtest: 손상된 바이트와 본문 경로는 실패 사유와 위치를 보고한다
     # Subtest: JSON UTF-8
     ok 1 - JSON UTF-8
       ---
-      duration_ms: 28.907839
+      duration_ms: 31.490572
       type: 'test'
       ...
     # Subtest: 본문 UTF-8
     ok 2 - 본문 UTF-8
       ---
-      duration_ms: 52.099212
+      duration_ms: 56.443142
       type: 'test'
       ...
     # Subtest: 본문 BOM
     ok 3 - 본문 BOM
       ---
-      duration_ms: 51.006016
+      duration_ms: 55.609566
       type: 'test'
       ...
     # Subtest: 상위 경로
     ok 4 - 상위 경로
       ---
-      duration_ms: 49.657903
+      duration_ms: 30.915735
       type: 'test'
       ...
     # Subtest: symlink
     ok 5 - symlink
       ---
-      duration_ms: 44.194481
+      duration_ms: 33.439648
       type: 'test'
       ...
     1..5
 ok 7 - 손상된 바이트와 본문 경로는 실패 사유와 위치를 보고한다
   ---
-  duration_ms: 226.565571
+  duration_ms: 208.646589
   type: 'test'
   ...
 # Subtest: 본문 관계만 선언된 역전은 JSON 누락과 역전 단서를 보고한다
 ok 8 - 본문 관계만 선언된 역전은 JSON 누락과 역전 단서를 보고한다
   ---
-  duration_ms: 48.710628
+  duration_ms: 31.883071
   type: 'test'
   ...
 # Subtest: 대칭인 역전은 정식 오류와 재배정안을 출력한다
 ok 9 - 대칭인 역전은 정식 오류와 재배정안을 출력한다
   ---
-  duration_ms: 43.816332
+  duration_ms: 30.828933
   type: 'test'
   ...
 # Subtest: 후행만 선언한 역전은 양쪽 누락과 역전 단서를 보고한다
 ok 10 - 후행만 선언한 역전은 양쪽 누락과 역전 단서를 보고한다
   ---
-  duration_ms: 35.219129
+  duration_ms: 54.093871
   type: 'test'
   ...
 1..10
@@ -512,4 +512,4 @@ ok 10 - 후행만 선언한 역전은 양쪽 누락과 역전 단서를 보고�
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 3835.83797
+# duration_ms 4168.195833

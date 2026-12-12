@@ -1,0 +1,28 @@
+검토 대상: 4bd9ecc9
+
+검증한 CLI 동작
+- 정리 회귀 12개 통과. 일반 제거, 정확한 저장소와 경로 대조, 같은 경로의 다른 저장소 보존, 이동한 현재 pane 보존, 조회 실패 시 보류, Git 제거 거부 또는 Herdr 닫기 실패를 검사했다.
+- 새 pane 회귀 3개는 수정 전 잘못된 close 요청을 확인해 실패했다. 수정 후 위 12개에 포함되어 통과했다.
+- issue-start 테스트 5개 파일은 `node --test`와 직접 실행 각각 196개 통과. 외부 Herdr stub 요청은 0회였다.
+- issue-merge 정리와 guard, 병렬 복구 테스트를 직접 실행하는 별도 회귀 3개 통과. 외부 Herdr stub 요청은 0회였다.
+- 워크트리 벤치마크 테스트 4개 통과. 수정 전과 같은 실행에서 `worktree open` 요청은 25회에서 0회로 줄었다.
+- 실제 Herdr 서버는 전후 목록 조회에만 사용했다. 정리 동작 검증의 Herdr 응답과 close는 stub을 썼고, Git 워크트리에는 임시 실제 저장소를 사용했다.
+
+OCR 검토 대상 34개. 차단 지적 0개.
+
+전체 릴리즈 검사
+
+TOTAL tests=2617 pass=2615 fail=0 skipped=2 todo=0
+check-shared exit=0
+capability-bundle exit=0
+platform-table exit=1
+verify-distribution exit=0
+RELEASE_CHECK=fail platform-table
+workspace_before=333
+workspace_after=36
+workspace_added=32
+workspace_removed=329
+own_test_workspace_residue=0
+PATH의 실패 stub에 기록된 명령만 분류:
+     34 agent list
+      2 --version 

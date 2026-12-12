@@ -4,7 +4,7 @@ proto-530b wR:t80 wR:p96 working
 exit=0
 
 # tab 화면
-❯ /mstack:mineru-mode /home/mineru/Documents/Github/samsara/.issue/herdr/prompts/proto-530b.md 의 지시를 Read 로 읽고
+❯ /mstack:mineru-mode <저장소>/.issue/herdr/prompts/proto-530b.md 의 지시를 Read 로 읽고
 그대로 따른다
   Read 1 file
 ● OK
@@ -12,7 +12,7 @@ exit=0
 # 세션 기록(~/.claude/projects/.../a759c710-....jsonl)의 첫 user 메시지
 <command-message>mstack:mineru-mode</command-message>
 <command-name>/mstack:mineru-mode</command-name>
-<command-args>/home/mineru/Documents/Github/samsara/.issue/herdr/prompts/proto-530b.md 의 지시를 Read 로 읽고 그대로 따른다</command-args>
+<command-args><저장소>/.issue/herdr/prompts/proto-530b.md 의 지시를 Read 로 읽고 그대로 따른다</command-args>
 → 슬래시 명령으로 실행됐고 스킬 본문이 로드됐다. 수정 전에는 같은 길이에서 <pasted_content> 로 기록됐다(이슈 본문).
 
 # 붙여넣기 감지(PASTED) 정규식을 같은 pane 에서 확인

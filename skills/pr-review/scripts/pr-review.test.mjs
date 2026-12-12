@@ -1,8 +1,9 @@
+import '../../../tests/isolate-git-env.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { lstat, mkdir, mkdtemp, readFile, writeFile, rm, cp, readdir, symlink } from 'node:fs/promises';
+import { access, constants, lstat, mkdir, mkdtemp, readFile, writeFile, rm, cp, readdir, symlink } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { prepareReview, finalizeReview, buildReport, reviewPr as guardedReviewPr, runClaude } from './pr-review.mjs';
@@ -1312,6 +1313,32 @@ test('approval identifies custom endpoint hosts without exposing URL components'
       }
     }
   } finally { if (previous === undefined) delete process.env.ANTHROPIC_BASE_URL; else process.env.ANTHROPIC_BASE_URL = previous; }
+});
+
+test('missing bwrap holds before approval and releases the shared PR lock', async t => {
+  const f = await fixture(t);
+  const gitPath = path.resolve(execFileSync('/bin/sh', ['-c', 'command -v git'], { encoding: 'utf8' }).trim());
+  const bin = path.resolve(f.root, 'bin');
+  await mkdir(bin);
+  await symlink(gitPath, path.join(bin, 'git'));
+  const claude = path.join(bin, 'claude');
+  await writeFile(claude, '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+  await access(claude, constants.X_OK);
+  const saved = { PATH: process.env.PATH, HOME: process.env.HOME };
+  t.after(() => { for (const [key, value] of Object.entries(saved)) { if (value === undefined) delete process.env[key]; else process.env[key] = value; } });
+  Object.assign(process.env, { PATH: bin, HOME: f.root });
+  const lockRoot = path.join(f.root, 'locks');
+  const options = { target: 17, repo: 'owner/repo', workspacePath: f.bare, runDirectory: path.join(f.root, 'before-approval'), host: 'claude' };
+  let approvalCalls = 0, runnerCalls = 0;
+  const outcome = await guardedReviewPr(options, {
+    request: f.request, lockRoot,
+    approveTransmission: async manifest => { approvalCalls++; return manifest.sha256; },
+    run: async () => { runnerCalls++; },
+  });
+  assert.deepEqual(outcome, { state: 'hold', reason: 'routing_environment_unavailable' });
+  assert.equal(approvalCalls, 0);
+  assert.equal(runnerCalls, 0);
+  assert.deepEqual(await readdir(lockRoot), []);
 });
 
 test('approval-time environment changes hold before invoking runner', async t => {

@@ -1,6 +1,7 @@
+import '../../../tests/isolate-git-env.mjs';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -13,12 +14,56 @@ echo "herdr $*" >> "$STUB_FIX/calls.log"
 case "$1 $2" in
   "agent list") [ -e "$STUB_FIX/list-fails" ] && exit 1; cat "$STUB_FIX/agents.json";;
   "tab create") echo '{"result":{"tab":{"tab_id":"w9:tNEW"},"root_pane":{"pane_id":"w9:pNEW"}}}';;
-  "pane get") echo '{"result":{"pane":{"agent":"claude","agent_status":"idle"}}}';;
+  "pane get") scroll=0; [ -e "$STUB_FIX/scrolled" ] && [ -e "$STUB_FIX/attempted" ] && scroll=4
+    kind=claude; [ -f "$STUB_FIX/codex-screen" ] && kind=codex
+    printf '{"result":{"pane":{"agent":"%s","agent_status":"idle","scroll":{"offset_from_bottom":%d}}}}\\n' "$kind" "$scroll";;
+  "pane send-text") [ -e "$STUB_FIX/send-fails" ] && exit 1; printf '%s' "$4" > "$STUB_FIX/sent.txt";;
+  "pane wait-output") case "$*" in *Pasted*)
+    [ -e "$STUB_FIX/observe-fails" ] && { echo '{"error":{"code":"pane_not_found","message":"pane not found"}}' >&2; exit 1; }
+    if [ -e "$STUB_FIX/pasted" ] || grep -Eq '\\[Pasted (text|Content)' "$STUB_FIX/sent.txt"; then exit 0; fi
+    echo '{"error":{"code":"timeout","message":"timed out waiting for output match"}}' >&2; exit 1;; esac;;
+  "pane read")
+    phase=initial
+    if [ -e "$STUB_FIX/attempted" ]; then phase=retry; elif [ -e "$STUB_FIX/sent.txt" ]; then phase=first-enter; fi
+    fault="$STUB_FIX/read-$phase"
+    if [ -f "$fault" ]; then
+      mode=$(cat "$fault"); rm "$fault"
+      case "$mode" in
+        error) trap 'exit 1' EXIT;;
+        empty) exit 0;;
+        blank) printf ' \\t\\n'; exit 0;;
+        ansi-blank) printf '\\033[2m \\t\\033[0m\\n'; exit 0;;
+        *) printf '%s\\n' "$mode";;
+      esac
+    fi
+    if [ -f "$STUB_FIX/codex-screen" ]; then cat "$STUB_FIX/codex-screen"; exit; fi
+    text=$(cat "$STUB_FIX/sent.txt" 2>/dev/null)
+    if [ -e "$STUB_FIX/attempted" ]; then
+      if [ -e "$STUB_FIX/output-only" ]; then printf '❯ %s\\n● Done\\n' "$text"; text=; fi
+      if [ -e "$STUB_FIX/wrong-tail" ]; then text="$text changed"; fi
+      if [ -e "$STUB_FIX/ghost" ]; then text=$(printf '\\033[2m%s\\033[0m' "$text"); fi
+    fi
+    if [ -e "$STUB_FIX/pasted" ]; then printf '❯ %s\\n● 이전 출력\\n' "$text"; text='[Pasted text #1]'; fi
+    [ -e "$STUB_FIX/unframed" ] && { printf '❯ %s\\n' "$text"; exit; }
+    printf '──────────────────────────────────\\n❯ '
+    if [ -e "$STUB_FIX/wrap" ]; then printf '%s' "\${text/prompt-/pro$'\\n  'mpt-}"; else printf '%s' "$text"; fi
+    printf '\\n──────────────────────────────────\\n  ? for shortcuts\\n';;
+  "agent get") [ -e "$STUB_FIX/get-fails" ] && exit 1
+    state=status
+    if [ -e "$STUB_FIX/attempted" ]; then state=after-submit; elif [ -e "$STUB_FIX/sent.txt" ]; then state=after-text; fi
+    st=$(cat "$STUB_FIX/$state" 2>/dev/null) || st=idle
+    [ "$st" = lookup-failed ] && exit 1
+    case $st in "{"*) echo "$st";; *) echo "{\\"result\\":{\\"agent\\":{\\"agent_status\\":\\"$st\\"}}}";; esac;;
+  "agent send-keys") touch "$STUB_FIX/attempted"; [ ! -e "$STUB_FIX/keys-fail" ];;
+  "agent prompt") touch "$STUB_FIX/attempted"
+    if [ -f "$STUB_FIX/refusal" ]; then cat "$STUB_FIX/refusal" >&2; exit 1; fi
+    printf '%s' "$4" > "$STUB_FIX/sent.txt";;
+  "agent wait") [ -e "$STUB_FIX/wait-fails" ] && exit 1; if [ -e "$STUB_FIX/drop-first" ]; then rm "$STUB_FIX/drop-first"; exit 1; fi; :;;
   *) :;;
 esac
 `;
 
-function run(t, agents, name, { listFails = false, worktree = null } = {}) {
+function run(t, agents, name, { listFails = false, worktree = null, prompt = '/issue-start', marks = [], setup = () => {} } = {}) {
   const root = mkdtempSync(path.join(tmpdir(), 'start-tab-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const bin = path.join(root, 'bin');
@@ -27,18 +72,23 @@ function run(t, agents, name, { listFails = false, worktree = null } = {}) {
   writeFileSync(path.join(bin, 'herdr'), HERDR_STUB, { mode: 0o755 });
   writeFileSync(path.join(root, 'agents.json'), JSON.stringify({ result: { agents } }).replaceAll(REPO, repo));
   if (listFails) writeFileSync(path.join(root, 'list-fails'), '');
+  for (const mark of marks) writeFileSync(path.join(root, mark), '');
   spawnSync('git', ['init', '-q', repo]);
+  setup(repo, root);
   if (worktree) {
     spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'init'], { cwd: repo });
     spawnSync('git', ['worktree', 'add', '-q', '-b', `fix/${worktree}-x`, path.join(root, `repo-issue-${worktree}`)], { cwd: repo });
   }
-  const r = spawnSync('bash', [SCRIPT, name, `${name} label`, '/issue-start'], {
+  const r = spawnSync('bash', [SCRIPT, name, `${name} label`, prompt], {
     cwd: repo,
     encoding: 'utf8',
     env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, STUB_FIX: root, HERDR_WORKSPACE_ID: 'w9', START_TIMEOUT_MS: '100' },
   });
   const calls = existsSync(path.join(root, 'calls.log')) ? readFileSync(path.join(root, 'calls.log'), 'utf8') : '';
-  return { ...r, calls, tabCreates: calls.split('\n').filter((line) => line.startsWith('herdr tab create')).length };
+  const read = (file) => (existsSync(file) ? readFileSync(file, 'utf8') : null);
+  const dir = path.join(repo, '.issue/herdr/prompts');
+  const prompts = existsSync(dir) ? readdirSync(dir).map((f) => ({ path: path.join(dir, f), body: readFileSync(path.join(dir, f), 'utf8'), mode: statSync(path.join(dir, f)).mode & 0o777 })) : [];
+  return { ...r, calls, root, repo, prompts, sent: read(path.join(root, 'sent.txt')), tabCreates: calls.split('\n').filter((line) => line.startsWith('herdr tab create')).length };
 }
 
 const REPO = '<repo>';
@@ -92,6 +142,446 @@ test('이슈 워크트리 안에서 도는 이름 없는 agent 와 겹치면 그
   assert.equal(r.tabCreates, 0);
 });
 
+test('700자를 넘는 슬래시 프롬프트는 본문을 파일로 옮기고 짧은 슬래시 명령만 보낸다 (#530)', (t) => {
+  const body = `목표: ${'가'.repeat(900)}\n둘째 줄`;
+  const r = run(t, [], 'merge-901', { prompt: `/mineru-mode ${body}` });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.stdout.trim(), 'merge-901 w9:tNEW w9:pNEW working');
+  assert.equal(r.prompts.length, 1);
+  assert.equal(r.prompts[0].body, `${body}\n`);
+  assert.equal(r.sent, `/mineru-mode ${r.prompts[0].path} 의 지시를 Read 로 읽고 그대로 따른다`);
+  assert.ok(r.sent.length <= 700);
+});
+
+test('긴 /issue-merge 다중 이슈 프롬프트는 대상 이슈 번호를 슬래시 명령 인자로 남기고 설명만 파일로 옮긴다 (#530)', (t) => {
+  const body = `이 저장소는 GitHub CI 가 없다. ${'설명 '.repeat(300)}`;
+  const r = run(t, [], 'merge-530-531', { prompt: `/issue-merge #530 #531 ${body}` });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.prompts.length, 1);
+  assert.equal(r.prompts[0].body, `${body}\n`);
+  assert.equal(r.sent, `/issue-merge #530 #531 ${r.prompts[0].path} 의 지시를 Read 로 읽고 그대로 따른다`);
+});
+
+test('프롬프트 파일은 agent 이름과 무관한 새 파일로 만들고, 같은 이름의 기존 파일이나 그 링크 대상을 덮어쓰지 않는다 (#530)', (t) => {
+  const r = run(t, [], 'issue-901', {
+    prompt: `/issue-start #901 ${'가'.repeat(800)}`,
+    setup: (repo, root) => {
+      writeFileSync(path.join(root, 'victim'), 'keep');
+      mkdirSync(path.join(repo, '.issue/herdr/prompts'), { recursive: true });
+      symlinkSync(path.join(root, 'victim'), path.join(repo, '.issue/herdr/prompts/issue-901.md'));
+    },
+  });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(readFileSync(path.join(r.root, 'victim'), 'utf8'), 'keep');
+  const made = r.prompts.filter((p) => path.basename(p.path) !== 'issue-901.md');
+  assert.equal(made.length, 1);
+  assert.equal(made[0].mode, 0o600);
+  assert.ok(r.sent.includes(made[0].path));
+});
+
+test('prompts 디렉터리가 저장소 밖을 가리키면 파일을 쓰지 않고 tab 도 만들지 않는다 (#530)', (t) => {
+  const outside = (root) => path.join(root, 'outside');
+  const r = run(t, [], 'issue-901', {
+    prompt: `/issue-start #901 ${'가'.repeat(800)}`,
+    setup: (repo, root) => { mkdirSync(outside(root)); mkdirSync(path.join(repo, '.issue/herdr'), { recursive: true }); symlinkSync(outside(root), path.join(repo, '.issue/herdr/prompts')); },
+  });
+  assert.equal(r.status, 1);
+  assert.equal(r.tabCreates, 0);
+  assert.deepEqual(readdirSync(outside(r.root)), []);
+});
+
+for (const parent of ['.issue', '.issue/herdr']) {
+  test(`${parent} 가 링크면 외부에 하위 디렉터리도 만들지 않는다`, (t) => {
+    const r = run(t, [], 'issue-901', {
+      prompt: `/issue-start #901 ${'가'.repeat(800)}`,
+      setup(repo, root) {
+        mkdirSync(path.join(root, 'outside'));
+        mkdirSync(path.dirname(path.join(repo, parent)), { recursive: true });
+        symlinkSync(path.join(root, 'outside'), path.join(repo, parent));
+      },
+    });
+    assert.equal(r.status, 1, r.stderr);
+    assert.equal(r.tabCreates, 0);
+    assert.deepEqual(readdirSync(path.join(r.root, 'outside')), []);
+  });
+}
+
+test('만 8일 이상 지난 프롬프트 파일은 다음 긴 프롬프트 기동 때 지우고 최근 파일은 남긴다 (#530)', (t) => {
+  const r = run(t, [], 'issue-901', {
+    prompt: `/issue-start #901 ${'가'.repeat(800)}`,
+    setup: (repo) => {
+      const dir = path.join(repo, '.issue/herdr/prompts');
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(path.join(dir, 'prompt-old'), 'old');
+      writeFileSync(path.join(dir, 'prompt-recent'), 'recent');
+      const recent = new Date(Date.now() - (8 * 86400e3 - 60000));
+      utimesSync(path.join(dir, 'prompt-recent'), recent, recent);
+      const old = new Date(Date.now() - (8 * 86400e3 + 60000));
+      utimesSync(path.join(dir, 'prompt-old'), old, old);
+    },
+  });
+  assert.equal(r.status, 0, r.stderr);
+  const names = r.prompts.map((p) => path.basename(p.path));
+  assert.ok(!names.includes('prompt-old'));
+  assert.ok(names.includes('prompt-recent'));
+  assert.equal(names.length, 2);
+});
+
+test('짧은 슬래시 프롬프트는 파일 없이 그대로 보낸다', (t) => {
+  const r = run(t, [], 'issue-901', { prompt: '/issue-start #901' });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.sent, '/issue-start #901');
+  assert.deepEqual(r.prompts, []);
+});
+
+test('슬래시 프롬프트가 입력창에서 [Pasted ...] 로 접히면 제출하지 않고 PASTED 로 exit 3', (t) => {
+  const r = run(t, [], 'issue-901', { prompt: '/issue-start #901', marks: ['pasted'] });
+  assert.equal(r.status, 3, r.stderr);
+  assert.equal(r.stdout.trim(), 'issue-901 w9:tNEW w9:pNEW PASTED');
+  assert.doesNotMatch(r.calls, /send-keys issue-901 enter/);
+});
+
+for (const [mark, what] of [['send-fails', '입력 전송'], ['observe-fails', '입력창 관찰']]) {
+  test(`슬래시 프롬프트의 ${what}이 실패하면 Enter 를 보내지 않고 SEND_FAILED 로 exit 3 (#530)`, (t) => {
+    const r = run(t, [], 'issue-901', { prompt: '/issue-start #901', marks: [mark] });
+    assert.equal(r.status, 3, r.stderr);
+    assert.equal(r.stdout.trim(), 'issue-901 w9:tNEW w9:pNEW SEND_FAILED');
+    assert.doesNotMatch(r.calls, /send-keys issue-901 enter/);
+  });
+}
+
+const statuses = (before, afterText = before, afterSubmit = afterText) => (_, root) => {
+  for (const [file, value] of Object.entries({ status: before, 'after-text': afterText, 'after-submit': afterSubmit })) {
+    writeFileSync(path.join(root, file), value);
+  }
+};
+const enters = (r) => r.calls.split('\n').filter((line) => line === 'herdr agent send-keys issue-901 enter').length;
+
+for (const status of ['idle', 'done']) {
+  for (const fault of ['error', 'empty', 'blank']) {
+    for (const [prompt, phase, expectedInputs] of [
+      ['/issue-start', 'initial', []], ['$issue-start', 'initial', []],
+      ['/issue-start', 'first-enter', ['pane send-text']],
+      ['/issue-start', 'retry', ['pane send-text', 'agent send-keys']],
+      ['$issue-start', 'retry', ['agent prompt']],
+    ]) {
+      test(`pane read ${fault} / ${status} / ${prompt} ${phase} 에서 다음 입력을 보류한다`, (t) => {
+        const r = run(t, [], 'issue-901', {
+          prompt, marks: ['drop-first'], setup(repo, root) {
+            statuses(status)(repo, root);
+            writeFileSync(path.join(root, `read-${phase}`), fault);
+          },
+        });
+        const inputs = [...r.calls.matchAll(/^herdr (agent prompt|pane send-text|agent send-keys) /gm)].map((m) => m[1]);
+        assert.deepEqual(inputs, expectedInputs);
+        assert.equal(r.status, 3, r.stderr);
+        assert.equal(r.stdout.trim(), 'issue-901 w9:tNEW w9:pNEW SCREEN_UNREADABLE');
+      });
+    }
+  }
+}
+
+for (const [notice, result] of [
+  ['I trust this folder', 'TRUST_PROMPT'],
+  ['Hooks need review', 'HOOKS_REVIEW'],
+  ['Update available\nSkip until next version', 'UPDATE_PROMPT'],
+]) {
+  test(`pane read 첫 Enter 직전에 ${result} 화면이 뜨면 원문이 남아 있어도 제출하지 않는다`, (t) => {
+    const r = run(t, [], 'issue-901', {
+      setup: (_, root) => writeFileSync(path.join(root, 'read-first-enter'), notice),
+    });
+    assert.equal(r.sent, '/issue-start');
+    assert.equal(enters(r), 0);
+    assert.equal(r.stdout.trim(), `issue-901 w9:tNEW w9:pNEW ${result}`);
+    assert.equal(r.status, 2, r.stderr);
+  });
+}
+
+test('pane read 재전송 직전에 색상 코드와 공백만 있으면 이후 working 으로 바꾸지 않는다', (t) => {
+  const r = run(t, [], 'issue-901', {
+    prompt: '$issue-start', marks: ['drop-first'], setup(repo, root) {
+      statuses('idle', 'idle', 'working')(repo, root);
+      writeFileSync(path.join(root, 'read-retry'), 'ansi-blank');
+    },
+  });
+  assert.equal(r.sent, '$issue-start');
+  assert.equal(enters(r), 0);
+  assert.equal(r.stdout.trim(), 'issue-901 w9:tNEW w9:pNEW SCREEN_UNREADABLE');
+  assert.equal(r.status, 3, r.stderr);
+});
+
+test('pane read 첫 Enter 직전에 보낸 명령만 보호화면 문구를 인용하면 제출한다', (t) => {
+  const r = run(t, [], 'issue-901', { prompt: '/issue-start #901 Hooks need review 문구 수정' });
+  assert.equal(r.stdout.trim(), 'issue-901 w9:tNEW w9:pNEW working');
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(enters(r), 1);
+});
+
+for (const marker of ['[Pasted text #1]', '[Pasted Content 12 chars]']) {
+  for (const [screen, status, result] of [[[], 0, 'working'], [['pasted'], 3, 'PASTED'], [['unframed'], 3, 'SEND_FAILED']]) {
+    test(`붙여넣기 표지를 인용한 입력 ${marker} / ${screen.join() || '원문'} → ${result}`, (t) => {
+      const r = run(t, [], 'issue-901', { prompt: `/issue-start #901 ${marker} 확인`, marks: screen });
+      assert.equal(r.stdout.trim().split(' ').at(-1), result);
+      assert.equal(r.status, status, r.stderr);
+      assert.equal(enters(r), status === 0 ? 1 : 0);
+    });
+  }
+}
+
+test('여러 줄 입력에서 한 줄 전체가 붙여넣기 표지이면 문자와 실제 칩을 구분할 수 없어 제출하지 않는다', (t) => {
+  const r = run(t, [], 'issue-901', { prompt: '/issue-start #901\n[Pasted text #1]' });
+  assert.equal(r.stdout.trim().split(' ').at(-1), 'SEND_FAILED');
+  assert.equal(r.status, 3, r.stderr);
+  assert.equal(enters(r), 0);
+});
+
+for (const [marks, result, count] of [
+  [[], 'working', 2], [['output-only'], 'NOT_STARTED:idle', 1],
+  [['wrong-tail'], 'NOT_STARTED:idle', 1], [['ghost'], 'NOT_STARTED:idle', 1],
+  [['scrolled'], 'NOT_STARTED:idle', 1],
+]) {
+  test(`긴 명령이 파일명 중간에서 접힌 뒤 첫 Enter 누락 / ${marks.join() || '입력 일치'} → ${result}`, (t) => {
+    const r = run(t, [], 'issue-901', { prompt: `/issue-start #901 ${'가'.repeat(810)}`, marks: ['drop-first', 'wrap', ...marks] });
+    assert.equal(r.stdout.trim().split(' ').at(-1), result);
+    assert.equal(r.status, result === 'working' ? 0 : 3, r.stderr);
+    assert.equal(enters(r), count);
+  });
+}
+
+test('파일로 분리한 긴 명령이 화면에서 접혀 남아도 첫 Enter 뒤 늦게 working 이 되면 재전송하지 않는다 (#533)', (t) => {
+  const r = run(t, [], 'issue-901', {
+    prompt: `/issue-start #901 ${'가'.repeat(810)}`,
+    marks: ['wrap', 'wait-fails'],
+    setup: statuses('idle', 'idle', 'working'),
+  });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(enters(r), 1);
+});
+
+for (const [command, args, expectedArgs, body] of [
+  ['/issue-merge', '530 531', '530 531', '설명\n둘째 줄'],
+  ['/issue-merge', '#530', '#530', '3 단계로 검토'],
+  ['/samsara:issue-merge', '#530,', '#530', '#531 다음 회차'],
+  ['/samsara:issue-merge', '#530,#531, #532', '#530 #531 #532', '설명\n  들여쓰기'],
+  ['/issue-start', '3 단계로', '', '3 단계로'],
+  ['/issue-start', '901', '901', '  들여쓴 첫 줄\n\n둘째 문단'],
+  ['/issue-merge', '#530foo', '', '#530foo'],
+  ['/issue-end', '#901,', '#901', '마무리'],
+  ['/issue-create', '#530, #531', '', '#530, #531'],
+  ['/mineru-mode', '530 531', '', '530 531'],
+  ['/example:issue-merge', '530 531', '', '530 531'],
+]) {
+  test(`긴 ${command} ${args} 의 대상과 여러 줄 본문을 분리한다`, (t) => {
+    const explanation = `\n셋째 줄 ${'끝'.repeat(800)}`;
+    const text = expectedArgs ? `${args}\n${body}` : args;
+    const r = run(t, [], 'issue-901', { prompt: `${command} ${text}${explanation}` });
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.sent, [command, expectedArgs, r.prompts[0].path, '의 지시를 Read 로 읽고 그대로 따른다'].filter(Boolean).join(' '));
+    assert.equal(r.prompts[0].body, `${body}${explanation}\n`);
+  });
+}
+
+for (const prompt of ['$issue-start #901', `$issue-merge #901 #902\n${'가'.repeat(800)}\n마지막 줄`]) {
+  test(`${prompt.length}자 비슬래시 프롬프트는 원문을 agent prompt 로만 전송한다`, (t) => {
+    const r = run(t, [], 'issue-901', { prompt });
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.sent, prompt);
+    assert.deepEqual(r.prompts, []);
+    assert.match(r.calls, /agent prompt issue-901/);
+    assert.doesNotMatch(r.calls, /pane send-text|pane wait-output|agent send-keys/);
+  });
+}
+
+for (const [marks, result, count] of [[[], 'working', 1], [['output-only'], 'NOT_STARTED:idle', 0], [['wrong-tail'], 'NOT_STARTED:idle', 0]]) {
+  test(`여러 줄 일반 입력의 Enter 복구 / ${marks.join() || '입력 일치'} → ${result}`, (t) => {
+    const r = run(t, [], 'issue-901', { prompt: '$issue-start #901\n설명을 확인', marks: ['drop-first', ...marks] });
+    assert.equal(r.stdout.trim().split(' ').at(-1), result);
+    assert.equal(r.status, result === 'working' ? 0 : 3, r.stderr);
+    assert.equal(enters(r), count);
+  });
+}
+
+// Codex 0.175.0, Herdr 0.9.3 `pane read --source visible --format ansi`, 79 columns.
+const reset = '\x1b[0m';
+const paint = '\x1b[38;5;231m\x1b[48;5;237m';
+const codexPadding = reset + paint + ' '.repeat(79) + reset;
+const codexEditor = [
+  codexPadding,
+  reset + '\x1b[1m' + paint + '›' + reset + paint + ' $issue-start #901'.padEnd(78) + reset,
+  reset + paint + '  Review the change'.padEnd(79) + reset,
+  codexPadding,
+].join('\n');
+const codexFooter = '  \x1b[38;5;223mgpt-5.3-codex default\x1b[38;5;248m · \x1b[38;5;151m/tmp/repo' + reset;
+for (const [name, editor, result, count] of [
+  ['현재 입력', codexEditor, 'working', 1],
+  ['출력에만 원문', codexEditor.replace('$issue-start #901', 'Another draft'), 'NOT_STARTED:idle', 0],
+  ['현재 입력은 빈 칸', codexEditor.replace('$issue-start #901', '').replace('Review the change', ''), 'NOT_STARTED:idle', 0],
+  ['흐린 제안', codexEditor.replace('$issue-start', '\x1b[2m$issue-start'), 'NOT_STARTED:idle', 0],
+  ['상태줄이 없는 출력', '', 'NOT_STARTED:idle', 0],
+]) {
+  test(`Codex 구분선 없는 입력창 복구 / ${name}`, (t) => {
+    const r = run(t, [], 'issue-901', {
+      prompt: '$issue-start #901\nReview the change', marks: ['drop-first'],
+      setup(_, root) {
+        writeFileSync(path.join(root, 'codex-screen'), [codexEditor, '• Previous response', editor, editor && codexFooter].join('\n'));
+      },
+    });
+    assert.equal(r.stdout.trim().split(' ').at(-1), result);
+    assert.equal(r.status, count ? 0 : 3, r.stderr);
+    assert.equal(enters(r), count);
+  });
+}
+
+for (const [name, editor, result] of [
+  ['구분선 없는 입력', codexEditor.replace('$issue', '/issue'), 'working'],
+  ['구분선 있는 입력', '──────────\n› /issue-start #901\n  Review the change\n──────────', 'working'],
+  ['기록에만 슬래시 명령', codexEditor, 'SEND_FAILED'],
+]) {
+  test(`Codex 첫 Enter / ${name}`, (t) => {
+    const r = run(t, [], 'issue-901', {
+      prompt: '/issue-start #901\nReview the change', setup(_, root) {
+        writeFileSync(path.join(root, 'codex-screen'), [codexEditor.replace('$issue', '/issue'), '• Previous response', editor, codexFooter].join('\n'));
+      },
+    });
+    assert.equal(r.stdout.trim().split(' ').at(-1), result);
+    assert.equal(r.status, result === 'working' ? 0 : 3, r.stderr);
+    assert.equal(enters(r), result === 'working' ? 1 : 0);
+  });
+}
+
+for (const [code, result, exit] of [['agent_blocked', 'BLOCKED', 2], ['agent_not_found', 'SEND_FAILED', 3]]) {
+  test(`agent prompt 전송 거부 ${code} 뒤 다른 작업이 working 이어도 재시도하지 않는다`, (t) => {
+    const r = run(t, [], 'issue-901', {
+      prompt: '$issue-start #901', setup(repo, root) {
+        statuses('idle', 'idle', 'working')(repo, root);
+        writeFileSync(path.join(root, 'refusal'), JSON.stringify({ error: { code }, id: 'cli:agent:prompt' }));
+      },
+    });
+    assert.equal(r.status, exit, r.stderr);
+    assert.equal(r.stdout.trim().split(' ').at(-1), result);
+    assert.equal(r.sent, null);
+    assert.doesNotMatch(r.calls, /agent wait |agent send-keys/);
+  });
+}
+
+test('슬래시 첫 Enter 전송 실패 뒤 working 은 해당 명령의 착수가 아니다', (t) => {
+  const r = run(t, [], 'issue-901', { marks: ['keys-fail'], setup: statuses('idle', 'idle', 'working') });
+  assert.equal(r.status, 3, r.stderr);
+  assert.equal(r.stdout.trim().split(' ').at(-1), 'SEND_FAILED');
+  assert.equal(enters(r), 1);
+  assert.doesNotMatch(r.calls, /agent wait /);
+});
+
+for (const n of [700, 701]) {
+  test(`${n}자 슬래시 명령 파일 분리 경계`, (t) => {
+    const prompt = '/issue-start #901 '.padEnd(n, '가');
+    const r = run(t, [], 'issue-901', { prompt });
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.prompts.length, n > 700 ? 1 : 0);
+    assert.equal(n > 700 ? r.prompts[0].body : r.sent, n > 700 ? `${'가'.repeat(n - '/issue-start #901 '.length)}\n` : prompt);
+  });
+}
+
+test('명령 이름 자체가 너무 길면 파일과 tab 을 만들지 않는다', (t) => {
+  const r = run(t, [], 'issue-901', { prompt: '/' + 'a'.repeat(701) });
+  assert.equal(r.status, 1, r.stderr);
+  assert.equal(r.tabCreates, 0);
+  assert.deepEqual(r.prompts, []);
+});
+
+for (const [prompt, afterText, afterSubmit, result, count] of [
+  ['/issue-start', 'lookup-failed', 'idle', 'STATUS_UNKNOWN', 0],
+  ['/issue-start', 'working', 'idle', 'ALREADY_WORKING', 0],
+  ['/issue-start', 'idle', 'lookup-failed', 'STATUS_UNKNOWN', 1],
+  ['/issue-start', 'idle', '{"result":{"agent":{"agent_status":null}}}', 'STATUS_UNKNOWN', 1],
+  ['$issue-start', 'idle', 'working', 'working', 0],
+]) {
+  test(`${prompt} 전송 후 ${afterText}, 제출 후 ${afterSubmit} → ${result}`, (t) => {
+    const r = run(t, [], 'issue-901', { prompt, marks: ['wait-fails'], setup: statuses('idle', afterText, afterSubmit) });
+    assert.equal(r.stdout.trim().split(' ').at(-1), result);
+    assert.equal(r.status, result === 'working' ? 0 : 3, r.stderr);
+    assert.equal(enters(r), count);
+  });
+}
+
+for (const [what, opts, expected, sent] of [
+  ['처음부터 blocked 면', { setup: statuses('blocked') }, ['BLOCKED', 2], false],
+  ['상태 조회에 실패하면', { marks: ['get-fails'] }, ['STATUS_UNKNOWN', 3], false],
+  ['입력 뒤 제출 직전에 blocked 로 바뀌면', { setup: statuses('idle', 'blocked') }, ['BLOCKED', 2], true],
+]) {
+  test(`슬래시 프롬프트는 agent 가 ${what} 거기서 멈추고 Enter 를 보내지 않는다 (#530)`, (t) => {
+    const r = run(t, [], 'issue-901', { prompt: '/issue-start #901', ...opts });
+    assert.equal(r.stdout.trim(), `issue-901 w9:tNEW w9:pNEW ${expected[0]}`);
+    assert.equal(r.status, expected[1], r.stderr);
+    assert.equal(/pane send-text/.test(r.calls), sent);
+    assert.doesNotMatch(r.calls, /send-keys issue-901 enter/);
+  });
+}
+
+const raw = (status) => `{"result":{"agent":${JSON.stringify(status === undefined ? {} : { agent_status: status })}}}`;
+
+for (const [what, status, expected] of [
+  ['null', null, ['STATUS_UNKNOWN', 3]],
+  ['빈 문자열', '', ['STATUS_UNKNOWN', 3]],
+  ['필드 없음', undefined, ['STATUS_UNKNOWN', 3]],
+  ["알 수 없는 값 'weird'", 'weird', ['STATUS_UNKNOWN', 3]],
+  ['working', 'working', ['ALREADY_WORKING', 3]],
+  ['blocked', 'blocked', ['BLOCKED', 2]],
+]) {
+  test(`슬래시 프롬프트 입력 직전 agent_status 가 ${what} 이면 입력·Enter 를 보내지 않는다 (#530)`, (t) => {
+    const r = run(t, [], 'issue-901', { prompt: '/issue-start #901', setup: statuses(raw(status)) });
+    assert.equal(r.stdout.trim(), `issue-901 w9:tNEW w9:pNEW ${expected[0]}`);
+    assert.equal(r.status, expected[1], r.stderr);
+    assert.doesNotMatch(r.calls, /pane send-text|send-keys issue-901 enter/);
+  });
+}
+
+test('슬래시 프롬프트 입력 뒤 제출 직전 agent_status 가 알 수 없는 값이면 Enter 를 보내지 않고 STATUS_UNKNOWN 으로 exit 3 (#530)', (t) => {
+  const r = run(t, [], 'issue-901', { prompt: '/issue-start #901', setup: statuses('idle', raw('weird')) });
+  assert.equal(r.stdout.trim(), 'issue-901 w9:tNEW w9:pNEW STATUS_UNKNOWN');
+  assert.equal(r.status, 3, r.stderr);
+  assert.match(r.calls, /pane send-text/);
+  assert.doesNotMatch(r.calls, /send-keys issue-901 enter/);
+});
+
+for (const status of [null, '']) {
+  test(`Enter 재전송 직전 agent_status 가 ${JSON.stringify(status)} 이면 다시 보내지 않고 STATUS_UNKNOWN 으로 exit 3 (#530)`, (t) => {
+    const r = run(t, [], 'issue-901', { prompt: '$issue-start #901', marks: ['wait-fails'], setup: statuses(raw(status)) });
+    assert.equal(r.stdout.trim(), 'issue-901 w9:tNEW w9:pNEW STATUS_UNKNOWN');
+    assert.equal(r.status, 3, r.stderr);
+    assert.doesNotMatch(r.calls, /send-keys issue-901 enter/);
+  });
+}
+
+test('첫 Enter 뒤 대기가 끝난 다음 working 이 되면 Enter 를 다시 보내지 않고 working 으로 exit 0 (#530)', (t) => {
+  const r = run(t, [], 'issue-901', { prompt: '/issue-start #901', marks: ['wait-fails'], setup: statuses('idle', 'idle', 'working') });
+  assert.equal(r.stdout.trim(), 'issue-901 w9:tNEW w9:pNEW working');
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.calls.split('\n').filter((l) => l === 'herdr agent send-keys issue-901 enter').length, 1);
+});
+
+test('done 상태에서는 슬래시 프롬프트를 입력하고 제출한다 (#530)', (t) => {
+  const r = run(t, [], 'issue-901', { prompt: '/issue-start #901', setup: statuses('done', 'done') });
+  assert.equal(r.stdout.trim(), 'issue-901 w9:tNEW w9:pNEW working');
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.calls, /send-keys issue-901 enter/);
+});
+
+test('Enter 재전송 직전에 blocked 로 바뀌면 다시 보내지 않고 BLOCKED 로 exit 2 (#530)', (t) => {
+  const r = run(t, [], 'issue-901', { prompt: '/issue-start #901', marks: ['wait-fails'], setup: statuses('idle', 'idle', 'blocked') });
+  assert.equal(r.stdout.trim(), 'issue-901 w9:tNEW w9:pNEW BLOCKED');
+  assert.equal(r.status, 2, r.stderr);
+  assert.equal(r.calls.split('\n').filter((l) => l === 'herdr agent send-keys issue-901 enter').length, 1);
+});
+
+test('일반 프롬프트는 agent prompt 로 보내고, Enter 재전송 직전에 blocked 면 보내지 않고 BLOCKED 로 exit 2', (t) => {
+  const r = run(t, [], 'issue-901', { prompt: '$issue-start #901', marks: ['wait-fails'], setup: statuses('blocked') });
+  assert.equal(r.stdout.trim(), 'issue-901 w9:tNEW w9:pNEW BLOCKED');
+  assert.equal(r.status, 2, r.stderr);
+  assert.match(r.calls, /agent prompt issue-901 \$issue-start #901/);
+  assert.doesNotMatch(r.calls, /pane send-text|send-keys issue-901 enter/);
+});
+
 /*
  * #257. herdr-orch tab 시작과 issue-create 의 herdr 착수는 같은 start-tab.sh 를 지난다. 확인과 tab 생성은 agent 이름의 lock 안에서 한다.
  * 이 stub 은 tab 생성에 시간이 걸리고, pane 에서 띄운 agent 가 rename 뒤에 목록에 보인다. 상태 쓰기는 mkdir 로 직렬화한다.
@@ -105,8 +595,13 @@ name_pane() { echo "{\\"name\\":\\"$2\\",\\"pane_id\\":\\"$1\\",\\"tab_id\\":\\"
 case "$1 $2" in
   "agent list") locked agents;;
   "tab create") sleep 1; echo "{\\"result\\":{\\"tab\\":{\\"tab_id\\":\\"t$$\\"},\\"root_pane\\":{\\"pane_id\\":\\"p$$\\"}}}";;
-  "pane get") echo '{"result":{"pane":{"agent":"claude","agent_status":"idle"}}}';;
+  "pane get") scroll=0; [ -e "$STUB_FIX/scrolled" ] && [ -e "$STUB_FIX/attempted" ] && scroll=4
+    printf '{"result":{"pane":{"agent":"claude","agent_status":"idle","scroll":{"offset_from_bottom":%d}}}}\\n' "$scroll";;
+  "agent get") echo '{"result":{"agent":{"agent_status":"idle"}}}';;
   "agent rename") locked name_pane "$3" "$4";;
+  "pane send-text") printf '%s' "$4" > "$F/sent-$3";;
+  "pane read") printf '──────────\\n❯ %s\\n──────────\\n' "$(cat "$F/sent-$3" 2>/dev/null)";;
+  "pane wait-output") echo '{"error":{"code":"timeout","message":"timed out waiting for output match"}}' >&2; exit 1;;
   *) :;;
 esac
 `;
@@ -126,8 +621,24 @@ function liveRepo(t) {
     child.on('exit', (status) => resolve({ status, stdout: stdout.trim() }));
   });
   const tabCreates = () => readFileSync(path.join(root, 'calls.log'), 'utf8').split('\n').filter((l) => l.startsWith('herdr tab create')).length;
-  return { startTab, tabCreates };
+  return { startTab, tabCreates, repo: path.join(root, 'repo') };
 }
+
+test('서로 다른 이름의 긴 기동 둘이 함께 오래된 파일을 정리해도 두 tab 과 두 본문이 남는다', async (t) => {
+  const { startTab, tabCreates, repo } = liveRepo(t);
+  const dir = path.join(repo, '.issue/herdr/prompts');
+  mkdirSync(dir, { recursive: true });
+  for (let i = 0; i < 256; i++) {
+    const file = path.join(dir, `prompt-old-${i}`);
+    writeFileSync(file, 'old');
+    utimesSync(file, 1, 1);
+  }
+  const bodies = ['a'.repeat(720), 'b'.repeat(720)];
+  const results = await Promise.all(bodies.map((body, i) => startTab([`issue-${901 + i}`, 'launch', `/issue-start #${901 + i} ${body}`])));
+  assert.deepEqual(results.map((r) => r.status), [0, 0]);
+  assert.equal(tabCreates(), 2);
+  assert.deepEqual(readdirSync(dir).map((f) => readFileSync(path.join(dir, f), 'utf8')).sort(), bodies.map((body) => `${body}\n`));
+});
 
 test('herdr-orch 와 issue-create 가 같은 이슈를 동시에 착수해도 tab 은 하나만 생기고 다른 쪽은 LAUNCH_IN_PROGRESS 로 멈춘다', async (t) => {
   const { startTab, tabCreates } = liveRepo(t);
@@ -138,6 +649,23 @@ test('herdr-orch 와 issue-create 가 같은 이슈를 동시에 착수해도 ta
   assert.equal(tabCreates(), 1);
   const results = [orch, create].map((r) => `${r.status} ${r.stdout.split(' ').at(-1)}`).sort();
   assert.deepEqual(results, ['0 working', '4 LAUNCH_IN_PROGRESS']);
+});
+
+test('tab-launch.md 는 첫 프롬프트의 기동·재시도에 start-tab.sh 만 안내한다', () => {
+  const doc = readFileSync(new URL('../references/tab-launch.md', import.meta.url), 'utf8');
+  const sections = doc.split(/^## /m);
+  for (const heading of ['첫 프롬프트 기동·재시도', '출력 상태·exit 표', '폴더 신뢰 화면', 'codex 업데이트 화면']) {
+    const section = sections.find((part) => part.startsWith(heading));
+    assert.ok(section, heading);
+    assert.doesNotMatch(section, /\btab create\b|\bpane (?:run|send-text) \S|\bagent prompt \S|\bagent send-keys \S+ enter\b/);
+    if (heading === '첫 프롬프트 기동·재시도') {
+      assert.match(section, /^scripts\/start-tab\.sh issue-<N> "#<N> start: <짧은 제목>" "\/issue-start #<N>"$/m);
+    }
+    if (heading === '출력 상태·exit 표') {
+      assert.match(section, /^\| `working` \| 0 \|[^\n]*재전송[^\n]*Enter[^\n]*보내지/m);
+      assert.match(section, /만 8일 이상 지난 일반 `prompt-\*` 파일/);
+    }
+  }
 });
 
 test('issue-create 의 herdr 착수 명령(next-actions.md)도 이미 붙은 agent 가 있으면 tab 을 만들지 않는다', async (t) => {
