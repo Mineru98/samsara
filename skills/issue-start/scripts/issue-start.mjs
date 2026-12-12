@@ -121,7 +121,7 @@ gate:
   본문 선행 ∪ Blocked by · Parent · sub-issue 로 착수 가능 여부를 실시간 판정한다.
   중복 착수가 보류된 기록이 있으면 ready로 바꾸기 전에 원격 브랜치와 열린 PR을 다시 확인한다.
   GATE=ready|blocked|unverified, GATE_REASONS=${GATE_REASON_CODES.join(',')}
-  ready 가 아니면 exit 2. stderr 의 GATE_RECORDED=true 는 <git-common-dir>/samsara/gates/<번호>.json 에 기록했다는 뜻이다 (fetch·worktree 도 같다).
+  ready 가 아니면 exit 2. stderr 의 GATE_RECORDED=true 는 검증된 원판정을 <git-common-dir>/samsara/gates/<번호>.json 에 기록했다는 뜻이다 (fetch·worktree 도 같다).
 
 worktree options:
   --slug <slug>    브랜치 영문 slug (예: fab-tab-active-state). 생략 시 issue-<번호>
@@ -197,10 +197,11 @@ function runGate(root, tracker, number, { allowPendingPredecessors = false, dryR
     result.reasons.push({ code: 'UNVERIFIED', detail: `${DUPLICATE_HOLD}=관계 판정 후 중복 착수 재확인 필요`, issues: [number], requestedBranch: pending.requestedBranch ?? null });
   }
   const record = !dryRun && writeGateRecord(root, result, { command });
-  console.error(`GATE_RECORDED=${Boolean(record)}`);
+  const valid = !dryRun && validateGateRecord({ ...result, schemaVersion: GATE_RECORD_VERSION, command }, number);
+  console.error(`GATE_RECORDED=${Boolean(record && valid)}`);
   if (!dryRun) {
     if (!record) fail('착수 게이트 기록 쓰기에 실패했다.');
-    if (!validateGateRecord({ ...result, schemaVersion: GATE_RECORD_VERSION, command }, number)) {
+    if (!valid) {
       fail('착수 게이트 기록 검증에 실패했다. unverified 기록으로 교체했다.');
     }
   }

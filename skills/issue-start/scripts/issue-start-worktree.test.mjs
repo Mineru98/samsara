@@ -408,6 +408,7 @@ test('#554 보류를 해소한 fetch --dry-run은 판정과 이슈 파일을 쓰
   delete f.env.FAKE_GH_PULL_STATUS;
   const dry = f.run('fetch', '7', '--dry-run');
   assert.equal(dry.code, 0, dry.err);
+  assert.deepEqual(dry.err.match(/^GATE_RECORDED=.*$/gm), ['GATE_RECORDED=false']);
   assert.equal(readFileSync(file, 'utf8'), before);
   assert.equal(existsSync(issueDir), false);
 });
@@ -460,6 +461,35 @@ function fakeGh(t, issues) {
   ].join('\n'), { mode: 0o755 });
   return { PATH: `${bin}${path.delimiter}${PATH_WITHOUT_WT}`, setRelations };
 }
+
+test('게이트 기록 플래그는 원판정 저장 여부를 나타낸다', (t) => {
+  const gh = fakeGh(t, {
+    7: { number: 7, title: 't', state: 'OPEN', body: '', labels: [], url: 'https://github.com/o/r/issues/7' },
+  });
+  const f = fixture(t, { env: gh });
+  const file = path.join(f.repo, '.git/samsara/gates/7.json');
+  const recorded = (r) => r.err.match(/^GATE_RECORDED=.*$/gm);
+
+  const ready = f.run('gate', '7');
+  assert.equal(ready.code, 0, ready.err);
+  assert.deepEqual(recorded(ready), ['GATE_RECORDED=true']);
+  assert.equal(JSON.parse(readFileSync(file, 'utf8')).gate, 'ready');
+
+  gh.setRelations(7, { subIssues: { nodes: [{ number: 0, state: 'OPEN' }], totalCount: 1 } });
+  const fallback = f.run('gate', '7');
+  assert.notEqual(fallback.code, 0);
+  assert.match(fallback.err, /착수 게이트 기록 검증에 실패/);
+  assert.deepEqual(recorded(fallback), ['GATE_RECORDED=false']);
+  assert.equal(JSON.parse(readFileSync(file, 'utf8')).gate, 'unverified');
+
+  gh.setRelations(7, NO_RELATIONS);
+  rmSync(file);
+  mkdirSync(file);
+  const failed = f.run('gate', '7');
+  assert.notEqual(failed.code, 0);
+  assert.deepEqual(recorded(failed), ['GATE_RECORDED=false']);
+  assert.match(failed.err, /착수 게이트 기록 쓰기에 실패/);
+});
 
 test('#350 issue.json 없이 트래커에서 이슈를 읽지 못하면 선행을 확인하지 못했다고 멈추고, 판정 대상을 모르므로 병행 착수 옵션으로도 넘기지 못한다(#518)', (t) => {
   const f = fixture(t, { env: fakeGh(t, {}) });
@@ -514,8 +544,12 @@ test('#350 이미 착수한 이슈에 다시 들어갈 때(기존 워크트리 �
   if (process.platform !== 'linux') {
     for (const name of ['issue-7.lock', 'git-admin.lock']) rmSync(path.join(g.repo, '.git', 'samsara', 'locks', name), { force: true });
   }
+  const file = path.join(g.repo, '.git/samsara/gates/7.json');
+  const before = readFileSync(file, 'utf8');
   const recover = g.run('worktree', '7', '--slug', 'demo', '--no-status', '--recover');
   assert.equal(recover.code, 0, recover.err);
+  assert.deepEqual(recover.err.match(/^GATE_RECORDED=.*$/gm), ['GATE_RECORDED=false']);
+  assert.equal(readFileSync(file, 'utf8'), before);
   assert.doesNotMatch(recover.err, /선행/);
   assert.equal(g.worktreeCount(), 2);
 });
@@ -687,6 +721,8 @@ test('dry-run 이 내는 세 키는 실제 생성 결과와 같다', (t) => {
   const f = fixture(t);
   const plan = f.run('worktree', '7', '--slug', 'demo', '--no-status', '--dry-run');
   assert.equal(plan.code, 0, plan.err);
+  assert.deepEqual(plan.err.match(/^GATE_RECORDED=.*$/gm), ['GATE_RECORDED=false']);
+  assert.equal(existsSync(path.join(f.repo, '.git/samsara/gates/7.json')), false);
   assert.match(plan.out, /\(dry-run\) 아무것도 생성하지 않았다/);
   const real = f.run('worktree', '7', '--slug', 'demo', '--no-status');
   assert.equal(real.code, 0, real.err);

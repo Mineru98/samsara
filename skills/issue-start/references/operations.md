@@ -51,7 +51,7 @@ PR 은 트래커와 무관하게 GitHub 에 올라간다. Jira 를 쓰더라도 
 node <skill>/scripts/issue-start.mjs gate {issue_number}   # GATE=ready|blocked|unverified · GATE_REASONS=… · ready 가 아니면 exit 2
 ```
 
-판정을 기록했으면 stderr에 `GATE_RECORDED=true`를 출력한다. `fetch`·`worktree`의 `--dry-run`이나 기록 쓰기 실패는 `GATE_RECORDED=false`다. 이 값은 착수 허용 여부가 아니다. 다른 대상의 판정도 기록하지만 착수는 막는다.
+원판정이 계약 검증을 통과하고 저장됐으면 stderr에 `GATE_RECORDED=true`를 출력한다. 검증 실패로 `unverified` 대체본을 저장한 경우, 기록 쓰기 실패, `fetch`·`worktree`의 `--dry-run`, 기록하지 않는 재진입은 `GATE_RECORDED=false`다. 대체본 저장 후에는 실패로 종료한다. 이 값은 착수 허용 여부가 아니다. 다른 대상의 판정도 기록하지만 착수는 막는다.
 
 ```text
 BLOCKED_BY           본문 `## 선행 이슈` ∪ Blocked by 중 끝나지 않은 것(닫힘 또는 status:close 가 끝남, 다른 저장소는 닫힘만)
