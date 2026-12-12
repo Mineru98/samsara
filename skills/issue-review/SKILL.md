@@ -95,11 +95,11 @@ node <issue-review>/scripts/issue-review.mjs skip --issue {issue_number} --targe
 
 ## 4. 리뷰 실행
 
-부모는 현재 호스트를 `claude`, `codex`, `agy` 중 하나로 지정한다. 공통 실행기는 모든 호스트에서 독립 서브에이전트 경로만 반환한다. herdr 탭을 만들거나 호스트 인증정보를 읽지 않는다. 독립 서브에이전트의 실행 환경과 인증은 호출 호스트가 관리한다. 실행기가 그 환경의 기밀성이나 격리를 보장하지는 않는다.
+부모는 현재 호스트를 `claude`, `codex`, `agy` 중 하나로 지정한다. 기본 호출은 herdr 탭을 만들거나 호스트 인증정보를 읽지 않고 독립 서브에이전트 경로를 반환한다. 이때 환경과 인증은 호출 호스트가 관리한다. Linux에서 운영자가 아래 로컬 게이트웨이를 지정한 경우에만 격리 탭을 대신 선택할 수 있다. 이 경로는 호스트 CLI나 로그인 세션을 사용하지 않는다.
 
 부모는 실행마다 고유한 `runId` 를 정한다. 영문자, 숫자, `_`, `-` 만 사용하고 128자 이내로 만든다. 비공개 실행별 디렉터리에 아직 존재하지 않는 절대 `resultPath` 와 요청 JSON 을 준비한다. 다른 실행의 결과나 기존 파일을 재사용하지 않는다. 실행기는 독립 리뷰 전에 결과 파일을 `0600` 으로 독점 생성한다. 경로가 이미 있으면 `hold/result_exists` 로 거부한다.
 
-부모는 preview 의 모든 대상에 대해 아래 명령으로 OCR 규칙과 커밋된 diff 를 수집한다. 결과와 preview 전체, 워크트리 경로, `BASE`, `MERGE_BASE`, `REVIEW_TARGET`, 이슈 요약과 완료 기준을 공통 `input` 에 담는다. 규칙이나 diff 를 수집하지 못하면 보류한다. 독립 서브에이전트에 `input` 을 전달한다.
+부모는 preview 의 모든 대상에 대해 아래 명령으로 OCR 규칙과 커밋된 diff 를 수집한다. 결과와 preview 전체, `BASE`, `MERGE_BASE`, `REVIEW_TARGET`, 이슈 요약과 완료 기준을 공통 `input`에 담는다. 워크트리 경로는 요청의 `workspacePath`에만 둔다. 규칙이나 diff 를 수집하지 못하면 보류한다. 독립 서브에이전트에 `input` 을 전달한다.
 
 ```bash
 ocr delegate rule --format json --from origin/<BASE> --to <REVIEW_TARGET> <path...>
@@ -140,7 +140,11 @@ git --no-pager show --no-ext-diff --no-textconv --no-color "<REVIEW_TARGET>:<pat
     "rules": "<대상별 OCR 규칙>",
     "diffs": "<대상별 커밋 diff>",
     "sources": "<필요한 대상 커밋 원본>",
-    "context": "<워크트리, BASE, MERGE_BASE, REVIEW_TARGET, 이슈 요약과 완료 기준>",
+    "context": {
+      "base": "<BASE>",
+      "issueSummary": "<로컬 경로를 제외한 이슈 요약>",
+      "acceptanceCriteria": ["<로컬 경로를 제외한 완료 기준>"]
+    },
     "instructions": "<리뷰 지시와 coverage, findings 형식>"
   }
 }
@@ -151,6 +155,8 @@ git --no-pager show --no-ext-diff --no-textconv --no-color "<REVIEW_TARGET>:<pat
 ```bash
 node <issue-review>/scripts/run-review.mjs <절대-request.json>
 ```
+
+운영자가 Linux 격리 탭을 명시적으로 선택했다면 위 기본 명령을 실행하지 않는다. 먼저 [격리 탭 실행과 복구](references/isolated-tab.md)를 읽고 `--isolated-tab` 명령을 한 번만 실행한다. 격리 탭의 결과가 `hold`여도 독립 리뷰로 자동 전환하지 않는다.
 
 - `state` 가 `fallback` 이면 반환된 `token` 과 기존 `request.json` 을 예약 소유 증표로 비공개 보관한다. 구현 대화를 상속하지 않는 새 독립 서브에이전트 하나에 위와 동일한 `input` 을 전달한다. 별도로 원래 `runId`, `targetSha`, `resultPath` 를 전달한다. 실행기가 `resultPath` 를 빈 파일로 미리 만들고 권한을 `0600` 으로 설정한다. 서브에이전트는 리뷰 후 이 기존 파일에 아래 결과 봉투를 쓴다. 파일을 교체하거나 권한을 바꾸지 않는다. 부모는 서브에이전트의 종료를 확인한 뒤 아래 `finish-fallback` 을 실행한다.
 - `state` 가 `failed` 면 리뷰 실행은 끝났고 실행기는 예약을 해제했다. `check` 의 `REVIEW_STATE=failed` 가 뜻하는 차단 지적과 다르다. `reason` 에 따라 사유를 보고한다.
