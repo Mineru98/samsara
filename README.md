@@ -533,6 +533,8 @@ Claude Code 용 manifest(`.claude-plugin/plugin.json`)에는 네 에이전트가
 sh scripts/release-check.sh
 ```
 
+`reason=missing-tap-summary`이면 기본 출력에는 원본 진단이 남지 않습니다. 원본이 필요하면 `sh scripts/release-check.sh <비공개 디렉터리>`로 다시 실행합니다. 예를 들어 `scripts/example.test.mjs`의 stdout과 stderr는 지정한 디렉터리의 `scripts_example.test.mjs.tap`에 저장됩니다. 이 파일은 공개 증거로 올리지 않습니다.
+
 이 검사에는 [플랫폼 확인 결과](docs/platforms.md)의 저장소 검사 행이 현재 코드와 맞는지 보는 항목이 있습니다. 행은 `node scripts/platform-table.mjs` 로 다시 씁니다.
 
 | 문서 | 내용 |
