@@ -1,3 +1,4 @@
+import '../../../tests/isolate-git-env.mjs';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -332,15 +333,14 @@ test('1회 점검: status.txt 가 한국어 섹션으로 나오고 조회 실패
       assert.ok(s.includes(h), `섹션 누락: ${h}\n${s}`);
     }
     assert.match(s, /^정체 판정 보류 · 상태 서명 [0-9a-f]{12}$/m);
-    assert.match(s, /^조회 오류: 이슈 #858 상태, 이슈 #858 본문, 이슈 #858 관계 — 이번 회차는 진척·완료로 세지 않음$/m);
+    assert.match(s, /^조회 오류: 이슈 #858 상태 — 이번 회차는 진척·완료로 세지 않음$/m);
     assert.match(s, /orch-1 — 작업 중\(working\)/);
     assert.match(s, /issue-850 — 질문 대기\(blocked\)/);
     assert.doesNotMatch(s, /other-ws/);
     assert.match(s, /#850 열림 · #852 닫힘 · #853 열림 · #858 조회 실패/);
-    assert.match(s, /^ {2}#850 #853 #858$/m);
+    assert.match(s, /^ {2}#850 #853\n {2}확인 못 함: #858 \(조회 실패 — 미해결로 세지 않음\)$/m);
     assert.doesNotMatch(s, /#950/, 'REST 이슈 목록에 섞인 PR 은 거른다');
     assert.match(s, /착수 가능: #853$/m);
-    assert.match(s, /^ {2}판정 못 함: #858 \(본문·관계·선행 조회 실패\)$/m);
     assert.match(s, /^ {4}#850 ← #853$/m);
     assert.match(s, /PR #901 feat\/850-x \(abc1234\)/);
     assert.match(s, /merge: 충돌 없음 · 바로 merge 가능 \(MERGEABLE\/CLEAN\)/);
@@ -422,6 +422,31 @@ test('조회 실패 회차는 상태가 바뀌어도 진척으로 세지 않는�
   } finally {
     rmSync(ok.root, { recursive: true, force: true });
     rmSync(bad.root, { recursive: true, force: true });
+  }
+});
+
+test('#504 조회 실패 회차는 닫힌 이슈를 미해결로, 열린 PR 을 0 으로 보고하지 않는다', () => {
+  // 852 는 실제로 닫혔지만 이번 회차에 상태를 읽지 못했다. 이슈 목록·열린 PR 목록도 실패한다
+  const fast = ['--stall', '0', '--wake-cooldown', '0', '--spawn-after', '1'];
+  const ctx = setup({ ...OPEN_BATCH, 'agents.json': agentsJson('idle'), 'fail-issue-list': '', 'fail-pr-open': '', 'fail-issue-852': '' });
+  const partial = setup(OPEN_BATCH);
+  try {
+    const r = run(ctx, base(ctx, ['--issues', '850,852', '--rounds', '2', ...fast]));
+    assert.equal(r.status, 0, r.stderr);
+    const s = read(path.join(ctx.state, 'status.txt'));
+    assert.match(s, /^\[미해결 이슈\].*\n {2}알 수 없음 \(version:9\.9\.9 이슈 목록 조회 실패\)\n {2}확인 못 함: #852 \(조회 실패 — 미해결로 세지 않음\)$/m);
+    assert.match(s, /^ {2}착수 가능: 알 수 없음 \(이슈 목록 조회 실패\)$/m);
+    assert.match(s, /^\[열린 PR\]\n {2}확인 못 함$/m);
+    assert.equal(read(path.join(ctx.fix, 'prompts.log')), '', '실패 회차 값으로 오케스트레이터를 깨우지 않는다');
+    assert.doesNotMatch(read(path.join(ctx.state, 'watchdog.log')), /교체/);
+
+    // 이슈 목록은 읽었고 추적 이슈 하나만 실패: 읽은 이슈만 미해결로 센다
+    assert.equal(run(partial, base(partial, ['--issues', '850,858', '--rounds', '1'])).status, 0);
+    const p = read(path.join(partial.state, 'status.txt'));
+    assert.match(p, /^\[미해결 이슈\].*\n {2}#850\n {2}확인 못 함: #858 \(조회 실패 — 미해결로 세지 않음\)$/m);
+  } finally {
+    rmSync(ctx.root, { recursive: true, force: true });
+    rmSync(partial.root, { recursive: true, force: true });
   }
 });
 

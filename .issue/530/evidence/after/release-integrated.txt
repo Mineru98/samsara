@@ -1,12 +1,12 @@
 PR #531 최종 통합 검증
-검증 커밋: 5f2cc1059c7fad51b12cfa63bac92a998ed027f0
-Linux aarch64 / 코드 트리 ad5ef0087808
-node scripts/platform-table.mjs: 92개 테스트 파일, 2654건 중 2652 통과, 실패 0, pwsh 부재로 2건 건너뜀.
+검증 커밋: 3efb8cd20a12d9791252b9a033511106de7417dc
+통합 기준 main: 1c7da7848a0e3f479f618749f101233a6373b96d
+Linux aarch64 / 코드 트리 a7a47e0ec7f5
+node scripts/platform-table.mjs: 92개 테스트 파일, 2690건 중 2688 통과, 실패 0, pwsh 부재로 2건 건너뜀.
 sh scripts/release-check.sh:
-TOTAL tests=2654 pass=2652 fail=0 skipped=2 todo=0
+TOTAL tests=2690 pass=2688 fail=0 skipped=2 todo=0
 check-shared exit=0
 capability-bundle exit=0
 platform-table exit=0
 verify-distribution exit=0
 RELEASE_CHECK=pass
-검증 뒤 main에서 추가된 변경은 다른 이슈의 증거뿐이다. 실행 코드와 테스트가 검증 커밋과 같은지 git diff로 대조했다.

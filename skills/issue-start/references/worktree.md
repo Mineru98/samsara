@@ -170,7 +170,7 @@ node <skill>/scripts/issue-start.mjs worktree {issue_number} --slug <영문-slug
 
 브랜치 줄의 괄호는 생성 방식이다. `신규, origin/<base> 기준`, `기존 재사용`(로컬 브랜치·기존 워크트리), `원격 브랜치 재사용, origin/<branch> 추적`.
 
-`--dry-run` 은 받아오지 않는다. 새 브랜치나 원격 브랜치 재사용이면 기준 브랜치가 원격에 있는지 `git ls-remote` 로 묻는다. 없으면 실제 실행처럼 exit 1 이고, 원격에 닿지 못하면 `원격 미확인` 을 알린다. 실제 실행은 이때 받아오기에서 멈춘다.
+`--dry-run` 은 받아오지 않는다. 새 브랜치나 원격 브랜치 재사용이면 기준 브랜치가 원격에 있는지 `git ls-remote` 로 묻는다. 없으면 실제 실행처럼 exit 1 이고, 신규 착수에서 원격 브랜치나 열린 PR을 확인하지 못하면 dry-run과 실제 실행 모두 `DUPLICATE_START_HOLD`로 멈춘다.
 
 `WORKTREE_DISPLAY=` 도 함께 나온다. **사용자에게 경로를 보여줄 때는 이 값을 쓴다.** 배치에 맞는 형태라서 터미널에서 `ctrl+클릭` 으로 열린다. 자세한 이유는 각 SKILL.md 의 `링크와 경로 쓰는 법`.
 
@@ -267,6 +267,14 @@ exit 8 이면 AskUserQuestion 으로 묻는다.
 2. Worktrunk 설치·갱신 뒤 다시   wt v0.81.0 이상을 설치한 뒤 같은 명령을 다시 실행합니다.
 3. native 로 되돌리기             git.provider 를 native 로 둡니다.
 ```
+
+## Herdr workspace
+
+워크트리를 생성하거나 재사용한 뒤 실행 중인 Herdr 서버가 있으면 `herdr worktree open` 으로 별도 workspace를 연다. 기존 화면의 포커스는 바꾸지 않는다. `--dry-run` 에서는 열지 않는다. 열기에 실패하면 경고하고 워크트리는 유지한다. 자동 환경 준비가 켜져 있다면 workspace를 연 뒤 환경 준비를 시작한다.
+
+Samsara의 워크트리 정리 명령은 Herdr workspace를 자동으로 닫지 않는다. Git 워크트리를 제거한 뒤 `herdr workspace list` 에서 체크아웃 경로와 Git common-dir의 실제 절대 경로(`repo_key`)가 모두 일치하는 연결 workspace를 찾는다. 일치하는 항목이 하나이고 ID를 안전하게 명령에 넣을 수 있을 때만 `herdr workspace close <id>` 를 stderr에 안내한다. 필요할 때 안내된 명령을 직접 실행한다.
+
+Herdr 실행 파일이 없거나 서버가 꺼져 있으면 workspace를 열거나 수동 종료를 안내하지 않는다. 일반 `node --test` 실행과 `SAMSARA_DISABLE_HERDR=1` 환경에서는 서버 상태도 조회하지 않는다. 워크트리 벤치마크는 자체 실행 환경에 `SAMSARA_DISABLE_HERDR=1` 을 설정한다.
 
 ## 환경 준비
 

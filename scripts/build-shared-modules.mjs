@@ -18,6 +18,7 @@ const ISSUE_SKILLS = ['issue-create', 'issue-end', 'issue-merge', 'issue-start']
 
 export const SHARED_MODULES = [
   { file: 'issue-common.mjs', skills: [...ISSUE_SKILLS, 'issue-plan'] },
+  { file: 'herdr-worktree.mjs', skills: [...ISSUE_SKILLS, 'issue-plan'] },
   { file: 'issue-relations.mjs', skills: [...ISSUE_SKILLS, 'issue-plan'] },
   { file: 'issue-gate-contract.mjs', skills: [...ISSUE_SKILLS, 'issue-plan'] },
   { file: 'issue-exec.mjs', skills: [...ISSUE_SKILLS, 'issue-plan', 'issue-version'] },
@@ -71,8 +72,9 @@ export function checkShared(root) {
   return { ok: problems.size === 0, problems: [...problems], copies: copies.length };
 }
 
-export function buildShared(root) {
-  const copies = sharedCopies();
+export function buildShared(root, file) {
+  const copies = sharedCopies().filter(copy => file === undefined || copy.source === `${SOURCE_DIR}/${file}`);
+  if (!copies.length) throw new Error('unknown shared module');
   const missing = [...new Set(copies.map(({ source }) => source))]
     .filter((source) => !existsSync(path.join(root, source)));
   if (missing.length > 0) throw new Error(`missing source: ${missing.join(', ')}`);

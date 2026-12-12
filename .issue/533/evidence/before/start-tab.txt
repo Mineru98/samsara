@@ -1,0 +1,38 @@
+기준 커밋: 5ddcc087db922a56e14676421fd7c26c31442518
+검증: node --test skills/herdr-orch/scripts/start-tab.test.mjs
+✔ .issue 가 링크면 외부에 하위 디렉터리도 만들지 않는다
+✔ .issue/herdr 가 링크면 외부에 하위 디렉터리도 만들지 않는다
+✔ 붙여넣기 표지를 인용한 입력 [Pasted text #1] / 원문 → working
+✔ 붙여넣기 표지를 인용한 입력 [Pasted text #1] / pasted → PASTED
+✔ 붙여넣기 표지를 인용한 입력 [Pasted text #1] / unframed → SEND_FAILED
+✔ 붙여넣기 표지를 인용한 입력 [Pasted Content 12 chars] / 원문 → working
+✔ 붙여넣기 표지를 인용한 입력 [Pasted Content 12 chars] / pasted → PASTED
+✔ 붙여넣기 표지를 인용한 입력 [Pasted Content 12 chars] / unframed → SEND_FAILED
+✔ 여러 줄 입력에서 한 줄 전체가 붙여넣기 표지이면 문자와 실제 칩을 구분할 수 없어 제출하지 않는다
+✔ 긴 명령이 파일명 중간에서 접힌 뒤 첫 Enter 누락 / 입력 일치 → working
+✔ 긴 명령이 파일명 중간에서 접힌 뒤 첫 Enter 누락 / output-only → NOT_STARTED:idle
+✔ 긴 명령이 파일명 중간에서 접힌 뒤 첫 Enter 누락 / wrong-tail → NOT_STARTED:idle
+✔ 긴 명령이 파일명 중간에서 접힌 뒤 첫 Enter 누락 / ghost → NOT_STARTED:idle
+✔ 긴 명령이 파일명 중간에서 접힌 뒤 첫 Enter 누락 / scrolled → NOT_STARTED:idle
+✔ 긴 /issue-merge 530 531 의 대상과 여러 줄 본문을 분리한다
+✔ 긴 /issue-merge #530 의 대상과 여러 줄 본문을 분리한다
+✔ 긴 /samsara:issue-merge #530, 의 대상과 여러 줄 본문을 분리한다
+✔ 긴 /samsara:issue-merge #530,#531, #532 의 대상과 여러 줄 본문을 분리한다
+✔ 긴 /issue-start 3 단계로 의 대상과 여러 줄 본문을 분리한다
+✔ 긴 /issue-start 901 의 대상과 여러 줄 본문을 분리한다
+✔ 긴 /issue-merge #530foo 의 대상과 여러 줄 본문을 분리한다
+✔ 긴 /issue-end #901, 의 대상과 여러 줄 본문을 분리한다
+✔ 긴 /issue-create #530, #531 의 대상과 여러 줄 본문을 분리한다
+✔ 긴 /mineru-mode 530 531 의 대상과 여러 줄 본문을 분리한다
+✔ 긴 /example:issue-merge 530 531 의 대상과 여러 줄 본문을 분리한다
+✔ 17자 비슬래시 프롬프트는 원문을 agent prompt 로만 전송한다
+✔ 829자 비슬래시 프롬프트는 원문을 agent prompt 로만 전송한다
+✔ 첫 Enter 뒤 대기가 끝난 다음 working 이 되면 Enter 를 다시 보내지 않고 working 으로 exit 0 (#530)
+✔ 서로 다른 이름의 긴 기동 둘이 함께 오래된 파일을 정리해도 두 tab 과 두 본문이 남는다
+✔ tab-launch.md 는 첫 프롬프트의 기동·재시도에 start-tab.sh 만 안내한다
+ℹ tests 119
+ℹ pass 119
+ℹ fail 0
+ℹ skipped 0
+ℹ todo 0
+test_exit=0

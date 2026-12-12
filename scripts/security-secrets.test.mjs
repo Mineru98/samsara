@@ -1,3 +1,4 @@
+import '../tests/isolate-git-env.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -162,7 +163,10 @@ test('Journal·승인 레코드·설정·조회 출력에 토큰과 환경변수
     assert.equal(failed2.status, 1);
     assert.match(failed2.stderr, /^✗ push 실패: \[REDACTED\] \[REDACTED\]$/m, '공통 fail() 도 같은 규칙으로 가린다');
 
-    for (const args of [[MERGE, 'inventory'], [START, 'base'], [START, 'worktree', '7', '--slug', 'x', '--layout', 'sibling', '--dry-run']]) {
+    const duplicate = cli('node', [START, 'worktree', '7', '--slug', 'x', '--layout', 'sibling', '--dry-run']);
+    assert.equal(duplicate.status, 10);
+    assert.match(duplicate.stderr, /DUPLICATE_START_HOLD=원격 브랜치 feat\/7-x/);
+    for (const args of [[MERGE, 'inventory'], [START, 'base']]) {
       const r = cli('node', args);
       assert.equal(r.status, 0, `${args.slice(1).join(' ')}: ${r.stderr}`);
     }

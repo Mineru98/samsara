@@ -1,3 +1,4 @@
+import '../../../tests/isolate-git-env.mjs';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -53,6 +54,7 @@ exit 1
 `);
   writeFileSync(path.join(bin, 'gh'), `#!/bin/sh
 echo "gh $*" >> "${dir}/calls.log"
+case "$1 $2 $3 $4" in 'api --hostname github.com repos/o/r/pulls?state=open&per_page=100&page=1') exit 0 ;; esac
 [ "$1 $2" = "issue list" ] && [ -e "${dir}/open-issues.json" ] && exec cat "${dir}/open-issues.json"
 case "$*" in *blockedBy*) [ "$1 $2" = "issue view" ] && [ -e "${dir}/issues/$3.json" ] && { [ -e "${dir}/issues/$3.rel.json" ] && exec cat "${dir}/issues/$3.rel.json"; printf '{"url":"https://github.com/o/r/issues/%s","parent":null,"subIssues":{"nodes":[],"totalCount":0},"blockedBy":{"nodes":[],"totalCount":0},"blocking":{"nodes":[],"totalCount":0}}\\n' "$3"; exit 0; };; esac
 [ "$1 $2" = "issue view" ] && [ -e "${dir}/issues/$3.json" ] && exec cat "${dir}/issues/$3.json"
