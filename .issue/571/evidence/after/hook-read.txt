@@ -1,25 +1,37 @@
 # PreToolUse 판정. 빈 stdout은 호스트 권한 처리로 위임한다.
 위치	명령	판정
 비관리 main	printenv HERDR_ENV	delegate
-비관리 main	env	delegate
+비관리 main	printenv PATH SHELL	delegate
+비관리 main	env	deny
+비관리 main	printenv	deny
+비관리 main	printenv GH_TOKEN	deny
 비관리 main	find docs -maxdepth 3	delegate
 비관리 main	gh repo view	delegate
 비관리 main	herdr --help	delegate
 비관리 main	grep -n needle README.md | head	delegate
 비관리 이슈 브랜치	printenv HERDR_ENV	delegate
-비관리 이슈 브랜치	env	delegate
+비관리 이슈 브랜치	printenv PATH SHELL	delegate
+비관리 이슈 브랜치	env	deny
+비관리 이슈 브랜치	printenv	deny
+비관리 이슈 브랜치	printenv GH_TOKEN	deny
 비관리 이슈 브랜치	find docs -maxdepth 3	delegate
 비관리 이슈 브랜치	gh repo view	delegate
 비관리 이슈 브랜치	herdr --help	delegate
 비관리 이슈 브랜치	grep -n needle README.md | head	delegate
 Git 밖	printenv HERDR_ENV	delegate
-Git 밖	env	delegate
+Git 밖	printenv PATH SHELL	delegate
+Git 밖	env	deny
+Git 밖	printenv	deny
+Git 밖	printenv GH_TOKEN	deny
 Git 밖	find docs -maxdepth 3	delegate
 Git 밖	gh repo view	delegate
 Git 밖	herdr --help	delegate
 Git 밖	grep -n needle README.md | head	delegate
 관리 이슈 브랜치(기록 없음)	printenv HERDR_ENV	deny
+관리 이슈 브랜치(기록 없음)	printenv PATH SHELL	deny
 관리 이슈 브랜치(기록 없음)	env	deny
+관리 이슈 브랜치(기록 없음)	printenv	deny
+관리 이슈 브랜치(기록 없음)	printenv GH_TOKEN	deny
 관리 이슈 브랜치(기록 없음)	find docs -maxdepth 3	deny
 관리 이슈 브랜치(기록 없음)	gh repo view	deny
 관리 이슈 브랜치(기록 없음)	herdr --help	deny
