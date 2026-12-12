@@ -256,20 +256,24 @@ test('worker routing hold permits a later matching retry', async t => {
   } finally { for (const [key, value] of Object.entries(saved)) { if (value === undefined) delete process.env[key]; else process.env[key] = value; } }
 });
 
-test('fallback holds on CLI realpath or HOME change before calling CLI', async t => {
+test('fallback holds on CLI or wrapper realpath or HOME change before calling CLI', async t => {
   const dir = await fixture(t, '');
   const other = await mkdtemp(path.join(os.tmpdir(), 'herdr-fallback-'));
   t.after(() => rm(other, {recursive:true, force:true}));
   await writeFile(path.join(other, 'claude'), '#!/bin/sh\nexit 0\n', {mode:0o755});
+  const otherWrapper = await mkdtemp(path.join(os.tmpdir(), 'herdr-fallback-wrapper-'));
+  t.after(() => rm(otherWrapper, {recursive:true, force:true}));
+  for (const bin of [dir, otherWrapper]) await writeFile(path.join(bin, 'bwrap'), '#!/bin/sh\nexit 0\n', {mode:0o755});
   const saved = {PATH:process.env.PATH, HOME:process.env.HOME};
   try {
-    for (const name of ['cli', 'home']) {
+    for (const name of ['cli', 'wrapper', 'home']) {
       process.env.PATH = `${dir}:${saved.PATH}`; process.env.HOME = saved.HOME;
       let called = false, first = true;
       const run = createHerdrReview({transport:{available:async () => {
         if (first) {
           first = false;
           if (name === 'cli') process.env.PATH = `${other}:${process.env.PATH}`;
+          else if (name === 'wrapper') process.env.PATH = `${otherWrapper}:${process.env.PATH}`;
           else process.env.HOME = other;
         }
         return false;
@@ -284,13 +288,22 @@ test('fallback holds on CLI realpath or HOME change before calling CLI', async t
   } finally { for (const [key, value] of Object.entries(saved)) { if (value === undefined) delete process.env[key]; else process.env[key] = value; } }
 });
 
-test('fallback routing mismatch holds before calling CLI', async () => {
-  let called = false;
-  const original = process.env.ANTHROPIC_BASE_URL;
-  try {
-    const run = createHerdrReview({transport:{available:async () => { process.env.ANTHROPIC_BASE_URL = 'https://synthetic.invalid'; return false; }}, fallback:async () => {called = true;}});
-    const outcome = await run('private', os.tmpdir());
-    assert.equal(outcome.reason, 'routing_environment_changed');
-    assert.equal(called, false);
-  } finally { if (original === undefined) delete process.env.ANTHROPIC_BASE_URL; else process.env.ANTHROPIC_BASE_URL = original; }
+test('fallback routing mismatch holds before calling CLI', async t => {
+  const dir = path.resolve(await fixture(t, ''));
+  await writeFile(path.join(dir, 'bwrap'), '#!/bin/sh\nexit 0\n', {mode:0o755});
+  const saved = {PATH:process.env.PATH, HOME:process.env.HOME, ANTHROPIC_BASE_URL:process.env.ANTHROPIC_BASE_URL};
+  t.after(() => { for (const [key, value] of Object.entries(saved)) { if (value === undefined) delete process.env[key]; else process.env[key] = value; } });
+  Object.assign(process.env, {PATH:dir, HOME:dir, ANTHROPIC_BASE_URL:'https://before.invalid'});
+  let availabilityChecks = 0, fallbackCalls = 0;
+  const run = createHerdrReview({
+    transport:{available:async () => {
+      availabilityChecks++;
+      process.env.ANTHROPIC_BASE_URL = 'https://after.invalid';
+      return false;
+    }},
+    fallback:async () => {fallbackCalls++;},
+  });
+  assert.deepEqual(await run('private', dir), {stdout:'', ok:false, agentExited:false, reason:'routing_environment_changed'});
+  assert.equal(availabilityChecks, 1);
+  assert.equal(fallbackCalls, 0);
 });

@@ -1,0 +1,9 @@
+base=21e6f70e
+명령: node --test scripts/benchmark-worktree.test.mjs
+Herdr 환경 변수 제거, PATH의 첫 Herdr 실행 파일은 로컬 stub.
+ℹ tests 4
+ℹ pass 4
+ℹ fail 0
+테스트가 stub에 보낸 명령과 횟수:
+     25 status --json
+     25 worktree open

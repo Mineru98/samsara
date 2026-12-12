@@ -86,8 +86,9 @@ import { reportSettingsError } from './issue-settings.mjs';
 import { COMMANDS as OBSERVE_COMMANDS, runObserveCli } from './issue-observe.mjs';
 import { runAgentLaunchCli } from './issue-agent-launch.mjs';
 import { redact } from './issue-redact.mjs';
+import { openHerdrWorktree } from './herdr-worktree.mjs';
 
-export { affectedPaths };
+export { affectedPaths, openHerdrWorktree };
 
 function usage(exitCode = 2, reason = '') {
   const write = exitCode === 0 ? console.log : console.error;
@@ -1409,6 +1410,7 @@ function main() {
     case 'gate': cmdGate(number, root, opts); break;
     case 'worktree': {
       const worktree = cmdWorktree(number, root, opts);
+      if (!opts.dryRun) openHerdrWorktree(root, worktree);
       if (!opts.noStatus && !opts.dryRun) {
         setTrackerStatus(createTracker(root, { repo: opts.repo }), number, 'in-process', { quiet: true });
       }

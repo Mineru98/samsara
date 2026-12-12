@@ -189,6 +189,7 @@ test('issue-end.pr phase runs the end guard before the PR handler', () => {
         expectedHeadSha: HEAD,
         headSha: HEAD,
         openPr: null,
+        openPrError: null,
         prCreateApproved: false,
         reviewApproved: true,
         statusReview: false,

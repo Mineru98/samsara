@@ -7,6 +7,8 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
+import '../../../scripts/test-helpers/disable-herdr.mjs';
+
 /*
  * 이슈 #185. `cleanup --dry-run` 이 묻지 않고 지워도 되는 워크트리만 `auto: true` 로 판정하는지,
  * `merge.autoProceed: false` 로 끄면 전부 질문으로 돌아가는지 가짜 gh 로 확인한다.

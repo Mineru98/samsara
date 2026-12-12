@@ -1,0 +1,4 @@
+baseline 96329913
+BEFORE_GATE=ok (착수 시 인계된 값)
+review-no-tab.test.mjs: claude, codex, agy 각 1건 통과. 탭 생성 없음. 호스트 프로그램 미실행.
+bwrap smoke: 빈 루트에 시스템 셸과 해당 아키텍처의 동적 로더 및 libc만 마운트함. 홈 디렉터리 없음 확인, exit 0.

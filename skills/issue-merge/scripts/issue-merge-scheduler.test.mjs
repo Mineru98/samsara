@@ -25,17 +25,31 @@ const argv = process.argv.slice(2);
 if (process.env.REVIEW_CALLS && argv[0] === 'api') fs.appendFileSync(process.env.REVIEW_CALLS, argv[1] + '\\n');
 const cmd = argv.slice(0, 2).join(' ');
 const out = (v) => process.stdout.write(JSON.stringify(v) + '\\n');
-if (s.fail[cmd]) { process.stderr.write(s.fail[cmd]); process.exit(1); }
+// candidates 의 PR 상세 조회(files 포함)는 'pr view detail' 로 따로 실패시킨다. 'pr view' 는 merge 상태 조회만 실패한다.
+const failKey = cmd === 'pr view' && argv.join(' ').includes('files') ? 'pr view detail' : cmd;
+if (s.fail[failKey]) { process.stderr.write(s.fail[failKey]); process.exit(1); }
 const n = Number(argv[2]);
 switch (cmd) {
   case 'api repos/{owner}/{repo}': out({ full_name: process.env.GH_REPO || 'owner/repo' }); break;
-  case 'pr list': out(s.prs.filter((p) => (s.prState[p.number] ?? 'OPEN') === 'OPEN')); break;
+  case 'pr list':
+    // 동시 배치의 GitHub 처럼 무거운 필드를 든 목록 조회는 거부한다(#504)
+    if (/files|statusCheckRollup|mergeable/.test(argv.join(' '))) { process.stderr.write('GraphQL: API rate limit already exceeded for user ID 1.'); process.exit(1); }
+    out(s.prs.filter((p) => (s.prState[p.number] ?? 'OPEN') === 'OPEN')); break;
   case 'issue list': out(s.issues); break;
   case 'pr view': {
     const p = s.prs.find((x) => x.number === n);
     if (!p) process.exit(1);
-    out({ number: n, state: s.prState[n] ?? 'OPEN', headRefName: p.headRefName, headRefOid: p.headRefOid,
-      baseRefName: p.baseRefName, baseRefOid: s.baseOid, body: '', mergeCommit: null });
+    // unknownOnce 의 PR 은 첫 상세 조회에서만 mergeable=UNKNOWN 이다(GitHub 가 아직 계산 중). 조회 순서는 따로 덧붙여 남긴다
+    if (s.unknownOnce && failKey === 'pr view detail') {
+      const log = process.env.GH_STATE + '.views';
+      const seen = fs.existsSync(log) ? fs.readFileSync(log, 'utf8').split('\\n').filter(Boolean).map(Number) : [];
+      fs.appendFileSync(log, n + '\\n');
+      if (s.unknownOnce.includes(n) && !seen.includes(n)) p.mergeable = 'UNKNOWN';
+    }
+    out({ ...p, number: n, state: s.prState[n] ?? 'OPEN', headRefName: p.headRefName, headRefOid: p.headRefOid,
+      baseRefName: p.baseRefName, baseRefOid: s.baseOid, body: '', mergeCommit: null,
+      // detailMoved 의 PR 은 목록을 읽은 뒤 바뀐 것처럼 상세 조회에서만 다른 값을 돌려준다
+      ...(failKey === 'pr view detail' ? s.detailMoved?.[n] : {}) });
     break;
   }
   case 'pr checks': process.stderr.write("no checks reported on the branch\\n"); process.exit(1);
@@ -306,7 +320,7 @@ test('gh 조회가 실패하면 후보 없음이 아니라 오류로 끝난다(T
   t.after(w.cleanup);
   w.addIssue(1);
   w.addPr(101, 'feat/1-a');
-  for (const cmd of ['pr list', 'issue list']) {
+  for (const cmd of ['pr list', 'pr view detail', 'issue list']) {
     w.state.fail = { [cmd]: 'HTTP 502' };
     w.save();
     const r = candidates(w, ['--owned', '1']);
@@ -314,6 +328,61 @@ test('gh 조회가 실패하면 후보 없음이 아니라 오류로 끝난다(T
     assert.match(r.stderr, /GH_QUERY_FAILED: gh .*HTTP 502/);
     assert.equal(r.json, null);
   }
+});
+
+test('#504 번호 없는 브랜치·미소유 이슈·다른 base·닫힌 이슈는 PR 상세를 읽지 않고 제외한다', changed, (t) => {
+  const w = world();
+  t.after(w.cleanup);
+  w.addPr(101, 'chore/docs');
+  w.addPr(102, 'feat/2-other'); w.addIssue(2);
+  w.addPr(103, 'feat/3-base', { baseRefName: 'dev' }); w.addIssue(3);
+  w.addPr(104, 'feat/4-closed'); w.addIssue(4, ['status:review'], 'CLOSED');
+  w.state.fail['pr view detail'] = 'unexpected PR detail request';
+  w.save();
+  const r = candidates(w, ['--owned', '3', '4']);
+  assert.equal(r.code, 0, r.stderr);
+  assert.deepEqual(r.json.rows.map(({ pr, verdict }) => [pr, verdict]),
+    [[101, 'EXCLUDE'], [102, 'EXCLUDE'], [103, 'EXCLUDE'], [104, 'EXCLUDE']]);
+});
+
+test('#504 mergeable 이 UNKNOWN 인 PR 이 여럿이어도 그 PR 만 다시 묻고 기다림은 회차마다 한 번이다', changed, (t) => {
+  const w = world({ branches: ['feat/1-a', 'feat/2-b', 'feat/3-c'] });
+  t.after(w.cleanup);
+  for (const n of [1, 2, 3]) w.addIssue(n);
+  w.addPr(101, 'feat/1-a');
+  w.addPr(102, 'feat/2-b');
+  w.addPr(103, 'feat/3-c');
+  w.state.unknownOnce = [101, 102];
+  w.save();
+  const started = Date.now();
+  const r = candidates(w, ['--owned', '1', '2', '3']);
+  const elapsed = Date.now() - started;
+  assert.equal(r.code, 0, r.stderr);
+  assert.deepEqual(r.json.rows.map((x) => [x.pr, x.verdict]), [[101, 'MERGE'], [102, 'MERGE'], [103, 'MERGE']]);
+  assert.deepEqual(readFileSync(path.join(w.tmp, 'gh.json.views'), 'utf8').split('\n').filter(Boolean).map(Number), [101, 102, 103, 101, 102]);
+  assert.ok(elapsed < 9000, `UNKNOWN PR 두 개가 5초씩 따로 기다리지 않는다: ${elapsed}ms`);
+});
+
+test('#504 목록과 상세 조회 사이에 PR head·base·draft·상태가 바뀌면 MERGE 가 아니라 다시 조회할 HOLD 다', changed, (t) => {
+  const w = world({ branches: ['feat/1-a', 'feat/2-b', 'feat/3-c', 'feat/4-d', 'feat/5-e'] });
+  t.after(w.cleanup);
+  for (const n of [1, 2, 3, 4, 5]) {
+    w.addIssue(n);
+    w.addPr(100 + n, `feat/${n}-${'abcde'[n - 1]}`);
+  }
+  w.state.detailMoved = { 101: { headRefOid: 'b'.repeat(40) }, 102: { baseRefName: 'other' }, 103: { isDraft: true }, 104: { state: 'CLOSED' } };
+  w.state.unknownOnce = [101, 102, 103, 104];
+  w.save();
+  const r = candidates(w, ['--owned', '1', '2', '3', '4', '5']);
+  assert.equal(r.code, 0, r.stderr);
+  assert.deepEqual(r.json.rows.map((x) => [x.pr, x.verdict]), [[101, 'HOLD'], [102, 'HOLD'], [103, 'HOLD'], [104, 'HOLD'], [105, 'MERGE']]);
+  for (const row of r.json.rows.slice(0, 4)) assert.match(row.reasons.join(' / '), /다시 조회/);
+  assert.deepEqual(r.json.merge_issues, [5]);
+  const views = readFileSync(path.join(w.tmp, 'gh.json.views'), 'utf8').trim().split('\n').sort();
+  assert.deepEqual(views, ['101', '102', '103', '104', '105'], '스냅샷이 바뀌면 UNKNOWN 이어도 같은 회차에 다시 묻지 않는다');
+  const s = w.schedule(['--owned', '1', '2', '3', '4', '5']);
+  assert.equal(s.code, 0, s.stderr);
+  assert.equal(w.entry(s.json, 101).status, 'waiting', '바뀐 PR 의 목록 head 로 merge 를 준비하지 않는다');
 });
 
 test('git 조회가 실패하면 로컬 검사를 건너뛰지 않고 HOLD 다(R-03)', changed, (t) => {

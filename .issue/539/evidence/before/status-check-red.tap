@@ -1,0 +1,62 @@
+✖ 정상 등록은 생성 요청에 상태를 싣고 기존 이슈의 누락은 원격 쓰기 없이 보고한다 (8295.465452ms)
+✖ 최초 상태 라벨 조회가 실패하면 라벨과 이슈를 만들지 않는다 (5993.135281ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 0
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 14343.090374
+
+✖ failing tests:
+
+test at skills/issue-plan/scripts/issue-plan-register.test.mjs:2327:1
+✖ 정상 등록은 생성 요청에 상태를 싣고 기존 이슈의 누락은 원격 쓰기 없이 보고한다 (8295.465452ms)
+  AssertionError [ERR_ASSERTION]: 
+  ✗ #101: 상태 라벨이 없다. 다른 작업자가 상태를 정했는지 확인하고, 없으면 `gh issue edit 101 --repo github.com/fixture/example --add-label status:open`으로 수동 복구한 뒤 다시 시도한다
+  
+      at TestContext.<anonymous> (<WORKTREE>/skills/issue-plan/scripts/issue-plan-register.test.mjs:2334:10)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at skills/issue-plan/scripts/issue-plan-register.test.mjs:2350:1
+✖ 최초 상태 라벨 조회가 실패하면 라벨과 이슈를 만들지 않는다 (5993.135281ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /status:open 라벨 조회 실패/. Input:
+  
+  'UNREGISTERED=[]\n' +
+    'UNRESOLVED=["P02","P01","P03"]\n' +
+    'MILESTONE_PENDING=[]\n' +
+    'TRACKING_PENDING=0\n' +
+    'VERSION_LABEL_PENDING=[]\n' +
+    'PLAN_COMPLETE=0\n' +
+    '\n' +
+    'ERROR=P02: https://github.com/fixture/example/issues/102: 본문을 자동 갱신하지 않는다. 다른 편집을 보존하며 관계를 수동 수정한 뒤 register를 재실행하라 (자리표시자 잔존, 후행 이슈 링크 또는 관계 불일치, 후행 이슈 관계 누락). 치환: {{P01}} → [#101](https://github.com/fixture/example/issues/101) [Plugin] 기초; {{P03}} → [#104](https://github.com/fixture/example/issues/104) [Plugin] 연결\n' +
+    'ERROR=P01: https://github.com/fixture/example/issues/101: 본문을 자동 갱신하지 않는다. 다른 편집을 보존하며 관계를 수동 수정한 뒤 register를 재실행하라 (자리표시자 잔존, 자리표시자 잔존, 후행 이슈 링크 또는 관계 불일치, 후행 이슈 링크 또는 관계 불일치, 후행 이슈 관계 누락). 치환: {{P02}} → [#102](https://github.com/fixture/example/issues/102) [Plugin] 확장; {{P05}} → [#103](https://github.com/fixture/example/issues/103) [Plugin] 별도 검증\n' +
+    'ERROR=P03: https://github.com/fixture/example/issues/104: 본문을 자동 갱신하지 않는다. 다른 편집을 보존하며 관계를 수동 수정한 뒤 register를 재실행하라 (자리표시자 잔존, 후행 이슈 링크 또는 관계 불일치, 후행 이슈 관계 누락). 치환: {{P02}} → [#102](https://github.com/fixture/example/issues/102) [Plugin] 확장; {{P04}} → [#105](https://github.com/fixture/example/issues/105) [Plugin] 마무리\n'
+  
+      at TestContext.<anonymous> (<WORKTREE>/skills/issue-plan/scripts/issue-plan-register.test.mjs:2353:10)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at node:internal/test_runner/test:1305:31
+      at node:internal/process/task_queues:151:7
+      at AsyncResource.runInAsyncScope (node:async_hooks:227:14)
+      at AsyncResource.runMicrotask (node:internal/process/task_queues:148:8) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'UNREGISTERED=[]\nUNRESOLVED=["P02","P01","P03"]\nMILESTONE_PENDING=[]\nTRACKING_PENDING=0\nVERSION_LABEL_PENDING=[]\nPLAN_COMPLETE=0\n\nERROR=P02: https://github.com/fixture/example/issues/102: 본문을 자동 갱신하지 않는다. 다른 편집을 보존하며 관계를 수동 수정한 뒤 register를 재실행하라 (자리표시자 잔존, 후행 이슈 링크 또는 관계 불일치, 후행 이슈 관계 누락). 치환: {{P01}} → [#101](https://github.com/fixture/example/issues/101) [Plugin] 기초; {{P03}} → [#104](https://github.com/fixture/example/issues/104) [Plugin] 연결\nERROR=P01: https://github.com/fixture/example/issues/101: 본문을 자동 갱신하지 않는다. 다른 편집을 보존하며 관계를 수동 수정한 뒤 register를 재실행하라 (자리표시자 잔존, 자리표시자 잔존, 후행 이슈 링크 또는 관계 불일치, 후행 이슈 링크 또는 관계 불일치, 후행 이슈 관계 누락). 치환: {{P02}} → [#102](https://github.com/fixture/example/issues/102) [Plugin] 확장; {{P05}} → [#103](https://github.com/fixture/example/issues/103) [Plugin] 별도 검증\nERROR=P03: https://github.com/fixture/example/issues/104: 본문을 자동 갱신하지 않는다. 다른 편집을 보존하며 관계를 수동 수정한 뒤 register를 재실행하라 (자리표시자 잔존, 후행 이슈 링크 또는 관계 불일치, 후행 이슈 관계 누락). 치환: {{P02}} → [#102](https://github.com/fixture/example/issues/102) [Plugin] 확장; {{P04}} → [#105](https://github.com/fixture/example/issues/105) [Plugin] 마무리\n',
+    expected: /status:open 라벨 조회 실패/,
+    operator: 'match',
+    diff: 'simple'
+  }

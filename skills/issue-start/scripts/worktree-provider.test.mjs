@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 
+import '../../../scripts/test-helpers/disable-herdr.mjs';
 import { planWorktree } from './issue-start.mjs';
 import {
   CREATION_MODES,

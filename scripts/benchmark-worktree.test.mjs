@@ -38,13 +38,24 @@ test('wt 가 없는 환경에서 끝까지 돌고, worktrunk 항목은 not-run �
   const dir = mkdtempSync(path.join(tmpdir(), 'bench-test-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const out = path.join(dir, 'result.json');
-  const env = { ...process.env, PATH: PATH_WITHOUT_WT };
+  const calls = path.join(dir, 'herdr-calls');
+  writeFileSync(calls, '');
+  writeFileSync(path.join(dir, 'herdr'), `#!/bin/sh
+printf '%s\\n' "$1 $2" >> "$BENCH_HERDR_CALLS"
+case "$1 $2" in
+  'status --json') printf '%s\\n' '{"server":{"running":true}}';;
+  *) printf '%s\\n' '{}';;
+esac
+`, { mode: 0o755 });
+  const env = { ...process.env, PATH: `${dir}${path.delimiter}${PATH_WITHOUT_WT}`, BENCH_HERDR_CALLS: calls };
+  delete env.NODE_TEST_CONTEXT;
   delete env.SAMSARA_TEST_WT;
   const r = spawnSync(process.execPath, [SCRIPT, '--samples', '2', '--width', '3', '--files', '40', '--deps-files', '5', '--deps-kb', '4', '--out', out], {
     env, encoding: 'utf8', timeout: 240_000,
   });
   assert.equal(r.status, 0, r.stderr);
   const result = JSON.parse(readFileSync(out, 'utf8'));
+  assert.equal(readFileSync(calls, 'utf8'), '', '벤치마크 fixture는 Herdr를 호출하지 않는다');
 
   const c = result.conditions;
   for (const key of ['repository', 'workloadCommitSha', 'samsaraCommitSha', 'hardware', 'operatingSystem', 'filesystem', 'gitVersion', 'cacheCondition', 'workload']) {
