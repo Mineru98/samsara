@@ -347,6 +347,16 @@ for (const [marks, result, count] of [
   });
 }
 
+test('파일로 분리한 긴 명령이 화면에서 접혀 남아도 첫 Enter 뒤 늦게 working 이 되면 재전송하지 않는다 (#533)', (t) => {
+  const r = run(t, [], 'issue-901', {
+    prompt: `/issue-start #901 ${'가'.repeat(810)}`,
+    marks: ['wrap', 'wait-fails'],
+    setup: statuses('idle', 'idle', 'working'),
+  });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(enters(r), 1);
+});
+
 for (const [command, args, expectedArgs, body] of [
   ['/issue-merge', '530 531', '530 531', '설명\n둘째 줄'],
   ['/issue-merge', '#530', '#530', '3 단계로 검토'],
