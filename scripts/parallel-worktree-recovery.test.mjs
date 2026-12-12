@@ -86,7 +86,7 @@ record-push)
 no-merge-tree)
   if [ "$1" = merge-tree ]; then echo 'fatal: merge-tree disabled' >&2; exit 128; fi;;
 cleanup-observation-failed)
-  if [ "$1" = worktree ] && [ "$2" = list ] && [ "$4" = -z ]; then echo 'fatal: ${RECOVERY_SECRET}' >&2; exit 128; fi;;
+  if [ "$1" = worktree ] && [ "$2" = list ] && [ -n "$SAMSARA_LOCK_OWNERS" ]; then echo 'fatal: ${RECOVERY_SECRET}' >&2; exit 128; fi;;
 esac
 exec "$REAL" "$@"
 `;

@@ -55,12 +55,13 @@ function context(location) {
   const gitdir = realpathSync(line(git(root, 'rev-parse', '--absolute-git-dir')));
   const common = realpathSync(line(git(root, 'rev-parse', '--path-format=absolute', '--git-common-dir')));
   const list = git(root, 'worktree', 'list', '--porcelain', '-z');
-  const first = list.split('\0')[0];
+  const [first, ...fields] = list.split('\0\0', 1)[0].split('\0');
   if (!first?.startsWith('worktree ')) throw new Error('worktree inspection failed');
   const main = realpathSync(first.slice(9));
   const mainCommon = realpathSync(line(git(main, 'rev-parse', '--path-format=absolute', '--git-common-dir')));
   if (common !== mainCommon) throw new Error('worktree mismatch');
-  const result = { root, gitdir, common, managed: realDirectory(path.join(root, '.issue')) || realDirectory(path.join(main, '.issue')) };
+  const projectFile = path.join(main, fields.includes('bare') ? 'samsara' : '.issue', 'settings.json');
+  const result = { root, gitdir, common, projectFile, managed: realDirectory(path.join(root, '.issue')) || realDirectory(path.join(main, '.issue')) };
   cache.set(directory, result);
   return result;
 }
@@ -84,7 +85,9 @@ function recordReady(repo, issue) {
     fd = openSync(file, constants.O_RDONLY | (constants.O_NOFOLLOW || 0));
     if (!fstatSync(fd).isFile()) return false;
     const record = parseGateRecord(readFileSync(fd, 'utf8'), issue);
-    return record?.gate === 'ready' && sameTarget(record.target, gateTarget(repo.root));
+    if (record?.gate !== 'ready') return false;
+    const origin = git(repo.root, 'config', '--get', 'remote.origin.url');
+    return sameTarget(record.target, gateTarget(origin, { projectFile: repo.projectFile }));
   } catch { return false; }
   finally { if (fd !== undefined) closeSync(fd); }
 }

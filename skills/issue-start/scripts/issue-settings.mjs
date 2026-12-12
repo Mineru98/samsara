@@ -54,8 +54,8 @@ export class SettingsError extends Error {
  * checkout 은 파일이 놓인 작업 트리다. 쓰기 전에 그 트리의 .gitignore 가 파일을 무시하는지 본다.
  */
 export function repoSettingsLocation(cwd = process.cwd()) {
-  const r = readWorktreeList(cwd);
-  const first = r.code === 0 ? r.out.split('\n\n')[0].split('\n') : [];
+  const r = readWorktreeList(cwd, ['-z']);
+  const first = r.code === 0 ? r.out.split('\0\0', 1)[0].split('\0') : [];
   const main = first.find((line) => line.startsWith('worktree '))?.slice('worktree '.length);
   if (!main) throw new Error(`git 저장소가 아니다: ${cwd} (${r.diagnostic})`);
   if (first.includes('bare')) return { file: path.join(fs.realpathSync(main), 'samsara', 'settings.json'), checkout: null };

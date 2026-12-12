@@ -14,6 +14,7 @@ import process from 'node:process';
 import { git, inferIssue, issueWorkFiles, run, unknownOptionReason } from './issue-common.mjs';
 import { ciGate, readNoCi } from './issue-merge-ci.mjs';
 import { readWorktreeList } from './issue-lock.mjs';
+import { gitHost } from './issue-tracker.mjs';
 
 // 열린 PR 전부에 files·checks 를 한 쿼리로 물으면 동시 배치에서 GraphQL 이 거부한다(#504). 목록은 가볍게, 상세는 판정할 PR 만 읽는다.
 const PR_LIST_FIELDS = 'number,title,headRefName,headRefOid,baseRefName,isDraft';
@@ -126,8 +127,9 @@ const sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 
 /** 분류만 한다. gh 조회가 실패하면 CandidatesError 를 던진다. */
 export function classifyCandidates(root, { base, live = [], owned = [], merging = false, skill = '/issue-merge' }) {
   const prs = ghList(['pr', 'list', '--state', 'open', '--limit', '200', '--json', PR_LIST_FIELDS], root, (pr) => typeof pr.headRefName === 'string');
-  const issues = new Map(ghList(['issue', 'list', '--state', 'all', '--limit', '500', '--json', 'number,state,labels'], root, (issue) => named(issue.labels, 'name'))
-    .map((i) => [i.number, i]));
+  const issueList = gitHost.issueStates(root);
+  if (issueList.error) throw new CandidatesError('GH_QUERY_FAILED', `gh issue list: ${issueList.error}`);
+  const issues = new Map(issueList.items.map((issue) => [issue.number, issue]));
   // 이슈 번호가 없거나, 맡지 않았거나, base 가 다르거나, 이슈가 열려 있지 않은 PR 은 제외가 정해져 상세를 읽지 않는다
   const details = prDetails(root, prs.filter((pr) => {
     const n = issueNo(pr.headRefName);

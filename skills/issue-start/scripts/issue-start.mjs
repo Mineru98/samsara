@@ -121,7 +121,7 @@ gate:
   본문 선행 ∪ Blocked by · Parent · sub-issue 로 착수 가능 여부를 실시간 판정한다.
   중복 착수가 보류된 기록이 있으면 ready로 바꾸기 전에 원격 브랜치와 열린 PR을 다시 확인한다.
   GATE=ready|blocked|unverified, GATE_REASONS=${GATE_REASON_CODES.join(',')}
-  ready 가 아니면 exit 2. 결과는 <git-common-dir>/samsara/gates/<번호>.json 에 남는다 (fetch·worktree 도 같다).
+  ready 가 아니면 exit 2. stderr 의 GATE_RECORDED=true 는 검증된 원판정을 <git-common-dir>/samsara/gates/<번호>.json 에 기록했다는 뜻이다 (fetch·worktree 도 같다).
 
 worktree options:
   --slug <slug>    브랜치 영문 slug (예: fab-tab-active-state). 생략 시 issue-<번호>
@@ -182,7 +182,9 @@ function pendingDuplicateStart(root, number) {
 }
 
 function runGate(root, tracker, number, { allowPendingPredecessors = false, dryRun = false, command, issue, branch } = {}) {
-  const result = targetGate(evaluateGate(tracker, number, { allowPendingPredecessors, issue }), gateTarget(root));
+  const gate = evaluateGate(tracker, number, { allowPendingPredecessors, issue });
+  const origin = git(['config', '--get', 'remote.origin.url'], { cwd: root });
+  const result = targetGate(gate, gateTarget(origin.code === 0 ? origin.out : null, { root }));
   const pending = (command === 'gate' || result.gate !== 'ready') && pendingDuplicateStart(root, number);
   const requestedBranch = command === 'gate' ? pending?.requestedBranch ?? null : branch ?? currentBranch(root);
   const hold = result.gate === 'ready' && (command !== 'gate' || pending)
@@ -194,10 +196,14 @@ function runGate(root, tracker, number, { allowPendingPredecessors = false, dryR
   } else if (pending && result.gate !== 'ready') {
     result.reasons.push({ code: 'UNVERIFIED', detail: `${DUPLICATE_HOLD}=관계 판정 후 중복 착수 재확인 필요`, issues: [number], requestedBranch: pending.requestedBranch ?? null });
   }
+  const record = !dryRun && writeGateRecord(root, result, { command });
+  const valid = !dryRun && validateGateRecord({ ...result, schemaVersion: GATE_RECORD_VERSION, command }, number);
+  console.error(`GATE_RECORDED=${Boolean(record && valid)}`);
   if (!dryRun) {
-    const valid = validateGateRecord({ ...result, schemaVersion: GATE_RECORD_VERSION, command }, number);
-    if (!writeGateRecord(root, result, { command })) fail('착수 게이트 기록 쓰기에 실패했다.');
-    if (!valid) fail('착수 게이트 기록 검증에 실패했다. unverified 기록으로 교체했다.');
+    if (!record) fail('착수 게이트 기록 쓰기에 실패했다.');
+    if (!valid) {
+      fail('착수 게이트 기록 검증에 실패했다. unverified 기록으로 교체했다.');
+    }
   }
   reportGate(result);
   if (hold && command !== 'gate') {
@@ -462,7 +468,8 @@ function cmdWorktree(number, root, opts) {
   const reentry = plan.creationMode === 'existing-worktree'
     || ((opts.recover || opts.dismiss?.length > 0)
       && pendingOperations(root, { operationType: 'worktree-create', issueId: number }).pending.length > 0);
-  if (!reentry) checkWorktreeGate(root, number, opts, branch);
+  if (reentry) console.error('GATE_RECORDED=false');
+  else checkWorktreeGate(root, number, opts, branch);
   // 저장소 안 워크트리는 layout·--path 와 무관하게 부모가 사본 전체를 추적할 수 있다.
   // 판정은 실제로 쓰일 경로로 한다. 이미 붙은 워크트리를 재사용하면 요청 경로가 아니라 그 경로다.
   // .issue/** 무시가 깨져 있으면 부모에서 git add -A 한 방에 사고가 나므로 먼저 막는다.

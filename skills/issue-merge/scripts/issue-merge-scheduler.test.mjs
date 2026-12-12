@@ -29,6 +29,16 @@ const out = (v) => process.stdout.write(JSON.stringify(v) + '\\n');
 const failKey = cmd === 'pr view' && argv.join(' ').includes('files') ? 'pr view detail' : cmd;
 if (s.fail[failKey]) { process.stderr.write(s.fail[failKey]); process.exit(1); }
 const n = Number(argv[2]);
+if (cmd === 'api --hostname' && argv[2] === 'ghe.example.com') {
+  if (argv[3] === 'repos/owner/repo') { out({ full_name: 'owner/repo' }); process.exit(0); }
+  const url = new URL(argv[3], 'https://ghe.example.com/');
+  if (url.pathname === '/repos/owner/repo/issues' && url.searchParams.get('state') === 'all') {
+    const page = Number(url.searchParams.get('page'));
+    const rows = s.issuePages?.[page - 1] ?? [];
+    if (typeof rows === 'string') { process.stderr.write(rows); process.exit(1); }
+    out(rows); process.exit(0);
+  }
+}
 switch (cmd) {
   case 'api repos/{owner}/{repo}': out({ full_name: process.env.GH_REPO || 'owner/repo' }); break;
   case 'pr list':
@@ -337,12 +347,51 @@ test('#504 번호 없는 브랜치·미소유 이슈·다른 base·닫힌 이슈
   w.addPr(102, 'feat/2-other'); w.addIssue(2);
   w.addPr(103, 'feat/3-base', { baseRefName: 'dev' }); w.addIssue(3);
   w.addPr(104, 'feat/4-closed'); w.addIssue(4, ['status:review'], 'CLOSED');
+  w.addPr(105, 'feat/5-missing');
   w.state.fail['pr view detail'] = 'unexpected PR detail request';
   w.save();
-  const r = candidates(w, ['--owned', '3', '4']);
+  const args = ['--owned', '3', '4', '5'];
+  const r = candidates(w, args);
   assert.equal(r.code, 0, r.stderr);
-  assert.deepEqual(r.json.rows.map(({ pr, verdict }) => [pr, verdict]),
-    [[101, 'EXCLUDE'], [102, 'EXCLUDE'], [103, 'EXCLUDE'], [104, 'EXCLUDE']]);
+  assert.deepEqual(r.json.rows.map(({ pr, verdict, reasons }) => [pr, verdict, ...reasons]), [
+    [101, 'EXCLUDE', '브랜치에서 이슈 번호를 못 찾음'],
+    [102, 'EXCLUDE', '이 오케스트레이터가 맡은 이슈가 아님'],
+    [103, 'EXCLUDE', 'base 가 dev'],
+    [104, 'EXCLUDE', '이슈 #4 이 CLOSED'],
+    [105, 'EXCLUDE', '이슈 #5 이 None'],
+  ]);
+  w.addPr(106, 'feat/6-eligible'); w.addIssue(6);
+  w.save();
+  const withEligible = candidates(w, [...args, '6']);
+  assert.equal(withEligible.code, 2);
+  assert.match(withEligible.stderr, /gh pr view: unexpected PR detail request/);
+});
+
+test('#535 candidates 는 GraphQL 제한 뒤 REST 다음 페이지를 읽고 이슈 목록의 PR 을 제외한다', (t) => {
+  const w = world();
+  t.after(w.cleanup);
+  w.addPr(101, 'feat/1-ready');
+  w.addPr(102, 'feat/2-refers-to-pr');
+  w.addPr(103, 'feat/3-closed');
+  w.state.fail['issue list'] = 'GraphQL: API rate limit already exceeded';
+  w.state.issuePages = [Array.from({ length: 100 }, (_, i) => ({ number: 200 + i, state: 'open', labels: [] })), [
+    { number: 1, state: 'open', labels: [{ name: 'status:review' }] },
+    { number: 2, state: 'open', labels: [{ name: 'status:review' }], pull_request: {} },
+    { number: 3, state: 'closed', labels: [] },
+  ]];
+  const run = () => { w.save(); return w.exec(['candidates', '--base', 'main', '--owned', '1', '2', '3'], { GH_REPO: 'ghe.example.com/owner/repo' }); };
+  const r = run();
+  assert.equal(r.code, 0, r.stderr);
+  assert.deepEqual(r.json.rows.map(({ pr, verdict }) => [pr, verdict]), [[101, 'MERGE'], [102, 'EXCLUDE'], [103, 'EXCLUDE']]);
+  assert.deepEqual(r.json.rows[1].reasons, ['이슈 #2 이 None']);
+  assert.deepEqual(r.json.rows[2].reasons, ['이슈 #3 이 CLOSED']);
+  for (const page of ['HTTP 502: page unavailable', {}]) {
+    w.state.issuePages[1] = page;
+    const failed = run();
+    assert.equal(failed.code, 2, failed.stderr);
+    assert.match(failed.stderr, /GH_QUERY_FAILED: gh issue list/);
+    assert.equal(failed.json, null);
+  }
 });
 
 test('#504 mergeable 이 UNKNOWN 인 PR 이 여럿이어도 그 PR 만 다시 묻고 기다림은 회차마다 한 번이다', changed, (t) => {
