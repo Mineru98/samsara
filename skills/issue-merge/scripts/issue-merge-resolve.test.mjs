@@ -1,3 +1,4 @@
+import '../../../tests/isolate-git-env.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs';
@@ -11,10 +12,6 @@ import { fileURLToPath } from 'node:url';
  * 삭제가 섞인 충돌을 사람 결정 없이 커밋하지 않는지 임시 저장소로 확인한다.
  */
 const SCRIPT = path.join(path.dirname(fileURLToPath(import.meta.url)), 'issue-merge.mjs');
-// 기계의 전역·시스템 git 설정(서명, hook)과 상속된 git 환경 변수가 결과를 바꾸지 않게 한다.
-for (const key of Object.keys(process.env)) {
-  if (/^GIT_(CONFIG_(PARAMETERS|COUNT|KEY_\d+|VALUE_\d+)|DIR|WORK_TREE)$/.test(key)) delete process.env[key];
-}
 Object.assign(process.env, {
   GIT_CONFIG_GLOBAL: '/dev/null',
   GIT_CONFIG_NOSYSTEM: '1',

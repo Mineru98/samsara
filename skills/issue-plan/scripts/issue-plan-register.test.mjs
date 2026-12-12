@@ -1,3 +1,4 @@
+import '../../../tests/isolate-git-env.mjs';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -55,10 +56,21 @@ if (sub === 'auth status') {
 }
 if (sub === 'repo view') return json({ nameWithOwner: 'fixture/example' });
 if (sub === 'label list') {
+  if (state.statusLookupError && args.includes('status:open') && (!state.concurrentStatusLabel || state.statusLabel)) fail(state.statusLookupError);
   if (state.failNextLabelList) { delete state.failNextLabelList; save(); fail('HTTP 503: label list unavailable'); }
-  return json(['enhancement', 'status:open', ...(state.versionExists === false ? [] : ['version:1.2.3'])].map((name) => ({ name, description: '' })));
+  const labels = ['enhancement', ...(state.statusLabel ? [state.statusLabel] : []), ...(state.versionExists === false ? [] : ['version:1.2.3'])];
+  if (state.removeStatusAfterLookup && args.includes('status:open')) {
+    state.statusLabel = null; delete state.removeStatusAfterLookup; save();
+  }
+  return json(labels.map((name) => ({ name, description: '' })));
 }
 if (sub === 'label create') {
+  if (args[2] === 'status:open') {
+    if (state.denyStatus) fail('HTTP 403: status label creation denied');
+    if (state.concurrentStatusLabel) { state.statusLabel = state.concurrentStatusLabel; save(); }
+    if (state.statusLabel) fail('label already exists');
+    state.statusLabel = args[2]; save();
+  }
   if (args[2] === 'version:1.2.3' && state.denyVersion) fail('HTTP 403: version label creation denied');
   if (args[2] === 'version:1.2.3') { state.versionExists = true; save(); }
   process.exit(0);
@@ -133,7 +145,7 @@ if (sub === 'issue create') {
     state.uncertain = true; save(); setTimeout(() => {}, 60000); return;
   }
   if (state.malformedTitle === title) {
-    if (!state.malformedMissingStatus) { issue.labels.push({ name: 'status:open' }); save(); }
+    if (state.malformedMissingStatus) { issue.labels = issue.labels.filter(label => label.name !== 'status:open'); save(); }
     process.stdout.write('invalid response\n'); return;
   }
   process.stdout.write(issue.url + '\n'); return;
@@ -280,7 +292,7 @@ function registrationFixture(t, options = {}) {
   const stateFile = path.join(root, 'remote.json');
   const save = (state) => writeFileSync(stateFile, JSON.stringify(state));
   const state = () => JSON.parse(readFileSync(stateFile, 'utf8'));
-  save({ issues: [], calls: [], milestones: [{ number: 1, title: '기반', description: '기반 작업', state: 'open' }], ...options });
+  save({ issues: [], calls: [], statusLabel: 'status:open', milestones: [{ number: 1, title: '기반', description: '기반 작업', state: 'open' }], ...options });
   const env = { ...process.env, HOME: home, PATH: `${bin}${path.delimiter}${process.env.PATH}`, FAKE_GH_STATE: stateFile, SAMSARA_GH_TIMEOUT_MS: '500' };
   delete env.GH_TOKEN; delete env.GITHUB_TOKEN;
   const raw = (command, ...args) => spawnSync(process.execPath, [script, command, file, ...args], { cwd: root, encoding: 'utf8', env, timeout: 30000 });
@@ -1307,6 +1319,39 @@ test('첫 등록 미리보기 뒤 저장소 라벨이 삭제되면 원격 쓰기
   assert.ok(f.state().calls.slice(before).every(({ args }) => ['view', 'list', 'status'].includes(args[1])));
 });
 
+for (const duringCheck of [false, true]) test(`최초 상태 라벨이 ${duringCheck ? '승인 확인 직후' : '미리보기 뒤'} 삭제되면 새 승인 없이 생성하지 않는다`, t => {
+  const f = registrationFixture(t, duringCheck ? { failTitle: '[Plugin] 기초' } : {});
+  const ledger = path.join(f.dir, 'ledger.json');
+  if (duringCheck) assert.notEqual(f.run('register').status, 0);
+  const original = duringCheck ? readFileSync(ledger) : null;
+  const preview = f.raw('register', '--dry-run');
+  const token = approvalToken(preview);
+  const state = f.state();
+  if (duringCheck) state.removeStatusAfterLookup = true;
+  else state.statusLabel = null;
+  f.save(state);
+  const result = f.raw('register', '--approve-label-plan', token);
+  const after = f.state();
+  assert.deepEqual(remoteWrites(after.calls.slice(state.calls.length)).map(call => call.args.slice(0, 3)), []);
+  assert.equal(after.statusLabel, null);
+  if (original) assert.deepEqual(readFileSync(ledger), original);
+  else assert.equal(existsSync(ledger), false);
+  assert.notEqual(result.status, 0, output(result));
+  assert.match(result.stderr, /미리보기/);
+  const refreshed = f.raw('register', '--dry-run');
+  const newToken = approvalToken(refreshed);
+  assert.notEqual(newToken, token);
+  const plan = r => JSON.parse(/^VERSION_LABEL_PLAN=(.*)$/m.exec(r.stdout)[1]);
+  assert.equal(plan(preview).createInitialStatusLabel, null);
+  assert.equal(plan(refreshed).createInitialStatusLabel, 'status:open');
+  if (!duringCheck) {
+    const approved = f.raw('register', '--approve-label-plan', newToken);
+    assert.match(output(approved), /본문을 자동 갱신하지 않는다/);
+    assert.equal(f.state().statusLabel, 'status:open');
+    assert.equal(createCalls(f.state()).length, f.plan.issues.length);
+  }
+});
+
 test('재개 미리보기 뒤 복구 대상이 바뀌면 원격 쓰기 전에 중단한다', (t) => {
   const f = registrationFixture(t);
   const state = registerAll(f);
@@ -1399,7 +1444,7 @@ test('재개 미리보기는 저장소에 존재하는 누락 라벨의 복구 �
   const preview = f.run('register', '--dry-run');
   assert.equal(preview.status, 0, output(preview));
   const plan = JSON.parse(/^VERSION_LABEL_PLAN=(.*)$/m.exec(preview.stdout)?.[1] || 'null');
-  assert.deepEqual(plan, { label: f.plan.version, create: false, repairs: [{ key: 'P01', number: targets[0].number }, { key: 'tracking', number: targets[1].number }] });
+  assert.deepEqual(plan, { createInitialStatusLabel: null, label: f.plan.version, create: false, repairs: [{ key: 'P01', number: targets[0].number }, { key: 'tracking', number: targets[1].number }] });
   assert.ok(f.state().calls.slice(before).every(({ args }) => ['view', 'list', 'status'].includes(args[1])), JSON.stringify(f.state().calls.slice(before)));
   const result = f.raw('register', '--approve-label-plan', approvalToken(preview));
   assert.equal(result.status, 0, output(result));
@@ -1472,7 +1517,7 @@ test('삭제된 저장소 라벨의 재개는 생성 미리보기와 명시적 �
   const preview = f.run('register', '--dry-run');
   assert.equal(preview.status, 0, output(preview));
   const plan = JSON.parse(/^VERSION_LABEL_PLAN=(.*)$/m.exec(preview.stdout)?.[1] || 'null');
-  assert.deepEqual(plan, { label: f.plan.version, create: true, repairs: [...f.plan.issues.map(issue => ({ key: issue.key, number: issueFor(f, state, issue.key).number })), { key: 'tracking', number: state.issues.find(issue => issue.title === '[Docs] fixture 계획 추적').number }] });
+  assert.deepEqual(plan, { createInitialStatusLabel: null, label: f.plan.version, create: true, repairs: [...f.plan.issues.map(issue => ({ key: issue.key, number: issueFor(f, state, issue.key).number })), { key: 'tracking', number: state.issues.find(issue => issue.title === '[Docs] fixture 계획 추적').number }] });
   assert.ok(f.state().calls.slice(before).every(({ args }) => ['view', 'list', 'status'].includes(args[1])), JSON.stringify(f.state().calls.slice(before)));
   const start = f.state().calls.length;
   const denied = f.raw('register');
@@ -1981,7 +2026,7 @@ test('불확실한 본문 불일치는 ledger를 보존하며 원상 복구 후 
   assert.equal(createCalls(f.state()).filter(call => call.args.includes(remote.title)).length, 1);
 });
 
-const remoteWrites = (calls) => calls.filter(({ args, graphql }) => ['label create', 'label edit', 'label delete', 'issue edit'].includes(args.slice(0, 2).join(' ')) || /^mutation\b/.test(graphql?.query || ''));
+const remoteWrites = (calls) => calls.filter(({ args, graphql }) => ['label create', 'label edit', 'label delete', 'issue edit', 'issue create'].includes(args.slice(0, 2).join(' ')) || /^mutation\b/.test(graphql?.query || '') || (args[0] === 'api' && args[1] !== 'graphql' && args.some((arg, i) => ['-X', '--method'].includes(arg) && !['GET', 'HEAD'].includes(args[i + 1]))));
 const statusOf = (f, key) => issueFor(f, f.state(), key).labels.map(label => label.name).filter(name => name.startsWith('status:'));
 
 test('상태 라벨이 없는 불확실 이슈는 원격 쓰기 없이 채택을 멈추고 status:open 수동 복구를 안내한다', (t) => {
@@ -2320,4 +2365,106 @@ test('본문이 issue-create 형식에 맞지 않으면 첫 생성 전 전체 �
   const lint = f.run('lint'); assert.equal(lint.status, 0, output(lint));
   const result = f.run('register'); assert.notEqual(result.status, 0, output(result));
   assert.match(output(result), /본문|섹션|body/i); assert.equal(createCalls(f.state()).length, 0);
+});
+
+for (const type of ['enhancement,status:review', '"status:review"']) test(`후행 이슈의 type이 ${type}이면 첫 원격 쓰기와 ledger 생성 전에 등록을 막는다`, t => {
+  const f = registrationFixture(t);
+  f.plan.issues.find(issue => issue.key === 'P02').type = type;
+  writeFileSync(f.file, JSON.stringify(f.plan));
+  const lint = f.raw('lint');
+  assert.equal(lint.status, 2, output(lint));
+  assert.match(lint.stdout, /^RESULT="invalid"$/m);
+  const diagnostic = JSON.parse(/^ERROR=(.*)$/m.exec(lint.stdout)[1]);
+  assert.match(diagnostic, /P02\.type:.*쉼표.*큰따옴표.*성격 라벨/);
+  const preview = f.raw('register', '--dry-run');
+  const registration = f.run('register');
+  const state = f.state();
+  assert.equal(createCalls(state).length, 0);
+  assert.deepEqual(remoteWrites(state.calls), []);
+  assert.equal(existsSync(path.join(f.dir, 'ledger.json')), false);
+  for (const result of [preview, registration]) {
+    assert.notEqual(result.status, 0, output(result));
+    assert.ok(result.stderr.includes(diagnostic), result.stderr);
+  }
+});
+
+test('완료 ledger의 열린 이슈에 유효한 상태 라벨이 없으면 status는 읽기 전용으로 미완료를 보고한다', t => {
+  const f = registrationFixture(t);
+  f.plan.trackingIssue = true; writeFileSync(f.file, JSON.stringify(f.plan));
+  const state = registerAll(f), ledger = path.join(f.dir, 'ledger.json'), before = readFileSync(ledger);
+  const issue = issueFor(f, state, 'P01');
+  const tracking = state.issues.find(item => item.title.startsWith('[Docs] '));
+  issue.labels = issue.labels.filter(label => label.name !== 'status:open');
+  tracking.labels.find(label => label.name === 'status:open').name = 'Status:Open';
+  f.save(state);
+  const invalid = f.run('status');
+  assert.equal(invalid.status, 0, output(invalid));
+  assert.match(invalid.stdout, /^PLAN_COMPLETE=0$/m);
+  for (const key of ['P01', 'tracking']) assert.match(invalid.stdout, new RegExp(`^ERROR=.*${key}:.*상태 라벨`, 'm'));
+  assert.match(invalid.stdout, /^VERSION_LABEL_PENDING=\[\]$/m);
+  assert.deepEqual(remoteWrites(f.state().calls.slice(state.calls.length)), []);
+  assert.deepEqual(readFileSync(ledger), before);
+
+  issue.labels.push({ name: 'status:review' }); tracking.state = 'CLOSED'; f.save(state);
+  const recovered = f.run('status');
+  assert.equal(recovered.status, 0, output(recovered));
+  assert.match(recovered.stdout, /^PLAN_COMPLETE=1$/m);
+  assert.deepEqual(readFileSync(ledger), before);
+});
+
+test('정상 등록은 생성 요청에 상태를 싣고 기존 이슈의 누락은 원격 쓰기 없이 보고한다', t => {
+  const f = registrationFixture(t);
+  registerAll(f);
+  const state = f.state(); assert.ok(createCalls(state).every(call => call.args.includes('status:open')));
+  const remote = issueFor(f, state, 'P01'); remote.labels = remote.labels.filter(label => label.name !== 'status:open'); f.save(state);
+  const ledger = path.join(f.dir, 'ledger.json'), before = readFileSync(ledger);
+  const result = f.run('register'); assert.notEqual(result.status, 0, output(result));
+  assert.ok(output(result).includes('gh label create status:open'), output(result));
+  assert.ok(output(result).includes(`gh issue edit ${remote.number}`), output(result));
+  assert.deepEqual(readFileSync(ledger), before); assert.deepEqual(remoteWrites(f.state().calls.slice(state.calls.length)), []);
+  const repaired = f.state(); repaired.authStatus = "  - Token scopes: 'repo', 'project'"; issueFor(f, repaired, 'P01').labels.push({ name: 'status:review' }); f.save(repaired);
+  for (const args of [['register'], ['project', '--name', '계획'], ['sync']]) { const r = f.run(...args); assert.equal(r.status, 0, output(r)); }
+  assert.deepEqual(statusOf(f, 'P01'), ['status:review']);
+});
+
+test('최초 상태 라벨 준비는 중복만 허용하고 다른 실패 원인은 생성 전에 보고한다', t => {
+  const f = registrationFixture(t, { statusLabel: null, denyStatus: true });
+  const rejected = f.run('register'); assert.notEqual(rejected.status, 0, output(rejected));
+  assert.match(output(rejected), /HTTP 403: status label creation denied/); assert.equal(createCalls(f.state()).length, 0);
+  assert.equal(existsSync(path.join(f.dir, 'ledger.json')), false);
+  const state = f.state(); state.denyStatus = false; state.concurrentStatusLabel = 'status:open'; f.save(state);
+  registerAll(f); assert.ok(createCalls(f.state()).every(call => call.args.includes('status:open')));
+  assert.equal(f.state().statusLabel, 'status:open');
+});
+
+test('최초 상태 라벨의 대소문자가 다르면 이슈나 ledger를 만들지 않는다', t => {
+  const f = registrationFixture(t, { statusLabel: 'Status:Open' });
+  const result = f.run('register');
+  assert.notEqual(result.status, 0, output(result));
+  assert.match(output(result), /status:open/);
+  assert.equal(createCalls(f.state()).length, 0);
+  assert.equal(existsSync(path.join(f.dir, 'ledger.json')), false);
+});
+
+test('재개 중 다른 대소문자로 최초 상태 라벨이 생성되면 기존 ledger를 보존한다', t => {
+  const f = registrationFixture(t, { failTitle: '[Plugin] 기초' });
+  assert.notEqual(f.run('register').status, 0);
+  const ledger = path.join(f.dir, 'ledger.json'), before = readFileSync(ledger);
+  const state = f.state(); state.statusLabel = null; state.concurrentStatusLabel = 'Status:Open'; f.save(state);
+  const result = f.run('register');
+  assert.notEqual(result.status, 0, output(result));
+  assert.match(output(result), /status:open/);
+  assert.equal(createCalls(f.state()).length, createCalls(state).length);
+  assert.deepEqual(readFileSync(ledger), before);
+});
+
+for (const concurrent of [false, true]) test(`최초 상태 라벨 ${concurrent ? '중복 응답 뒤 ' : ''}조회 실패 원인을 보이고 이슈를 만들지 않는다`, t => {
+  const f = registrationFixture(t, { statusLabel: null, concurrentStatusLabel: concurrent ? 'status:open' : null,
+    statusLookupError: 'HTTP 503: status lookup unavailable TOKEN=private-example' });
+  const result = f.run('register'); assert.notEqual(result.status, 0, output(result));
+  assert.match(result.stderr, /status:open 라벨 조회 실패: .*HTTP 503: status lookup unavailable/);
+  assert.doesNotMatch(output(result), /private-example/);
+  assert.equal(createCalls(f.state()).length, 0);
+  assert.equal(existsSync(path.join(f.dir, 'ledger.json')), false);
+  assert.equal(f.state().calls.some(({ args }) => args.slice(0, 3).join(' ') === 'label create status:open'), concurrent);
 });

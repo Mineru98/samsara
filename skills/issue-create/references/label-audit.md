@@ -32,7 +32,7 @@ chore           정리·설정·의존성          chore/
 
 ```text
 라벨                 의미                        전환 주체
-status:open          등록됨, 아직 착수 전          issue-create — 등록 직후 자동
+status:open          등록됨, 아직 착수 전          issue-create — GitHub 생성 요청에 포함
 status:plan          분석·계획 중                 issue-start  — 이슈 수집 직후 자동
 status:in-process    워크트리에서 구현 중          issue-start  — 워크트리 생성 직후 자동
 status:review        PR 이 열려 리뷰·merge 대기    issue-end    — PR 생성 직후 (수동 호출)
@@ -111,7 +111,7 @@ node <skill>/scripts/issue-create.mjs ensure-label enhancement
 
 ## 3. 새 이슈에 붙이기
 
-`create` 에 `--label` 로 **성격 라벨**을 넘기는 것이 기본이다. `status:open` 은 등록 직후 자동으로 붙으므로 직접 넘기지 않는다.
+`create` 에 `--label` 로 **성격 라벨**을 넘기는 것이 기본이다. GitHub에서는 생성 요청에 `status:open`을 자동으로 포함하므로 직접 넘기지 않는다.
 
 ```bash
 node <skill>/scripts/issue-create.mjs create --title "..." --body-file draft.md --duplicate-review-file review.json --label bug --no-parent

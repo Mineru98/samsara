@@ -29,6 +29,27 @@
 
 `git.worktrunk.autoSetup` 과 `git.worktrunk.hooksEnabled` 의 `true` 는 사용자 설정에서만 받습니다. 저장소 설정은 끄는 값만 반영합니다.
 
+## 다른 GitHub 저장소의 이슈 사용
+
+`~/.issue/settings.json`의 `provider.github.trustedIssueRepos`에 코드 저장소별로 신뢰할 이슈 저장소 하나를 적습니다. 이 설정은 `gh`가 조회할 저장소를 바꾸지 않습니다. `provider.github.repo`나 `gh repo set-default`로 조회 대상을 별도로 정하세요.
+
+```json
+{
+  "provider": {
+    "github": {
+      "trustedIssueRepos": {
+        "github.com/team/fork": "github.com/team/upstream",
+        "ssh://github-work/Team/Fork": "github.com/team/upstream"
+      }
+    }
+  }
+}
+```
+
+키는 origin의 식별자입니다. `git@github-work:Team/Fork.git`의 호스트는 `github-work` 그대로이며 SSH 설정으로 다른 호스트를 추론하지 않습니다. `github.com`은 경로까지 소문자로 적습니다. 다른 호스트는 전송 방식, 포트와 경로 대소문자를 보존합니다. 예를 들어 자체 호스팅 이슈 저장소 값은 `https://git.example:8443/Team/Upstream`입니다.
+
+저장소 설정과 일회성 `--repo`는 연결을 바꾸지 않습니다. 연결을 바꾸거나 삭제하면 이전 대상의 판정으로 편집할 수 없습니다. 새 대상에 대해 `gate`를 다시 실행하세요.
+
 ## 승인 정책 키
 
 `merge.autoProceed` 는 실행 중 명시적 값으로 켤 수 없습니다. 저장소 설정과 사용자 설정 중 한 곳이라도 `false` 면 `false` 가 이깁니다. 값을 읽지 못하면 `false` 로 보고 매번 묻습니다. `merge.noCi` 는 저장소 설정에서만 읽습니다.

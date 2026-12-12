@@ -1,3 +1,4 @@
+import '../../tests/isolate-git-env.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
@@ -552,6 +553,33 @@ test('#518 schemaVersion 1 기록은 재판정 전까지 막히고 CLI 재판정
   assert.equal(same.status, 0, same.stderr);
   assert.deepEqual(JSON.parse(readFileSync(record, 'utf8')).target, TARGET);
   assert.equal(hookDecision(repo), null);
+});
+
+test('#536 SSH 별칭의 gate는 사용자 연결만 신뢰하고 변경·삭제된 연결의 기록을 거부한다', (t) => {
+  const { repo, home, record } = gateFixture(t);
+  const cli = gateCli(repo, home);
+  const code = 'ssh://github-work/Team/Fork';
+  assert.equal(spawnSync('git', ['-C', repo, 'remote', 'set-url', 'origin', 'git@github-work:Team/Fork.git']).status, 0);
+  const settings = (root, target, override) => writeFileSync(path.join(root, '.issue', 'settings.json'), JSON.stringify({
+    provider: { github: { trustedIssueRepos: { [code]: target }, repo: override } },
+  }));
+  mkdirSync(path.join(repo, '.issue'), { recursive: true });
+  settings(repo, 'github.com/o/r');
+  assert.equal(cli().status, 2);
+  writeFileSync(path.join(repo, '.issue', 'settings.json'), '{}');
+  settings(home, 'github.com/o/r');
+  assert.equal(cli().status, 0);
+  assert.deepEqual(JSON.parse(readFileSync(record, 'utf8')).target, { code, tracker: 'github:github.com/o/r' });
+  assert.equal(hookDecision(repo), null);
+  assert.equal(cli('x/y').status, 2);
+  settings(home, 'github.com/x/y', 'x/y');
+  assert.equal(cli().status, 0);
+  assert.equal(hookDecision(repo), null);
+  settings(home, 'github.com/o/r');
+  assert.equal(hookDecision(repo)?.permissionDecision, 'deny');
+  assert.equal(cli().status, 0);
+  settings(home, undefined);
+  assert.equal(hookDecision(repo)?.permissionDecision, 'deny');
 });
 
 test('#518 연결된 워크트리는 같은 대상의 판정을 공유한다', (t) => {

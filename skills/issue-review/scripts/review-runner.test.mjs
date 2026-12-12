@@ -1,3 +1,4 @@
+import '../../../tests/isolate-git-env.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile as execFileCallback } from 'node:child_process';

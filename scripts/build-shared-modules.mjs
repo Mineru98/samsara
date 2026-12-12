@@ -72,8 +72,9 @@ export function checkShared(root) {
   return { ok: problems.size === 0, problems: [...problems], copies: copies.length };
 }
 
-export function buildShared(root) {
-  const copies = sharedCopies();
+export function buildShared(root, file) {
+  const copies = sharedCopies().filter(copy => file === undefined || copy.source === `${SOURCE_DIR}/${file}`);
+  if (!copies.length) throw new Error('unknown shared module');
   const missing = [...new Set(copies.map(({ source }) => source))]
     .filter((source) => !existsSync(path.join(root, source)));
   if (missing.length > 0) throw new Error(`missing source: ${missing.join(', ')}`);

@@ -1,3 +1,4 @@
+import '../../../tests/isolate-git-env.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
@@ -119,7 +120,7 @@ test('create --dry-run 은 버전 라벨을 붙이고, 버전 라벨만으로는
 
   const patch = sh(repo, 'node', [...base, '--label', 'bug']);
   assert.equal(patch.code, 0, patch.err);
-  assert.match(patch.out, /--label bug --label version:0\.3\.9/);
+  assert.match(patch.out, /--label bug --label status:open --label version:0\.3\.9/);
 
   assert.match(sh(repo, 'node', [...base, '--label', 'bug', '--bump', 'minor']).out, /^VERSION_LABEL=version:0\.4\.0$/m);
   assert.match(sh(repo, 'node', [...base, '--label', 'bug', '--label', 'version:2.0.0']).out, /^VERSION_LABEL=version:2\.0\.0$/m);
@@ -479,7 +480,7 @@ test('create normalizes comma-separated labels for both validation and registrat
   writeFileSync(path.join(repo, 'body.md'), draft);
   const valid = sh(repo, 'node', [...args, '--label', ' bug ']);
   assert.equal(valid.code, 0, valid.err);
-  assert.match(valid.out, /--label bug --label "help wanted"\n/);
+  assert.match(valid.out, /--label bug --label "help wanted" --label status:open\n/);
 });
 
 test('body validation rejects checkboxes in indented code blocks', t => {
@@ -745,6 +746,16 @@ const get = (n) => state.issues[n];
 if (args[0] === 'browse') { console.log('https://github.com/local/proj/settings'); process.exit(0); }
 if (args[0] === 'auth') process.exit(0);
 const sub = args.slice(0, 2).join(' ');
+if (sub === 'label list') {
+  if (state.lookupError && (!state.concurrentStatusLabel || state.statusLabel)) { console.error(state.lookupError); process.exit(1); }
+  console.log(JSON.stringify(state.statusLabel ? [{ name: state.statusLabel }] : [])); process.exit(0);
+}
+if (sub === 'label create' && args[2] === 'status:open') {
+  if (state.denyStatus) { console.error('HTTP 403: status label creation denied'); process.exit(1); }
+  if (state.concurrentStatusLabel) { state.statusLabel = state.concurrentStatusLabel; save(); }
+  if (state.statusLabel) { console.error('label already exists'); process.exit(1); }
+  state.statusLabel = args[2]; save(); process.exit(0);
+}
 if (sub === 'issue create') {
   const n = state.next++;
   state.issues[n] = { state: 'OPEN', body: fs.readFileSync(value('--body-file'), 'utf8'), parent: null, blockedBy: [], blocking: [] };
@@ -797,7 +808,7 @@ function relationsRepo(t, issues, extra = {}) {
   const env = { ...process.env, HOME: repo, USERPROFILE: repo, PATH: `${bin}${path.delimiter}${process.env.PATH}`, TEST_GH_STATE: stateFile, TEST_GH_LOG: log };
   const exec = (args) => spawnSync(process.execPath, [SCRIPT, ...args], { cwd: repo, encoding: 'utf8', env });
   return {
-    repo,
+    repo, exec,
     state: () => JSON.parse(readFileSync(stateFile, 'utf8')),
     patch: (fn) => { const s = JSON.parse(readFileSync(stateFile, 'utf8')); fn(s); writeFileSync(stateFile, JSON.stringify(s)); },
     calls: () => readFileSync(log, 'utf8').trim().split('\n').filter(Boolean).map((line) => JSON.parse(line)),
@@ -814,6 +825,54 @@ const withDeps = (pre, post) => draft
   .replace('## 선행 이슈\n없음', `## 선행 이슈\n${pre.length ? pre.map((n) => `- [ ] #${n}`).join('\n') : '없음'}`)
   .replace('## 후행 이슈\n없음', `## 후행 이슈\n${post.length ? post.map((n) => `- [ ] #${n}`).join('\n') : '없음'}`);
 const created = (calls) => calls.filter((args) => args[0] === 'issue' && args[1] === 'create').length;
+
+test('GitHub 라벨 인자의 큰따옴표는 쓰기 전에 거부하고 일반 라벨은 그대로 보낸다', t => {
+  const gh = relationsRepo(t, {}, { statusLabel: 'status:open' });
+  writeFileSync(path.join(gh.repo, 'body.md'), draft);
+  const create = ['create', '--title', 'test', '--body-file', 'body.md', '--no-parent', '--no-version', '--skip-duplicate-review'];
+  for (const args of [
+    [...create, '--label', 'bug', '--label', '"status:review"'],
+    [...create, '--label', 'bug,"status:review"', '--no-status'],
+    [...create, '--label', '"status:review"', '--dry-run'],
+    ['label', '123', '--label', '"status:review"'],
+    ['label', '123', '--remove-label', '"status:review"'],
+  ]) {
+    const result = gh.exec(args);
+    assert.equal(result.status, 2, result.stdout + result.stderr);
+    assert.match(result.stderr, /큰따옴표/);
+  }
+  assert.deepEqual(gh.calls().filter(args => ['create', 'edit'].includes(args[1])), []);
+  const accepted = gh.exec([...create, '--label', 'bug,help wanted', '--label', "team's task", '--label', 'bug', '--label', 'status:review']);
+  assert.equal(accepted.status, 0, accepted.stderr);
+  const request = gh.calls().find(args => args[0] === 'issue' && args[1] === 'create');
+  assert.deepEqual(request.flatMap((arg, i) => arg === '--label' ? [request[i + 1]] : []), ['bug', 'help wanted', "team's task", 'status:open']);
+});
+
+for (const [scenario, labels, error] of [
+  ['조회 권한 없음', { lookupError: 'HTTP 403: label read denied TOKEN=private-example' }, /status:open 라벨 조회 실패: .*HTTP 403: label read denied/],
+  ['중복 응답 뒤 조회 실패', { concurrentStatusLabel: 'status:open', lookupError: 'context deadline exceeded TOKEN=private-example' }, /status:open 라벨 조회 실패: .*context deadline exceeded/],
+  ['생성 권한 없음', { denyStatus: true }, /HTTP 403: status label creation denied/],
+  ['다른 대소문자의 기존 라벨', { statusLabel: 'Status:Open' }, /status:open/],
+  ['다른 대소문자의 동시 생성', { concurrentStatusLabel: 'Status:Open' }, /status:open/],
+  ['정확한 이름의 동시 생성', { concurrentStatusLabel: 'status:open' }, null],
+  ['누락된 라벨 생성', {}, null],
+]) test(`create 최초 상태 라벨: ${scenario}`, t => {
+  const gh = relationsRepo(t, {}, labels);
+  writeFileSync(path.join(gh.repo, 'body.md'), draft);
+  const result = gh.exec(['create', '--title', 'test', '--body-file', 'body.md', '--label', 'bug', '--no-parent', '--no-version', '--skip-duplicate-review']);
+  const requests = gh.calls().filter(args => args[0] === 'issue' && args[1] === 'create');
+  if (error) {
+    assert.equal(result.status, 2, result.stderr);
+    assert.match(result.stderr, error);
+    assert.doesNotMatch(result.stdout + result.stderr, /private-example/);
+    assert.deepEqual(requests, []);
+  } else {
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(requests.length, 1);
+    assert.deepEqual(requests[0].flatMap((arg, i, args) => arg === '--label' ? [args[i + 1]] : []), ['bug', 'status:open']);
+    assert.equal(gh.state().statusLabel, 'status:open');
+  }
+});
 
 test('create 는 Parent 선언이 없으면 exit 2 로 멈추고 이슈를 만들지 않는다(#472)', (t) => {
   const gh = relationsRepo(t, {});

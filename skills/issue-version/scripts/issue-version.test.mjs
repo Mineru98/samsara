@@ -1,3 +1,4 @@
+import '../../../tests/isolate-git-env.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { chmodSync, mkdtempSync, mkdirSync, readFileSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
@@ -28,10 +29,6 @@ import {
 const SCRIPT = fileURLToPath(new URL('./issue-version.mjs', import.meta.url));
 const scratch = mkdtempSync(path.join(tmpdir(), 'issue-version-test-'));
 after(() => rmSync(scratch, { recursive: true, force: true }));
-// 기계의 전역·시스템 git 설정(서명, hook)과 상속된 git 환경 변수가 결과를 바꾸지 않게 한다.
-for (const key of Object.keys(process.env)) {
-  if (/^GIT_(CONFIG_(PARAMETERS|COUNT|KEY_\d+|VALUE_\d+)|DIR|WORK_TREE)$/.test(key)) delete process.env[key];
-}
 Object.assign(process.env, { GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' });
 
 function run(cwd, args, env) {

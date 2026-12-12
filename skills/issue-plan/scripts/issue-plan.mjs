@@ -3,6 +3,7 @@ import { readFileSync, realpathSync, lstatSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { TextDecoder } from 'node:util';
 import { analyzeDependencies, readIssueSettings } from './issue-common.mjs';
+import { planTypeError } from './issue-plan-type.mjs';
 
 const USAGE = `사용법: node issue-plan.mjs <lint|register|status|verify|project|sync> <plan.json>
        node issue-plan.mjs resolve <plan.json> <key|tracking> (--adopt <번호> | --discard)
@@ -257,7 +258,8 @@ try {
       if (!m || new Set(m[1].match(/\[[^\]]+\]/g)).size !== m[1].match(/\[[^\]]+\]/g).length) error(`${loc}.title: 세그먼트 태그 형식 오류`);
       else if (!lineString(m[2]) || !plain(m[2]) || invalidLineStart(m[2]) || reserved.test(m[2])) error(`${loc}.title: 예약 참조 또는 자리표시자`);
     }
-    if (!lineString(issue.type) || /^(?:status|version):/i.test(issue.type)) error(`${loc}.type: 성격 라벨 형식 오류`);
+    const typeError = lineString(issue.type) ? planTypeError(issue.type) : '성격 라벨 형식 오류';
+    if (typeError) error(`${keys.has(key) ? key : loc}.type: ${typeError}`);
     if (!lineString(issue.milestone) || !milestones.has(issue.milestone)) { error(`${loc}.milestone: 정의되지 않은 마일스톤 또는 배정 누락`); assignmentsValid = false; }
     else used.add(issue.milestone);
     const pred = { entries: [], known: Array.isArray(issue.predecessors) };

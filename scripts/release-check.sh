@@ -39,20 +39,41 @@ if [ -n "$links" ]; then
   printf '✗ 추적 트리의 symlink:\n%s\n' "$links" >&2
   exit 1
 fi
-echo "# commit $(git rev-parse HEAD) $(date -u +%FT%TZ) $(uname -s) $(uname -m) node $(node --version) git $(git --version | cut -d' ' -f3) wt=${SAMSARA_TEST_WT:-$(command -v wt || echo missing)} pwsh=${SAMSARA_TEST_PWSH:-$(command -v pwsh || echo missing)}"
+tool_source() {
+  if [ -n "$2" ]; then
+    printf 'configured'
+  elif command -v "$1" >/dev/null 2>&1; then
+    printf 'available'
+  else
+    printf 'missing'
+  fi
+}
+tap_count() {
+  sed -nE "s/^# $1 (0|[1-9][0-9]*)$/\\1/p" "$tap" | tail -1
+}
+echo "# commit $(git rev-parse HEAD) $(date -u +%FT%TZ) $(uname -s) $(uname -m) node $(node --version) git $(git --version | cut -d' ' -f3) wt=$(tool_source wt "${SAMSARA_TEST_WT:-}") pwsh=$(tool_source pwsh "${SAMSARA_TEST_PWSH:-}")"
 total=0; pass=0; fail=0; skip=0; todo=0; failed=
 for f in $(git ls-files '*.test.mjs' | sort); do
   tap="$out_dir/$(echo "$f" | tr / _).tap"
-  node scripts/release-check-runner.mjs "$f" >"$tap" 2>&1 &
+  node scripts/release-check-runner.mjs "$f" 3 3>&1 >"$tap" 2>&1 &
   child=$!
   wait "$child"; ec=$?
   child=
-  t=$(sed -n 's/^# tests //p' "$tap" | tail -1); p=$(sed -n 's/^# pass //p' "$tap" | tail -1)
-  x=$(sed -n 's/^# fail //p' "$tap" | tail -1); s=$(sed -n 's/^# skipped //p' "$tap" | tail -1)
-  d=$(sed -n 's/^# todo //p' "$tap" | tail -1)
-  echo "$f tests=$t pass=$p fail=$x skipped=$s todo=$d exit=$ec"
-  [ "$ec" != 0 ] && { failed="$failed $f"; grep -E "^ *not ok" "$tap" | head -5 | sed 's/^/    /'; }
-  grep -E "# SKIP" "$tap" | sed 's/^ */    skip: /'
+  t=$(tap_count tests); p=$(tap_count pass); x=$(tap_count fail); s=$(tap_count skipped); d=$(tap_count todo)
+  reason=
+  if [ -z "$t" ] || [ -z "$p" ] || [ -z "$x" ] || [ -z "$s" ] || [ -z "$d" ]; then
+    reason=missing-tap-summary
+  fi
+  echo "$f tests=$t pass=$p fail=$x skipped=$s todo=$d exit=$ec${reason:+ reason=$reason}"
+  if [ "$ec" != 0 ] || [ -n "$reason" ]; then
+    failed="$failed $f"
+  fi
+  if [ -z "$reason" ]; then
+    if [ "$ec" != 0 ]; then
+      grep -E '^ *not ok' "$tap" | head -5 | sed 's/^/    /'
+    fi
+    grep -E "# SKIP" "$tap" | sed 's/^ */    skip: /'
+  fi
   total=$((total+${t:-0})); pass=$((pass+${p:-0})); fail=$((fail+${x:-0})); skip=$((skip+${s:-0})); todo=$((todo+${d:-0}))
 done
 echo "TOTAL tests=$total pass=$pass fail=$fail skipped=$skip todo=$todo"

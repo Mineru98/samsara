@@ -1,3 +1,4 @@
+import '../../tests/isolate-git-env.mjs';
 import { after, before, describe, test } from 'node:test';
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
