@@ -463,11 +463,20 @@ function githubTracker(root, cfg) {
       return r.code === 0 && r.out.trim() !== '[]';
     },
 
-    labelList(search) {
+    labelListResult(search) {
       const args = ['label', 'list', '--limit', search ? '1000' : '100', '--json', 'name,description'];
       if (search) args.push('--search', search);
-      const j = ghJson(repoArgs(args), opts);
-      return Array.isArray(j) && j.every((label) => typeof label?.name === 'string') ? j : null;
+      const r = run('gh', repoArgs(args), opts);
+      if (r.code !== 0) return { labels: null, error: r.err || redact(r.out) || `gh 종료 코드 ${r.code}` };
+      let labels;
+      try { labels = JSON.parse(r.out); }
+      catch { return { labels: null, error: '라벨 목록이 JSON이 아니다' }; }
+      if (!Array.isArray(labels) || !labels.every(label => typeof label?.name === 'string')) return { labels: null, error: '저장소 라벨 목록이 불완전하다' };
+      return { labels, error: null };
+    },
+
+    labelList(search) {
+      return this.labelListResult(search).labels;
     },
 
     labelCreate(name, { color, description } = {}) {
