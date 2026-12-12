@@ -6,7 +6,7 @@ import path from 'node:path';
 import { BLOCKING_SEVERITIES, CODE_PATHS, reviewState } from './issue-history.mjs';
 import { readSettingsFile, repoSettingsLocation, reportSettingsError } from './issue-settings.mjs';
 import { redact } from './issue-redact.mjs';
-import { validFindingLocation, validFindingLocations } from './review-runner.mjs';
+import { isGitLookupFailure, SEVERITIES, validateResultFindings } from './review-runner.mjs';
 
 const USAGE = `사용법:
   node issue-review.mjs target [--base <branch>]
@@ -21,6 +21,8 @@ record  서브에이전트가 낸 findings JSON 을 .issue/<n>/evidence/review.j
         실행별 결과는 검증과 기록이 끝날 때까지 예약을 유지하며, 기록이 성공하면 예약을 해제한다.
         입력은 {runId, targetSha, coverage, findings} 봉투다. coverage.reviewed_paths 는 리뷰했다고 보고한 경로 배열이다.
         실행 ID, 전체 대상 SHA, preview.to·merge_base 와 커버리지가 일치해야 한다.
+        실행별 finding 검증 실패는 stdout 에 REVIEW_RECORD_ERROR=<사유> 를 출력한다.
+        git_lookup_failed · git_timeout 은 exit 3, 잘못된 finding 은 exit 2 다.
 skip    리뷰를 건너뛴 사실과 사유를 같은 파일에 남긴다.
         --target 을 넘기면 현재 대상과 다를 때 exit 4 로 기록을 거부한다.
 check   review.json 이 현재 코드에 대한 것인지 확인한다.
@@ -34,7 +36,23 @@ check   review.json 이 현재 코드에 대한 것인지 확인한다.
 
 exit 2 는 인자·입력 오류다.`;
 
-const SEVERITIES = ['critical', 'high', 'medium', 'low'];
+const FINDING_ERRORS = {
+  invalid_content: 'content는 빈 값이 아닌 문자열이어야 한다',
+  invalid_severity: `severity 는 ${SEVERITIES.join(' / ')} 중 하나여야 한다`,
+  invalid_start_line: 'start_line은 양의 안전한 정수여야 한다',
+  invalid_end_line: 'end_line은 양의 안전한 정수여야 한다',
+  reversed_line_range: 'end_line이 start_line보다 작다',
+  invalid_category: '허용되지 않은 category다',
+  invalid_path: '저장소 기준의 파일 경로가 아니다',
+  missing_file: '대상 커밋과 merge-base에 파일이 없다',
+  line_out_of_range: '파일의 줄 범위를 벗어났다',
+  not_regular_file: '심볼릭 링크 등 일반 파일이 아닌 경로다',
+  file_too_large: '파일이 1 MiB를 초과한다',
+  binary_file: '바이너리 파일이다',
+  invalid_utf8: 'UTF-8 텍스트 파일이 아니다',
+  git_lookup_failed: 'Git 조회 실패. 저장소를 확인한 뒤 다시 시도한다',
+  git_timeout: 'Git 조회 시간 초과. 다시 시도한다',
+};
 
 function fail(message, code = 2) {
   console.error(`✗ ${redact(message)}`);
@@ -198,12 +216,8 @@ function cmdRecord(opts) {
     }
     const nonempty = (value) => typeof value === 'string' && value.trim().length > 0;
     if (input.coverage.reviewed_paths.some((file) => !nonempty(file))
-      || input.coverage.skipped_files.some((f) => !nonempty(f?.path) || !nonempty(f?.reason))
-      || input.findings.some((f) => !nonempty(f?.path) || !nonempty(f?.content))) {
-      fail('실행별 결과의 path, reason, content 는 빈 값이 아닌 문자열이어야 한다');
-    }
-    if (input.findings.some((finding) => !validFindingLocation(finding))) {
-      fail('실행별 finding 의 start_line 과 end_line 은 순서에 맞는 양의 안전한 정수여야 하며 category 는 허용된 값이어야 한다');
+      || input.coverage.skipped_files.some((f) => !nonempty(f?.path) || !nonempty(f?.reason))) {
+      fail('실행별 커버리지의 path 와 reason 은 빈 값이 아닌 문자열이어야 한다');
     }
   }
   const coverage = input?.coverage ?? {};
@@ -247,9 +261,11 @@ function cmdRecord(opts) {
   if (coverage.total_files === 0) fail('리뷰 대상 파일이 0개다. record 대신 skip 으로 사유를 기록한다');
   const findings = input.findings ?? [];
   if (!Array.isArray(findings)) fail('findings 는 배열이어야 한다');
-  for (const finding of findings) {
-    if (!finding?.path || !finding?.content) fail('finding 마다 path 와 content 가 필요하다');
-    if (!SEVERITIES.includes(finding.severity)) fail(`severity 는 ${SEVERITIES.join(' / ')} 중 하나여야 한다: ${finding.path}`);
+  if (opts['run-id'] === undefined) {
+    for (const finding of findings) {
+      if (!finding?.path || !finding?.content) fail('finding 마다 path 와 content 가 필요하다');
+      if (!SEVERITIES.includes(finding.severity)) fail(`severity 는 ${SEVERITIES.join(' / ')} 중 하나여야 한다: ${finding.path}`);
+    }
   }
   const review = {
     status: coverage.reviewed_files === 0 ? 'incomplete' : 'reviewed',
@@ -262,11 +278,16 @@ function cmdRecord(opts) {
       fail(`리뷰한 커밋(${opts.target}) 뒤에 코드가 바뀌었다(현재 ${review.reviewedSha}). 다시 리뷰한다`, 4);
     }
     if (preview.merge_base !== review.mergeBase) fail('--preview 의 merge_base 가 기록할 리뷰 범위와 일치하지 않는다');
-  }
-  if (opts['run-id'] !== undefined) {
     const workspace = git(['rev-parse', '--show-toplevel']);
-    return validFindingLocations(findings, { workspace, head: reviewed, base: preview.merge_base }).then((valid) => {
-      if (!valid) fail('실행별 finding 의 경로와 줄 범위가 리뷰 대상 커밋의 파일과 맞지 않는다. 삭제된 파일은 merge-base 의 파일 기준이다');
+    return validateResultFindings(input, { workspace, head: reviewed, base: preview.merge_base }).then((location) => {
+      if (!location.ok) {
+        const finding = findings[location.index];
+        const file = typeof finding?.path === 'string' ? ` ${JSON.stringify(finding.path)}` : '';
+        const range = file && Number.isSafeInteger(finding.start_line) && Number.isSafeInteger(finding.end_line)
+          ? `:${finding.start_line}-${finding.end_line}` : '';
+        console.log(`REVIEW_RECORD_ERROR=${location.reason}`);
+        fail(`finding #${location.index + 1}${file}${range}: ${FINDING_ERRORS[location.reason]}`, isGitLookupFailure(location.reason) ? 3 : 2);
+      }
       const claim = path.join(workspace, '.issue', 'review-runner', 'active');
       const lock = path.join(claim, 'finishing');
       try { mkdirSync(lock); } catch { fail('실행 예약을 잠그지 못했다'); }

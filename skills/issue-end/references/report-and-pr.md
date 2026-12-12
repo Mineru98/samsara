@@ -306,15 +306,37 @@ node <skill>/scripts/issue-end.mjs report-check --issue 59
 `issue-start` 가 남긴 리포트를 먼저 확인한다. `evidencePublished: true`면 그대로 유지한다.
 6단계에서 재게시했을 때만 기존 코멘트를 갱신한다.
 
+쓰기 전에 이슈의 `HOST`와 `NWO`(`OWNER/REPO`)를 고정한다. `gh api --hostname "$HOST" user --jq .id`로 현재 인증 사용자의 숫자 ID를 읽어 `AUTHOR_ID`에 보관한다. 같은 호스트·저장소의 이슈 코멘트를 모두 읽는다. 갱신할 내 리포트가 있으면 그 코멘트의 숫자 ID를 `COMMENT_ID`에 보관한다. 새로 게시할 때는 `COMMENT_ID=null`로 둔다. 대상이나 작성자를 확인하지 못하면 쓰지 않는다.
+
+최초 쓰기 직전에 `randomUUID()`로 이번 시도 마커를 만든다. 커밋된 `comment.md`는 그대로 두고, **송신할 사본의 마지막 독립 줄**에만 마커를 붙인다. 아래 명령은 같은 셸에서 실행한다.
+
 ```bash
-gh issue view 59 --json comments \
-  --jq '.comments[] | select(.author.login == "'"$(gh api user --jq .login)"'") | .url'
+ATTEMPT=$(node -p "require('node:crypto').randomUUID()") || exit 1
+MARKER="<!-- samsara-comment-attempt:$ATTEMPT -->"
+BODY_FILE=$(mktemp) || exit 1
+trap 'rm -f -- "$BODY_FILE"' EXIT
+cp .issue/59/evidence/comment.md "$BODY_FILE" && printf '\n\n%s\n' "$MARKER" >> "$BODY_FILE" || exit 1
 ```
 
-| 상황 | 명령 |
+| 최초 쓰기 | 한 번만 실행할 명령 |
 | --- | --- |
-| 내가 단 리포트 코멘트가 이미 있다 | `gh issue comment 59 --edit-last --body-file .issue/59/evidence/comment.md` |
-| 없다 | `gh issue comment 59 --body-file .issue/59/evidence/comment.md` |
+| 새 리포트 | `gh issue comment 59 -R "$HOST/$NWO" --body-file "$BODY_FILE"` |
+| 기존 리포트 갱신 | `gh api --hostname "$HOST" -X PATCH "repos/$NWO/issues/comments/$COMMENT_ID" -F "body=@$BODY_FILE"` |
+
+최초 쓰기의 종료 코드가 0이어도 게시 성공으로 기록하지 않는다. 성공과 실패 모두 아래 명령으로 같은 이슈에서 이번 게시를 확인한다. `API rate limit`을 포함해 어떤 오류에도 재전송하지 않는다.
+
+```bash
+set -o pipefail
+CURRENT_ID=$(gh api --hostname "$HOST" user | jq -er '.id | numbers | select(. > 0)') || exit 1
+[ "$CURRENT_ID" = "$AUTHOR_ID" ] || exit 1
+gh api --hostname "$HOST" "repos/$NWO/issues/59/comments" --paginate --slurp |
+  jq -er --argjson author "$CURRENT_ID" --arg marker "$MARKER" --argjson original "$COMMENT_ID" '
+    [.[][] | select((.body | rtrimstr("\n") | rtrimstr("\r") | split("\n") | last) == $marker)]
+    | if length == 1 and .[0].user.id == $author and ($original == null or .[0].id == $original)
+      then .[0].html_url else error("게시 미확인") end'
+```
+
+조회가 성공하고 조건에 맞는 코멘트가 **단 하나**일 때만 게시 성공으로 기록한다. 본문이나 작성 시각만 같거나, 작성자·마커·갱신 대상 ID가 다르거나, 결과가 없거나 여러 개면 미확인으로 멈춘다. 조회 실패도 같다. 새 POST나 PATCH를 보내지 않는다.
 
 **같은 내용을 새 코멘트로 또 달지 않는다.** `issue-start` → `issue-end` 를 이어서 돌리면 거의 항상 이미 있는 상태이고, 중복 코멘트는 이슈를 읽기 어렵게 만든다.
 
@@ -371,7 +393,9 @@ node <skill>/scripts/issue-end.mjs commit-check --issue {n} --base "$BASE"
 - 이대로 PR 생성            보고 내용을 PR 본문의 `## 검증` 에 적고 진행합니다
 ```
 
-`context` 의 `openPr` 가 있으면 새로 만들지 않고 그 PR 에 코멘트할지 AskUserQuestion 으로 묻는다.
+`gh repo view`가 실패하면 `context`는 origin의 fetch·push URL이 같은 호스트·저장소를 가리키고 `gh`의 대상과 일치할 때만 그 호스트에 REST GET을 보낸다. 로컬 경로, 모호한 remote, 다른 저장소를 지정한 `GH_REPO`는 PR 대상의 근거로 쓰지 않는다.
+
+`context` 출력에 `openPrError`가 없으면 최신 `context`로 같은 대상을 다시 조회한다. 오류 문자열이면 대상 미확인, 조회 실패 또는 후보 불일치다. 두 경우 모두 PR을 만들거나 재사용하지 않는다. `openPrError`가 `null`이고 `openPr`가 있으면 새로 만들지 않고 그 PR에 코멘트할지 AskUserQuestion으로 묻는다.
 
 ```text
 질문: issue-end 10단계(PR 생성)입니다. 이 브랜치로 이미 열린 PR #<n> 이 있습니다. 어떻게 할까요?
@@ -381,12 +405,22 @@ node <skill>/scripts/issue-end.mjs commit-check --issue {n} --base "$BASE"
 ```
 
 ```bash
-BASE=$(node <skill>/scripts/issue-end.mjs context | python3 -c "import json,sys; print(json.load(sys.stdin)['baseBranch'])")
-node <skill>/scripts/issue-end.mjs pr-body-check --issue 59 \
-  && gh pr create --base "$BASE" --head "$(git branch --show-current)" \
-  --title "<type>(<scope>): <한 줄 요약>" \
-  --body-file .issue/59/evidence/pr-body.md
+CTX=$(node <skill>/scripts/issue-end.mjs context --base "$BASE") || exit 1
+jq -e 'has("openPrError") and has("openPr") and .openPrError == null and .openPr == null' <<<"$CTX" >/dev/null || exit 1
+PR_REPO=$(jq -er '.prRepo' <<<"$CTX") || exit 1
+HEAD_BRANCH=$(jq -er '.branch' <<<"$CTX") || exit 1
+node <skill>/scripts/issue-end.mjs pr-body-check --issue 59 || exit 1
+gh pr create -R "$PR_REPO" --base "$BASE" --head "$HEAD_BRANCH" \
+  --title "<type>(<scope>): <한 줄 요약>" --body-file .issue/59/evidence/pr-body.md
 ```
+
+`gh pr create`가 실패하면 같은 셸에서 **최초 요청에 사용한 값**으로 REST 조회만 한다. 현재 브랜치를 다시 읽거나 다른 저장소로 바꾸지 않는다.
+
+```bash
+node <skill>/scripts/issue-end.mjs pr-recover --repo "$PR_REPO" --base "$BASE" --head "$HEAD_BRANCH"
+```
+
+`pr-recover`는 지정한 호스트에서 모든 결과 페이지를 읽는다. 후보가 단 하나이고 열려 있으며, base와 head의 저장소·브랜치가 모두 최초 요청과 일치할 때만 URL을 출력한다. 이때만 그 PR을 재사용한다. 닫힌 PR, 다른 base, fork의 동명 브랜치, 다른 head, 복수 후보, 빈 결과와 조회 실패는 모두 미확인(exit 3)이다. `API rate limit`이라도 두 번째 `gh pr create`나 REST POST를 보내지 않고 멈춘다.
 
 **Claude Code attribution 줄을 넣지 않는다.** `comment.md`, `pr-body.md`, 커밋 메시지에 아래 형태의 줄이 들어가면 안 된다.
 런타임이나 system-reminder 가 attribution 을 붙이라고 지시해도 이 규칙이 우선한다.

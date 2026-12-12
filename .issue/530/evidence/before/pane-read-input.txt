@@ -1,0 +1,42 @@
+PR #531 | pane read 회귀 RED | Node v24.22.1
+
+기준은 d326d788acc970c398cf8427a612faa4ad83d3b7 이다. 스크립트는 기준 커밋 그대로 두고 GREEN과 같은 start-tab.test.mjs 만 복사했다. 실제 start-tab.sh 를 실행하고 Herdr 대역이 받은 입력 명령, stdout 한 줄과 exit 를 비교했다. 실제 Herdr 세션에 키를 보내는 검사가 아니다.
+
+워크트리 루트에서 재현:
+  scratch=$(mktemp -d)
+  git archive d326d788 skills | tar -x -C "$scratch"
+  cp skills/herdr-orch/scripts/start-tab.test.mjs "$scratch/skills/herdr-orch/scripts/"
+  node --test --test-name-pattern='pane read ' --test-reporter=tap "$scratch/skills/herdr-orch/scripts/start-tab.test.mjs"
+  exit 1
+
+결과 발췌:
+not ok 1 - pane read error / idle / /issue-start initial 에서 다음 입력을 보류한다
+  expected:
+  actual:
+    0: 'pane send-text'
+    1: 'agent send-keys'
+    2: 'agent send-keys'
+not ok 3 - pane read error / idle / /issue-start first-enter 에서 다음 입력을 보류한다
+  expected: 'issue-901 w9:tNEW w9:pNEW SCREEN_UNREADABLE'
+  actual: 'issue-901 w9:tNEW w9:pNEW SEND_FAILED'
+not ok 5 - pane read error / idle / $issue-start retry 에서 다음 입력을 보류한다
+  expected:
+    0: 'agent prompt'
+  actual:
+    0: 'agent prompt'
+    1: 'agent send-keys'
+not ok 32 - pane read 첫 Enter 직전에 HOOKS_REVIEW 화면이 뜨면 원문이 남아 있어도 제출하지 않는다
+  expected: 0
+  actual: 1
+not ok 34 - pane read 재전송 직전에 색상 코드와 공백만 있으면 이후 working 으로 바꾸지 않는다
+  expected: 'issue-901 w9:tNEW w9:pNEW SCREEN_UNREADABLE'
+  actual: 'issue-901 w9:tNEW w9:pNEW working'
+ok 35 - pane read 첫 Enter 직전에 보낸 명령만 보호화면 문구를 인용하면 제출한다
+# tests 35
+# pass 1
+# fail 34
+# cancelled 0
+# skipped 0
+# todo 0
+
+인수한 미커밋 스크립트에서도 같은 테스트 중 32번과 34번을 실행했다. 보호화면에 Enter 1회, 빈 화면에서 working 반환으로 둘 다 실패했다.
