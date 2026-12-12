@@ -49,10 +49,10 @@ const JIRA_KEY = /^[A-Za-z][A-Za-z0-9_]*-\d{1,6}$/;
  * provider.type 은 resolveSetting 순서(저장소 → 사용자 → 기본값 github)로 읽는다. 허용되지 않는 값이면
  * SettingsError 로 멈춘다. 다른 트래커에 쓰는 것보다 낫다. 하위 설정(github·jira)은 사용자 설정에서 읽는다.
  */
-export function resolveProviderConfig(settings, { root, persist = true } = {}) {
-  if (!settings) warnRepoOnlyKeys(root, 'provider', ['github', 'jira']);
+export function resolveProviderConfig(settings, { root, projectFile, persist = true } = {}) {
+  if (!settings) warnRepoOnlyKeys(root, 'provider', ['github', 'jira'], projectFile);
   const raw = (settings ?? readIssueSettings({ persist })).provider ?? {};
-  return { type: resolveSetting('provider.type', { root, settings }).value, github: raw.github ?? {}, jira: raw.jira ?? {} };
+  return { type: resolveSetting('provider.type', { root, projectFile, settings }).value, github: raw.github ?? {}, jira: raw.jira ?? {} };
 }
 
 export function providerType(settings, opts) {
@@ -1133,10 +1133,9 @@ function jiraTracker(cfg) {
 }
 
 /** gate 작성기와 hook이 같은 사용자 설정으로 현재 대상 쌍을 계산한다. */
-export function gateTarget(root) {
-  const origin = git(['config', '--get', 'remote.origin.url'], { cwd: root });
-  const code = origin.code === 0 ? codeIdentity(origin.out) : null;
-  const cfg = resolveProviderConfig(undefined, { root, persist: false });
+export function gateTarget(origin, { root, projectFile }) {
+  const code = codeIdentity(origin);
+  const cfg = resolveProviderConfig(undefined, { root, projectFile, persist: false });
   if (cfg.type === 'jira') return { code, tracker: jiraTrackerId(cfg.jira.baseUrl, cfg.jira.projectKey) };
   const links = cfg.github.trustedIssueRepos;
   const linked = code && links && Object.hasOwn(links, code);
