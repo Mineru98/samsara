@@ -139,9 +139,9 @@ function makeFixture(base, provider, opts, wt) {
   chmodSync(path.join(bin, 'gh'), 0o755);
   chmodSync(path.join(faultBin, 'git'), 0o755);
 
-  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(WORKTRUNK_|GIT_|SAMSARA_)/.test(k)));
+  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(WORKTRUNK_|GIT_|SAMSARA_|HERDR_)/.test(k)));
   Object.assign(env, {
-    HOME: home, XDG_CONFIG_HOME: path.join(home, '.config'), GIT_CONFIG_NOSYSTEM: '1',
+    HOME: home, XDG_CONFIG_HOME: path.join(home, '.config'), GIT_CONFIG_NOSYSTEM: '1', SAMSARA_DISABLE_HERDR: '1',
     PATH: [bin, provider === 'worktrunk' ? path.dirname(wt.path) : null, PATH_WITHOUT_WT].filter(Boolean).join(path.delimiter),
     GIT_AUTHOR_NAME: 'bench', GIT_AUTHOR_EMAIL: 'bench@example.invalid', GIT_COMMITTER_NAME: 'bench', GIT_COMMITTER_EMAIL: 'bench@example.invalid',
     GIT_AUTHOR_DATE: FIXED_DATE, GIT_COMMITTER_DATE: FIXED_DATE,

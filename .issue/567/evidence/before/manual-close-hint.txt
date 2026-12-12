@@ -1,0 +1,13 @@
+기준: PR #568의 이전 구현 fc104421. 정리 회귀의 기대 동작을 수동 종료 안내로 바꿔 실행했다.
+
+not ok 1 - provider 제거 뒤 연결 Herdr workspace를 닫지 않고 수동 종료를 stderr로 안내한다
+not ok 2 - pure 제거 뒤 연결 Herdr workspace를 닫지 않고 수동 종료를 stderr로 안내한다
+not ok 3 - base 제거 뒤 연결 Herdr workspace를 닫지 않고 수동 종료를 stderr로 안내한다
+not ok 7 - 셸 구문이 섞인 ID: 수동 종료를 안내하지 않는다
+not ok 9 - 개행이 포함된 ID: 수동 종료를 안내하지 않는다
+# tests 11
+# pass 6
+# fail 5
+# skipped 0
+
+이전 구현은 정리 성공 뒤 수동 종료를 안내하는 대신 pane 상태를 조회했다. 실제 서버 대신 Herdr stub으로 확인했다.

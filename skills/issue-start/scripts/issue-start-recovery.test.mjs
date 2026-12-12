@@ -1,3 +1,4 @@
+import '../../../tests/isolate-git-env.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import {
@@ -8,6 +9,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
+import '../../../scripts/test-helpers/disable-herdr.mjs';
 import { beginOperation, journalDir, listOperations, transition } from './issue-journal.mjs';
 
 const SCRIPT = fileURLToPath(new URL('./issue-start.mjs', import.meta.url));

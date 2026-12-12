@@ -1,3 +1,4 @@
+import '../tests/isolate-git-env.mjs';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import {
@@ -8,6 +9,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
+import './test-helpers/disable-herdr.mjs';
 import { listOperations } from '../tools/shared/issue-journal.mjs';
 
 /*

@@ -1,3 +1,4 @@
+import '../../../tests/isolate-git-env.mjs';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -341,12 +342,14 @@ test('선행 게이트는 같은 이슈 집합에서 issue-merge deps 와 같은
     assert.match(s, new RegExp(`^ {4}#${b.number} ← ${b.waitingOn.map((p) => `#${p}`).join(' ')}$`, 'm'));
   }
   assert.deepEqual(deps.blocked.map((b) => b.number), [851, 854, 855]);
-  assert.match(s, new RegExp(`^ {2}판정 못 함: ${fmt(deps.unknown)} \\(본문·관계·선행 조회 실패\\)$`, 'm'));
-  assert.match(s, /^조회 오류: 이슈 #870 상태, 이슈 #870 본문, 이슈 #870 관계 — /m);
+  // #870 은 상태를 읽지 못해 닫혔을 수 있다. 미해결·선행 판정에 넣지 않고 따로 표시한다(#504). deps 도 같은 이슈를 판정하지 못한다
+  assert.equal(fmt(deps.unknown), '#870');
+  assert.doesNotMatch(s, /판정 못 함/);
+  assert.match(s, /^조회 오류: 이슈 #870 상태 — /m);
   const judged = new Set([...deps.ready, ...deps.unknown, ...deps.blocked.map((b) => b.number)]);
   assert.deepEqual(label.filter((n) => !judged.has(n)), [853, 856], 'deps 는 status:close 이슈를 끝난 것으로 본다');
   assert.match(s, /^ {2}끝남\(닫는 중\): #853 #856 \(status:close, deps 판정\)$/m);
-  assert.match(s, /^\[미해결 이슈\].*\n {2}#850 #851 #853 #854 #855 #856 #860 #870$/m, '닫히기 전에는 미해결로 남아 완료를 막는다');
+  assert.match(s, /^\[미해결 이슈\].*\n {2}#850 #851 #853 #854 #855 #856 #860\n {2}확인 못 함: #870 \(조회 실패 — 미해결로 세지 않음\)$/m, '닫히기 전에는 미해결로 남아 완료를 막는다');
   const fetched = readFileSync(path.join(ctx.dir, 'gh.calls'), 'utf8').split('\n')
     .map((l) => /^api -X GET repos\/\{owner\}\/\{repo\}\/issues\/(\d+)$/.exec(l)?.[1]).filter(Boolean).map(Number);
   assert.deepEqual(fetched.filter((n) => label.includes(n) && n !== 870), [], '배치 이슈의 상태·본문·라벨은 목록 조회 응답에서 받는다(이슈별 추가 조회 없음)');

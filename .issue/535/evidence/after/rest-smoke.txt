@@ -1,0 +1,66 @@
+94ecff45b31b39fbc772a30e118f90f1e2bd3937
+gate exit=0
+GATE=ready
+GATE_REASONS=
+overview exit=0
+{
+  "issues": [
+    {
+      "number": 504,
+      "pr": {
+        "number": 545,
+        "state": "MERGED",
+        "url": "https://github.com/Mineru98/samsara/pull/545",
+        "isDraft": false,
+        "ci": "unknown"
+      }
+    },
+    {
+      "number": 535,
+      "pr": {
+        "number": null,
+        "state": "unknown",
+        "url": null,
+        "isDraft": null,
+        "ci": "unknown"
+      }
+    }
+  ],
+  "dependencyEdges": [
+    {
+      "from": 504,
+      "to": 535
+    }
+  ]
+}
+candidates exit=0
+{
+  "rows": [
+    {
+      "issue": 504,
+      "pr": 545,
+      "verdict": "EXCLUDE",
+      "reasons": [
+        "이슈 #504 이 CLOSED"
+      ]
+    }
+  ]
+}
+
+GitHub 조회 기록
+거부: gh issue list
+거부: gh issue view
+거부: gh pr list
+REST GET: repos/Mineru98/samsara
+REST GET: repos/Mineru98/samsara/issues/504
+REST GET: repos/Mineru98/samsara/issues/535
+REST GET: repos/Mineru98/samsara/issues/535/dependencies/blocked_by?per_page=100
+REST GET: repos/Mineru98/samsara/issues/535/parent
+REST GET: repos/Mineru98/samsara/issues?state=all&sort=created&direction=desc&per_page=100&page=1
+REST GET: repos/Mineru98/samsara/issues?state=all&sort=created&direction=desc&per_page=100&page=2
+REST GET: repos/Mineru98/samsara/issues?state=all&sort=created&direction=desc&per_page=100&page=3
+REST GET: repos/Mineru98/samsara/issues?state=all&sort=created&direction=desc&per_page=100&page=4
+REST GET: repos/Mineru98/samsara/issues?state=all&sort=created&direction=desc&per_page=100&page=5
+REST GET: repos/Mineru98/samsara/issues?state=all&sort=created&direction=desc&per_page=100&page=6
+REST GET: repos/Mineru98/samsara/pulls?state=all&sort=created&direction=desc&per_page=100&page=1
+REST GET: repos/Mineru98/samsara/pulls?state=all&sort=created&direction=desc&per_page=100&page=2

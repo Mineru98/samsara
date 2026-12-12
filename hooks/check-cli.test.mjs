@@ -1,3 +1,4 @@
+import '../tests/isolate-git-env.mjs';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
@@ -138,7 +139,8 @@ function hookInRepo(t, { user, repo, antigravity = false }) {
   const git = `#!/bin/sh\nif [ "$1" = --version ]; then echo "git version 2.43.0"; else exec ${realGit} "$@"; fi\n`;
   const { home, bin, root, read } = fixture(t, { tools: { ...HEALTHY, git }, settings: user });
   const dir = path.join(root, 'repo');
-  spawnSync(realGit, ['init', '-q', dir]);
+  const init = spawnSync(realGit, ['init', '-q', dir], { encoding: 'utf8' });
+  assert.equal(init.status, 0, init.stderr);
   mkdirSync(path.join(dir, '.issue'));
   if (repo === null) mkdirSync(path.join(dir, '.issue', 'settings.json'));
   else writeFileSync(path.join(dir, '.issue', 'settings.json'), JSON.stringify(repo));

@@ -1,0 +1,10 @@
+기준 커밋: 6745b52c4138399e7ec11353b74c7352ee18068e
+명령: node --test scripts/worktree-herdr-cleanup.test.mjs
+재현 테스트만 적용하고 종료 코드는 변경하지 않았다. Herdr는 stub을 사용했다.
+
+ℹ tests 22
+ℹ pass 12
+ℹ fail 10
+
+새 보존 케이스 10건은 종료 요청이 없어야 통과한다. 수정 전에는 10건 모두 stub에 `workspace close w7`이 기록됐다.
+Herdr 밖의 실행, 다른 workspace에서의 호출, working·blocked, 조회 오류, 잘못되거나 빈 응답, unknown과 필드 누락을 재현했다.

@@ -1,0 +1,34 @@
+Baseline eeb9fce1, production sources and generated copies unchanged. New regression tests only.
+Fake GitHub CLI; real GitHub and Herdr blocked in test PATH. Matching test names: #535 and #504 번호 없는.
+Node test exit: 1
+
+ok 1 - \#504 번호 없는 브랜치·미소유 이슈·다른 base·닫힌 이슈는 PR 상세를 읽지 않고 제외한다
+not ok 2 - \#535 candidates 는 GraphQL 제한 뒤 REST 다음 페이지를 읽고 이슈 목록의 PR 을 제외한다
+not ok 3 - \#535 overview 는 표시할 PR 의 CI 만 읽고 미검사 CI 와 구분한다
+not ok 4 - \#535 overview 의 GraphQL 제한은 PR 목록과 CI 실패를 구분한다
+not ok 5 - \#535 착수 gate 는 REST 선행이 닫혔으면 ready, 열려 있으면 blocked, 관계를 읽지 못하면 unverified 다
+not ok 6 - \#535 issueLookup 은 코멘트를 묻지 않고 REST 이슈, PR 번호, 조회 실패를 구분한다
+not ok 7 - \#535 issueRelations 는 모든 관계 페이지를 기존 모양으로 반환한다
+not ok 8 - \#535 parent REST 응답의 의미를 구분한다 (명시적 null)
+not ok 9 - \#535 parent REST 응답의 의미를 구분한다 (정확한 부모 없음 응답)
+ok 10 - \#535 parent REST 응답의 의미를 구분한다 (일반 404)
+ok 11 - \#535 parent REST 응답의 의미를 구분한다 (확인된 부모를 읽지 못함)
+ok 12 - \#535 관계 건수보다 적게 읽히면 빈 관계로 간주하지 않는다
+ok 13 - \#535 비-rate-limit gh 오류의 의미를 보존한다 (Could not resolve to an issue)
+ok 14 - \#535 비-rate-limit gh 오류의 의미를 보존한다 (Unknown JSON field: parent)
+ok 15 - \#535 비-rate-limit gh 오류의 의미를 보존한다 (Cannot query field parent)
+# pass 7
+# fail 8
+# skipped 0
+
+Observable baseline failures:
+  actual: 2
+  actual: 'QUERY_FAILED'
+  actual: 'unknown'
+  expected: ~
+  expected: 0
+  expected: 'ok'
+    GATE=unverified
+    ✗ GH_QUERY_FAILED: gh issue list: GraphQL: API rate limit already exceeded
+
+Herdr workspace list queried before and immediately after; no workspace used this run’s TMPDIR.

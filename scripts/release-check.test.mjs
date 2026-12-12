@@ -1,3 +1,4 @@
+import '../tests/isolate-git-env.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, copyFileSync, rmSync, existsSync, readdirSync, symlinkSync, readFileSync } from 'node:fs';
@@ -45,7 +46,64 @@ test('relative TAP output is resolved from the invocation directory and TODO is 
   assert.ok(existsSync(join(subdir, 'tap-output/sample.test.mjs.tap')));
   assert.deepEqual(readdirSync(join(cdpath, 'tap-output')), []);
   assert.match(result.stdout, /TOTAL tests=1 pass=0 fail=0 skipped=0 todo=1/);
+  assert.doesNotMatch(result.stdout, /TAP version 13|ok 1 - later/);
 });
+
+test('missing TAP summary keeps both diagnostic streams only in explicitly requested local TAP', t => {
+  const dir = fixture(t);
+  const tmp = join(dir, 'tmp'); mkdirSync(tmp);
+  const secret = 'fixture-secret-not-a-real-token';
+  const privatePath = '/private/fixture-only/tool';
+  const stdout = `TAP version 13\nnot ok 1 - ${secret}\nok 2 # SKIP ${privatePath}\n# tests ${secret}\n`;
+  const stderr = `# release-check-runner: signal=SIGABRT\nFATAL ERROR: fixture V8 failure\n  at ${privatePath}`;
+  writeFileSync(join(dir, 'stop.cjs'), `if (process.execArgv.includes('--test')) {
+    require('node:fs').writeSync(1, ${JSON.stringify(stdout)});
+    require('node:fs').writeSync(2, ${JSON.stringify(stderr)});
+    process.exit(134);
+  }`);
+  for (const args of [[], ['local-tap']]) {
+    const result = run(dir, args, dir, {
+      TMPDIR: tmp, NODE_OPTIONS: '--require=./stop.cjs', SAMSARA_TEST_WT: privatePath, SAMSARA_TEST_PWSH: privatePath,
+    });
+    const output = result.stdout + result.stderr;
+    for (const diagnostic of [secret, privatePath, 'signal=SIGABRT', 'TAP version 13', 'FATAL ERROR']) {
+      assert.ok(!output.includes(diagnostic), 'public output contained a private diagnostic');
+    }
+    assert.match(result.stdout, /exit=134 reason=missing-tap-summary\nTOTAL tests=0 pass=0 fail=0 skipped=0 todo=0\n/);
+    assert.match(result.stdout, /^RELEASE_CHECK=fail sample\.test\.mjs$/m);
+    assert.equal(result.status, 1);
+    assert.deepEqual(readdirSync(tmp), []);
+    if (args.length) assert.equal(readFileSync(join(dir, 'local-tap/sample.test.mjs.tap'), 'utf8'), stdout + stderr);
+  }
+});
+
+for (const [name, stop, expectedExit, localDiagnostic] of [
+  ['signal', "process.stderr.write('partial diagnostic'); process.kill(process.pid, 'SIGTERM')", 143, 'partial diagnostic'],
+  ['nonzero exit without final newline', "process.stderr.write('fixture: interrupted before TAP'); process.exit(7)", 7, 'fixture: interrupted before TAP'],
+  ['startup exception', "throw new Error('review fixture: test startup failed')", 1, 'Error: review fixture: test startup failed'],
+  ['abort', 'AbortSignal.abort().throwIfAborted()', 1, 'DOMException [AbortError]: This operation was aborted'],
+  ['timeout', "throw new DOMException('test startup deadline expired', 'TimeoutError')", 1, 'DOMException [TimeoutError]: test startup deadline expired'],
+  ['zero exit', 'process.exit(0)', 0],
+  ['partial summary', "console.log('# tests 1'); process.exit(0)", 0],
+]) {
+  test(`missing TAP summary: ${name} is reported as a release failure`, {
+    skip: name === 'signal' && process.platform === 'win32',
+  }, t => {
+    const dir = fixture(t);
+    writeFileSync(join(dir, 'stop.cjs'), `if (process.execArgv.includes('--test')) { ${stop}; }\n`);
+    const result = run(dir, ['local-tap'], dir, { NODE_OPTIONS: '--require=./stop.cjs' });
+    assert.match(result.stdout, new RegExp(`sample\\.test\\.mjs [^\\n]*exit=${expectedExit}\\b[^\\n]*reason=missing-tap-summary`));
+    if (name === 'signal') assert.match(result.stdout, /signal=SIGTERM\b/);
+    if (localDiagnostic) {
+      const raw = readFileSync(join(dir, 'local-tap/sample.test.mjs.tap'), 'utf8');
+      assert.ok(raw.includes(localDiagnostic));
+      assert.ok(!(result.stdout + result.stderr).includes(localDiagnostic));
+    }
+    assert.match(result.stdout, /^TOTAL tests=/m);
+    assert.match(result.stdout, /^RELEASE_CHECK=fail sample\.test\.mjs$/m);
+    assert.equal(result.status, 1);
+  });
+}
 
 test('relative TAP output follows symlinks and preserves directory names', { skip: process.platform === 'win32' && 'POSIX symlinks only' }, t => {
   const dir = fixture(t);
