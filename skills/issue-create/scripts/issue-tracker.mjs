@@ -80,6 +80,70 @@ function jsonOut(r) {
  */
 const graphqlRejected = (r) => r.code !== 0 && /API rate limit (already )?exceeded|secondary rate limit/i.test(r.err ?? '');
 
+function githubRequests(root, repo) {
+  const opts = { cwd: root };
+  const repoArgs = (args) => (repo ? [...args, '--repo', repo] : args);
+  let target;
+  const restTarget = () => {
+    if (target !== undefined) return target;
+    const t = issueRepoTarget(root, repo);
+    const host = t?.host ? ['--hostname', t.host] : [];
+    const found = t && ghJson(['api', ...host, `repos/${t.nwo}`], opts);
+    target = found && String(found.full_name).toLowerCase() === t.nwo.toLowerCase()
+      ? { host, repo: t.host ? `${t.host}/${t.nwo}` : t.nwo, path: `repos/${t.nwo}` } : null;
+    return target;
+  };
+  const restGet = (t, endpoint, ...extra) => run('gh', ['api', ...t.host, `${t.path}/${endpoint}`, ...extra], opts);
+  const ghOrRest = (args, viaRest, viaGh = (r) => r) => {
+    const r = run('gh', repoArgs(args), opts);
+    if (!graphqlRejected(r)) return viaGh(r);
+    const t = restTarget();
+    return t ? viaRest(t) : viaGh({ code: r.code, err: `${r.err}\nREST 대체 대상(gh 와 같은 호스트·저장소)을 확인하지 못해 보내지 않음` });
+  };
+  return { opts, repoArgs, restTarget, restGet, ghOrRest };
+}
+
+function listResult(r, valid) {
+  if (r.code !== 0) return { error: r.err || `exit ${r.code}` };
+  let items;
+  try {
+    items = JSON.parse(r.out);
+  } catch {
+    return { error: '출력이 JSON 이 아님' };
+  }
+  if (!Array.isArray(items) || (valid && !items.every((item) => item && typeof item === 'object' && valid(item)))) {
+    return { error: '응답이 예상한 모양이 아님' };
+  }
+  return { items };
+}
+
+function restList(get, endpoint, limit, convert, { excludePulls = false } = {}) {
+  const items = [];
+  const seen = new Set();
+  for (let page = 1; items.length < limit; page += 1) {
+    const result = listResult(get(`${endpoint}?state=all&sort=created&direction=desc&per_page=100&page=${page}`));
+    if (result.error) return { error: `REST ${endpoint} page ${page}: ${result.error}` };
+    for (const row of result.items) {
+      if (!Number.isSafeInteger(row?.number) || row.number < 1) return { error: `REST ${endpoint} page ${page}: 응답에 번호가 없음` };
+      if (seen.has(row.number)) return { error: `REST ${endpoint} page ${page}: 중복 번호 #${row.number}` };
+      seen.add(row.number);
+      if (excludePulls && Object.hasOwn(row, 'pull_request')) continue;
+      const item = convert(row);
+      if (!item) return { error: `REST ${endpoint} page ${page}: 응답이 예상한 모양이 아님` };
+      items.push(item);
+      if (items.length === limit) return { items };
+    }
+    if (result.items.length < 100) break;
+  }
+  return { items };
+}
+
+const issueState = (state) => state === 'open' ? 'OPEN' : state === 'closed' ? 'CLOSED' : null;
+const validOverviewPr = (pr) => Number.isSafeInteger(pr.number) && pr.number > 0 && ['OPEN', 'CLOSED', 'MERGED'].includes(pr.state)
+  && (typeof pr.url === 'string' || pr.url === null) && typeof pr.isDraft === 'boolean' && typeof pr.headRefName === 'string';
+const namedLabels = (labels) => Array.isArray(labels) && labels.every((label) => typeof label?.name === 'string');
+const labelNames = (labels) => labels.map(({ name }) => ({ name }));
+
 /**
  * gh issue 가 고르는 저장소의 [HOST/]OWNER/REPO. -R 값, GH_REPO, gh 기본 저장소 remote(gh-resolved=base, 없으면 하나뿐인 remote) 순이다.
  * 정할 수 없으면 null 이다. HOST 가 없는 OWNER/REPO 는 -R 과 gh api 가 같은 기본 호스트로 보낸다.
@@ -135,6 +199,39 @@ const GH_AUTH_HINT = {
  */
 export const gitHost = {
   name: 'github',
+
+  overviewPulls(root, { repo, limit }) {
+    const { ghOrRest, restGet } = githubRequests(root, repo);
+    const fields = 'number,state,url,isDraft,headRefName';
+    const result = ghOrRest(['pr', 'list', '--state', 'all', '--limit', String(limit), '--json', fields],
+      (t) => restList((...args) => restGet(t, ...args), 'pulls', limit, (row) => {
+        let state = issueState(row.state);
+        if (state === 'CLOSED' && row.merged_at !== null) {
+          if (typeof row.merged_at !== 'string' || !row.merged_at) return null;
+          state = 'MERGED';
+        }
+        const pr = { number: row.number, state, url: row.html_url, isDraft: row.draft, headRefName: row.head?.ref };
+        return validOverviewPr(pr) ? pr : null;
+      }),
+      (r) => listResult(r, validOverviewPr));
+    return result.items ?? null;
+  },
+
+  prStatusRollup(root, number, { repo } = {}) {
+    const { repoArgs, opts } = githubRequests(root, repo);
+    return ghJson(repoArgs(['pr', 'view', String(number), '--json', 'statusCheckRollup']), opts)?.statusCheckRollup;
+  },
+
+  issueStates(root) {
+    const limit = 500;
+    const { ghOrRest, restGet } = githubRequests(root);
+    return ghOrRest(['issue', 'list', '--state', 'all', '--limit', String(limit), '--json', 'number,state,labels'],
+      (t) => restList((...args) => restGet(t, ...args), 'issues', limit, (row) => {
+        const state = issueState(row.state);
+        return state && namedLabels(row.labels) ? { number: row.number, state, labels: labelNames(row.labels) } : null;
+      }, { excludePulls: true }),
+      (r) => listResult(r, (issue) => namedLabels(issue.labels)));
+  },
 
   auth() {
     const r = run('gh', ['auth', 'status']);
@@ -357,6 +454,18 @@ export const GH_RELATIONS_MIN_VERSION = '2.94.0';
 const relationNode = (node) => Number.isInteger(node?.number) && typeof node.state === 'string';
 const relationList = (list) => Array.isArray(list?.nodes) && list.nodes.every(relationNode) && Number.isInteger(list.totalCount);
 
+function restRelationNode(row) {
+  const state = issueState(row?.state);
+  if (!state || !Number.isSafeInteger(row.number) || row.number < 1 || Object.hasOwn(row, 'pull_request')
+    || typeof row.html_url !== 'string') return null;
+  try { new URL(row.html_url); } catch { return null; }
+  return { number: row.number, state, url: row.html_url };
+}
+
+const relationsFailed = (error, parent) => ({
+  error, code: 'QUERY_FAILED', ...(parent?.state === 'CLOSED' ? { closedParent: parent } : {}),
+});
+
 /** 관계 응답 모양. 목록은 { nodes, totalCount }, parent 는 null 이거나 노드다. */
 export function validRelations(r) {
   return Boolean(r) && (r.parent === null || relationNode(r.parent))
@@ -364,28 +473,9 @@ export function validRelations(r) {
 }
 
 function githubTracker(root, cfg) {
-  const repoArgs = (base) => (cfg.repo ? [...base, '--repo', cfg.repo] : base);
-  const opts = { cwd: root };
-  // REST 는 gh issue 와 같은 호스트·저장소로만 보낸다. 그 저장소가 같은 이름으로 응답해야 쓴다(이름 변경·접근 불가면 null)
-  let target;
-  const restTarget = () => {
-    if (target !== undefined) return target;
-    const t = issueRepoTarget(root, cfg.repo);
-    const host = t?.host ? ['--hostname', t.host] : [];
-    const found = t && ghJson(['api', ...host, `repos/${t.nwo}`], opts);
-    target = found && String(found.full_name).toLowerCase() === t.nwo.toLowerCase()
-      ? { host, repo: t.host ? `${t.host}/${t.nwo}` : t.nwo, issues: `repos/${t.nwo}/issues` } : null;
-    return target;
-  };
-  const rest = (t, method, endpoint, ...fields) => run('gh', ['api', ...t.host, '-X', method, `${t.issues}/${endpoint}`, ...fields], opts);
-  const restJson = (t, endpoint, ...extra) => ghJson(['api', ...t.host, `${t.issues}/${endpoint}`, ...extra], opts);
-  /** gh 하위 명령을 돌리고, GraphQL 이 rate limit 으로 거부하면 같은 일을 REST 로 한다. */
-  const ghOrRest = (args, viaRest) => {
-    const r = run('gh', repoArgs(args), opts);
-    if (!graphqlRejected(r)) return r;
-    const t = restTarget();
-    return t ? viaRest(t) : { code: r.code, err: `${r.err}\nREST 대체 대상(gh issue 와 같은 호스트·저장소)을 확인하지 못해 보내지 않음` };
-  };
+  const { opts, repoArgs, restTarget, restGet, ghOrRest } = githubRequests(root, cfg.repo);
+  const rest = (t, method, endpoint, ...fields) => run('gh', ['api', ...t.host, '-X', method, `${t.path}/issues/${endpoint}`, ...fields], opts);
+  const restJson = (t, endpoint, ...extra) => jsonOut(restGet(t, `issues/${endpoint}`, ...extra));
 
   /** REST 이슈와 코멘트를 gh issue view --json 모양으로. 하나라도 읽지 못하면 null 이다. */
   const restIssue = (t, number) => {
@@ -435,9 +525,73 @@ function githubTracker(root, cfg) {
   };
 
   /** gh 이슈 JSON 을 정규화 모양으로. 번호나 라벨 이름이 없는 응답은 조회 실패(null)로 본다. */
-  const normalize = (it) => (Number.isInteger(it?.number)
-    && (it.labels === undefined || (Array.isArray(it.labels) && it.labels.every((l) => typeof l?.name === 'string')))
+  const normalize = (it) => (Number.isInteger(it?.number) && (it.labels === undefined || namedLabels(it.labels))
     ? { ...it, key: `#${it.number}` } : null);
+
+  function restIssueRow(t, number) {
+    const n = Number(number);
+    if (!Number.isSafeInteger(n) || n < 1) return { error: '이슈 번호가 아니다' };
+    const r = restGet(t, `issues/${n}`);
+    const row = jsonOut(r);
+    if (row?.number !== n) return { error: r.err || (r.code ? `gh exit ${r.code}` : 'REST 응답에 요청한 이슈 번호가 없음') };
+    return { row };
+  }
+
+  function restLookup(t, number) {
+    const { row, error } = restIssueRow(t, number);
+    if (error) return { error };
+    if (Object.hasOwn(row, 'pull_request') || isPullRequestUrl(row.html_url)) return { notIssue: true };
+    const node = restRelationNode(row);
+    if (!node || !namedLabels(row.labels) || (row.body !== null && typeof row.body !== 'string')) {
+      return { error: 'REST 응답에 이슈 상태·URL·본문·라벨이 없음' };
+    }
+    return { issue: normalize({ ...node, title: row.title, body: row.body ?? '', labels: labelNames(row.labels) }) };
+  }
+
+  function restRelations(t, number) {
+    const { row, error } = restIssueRow(t, number);
+    if (error) return relationsFailed(error);
+    const issue = restRelationNode(row);
+    if (!issue) return relationsFailed('REST 관계를 조회할 이슈를 확인하지 못함');
+    const prefix = `issues/${issue.number}`;
+    const relations = { url: issue.url, parent: null };
+    if (row.parent_issue_url !== null) {
+      const r = restGet(t, `${prefix}/parent`);
+      const parent = jsonOut(r);
+      const none = !Object.hasOwn(row, 'parent_issue_url') && r.code !== 0 && r.err === 'gh: No parent issue found (HTTP 404)';
+      if (!none) {
+        relations.parent = restRelationNode(parent);
+        if (!relations.parent || (Object.hasOwn(row, 'parent_issue_url') && parent.url !== row.parent_issue_url)) {
+          return relationsFailed(`REST parent: ${r.err || '부모 이슈를 확인하지 못함'}`);
+        }
+      }
+    }
+    for (const [key, endpoint, total] of [
+      ['subIssues', 'sub_issues', row.sub_issues_summary?.total],
+      ['blockedBy', 'dependencies/blocked_by', row.issue_dependencies_summary?.total_blocked_by],
+      ['blocking', 'dependencies/blocking', row.issue_dependencies_summary?.total_blocking],
+    ]) {
+      if (total !== undefined && (!Number.isSafeInteger(total) || total < 0)) {
+        return relationsFailed(`REST ${endpoint}: 관계 건수 오류`, relations.parent);
+      }
+      if (total === 0) {
+        relations[key] = { nodes: [], totalCount: 0 };
+        continue;
+      }
+      const r = restGet(t, `${prefix}/${endpoint}?per_page=100`, '--paginate', '--slurp');
+      const pages = jsonOut(r);
+      if (!Array.isArray(pages) || !pages.length || !pages.every(Array.isArray)) {
+        return relationsFailed(`REST ${endpoint}: ${r.err || '관계 페이지를 읽지 못함'}`, relations.parent);
+      }
+      const nodes = pages.flat().map(restRelationNode);
+      if (nodes.some((node) => !node) || (total !== undefined && nodes.length < total)
+        || new Set(nodes.map((node) => node.url)).size !== nodes.length) {
+        return relationsFailed(`REST ${endpoint}: 관계 목록이 불완전함`, relations.parent);
+      }
+      relations[key] = { nodes, totalCount: nodes.length };
+    }
+    return { relations };
+  }
 
   return {
     provider: 'github',
@@ -510,45 +664,45 @@ function githubTracker(root, cfg) {
 
     /** issueView 와 달리 없는 이슈({ missing }), 이슈가 아닌 PR 번호({ notIssue }), 조회 실패({ error })를 가른다. */
     issueLookup(number) {
-      const r = run('gh', repoArgs(['issue', 'view', String(number), '--json', 'number,title,state,body,labels,url']), opts);
-      if (r.code !== 0) {
-        return /Could not resolve to an issue/i.test(r.err) ? { missing: true, detail: r.err } : { error: r.err || `gh exit ${r.code}` };
-      }
-      let issue;
-      try {
-        issue = JSON.parse(r.out);
-      } catch {
-        return { error: 'gh 출력이 JSON 이 아님' };
-      }
-      if (!normalize(issue) || typeof issue.state !== 'string' || typeof issue.body !== 'string') {
-        return { error: 'gh 응답에 이슈 번호·상태·본문·라벨이 없음' };
-      }
-      return isPullRequestUrl(issue.url) ? { notIssue: true } : { issue: normalize(issue) };
+      return ghOrRest(['issue', 'view', String(number), '--json', 'number,title,state,body,labels,url'], (t) => restLookup(t, number), (r) => {
+        if (r.code !== 0) {
+          return /Could not resolve to an issue/i.test(r.err) ? { missing: true, detail: r.err } : { error: r.err || `gh exit ${r.code}` };
+        }
+        let issue;
+        try {
+          issue = normalize(JSON.parse(r.out));
+        } catch {
+          return { error: 'gh 출력이 JSON 이 아님' };
+        }
+        if (typeof issue?.state !== 'string' || typeof issue.body !== 'string') {
+          return { error: 'gh 응답에 이슈 번호·상태·본문·라벨이 없음' };
+        }
+        return isPullRequestUrl(issue.url) ? { notIssue: true } : { issue };
+      });
     },
 
     /**
      * GitHub Relationships(parent·subIssues·blockedBy·blocking). issueView·issueLookup 과 섞지 않고 따로 부른다.
      * 섞으면 이 필드를 모르는 gh(2.94.0 미만)에서 이슈 조회까지 실패해 모든 스킬이 깨진다.
-     * 반환: { relations } | { unsupported: true }(서버에 관계 필드가 없다 — GHES) | { error, code: 'GH_TOO_OLD' | 'QUERY_FAILED' }
+     * 반환: { relations } | { unsupported: true }(서버에 관계 필드가 없다 — GHES) | { error, code: 'GH_TOO_OLD' | 'QUERY_FAILED', closedParent? }
      */
     issueRelations(number) {
-      const r = run('gh', repoArgs(['issue', 'view', String(number), '--json', 'url,parent,subIssues,blockedBy,blocking']), opts);
-      if (r.code !== 0) {
-        if (/Unknown JSON field/i.test(r.err)) {
-          return { error: `gh 가 관계 필드를 모른다(gh ${GH_RELATIONS_MIN_VERSION} 이상 필요): ${r.err}`, code: 'GH_TOO_OLD' };
+      return ghOrRest(['issue', 'view', String(number), '--json', 'url,parent,subIssues,blockedBy,blocking'], (t) => restRelations(t, number), (r) => {
+        if (r.code !== 0) {
+          if (/Unknown JSON field/i.test(r.err)) {
+            return { error: `gh 가 관계 필드를 모른다(gh ${GH_RELATIONS_MIN_VERSION} 이상 필요): ${r.err}`, code: 'GH_TOO_OLD' };
+          }
+          if (/doesn't exist on type|Cannot query field/i.test(r.err)) return { unsupported: true, detail: r.err };
+          return relationsFailed(r.err || `gh exit ${r.code}`);
         }
-        if (/doesn't exist on type|Cannot query field/i.test(r.err)) return { unsupported: true, detail: r.err };
-        return { error: r.err || `gh exit ${r.code}`, code: 'QUERY_FAILED' };
-      }
-      let relations;
-      try {
-        relations = JSON.parse(r.out);
-      } catch {
-        return { error: 'gh 관계 출력이 JSON 이 아님', code: 'QUERY_FAILED' };
-      }
-      return validRelations(relations)
-        ? { relations }
-        : { error: 'gh 응답에 parent·subIssues·blockedBy·blocking 이 없음', code: 'QUERY_FAILED' };
+        let relations;
+        try {
+          relations = JSON.parse(r.out);
+        } catch {
+          return relationsFailed('gh 관계 출력이 JSON 이 아님');
+        }
+        return validRelations(relations) ? { relations } : relationsFailed('gh 응답에 parent·subIssues·blockedBy·blocking 이 없음');
+      });
     },
 
     /**

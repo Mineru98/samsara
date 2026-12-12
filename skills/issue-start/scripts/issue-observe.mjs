@@ -29,7 +29,7 @@ import { reconcileWorktreeCreate, worktreeDirty } from './issue-recovery.mjs';
 import { redact } from './issue-redact.mjs';
 import { entryProblem, storeProblem } from './issue-scheduler-store.mjs';
 import { checkSettings, readSettingsFile, settingsFileExists } from './issue-settings.mjs';
-import { createTracker, resolveProviderConfig } from './issue-tracker.mjs';
+import { createTracker, gitHost, resolveProviderConfig } from './issue-tracker.mjs';
 import { parseWorktreeList } from './worktree-provider.mjs';
 
 export const SCHEMA = 'samsara-observe/v1';
@@ -532,24 +532,6 @@ const CI_FAIL = ['FAILURE', 'ERROR', 'CANCELLED', 'TIMED_OUT', 'ACTION_REQUIRED'
 const CI_PASS = ['SUCCESS', 'SKIPPED', 'NEUTRAL'];
 const SCHEDULER_QUEUED = ['discovered', 'waiting', 'blocked', 'ready'];
 
-/** PR 은 저장소 전체를 한 번만 읽는다. 실패하면 null 이고 이슈별 PR 은 unknown 이 된다. */
-function collectPulls(ctx, opts) {
-  if (ctx.pulls !== undefined) return ctx.pulls;
-  ctx.pulls = null;
-  if (opts.offline) return ctx.pulls;
-  const repo = resolveProviderConfig(undefined, { root: ctx.root, persist: false }).github.repo;
-  const args = ['pr', 'list', '--state', 'all', '--limit', String(PR_LIMIT), '--json', 'number,state,url,isDraft,headRefName,statusCheckRollup'];
-  const r = run('gh', repo ? [...args, '--repo', repo] : args, { cwd: ctx.root });
-  if (r.code !== 0) return ctx.pulls;
-  try {
-    const list = JSON.parse(r.out);
-    if (Array.isArray(list)) ctx.pulls = list;
-  } catch {
-    ctx.pulls = null;
-  }
-  return ctx.pulls;
-}
-
 function ciSummary(rollup) {
   if (!Array.isArray(rollup)) return 'unknown';
   if (rollup.length === 0) return 'none';
@@ -559,13 +541,13 @@ function ciSummary(rollup) {
 }
 
 /** 목록이 상한까지 찼는데 이 이슈의 PR 이 없으면, 상한 밖에 있을 수 있어 없다고 하지 않고 unknown 이다. */
-function pullFor(pulls, number) {
+function pullFor(pulls, number, readRollup) {
   const unknown = { number: null, state: 'unknown', url: null, isDraft: null, ci: 'unknown' };
   if (pulls === null) return unknown;
   const mine = pulls.filter((p) => Number(inferIssue(p.headRefName)) === number);
   const pr = mine.find((p) => p.state === 'OPEN') ?? mine[0];
   if (!pr) return pulls.length >= PR_LIMIT ? unknown : null;
-  return { number: pr.number, state: pr.state, url: pr.url ?? null, isDraft: Boolean(pr.isDraft), ci: ciSummary(pr.statusCheckRollup) };
+  return { number: pr.number, state: pr.state, url: pr.url, isDraft: pr.isDraft, ci: ciSummary(readRollup(pr.number)) };
 }
 
 /** `.issue/<n>/evidence/` 의 review·증거. 이슈 워크트리를 먼저 보고, 없으면 증거가 미러된 주 체크아웃을 본다. */
@@ -707,7 +689,9 @@ function overview(ctx, opts) {
   safeLocks(ctx);
   const { operations } = collectOperations(ctx);
   const { queues, unreadable: schedulerUnreadable } = collectQueue(ctx);
-  const pulls = collectPulls(ctx, opts);
+  const repo = opts.offline ? undefined : resolveProviderConfig(undefined, { root: ctx.root, persist: false }).github.repo;
+  const pulls = opts.offline ? null : gitHost.overviewPulls(ctx.root, { repo, limit: PR_LIMIT });
+  const readRollup = (number) => gitHost.prStatusRollup(ctx.root, number, { repo });
   const blocked = new Map(deps.blocked.map((b) => [b.number, b.waitingOn]));
 
   const issues = numbers.map((number) => {
@@ -731,7 +715,7 @@ function overview(ctx, opts) {
       operations: operations.filter((op) => op.issueId === number)
         .map((op) => ({ operationId: op.operationId, operationType: op.operationType, status: op.status, active: op.active })),
       ...evidenceFor(dirs, number),
-      pr: pullFor(pulls, number),
+      pr: pullFor(pulls, number, readRollup),
       scheduler: queues.flatMap((q) => q.entries.filter((e) => Number(e.issueId) === number)
         .map((e) => ({ baseBranch: q.baseBranch, prNumber: e.prNumber, status: e.status, verdict: e.verdict, holdReason: e.holdReason }))),
     };
