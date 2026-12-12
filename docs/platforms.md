@@ -10,7 +10,7 @@ Windows 네이티브 환경의 저장소 검사는 지원하지 않습니다. PO
 
 | 플랫폼 | 결과 | 확인한 내용 |
 | --- | --- | --- |
-| Linux aarch64 · 저장소 검사 | 확인 | 기준 커밋 `e89c8e7`(main `5ddcc08` 에 이 브랜치를 얹은 커밋), 코드 트리 `8bf22ec91147`. 전체 `*.test.mjs` 92개 파일 2716건 중 2714 통과, 실패 0, skip 2. `node scripts/verify-distribution.mjs` 는 pass 12, fail 0, not-run 2(T40). skip 사유는 pwsh 없음 1건, pwsh 없음 (SAMSARA_TEST_PWSH 로 경로를 줄 수 있다) 1건 |
+| Linux aarch64 · 저장소 검사 | 확인 | 기준 커밋 `ee51a61`(main `eeb9fce` 에 이 브랜치를 얹은 커밋), 코드 트리 `322361e88a29`. 전체 `*.test.mjs` 94개 파일 2781건 중 2779 통과, 실패 0, skip 2. `node scripts/verify-distribution.mjs` 는 pass 12, fail 0, not-run 2(T40). skip 사유는 pwsh 없음 1건, pwsh 없음 (SAMSARA_TEST_PWSH 로 경로를 줄 수 있다) 1건 |
 
 ### macOS·Windows 실행 결과 (2026-12-05)
 
@@ -56,6 +56,12 @@ Windows 에 남은 원인:
 | Ubuntu 22.04 | 2.34.1 | 12.22.9 |
 | Ubuntu 24.04 | 2.43.0 | 18.19.1 |
 | Debian 12 | 2.39.5 | 18.20.4 |
+
+## Codex 착수 게이트 확인 (#516)
+
+Codex CLI 0.175.0의 격리 환경에서 로컬 마켓플레이스로 samsara 0.4.6을 설치했습니다. `hooks/list`에 `PreToolUse` 2개와 `SessionStart` 1개가 등록됐습니다. 세 항목 모두 `enabled: true`였지만 `trustStatus: untrusted`였습니다.
+
+설치 후에는 대화형 세션에서 `/hooks`를 열어 신뢰 상태를 확인하세요. 이번 검증에서는 신뢰 화면을 확인하지 못했고 승인을 우회하지 않았습니다. **실제 hook 호출은 신뢰 승인 미확보로 미검증입니다.** 합성 테스트 40개는 통과했지만, 실제 호스트의 gate 전후 편집과 `main`·`ready` 상태의 명령·읽기 동작을 보장하지 않습니다.
 
 ## PowerShell 경로 확인 (v0.4.2)
 

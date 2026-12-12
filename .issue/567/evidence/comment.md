@@ -1,33 +1,17 @@
 ## 작업 요약
 
-- 테스트와 워크트리 벤치마크는 Herdr를 호출하지 않습니다. 일반 `issue-start`의 workspace 자동 열기는 그대로입니다.
-- Samsara가 Git 워크트리를 제거하면 저장소 식별자와 체크아웃 경로가 모두 일치하는 연결 workspace만 닫습니다. 정리 명령이 실행 중인 workspace는 경고하고 남깁니다. 닫기 명령이 실패해도 Git 제거 결과는 유지합니다.
+- 테스트와 워크트리 벤치마크는 실제 Herdr를 호출하지 않습니다. 일반 `issue-start`의 workspace 자동 열기는 그대로입니다.
+- Git 워크트리 정리에 성공하면 저장소와 체크아웃 경로가 일치하는 연결 workspace를 찾습니다. 일치하는 항목이 하나 있고 ID가 안전하면 `herdr workspace close <id>`를 표준 오류로 안내합니다. workspace를 닫거나 pane 상태를 조회하지 않습니다.
+- [Dots 지적과 사용자 결정](https://github.com/Mineru98/samsara/issues/567#issuecomment-7615613046)에 따라 자동 종료를 제거했습니다. 이전 방식은 pane 상태 조회 뒤 시작된 작업을 종료할 수 있었습니다.
 
 ## 변경 전후
 
-| 같은 벤치마크 테스트를 실행한 결과 | 변경 전 | 변경 후 |
-| --- | ---: | ---: |
-| Herdr stub에 기록된 `worktree open` 요청 | 25 | 0 |
-
-변경 전에도 테스트는 통과했습니다. 위 수치는 실제 생성된 workspace가 아니라 stub이 받은 요청입니다. CLI 동작 변경이라 스크린샷과 박스는 없습니다.
-
-## 변경 파일
-
-- `tools/shared/herdr-worktree.mjs`, `tools/shared/worktree-provider.mjs`, `tools/shared/issue-common.mjs`
-- `scripts/benchmark-worktree.mjs`, `scripts/worktree-herdr-cleanup.test.mjs`, `skills/issue-start/references/worktree.md`
+- [수정 전](before/manual-close-hint.txt). 새 정리 회귀가 이전 구현의 pane 조회와 잘못된 안내 동작을 잡았습니다.
+- [수정 후](after/manual-close-hint.txt). 실제 임시 Git 워크트리와 Herdr stub으로 정리 후 수동 안내와 종료 요청 없음을 확인했습니다. Git 제거에 실패하거나 일치하는 workspace가 없으면 안내하지 않습니다.
+- [초기 테스트 격리 증거](after/test-herdr.txt)와 [이전 Dots 보정 결과](after/dots-pane-cleanup.txt)는 이력으로 남겼습니다. 현재 동작은 수동 종료 안내 기록을 따릅니다.
 
 ## 검증
 
-- 기존 자동 열기, 테스트·벤치마크 차단, 저장소와 경로가 일치하는 workspace만 닫기, 이동한 현재 pane 보존을 stub과 실제 임시 Git 저장소로 확인했습니다.
-- 실제 Herdr 서버는 `workspace list`로만 조회했습니다. 전체 검증 셸에서는 PATH의 실패 stub으로 실서버를 보호했습니다.
-
-## 전체 릴리즈 검사
-
-- Linux에서 `sh scripts/release-check.sh`의 전체 회귀 2617개 중 2615개 통과, 실패 0개, 스킵 2개. 공유 모듈, 계약 번들, 배포 검사도 통과했습니다.
-- 최초 실행에서는 이전 플랫폼 표 때문에 `platform-table`만 실패했습니다. 같은 코드의 Linux 행을 격리 실측해 갱신한 뒤 `node scripts/platform-table.mjs --check`가 통과했습니다. 다른 릴리즈 항목은 통과 결과를 재사용했습니다.
-- 실제 Herdr의 전체 workspace는 검사 직전 333개, 직후 36개였습니다. 공유 서버의 다른 작업도 집계됩니다. 이 검사에서 만든 임시 workspace 잔여물은 0개입니다.
-- 외부 Herdr stub에서 workspace 또는 worktree 명령은 0건이었습니다. 읽기 전용 명령인 버전 및 agent 조회는 stub에서 차단했습니다.
-
-## 남은 이슈
-
-- 없음. macOS·Windows는 이번 Linux 검사에서 실행하지 않았습니다.
+- Git 경로 환경 변수를 해제한 일반 셸에서 `sh scripts/release-check.sh`가 통과했습니다.
+- 검증 중 실제 Herdr 서버는 `workspace list`로만 조회했습니다. 테스트가 만든 workspace는 없었고 최종 조회에 임시 체크아웃 workspace도 없었습니다.
+- macOS와 Windows에서는 이번 검사를 실행하지 않았습니다.

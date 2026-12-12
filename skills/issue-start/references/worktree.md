@@ -270,7 +270,11 @@ exit 8 이면 AskUserQuestion 으로 묻는다.
 
 ## Herdr workspace
 
-워크트리를 생성하거나 재사용한 뒤 실행 중인 Herdr 서버가 있으면 `herdr worktree open` 으로 해당 경로를 별도 workspace로 연다. 기존 화면의 포커스는 바꾸지 않는다. `--dry-run` 에서는 실행하지 않는다. Herdr가 없거나 서버가 꺼져 있으면 건너뛴다. workspace 열기에 실패하면 경고하고 생성한 워크트리는 그대로 둔다. 자동 환경 준비가 켜져 있다면 workspace를 연 뒤 환경 준비를 시작한다.
+워크트리를 생성하거나 재사용한 뒤 실행 중인 Herdr 서버가 있으면 `herdr worktree open` 으로 별도 workspace를 연다. 기존 화면의 포커스는 바꾸지 않는다. `--dry-run` 에서는 열지 않는다. 열기에 실패하면 경고하고 워크트리는 유지한다. 자동 환경 준비가 켜져 있다면 workspace를 연 뒤 환경 준비를 시작한다.
+
+Samsara의 워크트리 정리 명령은 Herdr workspace를 자동으로 닫지 않는다. Git 워크트리를 제거한 뒤 `herdr workspace list` 에서 체크아웃 경로와 Git common-dir의 실제 절대 경로(`repo_key`)가 모두 일치하는 연결 workspace를 찾는다. 일치하는 항목이 하나이고 ID를 안전하게 명령에 넣을 수 있을 때만 `herdr workspace close <id>` 를 stderr에 안내한다. 필요할 때 안내된 명령을 직접 실행한다.
+
+Herdr 실행 파일이 없거나 서버가 꺼져 있으면 workspace를 열거나 수동 종료를 안내하지 않는다. 일반 `node --test` 실행과 `SAMSARA_DISABLE_HERDR=1` 환경에서는 서버 상태도 조회하지 않는다. 워크트리 벤치마크는 자체 실행 환경에 `SAMSARA_DISABLE_HERDR=1` 을 설정한다.
 
 ## 환경 준비
 
