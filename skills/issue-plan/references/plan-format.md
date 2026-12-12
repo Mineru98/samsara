@@ -57,7 +57,7 @@
 - `version`은 `version:X.Y.Z`이며 각 숫자는 0 또는 선행 0 없는 ASCII 십진수다.
 - `milestones`는 하나 이상의 `{name, description, order}`다. 이름은 고유하며 순서는 고유한 양의 안전 정수다. 비어 있는 마일스톤은 허용하지 않는다.
 - `issues`는 하나 이상의 `{key, title, type, milestone, predecessors, body}`다. `key`는 고유한 `P01`~`P99`이며 `body`는 정확히 `<key>.md`다.
-- 제목은 `[FE]`, `[BE]`, `[Agent]`, `[MCP]`, `[Plugin]`, `[Infra]`, `[Docs]` 태그와 공백 한 칸, 내용으로 쓴다. 분리 불가 예외는 중복 없는 태그를 이어 쓴다. 제목은 고유해야 한다. `type`은 `status:` 또는 `version:`으로 시작하지 않는 성격 라벨이다.
+- 제목은 `[FE]`, `[BE]`, `[Agent]`, `[MCP]`, `[Plugin]`, `[Infra]`, `[Docs]` 태그와 공백 한 칸, 내용으로 쓴다. 분리 불가 예외는 중복 없는 태그를 이어 쓴다. 제목은 고유해야 한다. `type`에는 성격 라벨 하나만 지정한다. 쉼표나 큰따옴표를 넣거나 `status:` 또는 `version:`으로 시작할 수 없다.
 - `milestone`은 정의된 이름과 정확히 같아야 한다. `predecessors`는 중복 없는 `{{Pnn}}` 배열이며 없으면 `[]`다.
 - `sources`는 문서 경로 문자열 배열이며 `trackingIssue`는 boolean이다. 둘 다 생략할 수 있다.
 
@@ -90,7 +90,7 @@ HTML은 목록이 아닌 한 줄 전체에 균형 잡힌 요소 하나만 쓸 �
 }
 ```
 
-최초 등록과 재개 전에 `--dry-run`의 `VERSION_LABEL_PLAN`을 확인하고 승인받는다. 같은 출력의 `VERSION_LABEL_APPROVAL` 값을 `register <plan.json> --approve-label-plan <값>`에 전달한다. 계획, 저장소, 라벨 생성 여부 또는 복구 대상이 바뀌면 새 미리보기와 승인이 필요하다. 원격 값을 확인한 직후 다른 컴퓨터가 변경하는 경쟁은 로컬 잠금으로 막지 못한다.
+최초 등록과 재개 전에 `--dry-run`의 `VERSION_LABEL_PLAN`을 확인하고 승인받는다. `create`는 버전 라벨 생성 여부다. `createInitialStatusLabel`이 `status:open`이면 최초 상태 라벨 생성도 승인 대상이다. `null`이면 그 라벨을 만들지 않는다. 같은 출력의 `VERSION_LABEL_APPROVAL` 값을 `register <plan.json> --approve-label-plan <값>`에 전달한다. 계획, 저장소, 라벨 생성 여부 또는 복구 대상이 바뀌면 새 미리보기와 승인이 필요하다. 원격 값을 확인한 직후 다른 컴퓨터가 변경하는 경쟁은 로컬 잠금으로 막지 못한다.
 
 `register`는 이슈 생성 후 기존 이슈 본문을 자동으로 갱신하지 않는다. 아직 번호가 없을 때 생성된 후행 관계 토큰은 수동 치환이 필요하다. 명령은 보류된 이슈 URL과 각 `{{Pnn}}`에 대응하는 링크와 제목을 출력하고 exit 1을 반환한다. 다른 본문 편집을 보존하면서 원격 이슈의 선행·후행 섹션을 계획에 맞게 수정한 뒤 같은 계획과 저장소에서 새 미리보기와 승인을 거쳐 `register`를 다시 실행한다. 미등록 대상은 먼저 등록해야 한다. `UNREGISTERED`는 미등록 항목, `UNRESOLVED`는 본문 또는 관계 처리가 남은 등록 항목이다. 재개 시 선행·후행 섹션에 `{{`가 없어야 하며 각 목록과 링크가 계획에 정확히 맞아야 완료된다. 관계 섹션 밖의 템플릿 예시에 있는 `{{`는 허용한다. 그 밖의 본문 변경은 보존한다.
 

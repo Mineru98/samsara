@@ -1,3 +1,4 @@
+import '../../../tests/isolate-git-env.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
@@ -160,7 +161,7 @@ test('실행별 record 는 삭제된 파일의 지적을 merge-base 위치로 �
   f.git('checkout', '-q', 'main');
   f.commit('gone.js', '1\n2\n3\n', 'add gone');
   f.git('checkout', '-q', 'feat/7-x');
-  f.git('merge', '-q', '--no-edit', 'main');
+  f.git('-c', 'user.name=t', '-c', 'user.email=t@t', 'merge', '-q', '--no-edit', 'main');
   const mergeBase = f.git('rev-parse', 'main');
   f.git('rm', '-q', 'gone.js');
   f.git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '-m', 'delete gone');
@@ -192,7 +193,7 @@ test('실행별 record 는 디렉터리로 바뀐 파일의 지적을 merge-base
   f.git('checkout', '-q', 'main');
   f.commit('lib.js', '1\n2\n3\n', 'add lib');
   f.git('checkout', '-q', 'feat/7-x');
-  f.git('merge', '-q', '--no-edit', 'main');
+  f.git('-c', 'user.name=t', '-c', 'user.email=t@t', 'merge', '-q', '--no-edit', 'main');
   const mergeBase = f.git('rev-parse', 'main');
   f.git('rm', '-q', 'lib.js');
   const head = f.commit('lib.js/index.js', '1\n', 'split lib');
