@@ -27,6 +27,8 @@
  * 의존성 없음. Node 18+, curl.
  */
 import { spawnSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { pathToFileURL } from 'node:url';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
@@ -60,13 +62,44 @@ export function providerType(settings, opts) {
 /* ------------------------------------------------------------------ gitHost */
 
 function ghJson(args, opts = {}) {
-  const r = run('gh', args, opts);
+  return jsonOut(run('gh', args, opts));
+}
+
+function jsonOut(r) {
   if (r.code !== 0) return null;
   try {
     return JSON.parse(r.out);
   } catch {
     return null;
   }
+}
+
+/**
+ * GitHub 가 GraphQL 요청(gh issue view·edit·comment)을 rate limit 으로 거부했다. 동시 배치에서 잔량이 남아도 큰 쿼리가 거부된다(#504).
+ * 오류 문구로는 원격 쓰기가 안 됐다고 단정할 수 없다. 라벨처럼 반복해도 같은 결과인 쓰기만 REST 로 다시 보낸다.
+ */
+const graphqlRejected = (r) => r.code !== 0 && /API rate limit (already )?exceeded|secondary rate limit/i.test(r.err ?? '');
+
+/**
+ * gh issue 가 고르는 저장소의 [HOST/]OWNER/REPO. -R 값, GH_REPO, gh 기본 저장소 remote(gh-resolved=base, 없으면 하나뿐인 remote) 순이다.
+ * 정할 수 없으면 null 이다. HOST 가 없는 OWNER/REPO 는 -R 과 gh api 가 같은 기본 호스트로 보낸다.
+ */
+function issueRepoTarget(root, repo) {
+  const spec = repo || process.env.GH_REPO || remoteRepoSpec(root);
+  const m = /^(?:([^/\s]+)\/)?([^/\s]+)\/([^/\s]+)$/.exec(spec ?? '');
+  return m ? { host: m[1] ?? null, nwo: `${m[2]}/${m[3]}` } : null;
+}
+
+function remoteRepoSpec(root) {
+  const cwd = { cwd: root };
+  const resolved = git(['config', '--get-regexp', '^remote\\..*\\.gh-resolved$'], cwd).out.split('\n').filter(Boolean);
+  const remotes = resolved.length
+    ? resolved.filter((l) => l.endsWith(' base')).map((l) => l.replace(/^remote\.(.*)\.gh-resolved base$/, '$1'))
+    : git(['remote'], cwd).out.split('\n').filter(Boolean);
+  if (remotes.length !== 1) return null;
+  const url = git(['remote', 'get-url', remotes[0]], cwd).out;
+  const m = /^(?:[a-z][a-z+.-]*:\/\/)?(?:[^@/]+@)?([^/:]+)(?::\d+)?[:/]([^/]+)\/([^/]+?)(?:\.git)?\/?$/.exec(url);
+  return m ? `${m[1]}/${m[2]}/${m[3]}` : null;
 }
 
 /** 같은 보호를 두 출처에서 읽었을 때. 하나라도 켜져 있으면 enabled, 둘 다 없음이 확인돼야 none 이다. */
@@ -333,6 +366,73 @@ export function validRelations(r) {
 function githubTracker(root, cfg) {
   const repoArgs = (base) => (cfg.repo ? [...base, '--repo', cfg.repo] : base);
   const opts = { cwd: root };
+  // REST 는 gh issue 와 같은 호스트·저장소로만 보낸다. 그 저장소가 같은 이름으로 응답해야 쓴다(이름 변경·접근 불가면 null)
+  let target;
+  const restTarget = () => {
+    if (target !== undefined) return target;
+    const t = issueRepoTarget(root, cfg.repo);
+    const host = t?.host ? ['--hostname', t.host] : [];
+    const found = t && ghJson(['api', ...host, `repos/${t.nwo}`], opts);
+    target = found && String(found.full_name).toLowerCase() === t.nwo.toLowerCase()
+      ? { host, repo: t.host ? `${t.host}/${t.nwo}` : t.nwo, issues: `repos/${t.nwo}/issues` } : null;
+    return target;
+  };
+  const rest = (t, method, endpoint, ...fields) => run('gh', ['api', ...t.host, '-X', method, `${t.issues}/${endpoint}`, ...fields], opts);
+  const restJson = (t, endpoint, ...extra) => ghJson(['api', ...t.host, `${t.issues}/${endpoint}`, ...extra], opts);
+  /** gh 하위 명령을 돌리고, GraphQL 이 rate limit 으로 거부하면 같은 일을 REST 로 한다. */
+  const ghOrRest = (args, viaRest) => {
+    const r = run('gh', repoArgs(args), opts);
+    if (!graphqlRejected(r)) return r;
+    const t = restTarget();
+    return t ? viaRest(t) : { code: r.code, err: `${r.err}\nREST 대체 대상(gh issue 와 같은 호스트·저장소)을 확인하지 못해 보내지 않음` };
+  };
+
+  /** REST 이슈와 코멘트를 gh issue view --json 모양으로. 하나라도 읽지 못하면 null 이다. */
+  const restIssue = (t, number) => {
+    const issue = restJson(t, `${number}`);
+    const pages = restJson(t, `${number}/comments`, '--paginate', '--slurp');
+    if (!issue || !Array.isArray(pages)) return null;
+    return {
+      number: issue.number,
+      title: issue.title,
+      state: String(issue.state).toUpperCase(),
+      body: issue.body ?? '',
+      labels: (issue.labels ?? []).map((l) => ({ name: l.name })),
+      assignees: (issue.assignees ?? []).map((a) => ({ login: a.login })),
+      milestone: issue.milestone ? { title: issue.milestone.title } : null,
+      comments: pages.flat().map((c) => ({ author: { login: c.user?.login }, body: c.body, createdAt: c.created_at })),
+      url: issue.html_url,
+      createdAt: issue.created_at,
+      updatedAt: issue.updated_at,
+    };
+  };
+
+  const restLabels = (t, number, add, remove) => {
+    if (add.length) {
+      const r = rest(t, 'POST', `${number}/labels`, ...add.flatMap((l) => ['-f', `labels[]=${l}`]));
+      if (r.code !== 0) return r;
+    }
+    for (const l of remove) {
+      const r = rest(t, 'DELETE', `${number}/labels/${encodeURIComponent(l)}`);
+      if (r.code === 0) continue;
+      // 404 는 라벨이 없을 때도, 이슈에 닿지 못할 때도 온다. 같은 대상에서 다시 읽어 라벨이 없을 때만 지운 것과 같다
+      const now = /HTTP 404/.test(r.err ?? '') ? restJson(t, `${number}/labels`, '--paginate', '--slurp') : null;
+      if (!Array.isArray(now) || now.flat().some((x) => x?.name === l)) return r;
+    }
+    return { code: 0, err: '' };
+  };
+
+  const viewerId = (t) => {
+    const id = ghJson(['api', ...t.host, 'user'], opts)?.id;
+    return Number.isSafeInteger(id) && id > 0 ? id : null;
+  };
+  const findPostedAttempt = (t, number, marker, author, since) => {
+    if (viewerId(t) !== author) return null;
+    const pages = restJson(t, `${number}/comments?since=${since}`, '--paginate', '--slurp');
+    if (!Array.isArray(pages) || !pages.every((page) => Array.isArray(page) && page.every((c) => typeof c?.body === 'string'))) return null;
+    const matches = pages.flat().filter((c) => c.body.trimEnd().endsWith(`\n${marker}`));
+    return matches.length === 1 && matches[0].user?.id === author ? matches[0] : null;
+  };
 
   /** gh 이슈 JSON 을 정규화 모양으로. 번호나 라벨 이름이 없는 응답은 조회 실패(null)로 본다. */
   const normalize = (it) => (Number.isInteger(it?.number)
@@ -393,7 +493,9 @@ function githubTracker(root, cfg) {
         'number', 'title', 'state', 'body', 'labels', 'assignees',
         'milestone', 'comments', 'url', 'createdAt', 'updatedAt',
       ].join(',');
-      const issue = normalize(ghJson(repoArgs(['issue', 'view', String(number), '--json', fields]), opts));
+      const r = run('gh', repoArgs(['issue', 'view', String(number), '--json', fields]), opts);
+      const t = graphqlRejected(r) ? restTarget() : null;
+      const issue = normalize(graphqlRejected(r) ? t && restIssue(t, number) : jsonOut(r));
       return typeof issue?.state === 'string' ? issue : null;
     },
 
@@ -463,30 +565,41 @@ function githubTracker(root, cfg) {
     },
 
     issueAddLabels(number, labels) {
-      const args = repoArgs(['issue', 'edit', String(number)]);
-      for (const l of labels) args.push('--add-label', l);
-      const r = run('gh', args, opts);
-      return { ok: r.code === 0, err: r.err };
+      return this.issueUpdateLabels(number, { add: labels });
     },
 
     issueRemoveLabels(number, labels) {
-      const args = repoArgs(['issue', 'edit', String(number)]);
-      for (const l of labels) args.push('--remove-label', l);
-      const r = run('gh', args, opts);
-      return { ok: r.code === 0, err: r.err };
+      return this.issueUpdateLabels(number, { remove: labels });
     },
 
     issueUpdateLabels(number, { add = [], remove = [] }) {
-      const args = repoArgs(['issue', 'edit', String(number)]);
+      const args = ['issue', 'edit', String(number)];
       for (const label of add) args.push('--add-label', label);
       for (const label of remove) args.push('--remove-label', label);
-      const r = run('gh', args, opts);
+      const r = ghOrRest(args, (t) => restLabels(t, number, add, remove));
       return { ok: r.code === 0, err: r.err };
     },
 
-    issueComment(number, bodyFile) {
-      const r = run('gh', repoArgs(['issue', 'comment', String(number), '--body-file', bodyFile]), opts);
-      return { ok: r.code === 0, err: r.err };
+    issueComment(number, bodyFile, { markAttempt = false } = {}) {
+      const t = markAttempt && restTarget();
+      const author = t && viewerId(t);
+      if (markAttempt && !author) return { ok: false, err: '대상 저장소 또는 작성자를 확인하지 못해 게시하지 않음' };
+      const marker = markAttempt ? `<!-- samsara-comment-attempt:${randomUUID()} -->` : null;
+      const since = new Date(Date.now() - 5 * 60 * 1000).toISOString();
+      let input;
+      if (marker) {
+        try {
+          input = `${readFileSync(path.resolve(root, bodyFile), 'utf8')}\n\n${marker}\n`;
+        } catch (err) {
+          return { ok: false, err: err.message };
+        }
+      }
+      const args = ['issue', 'comment', String(number), '--body-file', marker ? '-' : bodyFile];
+      const r = run('gh', t ? [...args, '--repo', t.repo] : repoArgs(args), { ...opts, input });
+      if (!marker && r.code === 0) return { ok: true, err: r.err };
+      const posted = marker && findPostedAttempt(t, number, marker, author, since);
+      if (posted) return { ok: true, url: posted.html_url, err: '' };
+      return { ok: false, uncertain: true, err: `코멘트 게시 여부가 모호해 재전송하지 않음. 이슈를 확인한다.\n${r.err}` };
     },
 
     issueClose(number) {
@@ -1029,4 +1142,16 @@ export function evidenceUrls({ root, key, issue, branch, mirrorRef, base }) {
     images,
     others,
   };
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const [command, number, bodyFile, ...extra] = process.argv.slice(2);
+  if (command !== 'report-comment' || !/^[1-9]\d*$/.test(number ?? '') || !bodyFile || extra.length) {
+    fail('사용법: issue-tracker.mjs report-comment <이슈 번호> <본문 파일>');
+  }
+  const tracker = createTracker(process.cwd(), { persist: false });
+  if (tracker.provider !== 'github') fail('report-comment는 GitHub 이슈용이다. 설정된 트래커가 달라 게시하지 않음');
+  const result = tracker.issueComment(number, bodyFile, { markAttempt: true });
+  if (!result.ok) fail(result.err);
+  if (result.url) console.log(result.url);
 }

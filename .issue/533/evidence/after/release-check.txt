@@ -1,0 +1,10 @@
+검증: sh scripts/release-check.sh
+# commit e89c8e76f77a07dc69c4e412fd38e7b8741cfd1e 2026-12-11T08:24:28Z Linux aarch64 node v24.22.1 git 2.43.0 wt=wt pwsh=missing
+skills/herdr-orch/scripts/start-tab.test.mjs tests=120 pass=120 fail=0 skipped=0 todo=0 exit=0
+TOTAL tests=2716 pass=2714 fail=0 skipped=2 todo=0
+check-shared exit=0
+capability-bundle exit=0
+platform-table exit=0
+verify-distribution exit=0
+skip: pwsh 없음. PowerShell 경로 테스트는 위 skip 으로 집계됐다
+RELEASE_CHECK=pass

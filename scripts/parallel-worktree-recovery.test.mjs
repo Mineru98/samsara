@@ -8,6 +8,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
+import './test-helpers/disable-herdr.mjs';
 import { listOperations } from '../tools/shared/issue-journal.mjs';
 
 /*

@@ -325,10 +325,10 @@ node <skill>/scripts/issue-start.mjs evidence-mirror {issue_number} --push
 node <skill>/scripts/issue-start.mjs evidence-urls {issue_number} --mirrorRef <mirror 출력의 mirrorRef>
 gh repo view --json visibility --jq .visibility
 node <skill>/scripts/issue-start.mjs report-check {issue_number} \
-  && gh issue comment {issue_number} --body-file .issue/{issue_number}/evidence/comment.md
+  && node <skill>/scripts/issue-tracker.mjs report-comment {issue_number} .issue/{issue_number}/evidence/comment.md
 ```
 
-**`report-check` 가 실패하면(exit ≠ 0) 게시하지 않는다.** 두 명령을 `&&` 로 묶어 실패가 게시로 새지 않게 한다.
+**`report-check`가 실패하면 게시하지 않는다.** 두 명령은 `&&`로 연결한다.
 `branch-push` 가 exit 3 이면 원격 history 를 다시 써야 하는 상태라 push 하지 않았다. 직접 force push 하지 말고 `references/evidence-capture.md` 의 5절을 따른다.
 `BASE_BRANCH`·`BASE_BRANCH_UNKNOWN`: 원격 기본 브랜치를 확인하고 이슈 작업 브랜치에서 `branch-push` 를 재시도한다(`references/evidence-capture.md` 5절).
 `EVIDENCE_OWNER_CONFLICT`이면 기존 증거의 작업 브랜치가 다르거나 소유 기록이 없다. 덮어쓰지 않고 기존 증거를 확인한다.

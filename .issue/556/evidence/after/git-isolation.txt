@@ -1,0 +1,24 @@
+fixture=targeted test_exit=0
+# tests 15
+# pass 15
+# fail 0
+# skipped 0
+# todo 0
+copy_config=same copy_worktrees=same copy_status=same copy_refs=same
+real_config=same real_worktrees=same real_status=same real_refs=same
+
+fixture=full test_exit=0
+# tests 2606
+# pass 2604
+# fail 0
+# skipped 2
+# todo 0
+copy_config=same copy_worktrees=same copy_status=same copy_refs=same
+real_config=same real_worktrees=changed real_status=same real_refs=changed
+
+TOTAL tests=2606 pass=2604 fail=0 skipped=2 todo=0
+check-shared exit=0
+capability-bundle exit=0
+platform-table exit=0
+verify-distribution exit=0
+RELEASE_CHECK=pass
