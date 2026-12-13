@@ -1,7 +1,7 @@
 import '../../../tests/isolate-git-env.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, cpSync, existsSync, linkSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, linkSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import test, { after } from 'node:test';
@@ -1125,8 +1125,8 @@ test('codex 배치 점검은 Windows 를 거부한다', async () => {
   assert.match(codexLayoutError(scratch, {}, 'win32'), /win32/);
 });
 
-function recover(e, wt, flags = ['--abort'], extraEnv = {}) {
-  const r = spawnSync(process.execPath, [SCRIPT, 'resolve', ...flags, '--worktree', wt],
+function recover(e, wt, flags = ['--abort'], extraEnv = {}, nodeArgs = []) {
+  const r = spawnSync(process.execPath, [...nodeArgs, SCRIPT, 'resolve', ...flags, '--worktree', wt],
     { cwd: wt, encoding: 'utf8', env: { PATH: `${e.bin}${path.delimiter}${process.env.PATH}`, HOME: e.home, ...extraEnv } });
   return { code: r.status, json: r.stdout ? JSON.parse(r.stdout) : null, output: r.stdout + r.stderr };
 }
@@ -1270,26 +1270,50 @@ exec '${real}' "$@"
 `, { mode: 0o755 });
 }
 
-for (const [name, sabotage] of [
+for (const [name, sabotage, advice] of [
   ['조회하지 못하면', (e) => fakeDiff(e, 'exit 128')],
   ['쓰지 못하면', (e) => {
     const dir = path.join(e.home, '.issue', 'codex-resolver');
     chmodSync(dir, 0o500);
   }],
+  ['group 이 접근할 수 있는 저장 디렉터리면', (e) => chmodSync(path.join(e.home, '.issue', 'codex-resolver'), 0o750), /chmod 700/],
+  ['other 가 접근할 수 있는 저장 디렉터리면', (e) => chmodSync(path.join(e.home, '.issue', 'codex-resolver'), 0o701), /chmod 700/],
+  ['symlink 인 저장 디렉터리면', (e) => {
+    const dir = path.join(e.home, '.issue', 'codex-resolver');
+    renameSync(dir, path.join(e.tmp, 'store'));
+    symlinkSync(path.join(e.tmp, 'store'), dir);
+  }, /symlink/],
+  // root 없이는 chown 할 수 없으므로 CLI 가 보는 현재 uid 를 바꾼다.
+  ['다른 사용자 소유인 저장 디렉터리면', () => [`--import=data:text/javascript,process.getuid=()=>${process.getuid() + 1}`], /소유/],
 ]) {
   test(`해소 diff 를 ${name} --abort 는 되돌리지 않고 실패로 보고한다`, (t) => {
     const { e, wt, index } = runConflict(t, FAIL);
     const before = index();
     t.after(() => chmodSync(path.join(e.home, '.issue', 'codex-resolver'), 0o700));
-    sabotage(e);
-    const done = recover(e, wt);
+    const nodeArgs = sabotage(e);
+    const done = recover(e, wt, ['--abort'], {}, Array.isArray(nodeArgs) ? nodeArgs : []);
     assert.equal(done.code, 1, done.output);
     assert.equal(done.json.aborted, false);
     assert.equal(done.json.errorCode, 'CODEX_DIFF_UNSAVED');
+    if (advice) assert.match(done.json.reason, advice);
+    assert.deepEqual(readdirSync(path.join(e.home, '.issue', 'codex-resolver')).filter((file) => file.endsWith('.diff') && readFileSync(path.join(e.home, '.issue', 'codex-resolver', file)).length), []);
     assert.equal(merging(wt), true);
     assert.equal(index(), before);
     assert.equal(readFileSync(path.join(wt, 'src', 'a.txt'), 'utf8'), 'half\n');
     assert.equal(markers(e).length, 1);
+  });
+}
+
+for (const umask of [0o000, 0o022]) {
+  test(`umask ${umask.toString(8).padStart(3, '0')} 에서도 해소 diff 와 저장 디렉터리는 소유자만 접근한다`, (t) => {
+    // 자식 프로세스는 이 umask 를 물려받는다.
+    const previous = process.umask(umask);
+    t.after(() => process.umask(previous));
+    const { e, wt } = runConflict(t, FAIL);
+    const done = recover(e, wt);
+    assert.equal(done.code, 0, done.output);
+    assert.equal(statSync(path.dirname(done.json.diff)).mode & 0o777, 0o700);
+    assert.equal(statSync(done.json.diff).mode & 0o777, 0o600);
   });
 }
 
