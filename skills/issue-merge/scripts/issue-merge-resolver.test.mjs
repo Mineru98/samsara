@@ -1260,3 +1260,44 @@ test('--continue --push 가 끝나면 표지를 지우고 커밋만 하면 남�
   assert.equal(pushed.code, 0, pushed.output);
   assert.equal(markers(e).length, 0);
 });
+
+/** `resolve --abort` 의 보존용 diff 조회만 바꾸는 가짜 git. 모델 실행 뒤에 둔다. */
+function fakeDiff(e, action) {
+  const real = spawnSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).stdout.trim();
+  writeFileSync(path.join(e.bin, 'git'), `#!/bin/sh
+[ "$*" = 'diff --no-ext-diff --no-textconv' ] && ${action}
+exec '${real}' "$@"
+`, { mode: 0o755 });
+}
+
+for (const [name, sabotage] of [
+  ['조회하지 못하면', (e) => fakeDiff(e, 'exit 128')],
+  ['쓰지 못하면', (e) => {
+    const dir = path.join(e.home, '.issue', 'codex-resolver');
+    mkdirSync(path.join(dir, markers(e)[0].replace('.json', '.diff')));
+  }],
+]) {
+  test(`해소 diff 를 ${name} --abort 는 되돌리지 않고 실패로 보고한다`, (t) => {
+    const { e, wt, index } = runConflict(t, FAIL);
+    const before = index();
+    sabotage(e);
+    const done = recover(e, wt);
+    assert.equal(done.code, 1, done.output);
+    assert.equal(done.json.aborted, false);
+    assert.equal(done.json.errorCode, 'CODEX_DIFF_UNSAVED');
+    assert.equal(merging(wt), true);
+    assert.equal(index(), before);
+    assert.equal(readFileSync(path.join(wt, 'src', 'a.txt'), 'utf8'), 'half\n');
+    assert.equal(markers(e).length, 1);
+  });
+}
+
+test('빈 해소 diff 는 저장에 성공한 것으로 보고 되돌린다', (t) => {
+  const { e, wt } = runConflict(t, FAIL);
+  fakeDiff(e, 'exit 0');
+  const done = recover(e, wt);
+  assert.equal(done.code, 0, done.output);
+  assert.equal(done.json.aborted, true);
+  assert.equal(readFileSync(done.json.diff, 'utf8'), '\n');
+  assert.equal(markers(e).length, 0);
+});
