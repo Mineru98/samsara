@@ -94,6 +94,21 @@ function programRules(writable) {
   return { fixed, direct, single, viewer, helper };
 }
 
+// 모델 결과를 읽는 git 에 넘기는 환경. push 의 인증 helper 와 issue 도구가 읽는 변수는 남긴다.
+const KEPT_ENV = /^(PATH|HOME|USER|LOGNAME|LANG|LANGUAGE|LC_\w+|TZ|TMPDIR|TERM|XDG_\w+|SSH_AUTH_SOCK|DBUS_SESSION_BUS_ADDRESS|(https?|all|no)_proxy|(HTTPS?|ALL|NO)_PROXY|GH_(TOKEN|HOST|CONFIG_DIR|ENTERPRISE_TOKEN)|GITHUB_TOKEN|(ISSUE|SAMSARA|CLAUDE|CODEX)_\w+|GIT_(AUTHOR|COMMITTER)_(NAME|EMAIL|DATE))$/;
+// 외부 프로그램을 부르는 설정을 끈다. filter 를 끈 저장소에 filter 대상 파일이 없다는 것은 배치 점검이 확인한다.
+const OVERRIDES = [['core.fsmonitor', 'false'], ['filter.lfs.clean', ''], ['filter.lfs.smudge', ''], ['filter.lfs.process', ''], ['filter.lfs.required', 'false']];
+
+export function controlledGitEnv(env) {
+  return {
+    ...Object.fromEntries(Object.entries(env).filter(([name]) => KEPT_ENV.test(name))),
+    GIT_TERMINAL_PROMPT: '0',
+    GIT_EDITOR: 'true',
+    GIT_CONFIG_COUNT: String(OVERRIDES.length),
+    ...Object.fromEntries(OVERRIDES.flatMap(([key, value], i) => [[`GIT_CONFIG_KEY_${i}`, key], [`GIT_CONFIG_VALUE_${i}`, value]])),
+  };
+}
+
 /** 허용할 수 없는 첫 환경 변수 이름. 없으면 null. */
 export function untrustedGitEnv(env, { writable }) {
   const { fixed, direct, viewer } = programRules(writable);
@@ -113,7 +128,8 @@ export function untrustedGitConfig(entries, { writable }) {
   const boolean = (value) => /^(true|false|yes|no|on|off|1|0)?$/i.test(value);
   const remotes = new Set(entries.map(([key]) => key.match(/^remote\.(.+)\.url$/)?.[1]).filter(Boolean));
   const remoteName = (value) => value === '.' || remotes.has(value);
-  const lfs = (value) => LFS_FILTERS.has(value);
+  // 호스트 git 에서는 이름이 lfs 인 filter 만 끄므로 다른 이름은 받지 않는다.
+  const lfs = (value, key) => key.startsWith('filter.lfs.') && LFS_FILTERS.has(value);
   const rules = {
     'core.fsmonitor': boolean,
     'core.editor': viewer,
@@ -143,7 +159,7 @@ export function untrustedGitConfig(entries, { writable }) {
     const shape = parts.length === 2 ? section : `${section}.*`;
     if (section === 'pager' && parts.length === 2) return !boolean(value) && !viewer(value);
     const rule = rules[`${shape}.${name}`];
-    if (rule) return !rule(value);
+    if (rule) return !rule(value, key);
     const names = DATA_KEYS.get(shape);
     return !(names === ANY || names?.has(name));
   })?.[0] ?? null;

@@ -41,6 +41,7 @@ import { createTracker, gitHost, reportStatusFailure, setTrackerStatus, validRel
 import { cmdPhase, triggerIssues } from './issue-merge-phase.mjs';
 import { reportSettingsError, SettingsError } from './issue-settings.mjs';
 import { cmdResolver, codexLayoutError, codexMarker } from './issue-merge-resolver.mjs';
+import { controlledGitEnv } from './issue-merge-git-trust.mjs';
 import { clearMergeConflictEvidence, recordMergeConflictEvidence } from './merge-conflict-evidence.mjs';
 import { ciGate, cmdCi, readNoCi } from './issue-merge-ci.mjs';
 import { gateAction } from './issue-ontology.mjs';
@@ -701,6 +702,12 @@ function cmdResolve(args) {
     if (reason) {
       console.log(JSON.stringify({ committed: false, worktree: wt, branch, errorCode: 'CODEX_LAYOUT_UNSUPPORTED', reason: redact(reason) }, null, 2));
       process.exit(2);
+    }
+    if (existsSync(codexMarker(wt))) {
+      // 여기부터의 git 은 모델 결과를 읽으므로 stage 때와 같은 환경에서 돈다.
+      const controlled = controlledGitEnv(process.env);
+      for (const name of Object.keys(process.env)) delete process.env[name];
+      Object.assign(process.env, controlled);
     }
     const entries = unmergedEntries(wt);
     const left = [...entries, ...stagedConflicts(wt, entries)]

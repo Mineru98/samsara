@@ -952,14 +952,13 @@ test('모델이 만든 속성으로는 stage 와 --continue 에서 filter 가 �
   const { e, r, wt } = runConflict(t, `fs.writeFileSync('.gitattributes', '* filter=lfs\\n');
 fs.writeFileSync('src/a.txt', 'A\\nB\\n');
 execFileSync('git', ['-c', 'filter.lfs.clean=', 'add', 'src/a.txt']);`, fakeLfs);
-  assert.equal(r.code, 0, JSON.stringify(r.json));
-  assert.equal(existsSync(path.join(e.tmp, 'lfs.log')), false);
+  assert.equal(r.code, 3, JSON.stringify(r.json));
+  assert.match(r.json.error, /filter 속성/);
   git(wt, 'config', 'user.name', 't');
   git(wt, 'config', 'user.email', 't@t');
   const done = resolveContinue(e, wt);
-  assert.equal(JSON.parse(done.stdout).committed, true, done.stdout + done.stderr);
+  assert.equal(done.status, 2, done.stdout + done.stderr);
   assert.equal(existsSync(path.join(e.tmp, 'lfs.log')), false);
-  assert.equal(spawnSync('git', ['show', 'HEAD:src/a.txt'], { cwd: wt, encoding: 'utf8' }).stdout, 'A\nB\n');
 });
 
 test('정상 text 충돌 해소는 양쪽 내용을 담고 미해결 항목을 없앤다', (t) => {

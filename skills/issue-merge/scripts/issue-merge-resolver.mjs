@@ -10,14 +10,14 @@
  * 모델은 버전 없는 계열로 적는다. codex 는 `codex debug models` 카탈로그에서 계열별 최고 버전을 고르고,
  * claude 는 `opus`·`fable` 별칭을 그대로 넘겨 CLI 가 최신 버전으로 해석하게 한다.
  */
-import { accessSync, constants, copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { accessSync, closeSync, constants, copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { findRepoRoot, git, readFailureReason, run, resolveSettingOrInvalid, writeIssueSettings } from './issue-common.mjs';
-import { untrustedGitConfig, untrustedGitEnv } from './issue-merge-git-trust.mjs';
+import { controlledGitEnv, untrustedGitConfig, untrustedGitEnv } from './issue-merge-git-trust.mjs';
 import { redact } from './issue-redact.mjs';
 import { detectHarness, SETTINGS_SCHEMA } from './issue-settings.mjs';
 
@@ -356,6 +356,41 @@ function gitControlPaths(worktree, gitDir, commonDir, env) {
   return { paths: [...paths, hooks, ...hookFiles], entries, hooks: hookFiles };
 }
 
+/** `git check-attr` 의 [경로, 속성, 값]. 값이 없는 속성은 뺀다. */
+function attributes(worktree, names, paths, env) {
+  if (!paths.length) return [];
+  const r = run('git', ['check-attr', '-z', '--stdin', ...names], { cwd: worktree, env, input: `${paths.join('\0')}\0` });
+  if (r.code !== 0) throw new Error(`git 속성을 읽지 못했다: ${r.err}`);
+  const fields = r.out.split('\0');
+  const found = [];
+  for (let i = 0; i + 2 < fields.length; i += 3) {
+    if (fields[i + 2] !== 'unspecified' && fields[i + 2] !== 'unset') found.push(fields.slice(i, i + 3));
+  }
+  return found;
+}
+
+/** 호스트가 워크트리 바이트를 그대로 index 에 담을 수 없는 이유, 아니면 null. */
+function rawStageError(worktree, entries, env) {
+  // 뒤의 --continue 는 filter 를 끄고 `git add -u` 를 돌리므로 filter 대상 파일이 있으면 내용이 달라진다.
+  const tracked = git(['ls-files', '-z'], { cwd: worktree, env });
+  if (tracked.code !== 0) return 'index 를 읽지 못했다';
+  const [filtered] = attributes(worktree, ['filter'], [...new Set(tracked.out.split('\0').filter(Boolean))], env);
+  if (filtered) return `filter 속성이 있는 추적 파일은 지원하지 않는다: ${filtered[0]}`;
+
+  const conflicted = [...unmergedPaths(worktree, env)];
+  const found = attributes(worktree, ['ident', 'working-tree-encoding', 'text', 'eol'], conflicted, env);
+  const rewritten = found.find(([, name]) => name === 'ident' || name === 'working-tree-encoding');
+  if (rewritten) return `${rewritten[1]} 속성이 있는 충돌 파일은 지원하지 않는다: ${rewritten[0]}`;
+  const autocrlf = entries.findLast(([key]) => key === 'core.autocrlf')?.[1];
+  const converted = new Set(found.map(([file]) => file));
+  const crlf = conflicted.find((file) => {
+    if (!converted.has(file) && !/^(true|input|yes|on|1)$/i.test(autocrlf ?? '')) return false;
+    const full = path.join(worktree, file);
+    return lstatSync(full, { throwIfNoEntry: false })?.isFile() && readFileSync(full).includes('\r\n');
+  });
+  return crlf ? `줄바꿈 변환 대상인 충돌 파일에 CRLF 가 있다: ${crlf}` : null;
+}
+
 /** codex 로 해소한 워크트리의 표지. 모델이 쓸 수 없는 git 디렉터리에 둔다. */
 export function codexMarker(worktree) {
   const dir = git(['rev-parse', '--absolute-git-dir'], { cwd: worktree });
@@ -408,7 +443,7 @@ export function codexLayoutError(worktree, env = process.env, platform = process
     if (hasGitlink(worktree, env)) return 'index 에 gitlink(서브모듈·중첩 저장소)가 있거나 index 를 읽지 못했다';
     const nested = nestedRepo(worktree);
     if (nested) return `워크트리에 중첩 git 저장소나 읽을 수 없는 디렉터리가 있다: ${nested}`;
-    return null;
+    return rawStageError(worktree, control.entries, controlledGitEnv(env));
   } catch (error) {
     return `배치를 점검하지 못했다: ${error.message}`;
   }
@@ -460,21 +495,57 @@ function unmergedPaths(worktree, env = process.env) {
   return new Set(r.out.split('\0').filter(Boolean).map((entry) => entry.slice(entry.indexOf('\t') + 1)));
 }
 
+/** index 에 담을 항목. 지운 파일이면 null. git 이 워크트리를 읽지 않도록 여기서 바이트를 읽는다. */
+function readResolved(worktree, file, modes, filemode) {
+  const parts = file.split('/');
+  for (let i = 1; i < parts.length; i += 1) {
+    const parent = lstatSync(path.join(worktree, ...parts.slice(0, i)), { throwIfNoEntry: false });
+    if (!parent) return null;
+    if (!parent.isDirectory()) throw new Error(`충돌 파일의 상위 경로가 디렉터리가 아니다: ${file}`);
+  }
+  const full = path.join(worktree, file);
+  const stat = lstatSync(full, { throwIfNoEntry: false });
+  if (!stat) return null;
+  if (stat.isSymbolicLink()) {
+    if (!modes.includes('120000')) throw new Error(`충돌 파일이 심볼릭 링크로 바뀌었다: ${file}`);
+    return { mode: '120000', bytes: readlinkSync(full, { encoding: 'buffer' }) };
+  }
+  if (!stat.isFile() || stat.nlink > 1) throw new Error(`충돌 파일 자리에 디렉터리나 하드링크, 특수 파일이 있다: ${file}`);
+  const fd = openSync(full, constants.O_RDONLY | constants.O_NOFOLLOW);
+  try {
+    // filemode 를 보지 않는 저장소에서는 충돌 전 mode 를 지킨다.
+    const executable = filemode ? (stat.mode & 0o100) !== 0 : modes.includes('100755');
+    return { mode: executable ? '100755' : '100644', bytes: readFileSync(fd) };
+  } finally {
+    closeSync(fd);
+  }
+}
+
 /**
- * 임시 index 는 내용을 믿지 않는다. 원래 충돌한 경로 중 모델이 해소 표시한 것만 워크트리에서 다시 stage 한다.
- * 실패하면 이유, 아니면 null.
+ * 임시 index 는 내용을 믿지 않는다. 원래 충돌한 경로 중 모델이 해소 표시한 것만 워크트리 바이트로 담는다.
+ * filter·속성 변환을 거치지 않고, 제어한 환경의 plumbing 명령으로 index 를 한 번에 쓴다. 실패하면 이유, 아니면 null.
  */
 function stageResolved(worktree, conflicted, privateIndex) {
   try {
-    const left = unmergedPaths(worktree, { ...process.env, GIT_INDEX_FILE: privateIndex });
+    const env = controlledGitEnv(process.env);
+    const left = unmergedPaths(worktree, { ...env, GIT_INDEX_FILE: privateIndex });
     const resolved = [...conflicted].filter((file) => !left.has(file));
     if (!resolved.length) return null;
-    // 디렉터리가 된 경로를 add 하면 그 아래가 모두 담긴다.
-    if (resolved.some((file) => lstatSync(path.join(worktree, file), { throwIfNoEntry: false })?.isDirectory())) {
-      return '충돌 파일 자리에 디렉터리가 있다.';
-    }
-    const added = git(['--literal-pathspecs', 'add', '-A', '--', ...resolved], { cwd: worktree });
-    return added.code === 0 ? null : redact(added.err);
+    const check = (r) => {
+      if (r.code !== 0) throw new Error(r.err);
+      return r.out;
+    };
+    const unmerged = check(git(['ls-files', '-u', '-z'], { cwd: worktree, env })).split('\0').filter(Boolean)
+      .map((entry) => ({ mode: entry.slice(0, 6), file: entry.slice(entry.indexOf('\t') + 1) }));
+    const filemode = git(['config', '--bool', '--get', 'core.filemode'], { cwd: worktree, env }).out !== 'false';
+    const lines = resolved.flatMap((file) => {
+      const entry = readResolved(worktree, file, unmerged.filter((u) => u.file === file).map((u) => u.mode), filemode);
+      const oid = entry && check(run('git', ['hash-object', '-w', '--no-filters', '--stdin'], { cwd: worktree, env, input: entry.bytes }));
+      const removal = `0 ${'0'.repeat(40)}\t${file}`;
+      return entry ? [removal, `${entry.mode} ${oid} 0\t${file}`] : [removal];
+    });
+    check(run('git', ['update-index', '-z', '--index-info'], { cwd: worktree, env, input: `${lines.join('\0')}\0` }));
+    return null;
   } catch (error) {
     return redact(error.message);
   }
@@ -687,11 +758,12 @@ export function cmdResolver(args) {
       const mergeLost = before.merging && !after.merging;
       const agyIncomplete = runner === 'agy' && (agyError || !r.out || /auto-denied|permission check failed/i.test(r.err));
       const nestedAdded = Boolean(gitState)
-        && (hasGitlink(worktree, { ...process.env, GIT_INDEX_FILE: gitState.GIT_INDEX_FILE }) || nestedRepo(worktree) !== null);
+        && (hasGitlink(worktree, { ...controlledGitEnv(process.env), GIT_INDEX_FILE: gitState.GIT_INDEX_FILE }) || nestedRepo(worktree) !== null);
       let ok = r.code === 0 && !headChanged && !mergeLost && !agyIncomplete && !nestedAdded;
       let stageError = null;
       if (gitState && ok) {
-        stageError = stageResolved(worktree, conflicted, gitState.GIT_INDEX_FILE);
+        // 모델이 도는 동안 바뀐 것이 있을 수 있으므로 index 에 쓰기 직전에 다시 점검한다.
+        stageError = codexLayoutError(worktree) ?? stageResolved(worktree, conflicted, gitState.GIT_INDEX_FILE);
         ok = !stageError;
       }
       let checkResults = [];

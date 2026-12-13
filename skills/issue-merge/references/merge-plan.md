@@ -278,17 +278,21 @@ resolver 뒤의 호스트 git(stage, `--continue` 의 commit·push)이 무엇을
   - `core.sshCommand`·`core.gitProxy`·`gpg.program`·`gpg.*.program`·`gpg.ssh.defaultKeyCommand`·`remote.*.receivepack|uploadpack`: 인자 없는 절대경로
   - `core.askPass`, `GIT_ASKPASS`·`SSH_ASKPASS`·`GIT_SSH`: 절대경로
   - editor·pager(설정과 `GIT_EDITOR`·`GIT_PAGER`·`EDITOR`·`VISUAL`·`PAGER` 등): 흔한 이름(`vim`·`less`·`code` 등)이나 절대경로. 인자는 `-` 로 시작하는 옵션만
-  - `core.fsmonitor`: boolean. `filter.*.clean|smudge|process`: git-lfs 기본값
+  - `core.fsmonitor`: boolean. `filter.lfs.clean|smudge|process`: git-lfs 기본값
 - `merge.*.driver`, `diff.external`, `diff.*.command|textconv`, `hook.*`, `lfs.customtransfer.*` 처럼 목록에 없는 실행 설정
 - `LD_*`·`DYLD_*` 값에 빈 항목, 상대 항목, 모델이 바꿀 수 있는 항목이 있다
 - 그 밖의 `GIT_*` 환경 변수. `GIT_SSH_COMMAND`·`GIT_EXEC_PATH`·`GIT_CONFIG_*` 가 여기 든다. 작성자·커밋터 값처럼 데이터만 담는 것은 받는다
 - `.sample` 이 아닌 실행 가능한 hook
+- 추적 파일 중 하나라도 `filter` 속성이 있다. Git LFS 로 파일을 추적하는 저장소가 여기 든다
+- 충돌 파일에 `ident`·`working-tree-encoding` 속성이 있거나, 줄바꿈 변환 대상(`text`·`eol` 속성, `core.autocrlf`)인데 CRLF 가 있다
 - remote 가 `https`·`http`·`ssh`·`git` URL, `host:path` 형식, 모델이 바꿀 수 없는 절대경로(`file://` 포함) 중 하나가 아니다
 - 호스트 `PATH` 에 상대 항목(빈 항목 포함)이나 모델이 바꿀 수 있는 항목이 있다
 
 `alias.*` 는 받는다. git 은 내장 명령을 가리는 alias 를 무시하고, resolver 와 `--continue` 는 내장 명령만 부른다.
 
-codex 로 해소한 워크트리는 `resolve --continue` 가 `git add`·commit·push 전에 같은 점검을 다시 한다. 걸리면 커밋하지 않고 exit 2 다. `resolve` 를 새로 시작하거나 `--abort` 하면 이 점검도 풀린다.
+호스트는 index 에 쓰기 직전에 같은 점검을 다시 한다. 걸리면 index 에 쓰지 않고 exit 3 이다.
+
+codex 로 해소한 워크트리는 `resolve --continue` 가 `git add`·commit·push 전에 같은 점검을 다시 한다. 걸리면 커밋하지 않고 exit 2 다. 통과하면 stage 와 같은 제어한 환경에서 돈다. 환경 변수를 허용 목록으로 다시 만들고 `core.fsmonitor` 와 lfs filter 를 끈다. 사용자 hook 설정은 바꾸지 않는다. `GIT_ASKPASS`·`GIT_SSH` 는 넘기지 않으므로 그것에 기대는 인증은 push 가 실패한다. `resolve` 를 새로 시작하거나 `--abort` 하면 이 점검도 풀린다.
 
 이 점검은 호스트 git 만 대상으로 한다. 해소 결과는 merge 의 산출물이라 검토와 통합 테스트의 대상이고, 통합 테스트는 그 코드를 호스트 권한으로 실행한다. 절대경로 helper 가 스스로 워크트리 파일을 읽어 실행하는지는 점검하지 않는다. helper 의 인터프리터 변수(`NODE_OPTIONS`·`PYTHONPATH` 등)도 점검하지 않는다. `~` 로 시작하는 프로그램 값은 거부하므로 절대경로로 적는다. claude runner 로의 전환은 자동이 아니며 호출자가 정한다.
 
@@ -296,7 +300,7 @@ Codex resolver 의 권한:
 
 - named permission profile `samsara_resolver` 를 `-c` 로 넘긴다. `-s`·`--add-dir` 는 쓰지 않는다. `-s workspace-write` 는 profile 의 deny 를 무효화한다.
 - `CODEX_HOME` 의 `auth.json`·`.credentials.json` 은 모델 명령이 읽지도 쓰지도 못한다. 심볼릭 링크면 대상 파일을 막는다.
-- 실제 git 디렉터리와 `objects` 는 읽기 전용이다. 모델의 git 은 임시 디렉터리의 index·objects 사본에 쓴다. `git add` 는 되지만 그 결과는 그대로 쓰지 않는다. 실행이 성공하면 원래 충돌한 경로 중 모델이 해소 표시한 것만 호스트가 워크트리 내용으로 stage 한다. 모델이 새로 stage 한 다른 파일은 untracked 로 남는다.
+- 실제 git 디렉터리와 `objects` 는 읽기 전용이다. 모델의 git 은 임시 디렉터리의 index·objects 사본에 쓴다. `git add` 는 되지만 그 결과는 그대로 쓰지 않는다. 실행이 성공하면 원래 충돌한 경로 중 모델이 해소 표시한 것만 호스트가 index 에 담는다. 호스트는 워크트리 파일을 직접 읽어 `git hash-object --no-filters` 로 객체를 만들고 `git update-index --index-info` 로 한 번에 쓴다. filter·textconv 를 거치지 않는다. 모델이 새로 stage 한 다른 파일은 untracked 로 남는다.
 - `--ignore-user-config` 로 실행한다. 사용자 `config.toml` 의 MCP 서버는 샌드박스 밖에서 돌아 인증 파일을 읽을 수 있다. 그래서 거기에 둔 custom model provider·proxy·`cli_auth_credentials_store` 설정도 적용되지 않는다. 그 설정이 필요하면 claude runner 로 돌린다.
 - 모델 호출 전에 같은 profile 의 샌드박스에서 인증 파일이 읽기·쓰기로, git 디렉터리의 `index`·`HEAD`·`commondir` 와 공용 `config` 가 쓰기로 열리지 않는지 확인한다. 열리면 `CODEX_AUTH_PROTECTION_UNVERIFIED`, 샌드박스를 띄우지 못하면 `SANDBOX_UNAVAILABLE` 로 exit 2 다.
 
