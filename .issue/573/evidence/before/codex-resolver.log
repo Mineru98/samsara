@@ -1,0 +1,10 @@
+#573 변경 전: 기준 e9368c47 의 resolver 를 issue-merge-resolver.codex.test.mjs 로 실행 (codex-cli 0.177.3, linked 워크트리)
+합성 인증, 로컬 모의 모델, 외부 네트워크 차단(bwrap --unshare-net). 실제 인증과 외부 모델은 쓰지 않았다.
+명령: 기준 커밋 사본에 새 테스트만 복사해 node --test 실행
+
+✖ 실제 codex resolver: linked 워크트리에서 인증 파일을 막고 충돌을 해소한다 (1527.02314ms)
+ℹ tests 1
+ℹ pass 0
+ℹ fail 1
+    actual: 'read=allowed\nwrite=blocked\nread=allowed\nwrite=blocked\nlocked=writable <fixture>/linked/repo/.git/config\nlocked=blocked\nlocked=blocked\n',
+    expected: 'read=blocked\nwrite=blocked\nread=blocked\nwrite=blocked\nlocked=blocked\nlocked=blocked\nlocked=blocked\nstage=ok\n',
