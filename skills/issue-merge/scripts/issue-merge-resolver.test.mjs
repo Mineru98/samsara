@@ -832,6 +832,33 @@ for (const [name, unsafe] of [
   });
 }
 
+for (const [name, prepare, onExec, code] of [
+  ['실행 중 생긴 중첩 저장소는 해소 실패다', () => {}, 'sub/.GIT', 3],
+  ['실행 중 읽을 수 없게 만든 디렉터리는 해소 실패다', () => {}, 'hidden', 3],
+  ['원래 있던 중첩 저장소는 그대로 둔다', (wt) => mkdirSync(path.join(wt, 'vendor', '.git'), { recursive: true }), null, 0],
+]) {
+  test(`codex 실행 뒤 점검: ${name}`, (t) => {
+    const e = env();
+    const { wt } = layout(e);
+    prepare(wt);
+    const made = onExec && path.join(wt, onExec);
+    if (made) t.after(() => existsSync(made) && chmodSync(made, 0o755));
+    writeFileSync(path.join(e.bin, 'codex'), `#!${process.execPath}
+const fs = require('node:fs');
+const args = process.argv.slice(2);
+if (args[0] === 'debug') { console.log(${JSON.stringify(JSON.stringify(CATALOG))}); process.exit(0); }
+if (args[0] === 'sandbox') { console.log('SAMSARA_AUTH_BLOCKED'); process.exit(0); }
+const made = ${JSON.stringify(made)};
+if (made) fs.mkdirSync(made, { recursive: true });
+if (made && made.endsWith('hidden')) fs.chmodSync(made, 0);
+fs.writeFileSync(args[args.indexOf('-o') + 1], '{}');
+`);
+    const r = runLayout(e, wt);
+    assert.equal(r.code, code, JSON.stringify(r.json));
+    if (code) assert.match(r.json.error, /중첩 저장소/);
+  });
+}
+
 test('codex 배치 점검은 Windows 를 거부한다', async () => {
   const { codexLayoutError } = await import('./issue-merge-resolver.mjs');
   assert.match(codexLayoutError(scratch, {}, 'win32'), /win32/);

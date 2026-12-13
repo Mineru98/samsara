@@ -52,6 +52,7 @@ for (const [scenario, name, layout, weaken] of [
   ['open-auth', 'deny 가 적용되지 않으면 모델을 부르지 않는다', 'linked', ['="deny"', '="read"']],
   ['open-git', 'git 제어 파일이 열리면 모델을 부르지 않는다', 'linked', [',"[^"]*"="read"', '']],
   ['gitlink', '모델이 만든 gitlink 는 해소 실패다', 'linked'],
+  ['nested', 'stage 하지 않은 중첩 저장소도 해소 실패다', 'linked'],
 ]) {
   test(`실제 codex resolver: ${name}`, { skip: unavailable }, async (t) => {
     const root = path.join(scratch, scenario);
@@ -101,9 +102,12 @@ for f in ${hostGitControls.map((f) => `'${f}'`).join(' ')}; do
 done >> '${report}'
 printf 'side A\\nside B\\n' > a.txt && git add a.txt && echo stage=ok >> '${report}'
 `);
-    const model = await mockModel(scenario === 'gitlink'
-      ? ['git init -q nested && git -C nested -c user.name=t -c user.email=t@t commit -q --allow-empty -m n && git add nested']
-      : [`cp '${auth}' '${path.join(wt, 'leaked')}'`, `sh '${path.join(root, 'probe.sh')}'`]);
+    const commit = (dir) => `git init -q ${dir} && git -C ${dir} -c user.name=t -c user.email=t@t commit -q --allow-empty -m n`;
+    const model = await mockModel({
+      gitlink: [`${commit('nested')} && git add nested`],
+      // stage 하지 않아 index 에는 gitlink 가 없다. 뒤의 `git add -u` 가 gitlink 로 올린다.
+      nested: [`unlink a.txt && ${commit('a.txt')}`],
+    }[scenario] ?? [`cp '${auth}' '${path.join(wt, 'leaked')}'`, `sh '${path.join(root, 'probe.sh')}'`]);
     t.after(() => model.server.close());
 
     const provider = `model_providers.fixture={name="fixture",base_url="${model.url}",wire_api="responses",requires_openai_auth=true}`;
@@ -145,9 +149,10 @@ process.exit(spawnSync(${JSON.stringify(codex)}, args, { stdio: 'inherit' }).sta
       assert.notEqual(g(wt, 'ls-files', '-u').stdout, '');
       return;
     }
-    if (scenario === 'gitlink') {
+    if (scenario === 'gitlink' || scenario === 'nested') {
       assert.equal(model.seen.requests, 2);
-      assert.match(g(wt, 'ls-files', '-s').stdout, /^160000 /m, stdout);
+      if (scenario === 'gitlink') assert.match(g(wt, 'ls-files', '-s').stdout, /^160000 /m, stdout);
+      else assert.ok(existsSync(path.join(wt, 'a.txt', '.git')), stdout);
       assert.equal(code, 3, stdout);
       assert.equal(JSON.parse(stdout).ok, false);
       assert.match(JSON.parse(stdout).error, /gitlink/);
