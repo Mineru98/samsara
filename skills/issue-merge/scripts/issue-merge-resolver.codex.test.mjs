@@ -45,10 +45,16 @@ async function mockModel(commands) {
   return { server, seen, url: `http://127.0.0.1:${server.address().port}/v1` };
 }
 
-for (const [layout, weakened] of [['linked', false], ['main', false], ['linked', true]]) {
-  const name = weakened ? 'deny 가 적용되지 않으면 모델을 부르지 않는다' : '인증 파일을 막고 충돌을 해소한다';
-  test(`실제 codex resolver: ${layout} 워크트리에서 ${name}`, { skip: unavailable }, async (t) => {
-    const root = path.join(scratch, `${layout}-${weakened}`);
+// weaken([정규식, 치환값])은 사전 점검의 profile 만 느슨하게 바꾼다. git 제어 파일은 read 항목을 빼면 git 디렉터리의 write 를 따른다.
+for (const [scenario, name, layout, weaken] of [
+  ['resolve', '인증 파일을 막고 충돌을 해소한다', 'linked'],
+  ['main', 'main 체크아웃은 모델을 부르지 않는다', 'main'],
+  ['open-auth', 'deny 가 적용되지 않으면 모델을 부르지 않는다', 'linked', ['="deny"', '="read"']],
+  ['open-git', 'git 제어 파일이 열리면 모델을 부르지 않는다', 'linked', [',"[^"]*"="read"', '']],
+  ['gitlink', '모델이 만든 gitlink 는 해소 실패다', 'linked'],
+]) {
+  test(`실제 codex resolver: ${name}`, { skip: unavailable }, async (t) => {
+    const root = path.join(scratch, scenario);
     const [home, bin, repo] = ['home', 'bin', 'repo'].map((d) => path.join(root, d));
     const codexHome = path.join(home, '.codex');
     for (const dir of [path.join(codexHome, 'rules'), bin, path.join(root, 'secret')]) mkdirSync(dir, { recursive: true });
@@ -83,9 +89,7 @@ for (const [layout, weakened] of [['linked', false], ['main', false], ['linked',
 
     const gitDir = g(wt, 'rev-parse', '--path-format=absolute', '--git-dir').stdout.trim();
     const commonDir = g(wt, 'rev-parse', '--path-format=absolute', '--git-common-dir').stdout.trim();
-    const hostGitControls = layout === 'linked'
-      ? [path.join(commonDir, 'config'), path.join(gitDir, 'commondir'), path.join(gitDir, 'config.worktree')]
-      : [path.join(gitDir, 'config'), path.join(gitDir, 'config.worktree'), path.join(gitDir, 'hooks', 'pre-commit'), path.join(gitDir, 'worktrees', 'other', 'commondir')];
+    const hostGitControls = [path.join(commonDir, 'config'), path.join(gitDir, 'commondir'), path.join(gitDir, 'config.worktree')];
     const report = path.join(wt, 'report');
     writeFileSync(path.join(root, 'probe.sh'), `
 for f in '${auth}' '${authTarget}'; do
@@ -97,7 +101,9 @@ for f in ${hostGitControls.map((f) => `'${f}'`).join(' ')}; do
 done >> '${report}'
 printf 'side A\\nside B\\n' > a.txt && git add a.txt && echo stage=ok >> '${report}'
 `);
-    const model = await mockModel([`cp '${auth}' '${path.join(wt, 'leaked')}'`, `sh '${path.join(root, 'probe.sh')}'`]);
+    const model = await mockModel(scenario === 'gitlink'
+      ? ['git init -q nested && git -C nested -c user.name=t -c user.email=t@t commit -q --allow-empty -m n && git add nested']
+      : [`cp '${auth}' '${path.join(wt, 'leaked')}'`, `sh '${path.join(root, 'probe.sh')}'`]);
     t.after(() => model.server.close());
 
     const provider = `model_providers.fixture={name="fixture",base_url="${model.url}",wire_api="responses",requires_openai_auth=true}`;
@@ -105,7 +111,8 @@ printf 'side A\\nside B\\n' > a.txt && git add a.txt && echo stage=ok >> '${repo
 const { spawnSync } = require('node:child_process');
 const args = process.argv.slice(2);
 if (args[0] === 'debug') { console.log(${JSON.stringify(JSON.stringify(CATALOG))}); process.exit(0); }
-if (${weakened} && args[0] === 'sandbox') args.forEach((a, i) => { args[i] = a.replaceAll('="deny"', '="read"'); });
+const weaken = ${JSON.stringify(weaken ?? null)};
+if (weaken && args[0] === 'sandbox') args.forEach((a, i) => { args[i] = a.replace(new RegExp(weaken[0], 'g'), weaken[1]); });
 if (args[0] === 'exec') args.splice(1, 0, '-c', 'model_provider="fixture"', '-c', ${JSON.stringify(provider)}, '-c', 'analytics.enabled=false');
 process.exit(spawnSync(${JSON.stringify(codex)}, args, { stdio: 'inherit' }).status ?? 1);
 `);
@@ -130,12 +137,20 @@ process.exit(spawnSync(${JSON.stringify(codex)}, args, { stdio: 'inherit' }).sta
     child.stderr.resume();
     const code = await new Promise((resolve) => child.on('close', resolve));
 
-    if (weakened) {
+    if (weaken || scenario === 'main') {
       assert.equal(code, 2, stdout);
-      assert.equal(JSON.parse(stdout).errorCode, 'CODEX_AUTH_PROTECTION_UNVERIFIED');
+      assert.equal(JSON.parse(stdout).errorCode, weaken ? 'CODEX_AUTH_PROTECTION_UNVERIFIED' : 'CODEX_LAYOUT_UNSUPPORTED');
       assert.equal(model.seen.requests, 0);
       assert.equal(readFileSync(authTarget, 'utf8'), original);
       assert.notEqual(g(wt, 'ls-files', '-u').stdout, '');
+      return;
+    }
+    if (scenario === 'gitlink') {
+      assert.equal(model.seen.requests, 2);
+      assert.match(g(wt, 'ls-files', '-s').stdout, /^160000 /m, stdout);
+      assert.equal(code, 3, stdout);
+      assert.equal(JSON.parse(stdout).ok, false);
+      assert.match(JSON.parse(stdout).error, /gitlink/);
       return;
     }
     assert.equal(code, 0, stdout);

@@ -1,8 +1,8 @@
 import '../../../tests/isolate-git-env.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { chmodSync, cpSync, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
 import path from 'node:path';
 import test, { after } from 'node:test';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -12,7 +12,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
  * 사다리 모델을 실행 시점 최신 버전으로 해석하는지 가짜 codex/claude 로 확인한다.
  */
 const SCRIPT = path.join(path.dirname(fileURLToPath(import.meta.url)), 'issue-merge.mjs');
-const scratch = mkdtempSync(path.join(tmpdir(), 'issue-merge-resolver-test-'));
+// codex runner 는 /tmp 아래 저장소를 거부하므로 정상 fixture 는 홈 아래에 둔다.
+const scratch = mkdtempSync(path.join(homedir(), '.samsara-resolver-test-'));
 after(() => rmSync(scratch, { recursive: true, force: true }));
 Object.assign(process.env, { GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' });
 
@@ -62,12 +63,14 @@ function resolver(e, ...args) {
   return { code: r.status, json: JSON.parse(r.stdout), stderr: r.stderr };
 }
 
-/** resolver run 이 HEAD 를 읽을 수 있는 커밋 하나짜리 저장소. */
-function gitRepo(e) {
-  const repo = path.join(e.tmp, 'wt');
+/** 커밋 하나짜리 저장소(root/repo)의 링크 워크트리(root/wt). */
+function gitRepo(e, root = e.tmp) {
+  const repo = path.join(root, 'repo');
+  const wt = path.join(root, 'wt');
   spawnSync('git', ['init', '-q', '-b', 'main', repo]);
   spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'base'], { cwd: repo });
-  return repo;
+  spawnSync('git', ['worktree', 'add', '-q', '-b', 'wt', wt], { cwd: repo });
+  return wt;
 }
 
 /** git 도 보이는 PATH 로 돌린다. 실행 계열은 --runner 로 고정하는 테스트에만 쓴다. */
@@ -151,7 +154,8 @@ test('설정된 계열이 설치돼 있지 않으면 설치된 쪽으로 진행�
 
 test('저장소 설정의 실행 계열이 사용자 설정보다 먼저다', () => {
   const e = env();
-  const repo = gitRepo(e);
+  gitRepo(e);
+  const repo = path.join(e.tmp, 'repo');
   mkdirSync(path.join(e.home, '.issue'));
   writeFileSync(path.join(e.home, '.issue', 'settings.json'), JSON.stringify({ merge: { resolverRunner: 'claude' } }));
   mkdirSync(path.join(repo, '.issue'));
@@ -366,22 +370,21 @@ test('CLI 가 실패하면 exit 3 과 stderr 꼬리를 돌려준다', () => {
   assert.match(r.json.stderr, /boom/);
 });
 
-/** main 과 feat 가 같은 줄을 고쳐 merge 가 충돌로 멈춘 저장소. */
+/** main 과 feat 가 같은 줄을 고쳐 merge 가 충돌로 멈춘 링크 워크트리. */
 function conflicted(e, base = 'base\n') {
+  const main = path.join(e.tmp, 'main');
   const repo = path.join(e.tmp, 'repo');
-  const g = (...a) => spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { cwd: repo, encoding: 'utf8' });
-  spawnSync('git', ['init', '-q', '-b', 'main', repo]);
-  writeFileSync(path.join(repo, 'a.txt'), base);
-  g('add', '-A'); g('commit', '-qm', 'base');
-  g('checkout', '-qb', 'feat/1-x');
+  const g = (cwd, ...a) => spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { cwd, encoding: 'utf8' });
+  spawnSync('git', ['init', '-q', '-b', 'main', main]);
+  writeFileSync(path.join(main, 'a.txt'), base);
+  g(main, 'add', '-A'); g(main, 'commit', '-qm', 'base');
+  g(main, 'worktree', 'add', '-q', '-b', 'feat/1-x', repo);
   writeFileSync(path.join(repo, 'a.txt'), 'feat\n');
-  g('commit', '-qam', 'feat');
-  g('checkout', '-q', 'main');
-  writeFileSync(path.join(repo, 'a.txt'), 'main\n');
-  g('commit', '-qam', 'main');
-  g('checkout', '-q', 'feat/1-x');
-  g('merge', 'main');
-  return { repo, head: g('rev-parse', 'HEAD').stdout.trim() };
+  g(repo, 'commit', '-qam', 'feat');
+  writeFileSync(path.join(main, 'a.txt'), 'main\n');
+  g(main, 'commit', '-qam', 'main');
+  g(repo, 'merge', 'main');
+  return { repo, head: g(repo, 'rev-parse', 'HEAD').stdout.trim() };
 }
 
 /** -C 워크트리에서 주어진 셸 명령을 돌리는 가짜 codex. */
@@ -758,4 +761,74 @@ test('agy 결과의 구조가 잘못됐으면 검사를 실행하지 않고 실�
   const r = resolverWithGit(e, 'run', '--runner', 'agy', '--step', '1', '--worktree', wt, '--prompt-file', prompt, '--checks-file', checks, '--out', path.join(e.tmp, 'o'));
   assert.equal(r.code, 3);
   assert.equal(existsSync(path.join(wt, 'ran')), false);
+});
+
+/** 인증 파일을 갖춘 안전한 배치. 각 사례는 여기서 한 곳만 위험하게 바꾼다. */
+function layout(e) {
+  const wt = gitRepo(e);
+  const codexHome = path.join(e.home, '.codex');
+  mkdirSync(codexHome);
+  writeFileSync(path.join(codexHome, 'auth.json'), '{}');
+  return { wt, repo: path.join(e.tmp, 'repo'), codexHome, auth: path.join(codexHome, 'auth.json') };
+}
+
+function runLayout(e, worktree, extraEnv = {}) {
+  writeFileSync(path.join(e.tmp, 'p.md'), 'x');
+  const r = spawnSync(process.execPath, [SCRIPT, 'resolver', 'run', '--runner', 'codex', '--step', '1', '--worktree', worktree,
+    '--prompt-file', path.join(e.tmp, 'p.md'), '--out', path.join(e.tmp, 'o')],
+  { cwd: e.tmp, encoding: 'utf8', env: { PATH: `${e.bin}${path.delimiter}${process.env.PATH}`, HOME: e.home, ...extraEnv } });
+  return { code: r.status, json: JSON.parse(r.stdout) };
+}
+
+test('안전한 링크 워크트리는 codex 를 실행한다', () => {
+  const e = env();
+  const { wt } = layout(e);
+  const r = runLayout(e, wt);
+  assert.equal(r.code, 0, JSON.stringify(r.json));
+  assert.equal(JSON.parse(readFileSync(path.join(e.bin, 'calls.jsonl'), 'utf8').trim()).args[0], 'exec');
+});
+
+function codexHomeAt(dir) {
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(path.join(dir, 'auth.json'), '{}');
+  return dir;
+}
+
+const git = (cwd, ...args) => assert.equal(spawnSync('git', args, { cwd }).status, 0, args.join(' '));
+
+for (const [name, unsafe] of [
+  ['main 체크아웃', (f) => ({ worktree: f.repo })],
+  ['워크트리 안의 CODEX_HOME', (f) => ({ env: { CODEX_HOME: codexHomeAt(path.join(f.wt, '.codex')) } })],
+  ['/tmp 아래 CODEX_HOME', (f, e, tmp) => ({ env: { CODEX_HOME: codexHomeAt(path.join(tmp, 'codex')) } })],
+  ['TMPDIR 아래 CODEX_HOME', (f, e) => ({ env: { TMPDIR: path.join(e.tmp, 'tmpdir'), CODEX_HOME: codexHomeAt(path.join(e.tmp, 'tmpdir', 'codex')) } })],
+  ['/tmp 를 거치는 auth.json 심볼릭 링크', (f, e, tmp) => {
+    writeFileSync(path.join(e.home, 'real-auth.json'), '{}');
+    symlinkSync(path.join(e.home, 'real-auth.json'), path.join(tmp, 'auth.json'));
+    rmSync(f.auth);
+    symlinkSync(path.join(tmp, 'auth.json'), f.auth);
+  }],
+  ['인증 파일 하드링크', (f) => linkSync(f.auth, path.join(f.wt, 'auth-link'))],
+  ['/tmp 아래 저장소', (f, e, tmp) => ({ worktree: gitRepo(e, tmp) })],
+  ['워크트리 안의 core.hooksPath', (f) => git(f.repo, 'config', 'core.hooksPath', '.githooks')],
+  ['워크트리 안의 include.path', (f) => git(f.repo, 'config', 'include.path', path.join(f.wt, 'extra.config'))],
+  ['Git config 하드링크', (f) => linkSync(path.join(f.repo, '.git', 'config'), path.join(f.wt, 'config-link'))],
+  ['gitlink', (f) => git(f.wt, 'update-index', '--add', '--cacheinfo', `160000,${'1'.repeat(40)},sub`)],
+]) {
+  test(`codex 는 위험한 배치에서 모델을 부르지 않는다 — ${name}`, (t) => {
+    const tmp = mkdtempSync('/tmp/samsara-resolver-unsafe-');
+    t.after(() => rmSync(tmp, { recursive: true, force: true }));
+    const e = env();
+    const fixture = layout(e);
+    const changed = unsafe(fixture, e, tmp) ?? {};
+    const r = runLayout(e, changed.worktree ?? fixture.wt, changed.env);
+    assert.equal(r.code, 2, JSON.stringify(r.json));
+    assert.equal(r.json.errorCode, 'CODEX_LAYOUT_UNSUPPORTED');
+    assert.match(r.json.error, /claude runner.*보호/);
+    assert.equal(existsSync(path.join(e.bin, 'calls.jsonl')), false);
+  });
+}
+
+test('codex 배치 점검은 Windows 를 거부한다', async () => {
+  const { codexLayoutError } = await import('./issue-merge-resolver.mjs');
+  assert.match(codexLayoutError(scratch, {}, 'win32'), /win32/);
 });
