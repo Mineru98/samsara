@@ -10,7 +10,7 @@
  * 모델은 버전 없는 계열로 적는다. codex 는 `codex debug models` 카탈로그에서 계열별 최고 버전을 고르고,
  * claude 는 `opus`·`fable` 별칭을 그대로 넘겨 CLI 가 최신 버전으로 해석하게 한다.
  */
-import { accessSync, constants, existsSync, mkdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
+import { accessSync, constants, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
@@ -227,8 +227,11 @@ export function codexPermissions(worktree, env = process.env) {
 }
 
 function codexProtectionError(worktree, { args, authFiles }) {
+  // 모델은 --ignore-user-config 로 도는데 codex sandbox 에는 그 옵션이 없어, 빈 CODEX_HOME 으로 사용자 config 를 뺀다.
+  const emptyHome = mkdtempSync(path.join(os.tmpdir(), 'samsara-codex-home-'));
   const r = run('codex', ['sandbox', ...args, '-P', CODEX_PROFILE, '-C', worktree, '--', process.execPath, '-e', AUTH_PROBE, ...authFiles],
-    { cwd: worktree, timeout: 30_000 });
+    { cwd: worktree, timeout: 30_000, env: { ...process.env, CODEX_HOME: emptyHome } });
+  rmSync(emptyHome, { recursive: true, force: true });
   if (r.code === 0 && r.out.includes(PROBE_BLOCKED)) return null;
   if (r.code === PROBE_OPENED) {
     return { errorCode: 'CODEX_AUTH_PROTECTION_UNVERIFIED', error: 'Codex 샌드박스에서 인증 파일이 열려 모델 실행을 중단했다.' };

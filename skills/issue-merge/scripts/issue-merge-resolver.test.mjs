@@ -336,6 +336,26 @@ require('node:fs').writeFileSync(${JSON.stringify(marker)}, 'yes');
   });
 }
 
+test('Codex 샌드박스 점검은 사용자 config 가 없는 CODEX_HOME 에서 돈다', () => {
+  const e = env();
+  mkdirSync(path.join(e.home, '.codex'));
+  writeFileSync(path.join(e.home, '.codex', 'config.toml'), '');
+  const seen = path.join(e.tmp, 'sandbox-home');
+  writeFileSync(path.join(e.bin, 'codex'), `#!${process.execPath}
+const fs = require('node:fs');
+const args = process.argv.slice(2);
+if (args[0] === 'debug') { console.log(${JSON.stringify(JSON.stringify(CATALOG))}); process.exit(0); }
+if (args[0] === 'sandbox') { fs.writeFileSync(${JSON.stringify(seen)}, JSON.stringify([process.env.CODEX_HOME, fs.readdirSync(process.env.CODEX_HOME)])); console.log('SAMSARA_AUTH_BLOCKED'); process.exit(0); }
+`);
+  writeFileSync(path.join(e.tmp, 'p.md'), 'x');
+  const r = resolverWithGit(e, 'run', '--runner', 'codex', '--step', '1', '--worktree', gitRepo(e), '--prompt-file', path.join(e.tmp, 'p.md'), '--out', path.join(e.tmp, 'o'));
+  assert.equal(r.code, 0, JSON.stringify(r.json));
+  const [home, entries] = JSON.parse(readFileSync(seen, 'utf8'));
+  assert.notEqual(home, path.join(e.home, '.codex'));
+  assert.deepEqual(entries, []);
+  assert.equal(existsSync(home), false);
+});
+
 test('CLI 가 실패하면 exit 3 과 stderr 꼬리를 돌려준다', () => {
   const e = env();
   writeFileSync(path.join(e.bin, 'claude'), `#!${process.execPath}\nconsole.error('boom'); process.exit(7);\n`);

@@ -45,9 +45,10 @@ async function mockModel(commands) {
   return { server, seen, url: `http://127.0.0.1:${server.address().port}/v1` };
 }
 
-for (const layout of ['linked', 'main']) {
-  test(`실제 codex resolver: ${layout} 워크트리에서 인증 파일을 막고 충돌을 해소한다`, { skip: unavailable }, async (t) => {
-    const root = path.join(scratch, layout);
+for (const [layout, weakened] of [['linked', false], ['main', false], ['linked', true]]) {
+  const name = weakened ? 'deny 가 적용되지 않으면 모델을 부르지 않는다' : '인증 파일을 막고 충돌을 해소한다';
+  test(`실제 codex resolver: ${layout} 워크트리에서 ${name}`, { skip: unavailable }, async (t) => {
+    const root = path.join(scratch, `${layout}-${weakened}`);
     const [home, bin, repo] = ['home', 'bin', 'repo'].map((d) => path.join(root, d));
     const codexHome = path.join(home, '.codex');
     for (const dir of [path.join(codexHome, 'rules'), bin, path.join(root, 'secret')]) mkdirSync(dir, { recursive: true });
@@ -104,6 +105,7 @@ printf 'side A\\nside B\\n' > a.txt && git add a.txt && echo stage=ok >> '${repo
 const { spawnSync } = require('node:child_process');
 const args = process.argv.slice(2);
 if (args[0] === 'debug') { console.log(${JSON.stringify(JSON.stringify(CATALOG))}); process.exit(0); }
+if (${weakened} && args[0] === 'sandbox') args.forEach((a, i) => { args[i] = a.replaceAll('="deny"', '="read"'); });
 if (args[0] === 'exec') args.splice(1, 0, '-c', 'model_provider="fixture"', '-c', ${JSON.stringify(provider)}, '-c', 'analytics.enabled=false');
 process.exit(spawnSync(${JSON.stringify(codex)}, args, { stdio: 'inherit' }).status ?? 1);
 `);
@@ -128,6 +130,14 @@ process.exit(spawnSync(${JSON.stringify(codex)}, args, { stdio: 'inherit' }).sta
     child.stderr.resume();
     const code = await new Promise((resolve) => child.on('close', resolve));
 
+    if (weakened) {
+      assert.equal(code, 2, stdout);
+      assert.equal(JSON.parse(stdout).errorCode, 'CODEX_AUTH_PROTECTION_UNVERIFIED');
+      assert.equal(model.seen.requests, 0);
+      assert.equal(readFileSync(authTarget, 'utf8'), original);
+      assert.notEqual(g(wt, 'ls-files', '-u').stdout, '');
+      return;
+    }
     assert.equal(code, 0, stdout);
     assert.equal(model.seen.requests, 3);
     assert.equal(model.seen.authorization, `Bearer ${MARKER}`);

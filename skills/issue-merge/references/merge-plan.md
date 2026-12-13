@@ -261,8 +261,8 @@ agy에 넘기기 전에 호출자는 인덱스에서 공통 조상 내용을 읽
 Codex resolver 의 권한:
 
 - named permission profile `samsara_resolver` 를 `-c` 로 넘긴다. `-s`·`--add-dir` 는 쓰지 않는다. `-s workspace-write` 는 profile 의 deny 를 무효화한다.
-- `CODEX_HOME` 의 `auth.json`·`.credentials.json` 은 모델 명령이 읽지도 쓰지도 못한다. 심볼릭 링크면 대상 파일을 막는다.
-- git 은 워크트리의 git 디렉터리와 `objects` 만 쓸 수 있다. `commondir`·`config`·`hooks` 처럼 호스트 git 의 동작을 바꾸는 항목은 잠근다.
+- `CODEX_HOME` 의 `auth.json`·`.credentials.json` 은 모델 명령이 읽지도 쓰지도 못한다. 심볼릭 링크면 대상 파일을 막는다. `CODEX_HOME` 이 /tmp·`$TMPDIR`·워크트리처럼 샌드박스가 쓰기를 여는 곳에 있으면 링크 교체와 새 파일 생성은 막지 못한다.
+- git 은 워크트리의 git 디렉터리와 `objects` 만 쓸 수 있다. git 디렉터리의 `commondir`·`config`·`hooks` 는 있으면 잠근다. resolver 뒤에 호스트에서 도는 git 까지 지키는 격리는 아니다. main 체크아웃의 `.git/commondir`, 워크트리 안에 만든 submodule git 디렉터리, /tmp 아래 저장소의 git 설정은 막지 못한다.
 - 잠글 `config.worktree`(main 체크아웃은 `hooks` 도)가 없으면 빈 것을 먼저 만든다. profile 에 없는 경로를 넣으면 codex 가 간헐적으로 세션 생성에 실패하거나 파일을 남긴다.
 - `--ignore-user-config` 로 실행한다. 사용자 `config.toml` 의 MCP 서버는 샌드박스 밖에서 돌아 인증 파일을 읽을 수 있다. 그래서 거기에 둔 custom model provider·proxy·`cli_auth_credentials_store` 설정도 적용되지 않는다. 그 설정이 필요하면 claude runner 로 돌린다.
 - 모델 호출 전에 같은 profile 의 샌드박스에서 인증 파일이 열리지 않는지 확인한다. 열리면 `CODEX_AUTH_PROTECTION_UNVERIFIED`, 샌드박스를 띄우지 못하면 `SANDBOX_UNAVAILABLE` 로 exit 2 다.
