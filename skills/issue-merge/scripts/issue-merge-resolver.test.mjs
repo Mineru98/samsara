@@ -843,6 +843,13 @@ for (const [name, unsafe] of [
   ['스크립트를 부르는 editor', (f) => git(f.repo, 'config', 'core.editor', 'sh edit.sh')],
   ['bare gpg.program', (f) => git(f.repo, 'config', 'gpg.program', 'gpg')],
   ['인자가 붙은 sshCommand', (f) => git(f.repo, 'config', 'core.sshCommand', 'ssh -F ssh.conf')],
+  // git 은 이 값의 `~` 를 펼치지 않고 워크트리 기준 상대 경로로 실행한다.
+  ['~ 로 시작하는 askPass', (f) => git(f.repo, 'config', 'core.askPass', '~/bin/askpass')],
+  ['~ 로 시작하는 helper', (f) => git(f.repo, 'config', 'credential.helper', '~/bin/helper')],
+  ['~ 로 시작하는 GIT_SSH', () => ({ env: { GIT_SSH: '~/bin/ssh' } })],
+  // 빈 항목과 상대 항목은 호스트 git 의 cwd 인 워크트리에서 라이브러리를 읽게 한다.
+  ['LD_LIBRARY_PATH 의 빈 항목', () => ({ env: { LD_LIBRARY_PATH: ':/usr/lib' } })],
+  ['상대 DYLD_LIBRARY_PATH', () => ({ env: { DYLD_LIBRARY_PATH: 'lib' } })],
   ['워크트리 밖 상대 remote', (f) => git(f.repo, 'remote', 'add', 'origin', '../bare.git')],
   ['알 수 없는 transport', (f) => git(f.repo, 'remote', 'add', 'origin', 'hg://example.invalid/r')],
   ['remote 이름이 아닌 pushRemote', (f) => git(f.repo, 'config', 'branch.wt.pushRemote', './bare.git')],
@@ -995,7 +1002,7 @@ test('흔한 git 설정은 codex 를 막지 않는다', () => {
   }
   const r = runLayout(e, wt, {
     GIT_EDITOR: 'true', GIT_PAGER: '', PAGER: 'cat', EDITOR: 'code', GIT_ASKPASS: '/usr/bin/true',
-    GIT_AUTHOR_NAME: 't', GIT_TERMINAL_PROMPT: '0', SSH_AUTH_SOCK: '/run/x',
+    GIT_AUTHOR_NAME: 't', GIT_TERMINAL_PROMPT: '0', SSH_AUTH_SOCK: '/run/x', LD_LIBRARY_PATH: '/usr/lib:/usr/local/lib',
   });
   assert.equal(r.code, 0, JSON.stringify(r.json));
 });
