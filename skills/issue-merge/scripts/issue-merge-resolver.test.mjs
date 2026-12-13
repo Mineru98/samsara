@@ -1183,7 +1183,10 @@ fs.cpSync(git('rev-parse', '--path-format=absolute', '--git-common-dir').trim(),
 fs.appendFileSync(path.join(common, 'config'), '[core]\\n\\tfsmonitor = "touch ' + path.resolve('../ran') + ';:"\\n');
 fs.rmSync('.git');
 fs.writeFileSync('.git', 'gitdir: ' + path.join(common, 'worktrees', 'wt') + '\\n');
+fs.writeFileSync('../private', path.dirname(process.env.GIT_INDEX_FILE));
 process.kill(process.ppid, 'SIGKILL');`);
+  // 강제 종료한 호스트는 임시 index 를 지우지 못한다.
+  rmSync(readFileSync(path.join(e.tmp, 'private'), 'utf8'), { recursive: true });
   const pointer = readFileSync(path.join(wt, '.git'), 'utf8');
   assert.match(pointer, /\.fake/);
   const results = [['--abort'], []].map((flags) => recover(e, wt, flags));

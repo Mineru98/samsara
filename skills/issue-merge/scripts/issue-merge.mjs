@@ -40,8 +40,7 @@ import {
 import { createTracker, gitHost, reportStatusFailure, setTrackerStatus, validRelations } from './issue-tracker.mjs';
 import { cmdPhase, triggerIssues } from './issue-merge-phase.mjs';
 import { reportSettingsError, SettingsError } from './issue-settings.mjs';
-import { cmdResolver, codexLayoutError, codexMarker } from './issue-merge-resolver.mjs';
-import { controlledGitEnv } from './issue-merge-git-trust.mjs';
+import { cmdResolver, clearCodexMark, guardCodexWorktree, saveCodexDiff } from './issue-merge-resolver.mjs';
 import { clearMergeConflictEvidence, recordMergeConflictEvidence } from './merge-conflict-evidence.mjs';
 import { ciGate, cmdCi, readNoCi } from './issue-merge-ci.mjs';
 import { gateAction } from './issue-ontology.mjs';
@@ -668,27 +667,36 @@ function withIncoming(wt, files) {
  * 이 명령은 충돌 지점만 알려주고 멈춘다. 헌크를 어떻게 합칠지는 서브에이전트가 정한다.
  */
 function cmdResolve(args) {
-  const root = repoRoot();
   if (!args.worktree) usageError('resolve 에 --worktree <경로> 가 필요하다');
   const wt = path.resolve(args.worktree);
   if (!existsSync(wt)) fail(`워크트리를 찾을 수 없다: ${wt}`);
+  // codex 가 고친 워크트리에서는 어떤 git 호출보다 먼저 점검하고 제어한 환경으로 바꾼다.
+  const guard = guardCodexWorktree(wt);
+  if (guard?.blocked) {
+    console.log(JSON.stringify({ committed: false, aborted: false, started: false, worktree: wt, ...guard.blocked }, null, 2));
+    process.exit(2);
+  }
+  const root = repoRoot();
   if (wt === baseTreePath(root)) fail('base 워크트리에서는 해소하지 않는다. 작업 브랜치의 워크트리를 지정한다.');
 
   const branch = currentBranch(wt);
   // detached 면 push 대상이 없다. 해소해도 PR 에 반영되지 않으므로 시작하지 않는다.
   if (!branch) fail(`detached 상태의 워크트리다: ${wt} — 브랜치를 체크아웃한 뒤 다시 실행한다.`);
-  const base = detectBase(root, 'origin', args.base);
-
   if (args.abort) {
+    const diff = guard ? saveCodexDiff(wt) : null;
     const r = git(['merge', '--abort'], { cwd: wt });
+    // 되돌린 뒤에도 믿을 수 있는 상태일 때만 표지를 지운다.
+    const recovered = r.code === 0 && git(['rev-parse', '-q', '--verify', 'MERGE_HEAD'], { cwd: wt }).code !== 0;
+    if (guard && recovered && !guard.recheck()) clearCodexMark(wt);
     if (r.code === 0) {
-      rmSync(codexMarker(wt), { force: true });
       try { clearMergeConflictEvidence(wt); } catch { console.error('! 병합 충돌 증거를 정리하지 못했다.'); }
     }
-    console.log(JSON.stringify({ aborted: r.code === 0, worktree: wt, branch, reason: r.code === 0 ? null : redact(r.err) }, null, 2));
+    console.log(JSON.stringify({ aborted: r.code === 0, worktree: wt, branch, reason: r.code === 0 ? null : redact(r.err), diff: diff ?? undefined }, null, 2));
     if (r.code !== 0) process.exitCode = 1;
     return;
   }
+
+  const base = detectBase(root, 'origin', args.base);
 
   // 사용자 정보가 없으면 git merge 는 충돌을 보기도 전에, commit 은 해소를 담지 못하고 멈춘다. 원인을 먼저 알린다.
   const ident = git(['var', 'GIT_COMMITTER_IDENT'], { cwd: wt });
@@ -697,18 +705,6 @@ function cmdResolve(args) {
   }
 
   if (args.continue) {
-    // codex 가 고친 워크트리에서는 git add·commit·push 를 돌리기 전에 모델 호출 전과 같은 점검을 다시 한다.
-    const reason = existsSync(codexMarker(wt)) ? codexLayoutError(wt) : null;
-    if (reason) {
-      console.log(JSON.stringify({ committed: false, worktree: wt, branch, errorCode: 'CODEX_LAYOUT_UNSUPPORTED', reason: redact(reason) }, null, 2));
-      process.exit(2);
-    }
-    if (existsSync(codexMarker(wt))) {
-      // 여기부터의 git 은 모델 결과를 읽으므로 stage 때와 같은 환경에서 돈다.
-      const controlled = controlledGitEnv(process.env);
-      for (const name of Object.keys(process.env)) delete process.env[name];
-      Object.assign(process.env, controlled);
-    }
     const entries = unmergedEntries(wt);
     const left = [...entries, ...stagedConflicts(wt, entries)]
       .map((e) => {
@@ -762,7 +758,6 @@ function cmdResolve(args) {
   }
 
   try { clearMergeConflictEvidence(wt); } catch { fail('이전 병합 충돌 증거를 정리하지 못했다.'); }
-  rmSync(codexMarker(wt), { force: true });
   gitAdmin(wt, 'issue-merge resolve', () => git(['fetch', 'origin', base, '--prune'], { cwd: wt }));
   // zdiff3 는 마커에 공통 조상을 함께 찍는다. 조상이 없으면 어느 쪽이 무엇을 바꿨는지 알 수 없다.
   const m = git(['-c', 'merge.conflictStyle=zdiff3', 'merge', '--no-edit', '--no-rerere-autoupdate', `origin/${base}`], { cwd: wt });

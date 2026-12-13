@@ -292,7 +292,9 @@ resolver 뒤의 호스트 git(stage, `--continue` 의 commit·push)이 무엇을
 
 모델이 워크트리의 `.git` 포인터를 바꾸면 호스트가 원래대로 되돌리고 exit 3 이다. 호스트는 index 에 쓰기 직전에 같은 점검을 다시 한다. 걸리면 index 에 쓰지 않고 exit 3 이다.
 
-codex 로 해소한 워크트리는 `resolve --continue` 가 `git add`·commit·push 전에 같은 점검을 다시 한다. 걸리면 커밋하지 않고 exit 2 다. 통과하면 stage 와 같은 제어한 환경에서 돈다. 환경 변수를 허용 목록으로 다시 만들고 `core.fsmonitor` 와 lfs filter 를 끈다. 사용자 hook 설정은 바꾸지 않는다. `GIT_ASKPASS`·`GIT_SSH` 는 넘기지 않으므로 그것에 기대는 인증은 push 가 실패한다. `resolve` 를 새로 시작하거나 `--abort` 하면 이 점검도 풀린다.
+codex 로 해소한 워크트리에는 표지가 남는다(`~/.issue/codex-resolver/`, 워크트리의 실제 경로가 키다). 표지가 있으면 `resolve`(새 시작·`--continue`·`--abort`)와 `resolver run` 이 첫 git 호출 전에 `.git` 이 그대로인지 보고 같은 점검을 다시 한다. 걸리면 git 상태를 바꾸지 않고 exit 2, `CODEX_LAYOUT_UNSUPPORTED` 이며 표지를 남긴다. 통과하면 stage 와 같은 제어한 환경에서 돈다. 환경 변수를 허용 목록으로 다시 만들고 `core.fsmonitor` 와 lfs filter 를 끈다. 사용자 hook 설정은 바꾸지 않는다. `GIT_ASKPASS`·`GIT_SSH` 는 넘기지 않으므로 그것에 기대는 인증은 push 가 실패한다. `--abort` 가 성공하고 그 뒤 점검도 통과하면 표지를 지운다. 지운 워크트리의 표지는 다음 호출 때 버린다.
+
+exit 2 의 `recovery` 가 안내하는 격리 복구는 이렇다. 그 워크트리에서는 `git` 을 직접 돌리지 않는다. 원인이 환경 변수나 설정이면 고치고 다시 실행한다. 아니면 디렉터리를 다른 이름으로 옮겨 보존하고, 표지를 지운 뒤, 원본 저장소에서 `git worktree prune` 과 `git worktree add <경로> <브랜치>` 로 다시 만든다. 옮긴 디렉터리를 지울지는 사람이 정한다.
 
 이 점검은 호스트 git 만 대상으로 한다. 해소 결과는 merge 의 산출물이라 검토와 통합 테스트의 대상이고, 통합 테스트는 그 코드를 호스트 권한으로 실행한다. 절대경로 helper 가 스스로 워크트리 파일을 읽어 실행하는지는 점검하지 않는다. helper 의 인터프리터 변수(`NODE_OPTIONS`·`PYTHONPATH` 등)도 점검하지 않는다. `~` 로 시작하는 프로그램 값은 거부하므로 절대경로로 적는다. claude runner 로의 전환은 자동이 아니며 호출자가 정한다.
 
@@ -419,7 +421,7 @@ push 한 뒤 같은 `--onto` 로 `preflight` 를 다시 돌려 `clean: true` 를
 ```text
 - 이전 단계 번호와 모델·effort
 - 이전 resolver 의 JSON 출력 전체
-- 이전 해소 diff (git -C <워크트리> diff 를 abort 전에 저장해 둔 것)
+- 이전 해소 diff (codex 는 `resolve --abort` 출력의 `diff` 파일. 그 밖에는 git -C <워크트리> diff 를 abort 전에 저장해 둔 것)
 - 실패 사유 — 위 네 가지 중 무엇이었는지, --continue 의 remaining, preflight 의 conflicts, critic 의 blocking 항목
 ```
 

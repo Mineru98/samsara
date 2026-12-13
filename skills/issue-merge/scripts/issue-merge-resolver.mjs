@@ -12,6 +12,7 @@
  */
 import { accessSync, closeSync, constants, copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
@@ -391,11 +392,79 @@ function rawStageError(worktree, entries, env) {
   return crlf ? `줄바꿈 변환 대상인 충돌 파일에 CRLF 가 있다: ${crlf}` : null;
 }
 
-/** codex 로 해소한 워크트리의 표지. 모델이 쓸 수 없는 git 디렉터리에 둔다. */
-export function codexMarker(worktree) {
+/*
+ * codex 로 해소한 워크트리의 표지. 모델이 `.git` 포인터를 바꿔 둔 채 호스트가 죽어도 git 없이 찾도록,
+ * 모델이 쓸 수 없는 HOME 아래에 워크트리의 실제 경로를 키로 둔다.
+ */
+const markerDir = () => path.join(os.homedir(), '.issue', 'codex-resolver');
+const markerFile = (worktree, extension = 'json') => path.join(markerDir(), `${createHash('sha256').update(realpathSync.native(worktree)).digest('hex')}.${extension}`);
+
+function markWorktree(worktree) {
   const dir = git(['rev-parse', '--absolute-git-dir'], { cwd: worktree });
   if (dir.code !== 0) throw new Error('git 디렉터리를 읽지 못했다.');
-  return path.join(dir.out, 'samsara-codex-resolver');
+  mkdirSync(markerDir(), { recursive: true });
+  writeFileSync(markerFile(worktree), JSON.stringify({ worktree, gitDir: dir.out, pointer: readFileSync(path.join(worktree, '.git'), 'utf8') }));
+}
+
+/** 살아 있는 표지, 없으면 null. 워크트리를 지웠거나 다시 만들었으면 git 디렉터리가 더는 이 워크트리를 가리키지 않는다. */
+function codexMark(worktree) {
+  let mark;
+  try {
+    mark = JSON.parse(readFileSync(markerFile(worktree), 'utf8'));
+  } catch (error) {
+    if (error.code === 'ENOENT') return null;
+    throw error;
+  }
+  try {
+    const backref = readFileSync(path.join(mark.gitDir, 'gitdir'), 'utf8').trim();
+    if (fileId(path.dirname(path.resolve(mark.gitDir, backref))) === fileId(worktree)) return mark;
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+  }
+  clearCodexMark(worktree);
+  return null;
+}
+
+export function clearCodexMark(worktree) {
+  rmSync(markerFile(worktree), { force: true });
+}
+
+/**
+ * codex 표지가 있는 워크트리에서 git 을 돌리기 전에 부른다. 표지가 없으면 null.
+ * 믿을 수 있으면 이 프로세스의 환경을 제어한 환경으로 바꾸고, 아니면 git 상태를 건드리지 않고 `blocked` 에 거절 내용을 담는다.
+ */
+export function guardCodexWorktree(worktree) {
+  const mark = codexMark(worktree);
+  if (!mark) return null;
+  const file = path.join(worktree, '.git');
+  const same = lstatSync(file, { throwIfNoEntry: false })?.isFile() && readFileSync(file, 'utf8') === mark.pointer;
+  const reason = same ? codexLayoutError(worktree) : '워크트리의 `.git` 이 codex 실행 전과 다르다';
+  if (reason) {
+    return {
+      blocked: {
+        errorCode: 'CODEX_LAYOUT_UNSUPPORTED',
+        reason: redact(reason),
+        recovery: `이 워크트리에서는 git 을 돌리지 않는다. 변경과 표지는 그대로 두었다. 원인이 환경 변수나 설정이면 고치고 다시 실행한다. `
+          + `아니면 디렉터리를 다른 이름으로 옮겨 보존하고, 표지 ${markerFile(worktree)} 를 지운 뒤, 원본 저장소에서 `
+          + '`git worktree prune` 과 `git worktree add <경로> <브랜치>` 로 다시 만든다.',
+      },
+    };
+  }
+  // 제어한 환경의 GIT_CONFIG_* 는 점검이 거부하므로 다시 점검할 때는 처음 환경을 쓴다.
+  const original = { ...process.env };
+  const controlled = controlledGitEnv(original);
+  for (const name of Object.keys(process.env)) delete process.env[name];
+  Object.assign(process.env, controlled);
+  return { blocked: null, recheck: () => codexLayoutError(worktree, original) };
+}
+
+/** --abort 가 버릴 모델의 편집을 남긴다. 다음 사다리 단계의 프롬프트에 넣는다. */
+export function saveCodexDiff(worktree) {
+  const diff = git(['diff', '--no-ext-diff', '--no-textconv'], { cwd: worktree });
+  if (diff.code !== 0) return null;
+  const file = markerFile(worktree, 'diff');
+  writeFileSync(file, `${diff.out}\n`);
+  return file;
 }
 
 /** 안전을 확인할 수 없는 배치면 이유, 아니면 null. */
@@ -699,6 +768,8 @@ export function cmdResolver(args) {
       const steps = resolveLadder(runner);
       const step = steps[Number(args.step) - 1];
       if (!step) usageError(`${runner} 사다리는 1~${steps.length} 단계다: ${args.step}`);
+      const blocked = args.dryRun ? null : guardCodexWorktree(worktree)?.blocked;
+      if (blocked) print({ ...blocked, error: `Codex resolver 를 돌린 워크트리를 믿을 수 없다. ${blocked.reason}. ${blocked.recovery}` }, 2);
       const permissions = runner === 'codex' ? codexPermissions(worktree) : null;
       const instructions = resolverInstructions();
       if (runner === 'agy' && !args.dryRun) {
@@ -757,7 +828,7 @@ export function cmdResolver(args) {
         }
         const failure = codexProtectionError(worktree, permissions);
         if (failure) print(failure, 2);
-        writeFileSync(codexMarker(worktree), '');
+        markWorktree(worktree);
         conflicted = unmergedPaths(worktree);
         gitState = privateGitState(worktree);
         pointer = readFileSync(path.join(worktree, '.git'));
