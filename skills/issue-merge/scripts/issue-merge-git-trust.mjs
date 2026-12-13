@@ -71,8 +71,9 @@ const DIRECT_ENV = new Set(['GIT_ASKPASS', 'SSH_ASKPASS', 'GIT_SSH']);
 const SHELL_ENV = new Set(['GIT_EDITOR', 'GIT_SEQUENCE_EDITOR', 'GIT_PAGER', 'EDITOR', 'VISUAL', 'PAGER']);
 const DATA_ENV = /^GIT_((AUTHOR|COMMITTER)_(NAME|EMAIL|DATE)|TERMINAL_PROMPT|OPTIONAL_LOCKS|MERGE_AUTOEDIT|NO_REPLACE_OBJECTS|LITERAL_PATHSPECS|CEILING_DIRECTORIES|ADVICE|PROGRESS_DELAY|FLUSH|HTTP_USER_AGENT|LFS_SKIP_SMUDGE)$/;
 
-function programRules(writable, home) {
-  const fixed = (file) => /^(\/|~\/)/.test(file) && !writable(file.replace(/^~/, home));
+function programRules(writable) {
+  // git 은 셸 없이 실행하는 값의 `~` 를 펼치지 않고 워크트리 기준 상대 경로로 읽는다. 그래서 `/` 만 받는다.
+  const fixed = (file) => file.startsWith('/') && !writable(file);
   // git 이 셸 없이 실행한다. 공백이 있는 경로도 프로그램 하나다.
   const direct = (value) => value === '' || fixed(value);
   // git 이 셸로 실행한다. 인자는 다른 파일을 부를 수 있어 받지 않는다.
@@ -90,14 +91,16 @@ function programRules(writable, home) {
     if (!fixed(program)) return false;
     return args.length === 0 || (/\/(gh|glab)$/.test(program) && args.join(' ') === 'auth git-credential');
   };
-  return { direct, single, viewer, helper };
+  return { fixed, direct, single, viewer, helper };
 }
 
 /** 허용할 수 없는 첫 환경 변수 이름. 없으면 null. */
-export function untrustedGitEnv(env, { writable, home }) {
-  const { direct, viewer } = programRules(writable, home);
+export function untrustedGitEnv(env, { writable }) {
+  const { fixed, direct, viewer } = programRules(writable);
   return Object.keys(env).find((name) => {
     if (env[name] === undefined) return false;
+    // 로더는 빈 항목과 상대 항목을 cwd 에서 찾는다. 호스트 git 의 cwd 는 워크트리다.
+    if (/^(LD|DYLD)_/.test(name)) return env[name] !== '' && !env[name].split(/[\s:;]/).every(fixed);
     if (DIRECT_ENV.has(name)) return !direct(env[name]);
     if (SHELL_ENV.has(name)) return !viewer(env[name]);
     return name.startsWith('GIT_') && !DATA_ENV.test(name);
@@ -105,8 +108,8 @@ export function untrustedGitEnv(env, { writable, home }) {
 }
 
 /** 허용할 수 없는 첫 설정 키. 없으면 null. `entries` 는 `git config --list` 의 [키, 값] 이다. */
-export function untrustedGitConfig(entries, { writable, home }) {
-  const { direct, single, viewer, helper } = programRules(writable, home);
+export function untrustedGitConfig(entries, { writable }) {
+  const { direct, single, viewer, helper } = programRules(writable);
   const boolean = (value) => /^(true|false|yes|no|on|off|1|0)?$/i.test(value);
   const remotes = new Set(entries.map(([key]) => key.match(/^remote\.(.+)\.url$/)?.[1]).filter(Boolean));
   const remoteName = (value) => value === '.' || remotes.has(value);

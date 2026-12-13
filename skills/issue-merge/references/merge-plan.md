@@ -280,6 +280,7 @@ resolver 뒤의 호스트 git(stage, `--continue` 의 commit·push)이 무엇을
   - editor·pager(설정과 `GIT_EDITOR`·`GIT_PAGER`·`EDITOR`·`VISUAL`·`PAGER` 등): 흔한 이름(`vim`·`less`·`code` 등)이나 절대경로. 인자는 `-` 로 시작하는 옵션만
   - `core.fsmonitor`: boolean. `filter.*.clean|smudge|process`: git-lfs 기본값
 - `merge.*.driver`, `diff.external`, `diff.*.command|textconv`, `hook.*`, `lfs.customtransfer.*` 처럼 목록에 없는 실행 설정
+- `LD_*`·`DYLD_*` 값에 빈 항목, 상대 항목, 모델이 바꿀 수 있는 항목이 있다
 - 그 밖의 `GIT_*` 환경 변수. `GIT_SSH_COMMAND`·`GIT_EXEC_PATH`·`GIT_CONFIG_*` 가 여기 든다. 작성자·커밋터 값처럼 데이터만 담는 것은 받는다
 - `.sample` 이 아닌 실행 가능한 hook
 - remote 가 `https`·`http`·`ssh`·`git` URL, `host:path` 형식, 모델이 바꿀 수 없는 절대경로(`file://` 포함) 중 하나가 아니다
@@ -289,7 +290,7 @@ resolver 뒤의 호스트 git(stage, `--continue` 의 commit·push)이 무엇을
 
 codex 로 해소한 워크트리는 `resolve --continue` 가 `git add`·commit·push 전에 같은 점검을 다시 한다. 걸리면 커밋하지 않고 exit 2 다. `resolve` 를 새로 시작하거나 `--abort` 하면 이 점검도 풀린다.
 
-이 점검은 호스트 git 만 대상으로 한다. 해소 결과는 merge 의 산출물이라 검토와 통합 테스트의 대상이고, 통합 테스트는 그 코드를 호스트 권한으로 실행한다. 절대경로 helper 가 스스로 워크트리 파일을 읽어 실행하는지는 점검하지 않는다. claude runner 로의 전환은 자동이 아니며 호출자가 정한다.
+이 점검은 호스트 git 만 대상으로 한다. 해소 결과는 merge 의 산출물이라 검토와 통합 테스트의 대상이고, 통합 테스트는 그 코드를 호스트 권한으로 실행한다. 절대경로 helper 가 스스로 워크트리 파일을 읽어 실행하는지는 점검하지 않는다. helper 의 인터프리터 변수(`NODE_OPTIONS`·`PYTHONPATH` 등)도 점검하지 않는다. `~` 로 시작하는 프로그램 값은 거부하므로 절대경로로 적는다. claude runner 로의 전환은 자동이 아니며 호출자가 정한다.
 
 Codex resolver 의 권한:
 

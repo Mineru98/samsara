@@ -371,7 +371,7 @@ export function codexLayoutError(worktree, env = process.env, platform = process
     const open = [worktree, '/tmp', env.TMPDIR && path.resolve(worktree, env.TMPDIR)].filter(Boolean);
     const ids = (files) => new Set(files.map(fileId).filter(Boolean));
     const roots = ids(open);
-    const trust = { writable: (file) => replaceable(file, roots), home: env.HOME || os.homedir() };
+    const trust = { writable: (file) => replaceable(file, roots) };
 
     // 아래의 git 호출도 이 환경을 쓰므로 먼저 본다.
     const variable = untrustedGitEnv(env, trust);
