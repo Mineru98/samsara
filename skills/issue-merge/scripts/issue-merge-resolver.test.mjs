@@ -1318,3 +1318,15 @@ git('add', 'src/a.txt');`);
     assert.deepEqual(readFileSync(path.join(wt, 'src', 'a.txt')), bytes);
   });
 }
+
+test('표시용 diff 설정이 있어도 저장한 해소 diff 를 적용할 수 있다', (t) => {
+  const { e, r, wt } = runConflict(t, RESOLVE, ({ repo }) => {
+    git(repo, 'config', 'color.ui', 'always');
+    git(repo, 'config', 'diff.noprefix', 'true');
+  });
+  assert.equal(r.code, 0, JSON.stringify(r.json));
+  const done = recover(e, wt);
+  assert.equal(done.json.aborted, true, done.output);
+  git(wt, 'apply', done.json.diff);
+  assert.equal(readFileSync(path.join(wt, 'src', 'a.txt'), 'utf8'), 'A\nB\n');
+});
