@@ -1263,7 +1263,6 @@ test('--continue --push 가 끝나면 표지를 지우고 커밋만 하면 남�
   assert.equal(markers(e).length, 0);
 });
 
-/** 인자가 pattern 에 맞는 호출에서 action 을 먼저 실행하는 가짜 git. 모델 실행 뒤에 둔다. */
 function fakeGit(e, pattern, action) {
   const real = spawnSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).stdout.trim();
   writeFileSync(path.join(e.bin, 'git'), `#!/bin/sh
@@ -1272,7 +1271,6 @@ exec '${real}' "$@"
 `, { mode: 0o755 });
 }
 
-/** `resolve --abort` 의 보존용 diff 조회만 바꾼다. */
 const fakeDiff = (e, action) => fakeGit(e, 'diff ', action);
 
 for (const [name, sabotage, advice] of [
@@ -1281,7 +1279,6 @@ for (const [name, sabotage, advice] of [
     const dir = path.join(e.home, '.issue', 'codex-resolver');
     chmodSync(dir, 0o500);
   }],
-  // 점검을 통과한 뒤에 권한이 열려도 저장하지 않는다. guard 다음의 첫 호스트 git 에서 바꾼다.
   ['저장하기 직전에 저장 디렉터리 권한이 열리면', (e) => fakeGit(e, 'branch --show-current', `chmod 750 '${storeDir(e)}'`), /group·other/],
 ]) {
   test(`해소 diff 를 ${name} --abort 는 되돌리지 않고 실패로 보고한다`, (t) => {
@@ -1354,10 +1351,6 @@ test('표시용 diff 설정이 있어도 저장한 해소 diff 를 적용할 수
   assert.equal(readFileSync(path.join(wt, 'src', 'a.txt'), 'utf8'), 'A\nB\n');
 });
 
-/*
- * 표지 저장소(디렉터리와 그 안의 파일)는 현재 사용자만 접근하는 실제 항목일 때만 읽고 쓴다.
- * 아니면 모델 호출과 git 변경 전에 CODEX_STORE_UNTRUSTED 로 멈춘다.
- */
 const moveAndLink = (from, to) => {
   renameSync(from, to);
   symlinkSync(to, from);
@@ -1376,7 +1369,6 @@ const BAD_MARK = [
   ['표지 파일이 symlink 면', (e) => moveAndLink(markFile(e), path.join(e.tmp, 'mark.json')), /symlink/],
 ];
 
-/** 저장소를 망가뜨리고 CLI 에 넘길 node 인자를 돌려준다. */
 function spoil(e, sabotage) {
   const nodeArgs = sabotage(e);
   return Array.isArray(nodeArgs) ? nodeArgs : [];
@@ -1395,7 +1387,6 @@ function assertStoreRefused(done, problem, label) {
   assert.doesNotMatch(done.json.recovery, /지운 뒤|삭제|\brm\b/);
 }
 
-/** 가짜 CLI 를 호출 기록을 남기는 것으로 바꾸고 `resolver run` 을 돌린다. */
 function assertModelNotCalled(e, wt, nodeArgs, problem) {
   fakeCli(e.bin, 'codex');
   fakeCli(e.bin, 'claude');
@@ -1411,7 +1402,6 @@ function assertModelNotCalled(e, wt, nodeArgs, problem) {
 
 for (const [name, sabotage, problem] of [...BAD_STORE, ...BAD_MARK]) {
   test(`${name} resolve 와 resolver run 은 git 상태를 바꾸지 않고 멈춘다`, (t) => {
-    // 해소와 stage 가 끝난 상태라 점검이 없으면 --continue 가 커밋하고 --abort 가 되돌린다.
     const { e, r, wt } = runConflict(t, RESOLVE);
     assert.equal(r.code, 0, JSON.stringify(r.json));
     git(wt, 'config', 'user.name', 't');

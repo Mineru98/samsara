@@ -398,18 +398,16 @@ function rawStageError(worktree, entries, env) {
  */
 const markerDir = () => path.join(os.homedir(), '.issue', 'codex-resolver');
 
-/** 저장소 항목은 없거나, 현재 사용자만 접근하는 symlink 아닌 디렉터리·파일이어야 한다. 아니면 던진다. */
 function checkStoreEntry(file, directory) {
   const stat = lstatSync(file, { throwIfNoEntry: false });
   if (!stat) return;
   const problem = stat.isSymbolicLink() ? 'symlink 다'
-    : !(directory ? stat.isDirectory() : stat.isFile()) ? `${directory ? '디렉터리' : '일반 파일'}가 아니다`
+    : !(directory ? stat.isDirectory() : stat.isFile()) ? `${directory ? '디렉터리가' : '일반 파일이'} 아니다`
       : stat.uid !== process.getuid() ? '현재 사용자 소유가 아니다'
         : stat.mode & 0o077 ? 'group·other 권한이 있다' : null;
   if (problem) throw Object.assign(new Error(`codex 표지 저장소를 믿을 수 없다. ${problem}: ${file}`), { code: 'CODEX_STORE_UNTRUSTED' });
 }
 
-/** 저장소 안의 경로는 여기서만 얻는다. 점검을 건너뛰고 읽거나 쓰는 길이 없다. */
 function markerFile(worktree, extension = 'json') {
   const dir = markerDir();
   checkStoreEntry(dir, true);
@@ -472,7 +470,6 @@ export function guardCodexWorktree(worktree) {
     marked = markedAncestor(worktree);
   } catch (error) {
     if (error.code !== 'CODEX_STORE_UNTRUSTED') throw error;
-    // 저장소를 믿을 수 없으면 표지가 있는지도 알 수 없으므로 모든 워크트리에서 멈춘다.
     return {
       blocked: {
         errorCode: error.code,
@@ -510,7 +507,6 @@ export function guardCodexWorktree(worktree) {
 
 /** --abort 가 버릴 모델의 편집을 남긴다. 다음 사다리 단계의 프롬프트에 넣는다. 남기지 못하면 던진다. */
 export function saveCodexDiff(worktree) {
-  // diff 에는 커밋하지 않은 소스가 담긴다. markerFile 의 점검을 통과한 저장소에만 쓴다.
   // 앞선 시도가 남긴 diff 를 덮지 않는다.
   const file = markerFile(worktree, `${Date.now()}.diff`);
   // 바이트가 바뀌지 않게 git 이 파일에 직접 쓴다. stage 한 해소까지 담으려고 HEAD 와 견준다.
