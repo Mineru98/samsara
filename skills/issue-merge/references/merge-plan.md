@@ -292,7 +292,7 @@ resolver 뒤의 호스트 git(stage, `--continue` 의 commit·push)이 무엇을
 
 모델이 워크트리의 `.git` 포인터를 바꾸면 호스트가 원래대로 되돌리고 exit 3 이다. 호스트는 index 에 쓰기 직전에 같은 점검을 다시 한다. 걸리면 index 에 쓰지 않고 exit 3 이다.
 
-codex 로 해소한 워크트리에는 표지가 남는다(`~/.issue/codex-resolver/`, 워크트리의 실제 경로가 키다). 표지가 있으면 `resolve`(새 시작·`--continue`·`--abort`)와 `resolver run` 이 첫 git 호출 전에 `.git` 이 그대로인지 보고 같은 점검을 다시 한다. 걸리면 git 상태를 바꾸지 않고 exit 2, `CODEX_LAYOUT_UNSUPPORTED` 이며 표지를 남긴다. 통과하면 stage 와 같은 제어한 환경에서 돈다. 환경 변수를 허용 목록으로 다시 만들고 `core.fsmonitor` 와 lfs filter 를 끈다. 사용자 hook 설정은 바꾸지 않는다. `GIT_ASKPASS`·`GIT_SSH` 는 넘기지 않으므로 그것에 기대는 인증은 push 가 실패한다. `--worktree` 에 하위 경로를 주면 거절한다. `--abort` 나 `--continue --push` 가 성공하고 그 뒤 점검도 통과하면 표지를 지운다. 지운 워크트리의 표지는 다음 호출 때 버린다.
+codex 로 해소한 워크트리에는 표지가 남는다(`~/.issue/codex-resolver/`, 워크트리의 실제 경로가 키다). 표지가 있으면 `resolve`(새 시작·`--continue`·`--abort`)와 `resolver run` 이 첫 git 호출 전에 `.git` 이 그대로인지 보고 같은 점검을 다시 한다. 걸리면 git 상태를 바꾸지 않고 exit 2, `CODEX_LAYOUT_UNSUPPORTED` 이며 표지를 남긴다. 통과하면 stage 와 같은 제어한 환경에서 돈다. 환경 변수를 허용 목록으로 다시 만들고 `core.fsmonitor` 와 lfs filter 를 끈다. 사용자 hook 설정은 바꾸지 않는다. `GIT_ASKPASS`·`GIT_SSH` 는 넘기지 않으므로 그것에 기대는 인증은 push 가 실패한다. `--worktree` 에 하위 경로를 주면 거절한다. `--abort` 는 해소 diff 를 먼저 저장한다. 읽거나 쓰지 못하면 되돌리지 않고 `aborted: false`, `CODEX_DIFF_UNSAVED` 로 exit 1 이며 작업 파일·index·표지를 남긴다. 원인을 고치고 다시 실행한다. `--abort` 나 `--continue --push` 가 성공하고 그 뒤 점검도 통과하면 표지를 지운다. 지운 워크트리의 표지는 다음 호출 때 버린다.
 
 exit 2 의 `recovery` 가 안내하는 격리 복구는 이렇다. 그 워크트리에서는 `git` 을 직접 돌리지 않는다. 원인이 환경 변수나 설정이면 고치고 다시 실행한다. 아니면 디렉터리를 다른 이름으로 옮겨 보존하고, 표지를 지운 뒤, 원본 저장소에서 `git worktree prune` 과 `git worktree add <경로> <브랜치>` 로 다시 만든다. 옮긴 디렉터리를 지울지는 사람이 정한다.
 

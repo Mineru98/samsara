@@ -474,10 +474,10 @@ export function guardCodexWorktree(worktree) {
   return { blocked: null, userEnv: original, recheck: () => codexLayoutError(worktree, original) };
 }
 
-/** --abort 가 버릴 모델의 편집을 남긴다. 다음 사다리 단계의 프롬프트에 넣는다. */
+/** --abort 가 버릴 모델의 편집을 남긴다. 다음 사다리 단계의 프롬프트에 넣는다. 남기지 못하면 던진다. */
 export function saveCodexDiff(worktree) {
   const diff = git(['diff', '--no-ext-diff', '--no-textconv'], { cwd: worktree });
-  if (diff.code !== 0) return null;
+  if (diff.code !== 0) throw new Error(`해소 diff 를 읽지 못했다: ${diff.err}`);
   const file = markerFile(worktree, 'diff');
   writeFileSync(file, `${diff.out}\n`);
   return file;

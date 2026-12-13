@@ -683,7 +683,13 @@ function cmdResolve(args) {
   // detached 면 push 대상이 없다. 해소해도 PR 에 반영되지 않으므로 시작하지 않는다.
   if (!branch) fail(`detached 상태의 워크트리다: ${wt} — 브랜치를 체크아웃한 뒤 다시 실행한다.`);
   if (args.abort) {
-    const diff = guard ? saveCodexDiff(wt) : null;
+    let diff;
+    try {
+      diff = guard ? saveCodexDiff(wt) : undefined;
+    } catch (error) {
+      console.log(JSON.stringify({ aborted: false, worktree: wt, branch, errorCode: 'CODEX_DIFF_UNSAVED', reason: redact(error.message) }, null, 2));
+      process.exit(1);
+    }
     const r = git(['merge', '--abort'], { cwd: wt });
     // 되돌린 뒤에도 믿을 수 있는 상태일 때만 표지를 지운다.
     const recovered = r.code === 0 && git(['rev-parse', '-q', '--verify', 'MERGE_HEAD'], { cwd: wt }).code !== 0;
@@ -691,7 +697,7 @@ function cmdResolve(args) {
     if (r.code === 0) {
       try { clearMergeConflictEvidence(wt); } catch { console.error('! 병합 충돌 증거를 정리하지 못했다.'); }
     }
-    console.log(JSON.stringify({ aborted: r.code === 0, worktree: wt, branch, reason: r.code === 0 ? null : redact(r.err), diff: diff ?? undefined }, null, 2));
+    console.log(JSON.stringify({ aborted: r.code === 0, worktree: wt, branch, reason: r.code === 0 ? null : redact(r.err), diff }, null, 2));
     if (r.code !== 0) process.exitCode = 1;
     return;
   }
