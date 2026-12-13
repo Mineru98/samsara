@@ -402,7 +402,7 @@ const markerFile = (worktree, extension = 'json') => path.join(markerDir(), `${c
 function markWorktree(worktree) {
   const dir = git(['rev-parse', '--absolute-git-dir'], { cwd: worktree });
   if (dir.code !== 0) throw new Error('git 디렉터리를 읽지 못했다.');
-  mkdirSync(markerDir(), { recursive: true });
+  mkdirSync(markerDir(), { recursive: true, mode: 0o700 });
   writeFileSync(markerFile(worktree), JSON.stringify({ worktree, gitDir: dir.out, pointer: readFileSync(path.join(worktree, '.git'), 'utf8') }));
 }
 
@@ -476,10 +476,20 @@ export function guardCodexWorktree(worktree) {
 
 /** --abort 가 버릴 모델의 편집을 남긴다. 다음 사다리 단계의 프롬프트에 넣는다. 남기지 못하면 던진다. */
 export function saveCodexDiff(worktree) {
+  // diff 에는 커밋하지 않은 소스가 담긴다. 다른 계정이 읽거나 바꿔치기할 수 있는 디렉터리에는 쓰지 않는다.
+  const dir = markerDir();
+  const stat = lstatSync(dir);
+  const problem = !stat.isDirectory() ? 'symlink 이거나 디렉터리가 아니다'
+    : stat.uid !== process.getuid() ? '현재 사용자 소유가 아니다'
+      : stat.mode & 0o077 ? 'group·other 권한이 있다' : null;
+  if (problem) {
+    throw new Error(`해소 diff 를 저장하지 않았다. 저장 디렉터리가 ${problem}: ${dir}. `
+      + '현재 사용자 소유의 실제 디렉터리로 두고 chmod 700 을 적용한 뒤 다시 실행한다.');
+  }
   // 앞선 시도가 남긴 diff 를 덮지 않는다.
   const file = markerFile(worktree, `${Date.now()}.diff`);
   // 바이트가 바뀌지 않게 git 이 파일에 직접 쓴다. stage 한 해소까지 담으려고 HEAD 와 견준다.
-  const out = openSync(file, 'wx');
+  const out = openSync(file, 'wx', 0o600);
   try {
     const r = spawnSync('git', ['diff', '--binary', '--no-ext-diff', '--no-textconv', '--no-color', '--src-prefix=a/', '--dst-prefix=b/', 'HEAD'], { cwd: worktree, encoding: 'utf8', stdio: ['ignore', out, 'pipe'] });
     if (r.status !== 0) throw new Error(`해소 diff 를 저장하지 못했다: ${r.error?.message ?? r.stderr.trim()}`);
