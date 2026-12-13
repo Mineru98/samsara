@@ -264,7 +264,7 @@ test('--dry-run 은 CLI 를 부르지 않고 실행할 명령만 보여준다', 
   assert.equal(existsSync(path.join(e.bin, 'calls.jsonl')), false);
 });
 
-test('링크된 워크트리의 codex profile 은 인증 파일을 막고 index 에 필요한 git 경로만 연다', () => {
+test('링크된 워크트리의 codex profile 은 인증 파일을 막고 git 경로를 열지 않는다', () => {
   const e = env();
   const repo = path.join(e.tmp, 'repo');
   const wt = path.join(e.tmp, 'repo-wt');
@@ -278,17 +278,7 @@ test('링크된 워크트리의 codex profile 은 인증 파일을 막고 index 
   const { command } = resolverWithGit(e, 'run', '--runner', 'codex', '--step', '1', '--worktree', wt,
     '--prompt-file', path.join(e.tmp, 'p.md'), '--out', path.join(e.tmp, 'o'), '--dry-run').json;
   const table = command.find((a) => a.startsWith('permissions.samsara_resolver.filesystem='));
-  const common = realpathSync(path.join(repo, '.git'));
-  const own = path.join(common, 'worktrees', 'repo-wt');
-  for (const [file, mode] of [
-    [realpathSync(path.join(e.home, '.codex', 'auth.json')), 'deny'],
-    [own, 'write'],
-    [path.join(common, 'objects'), 'write'],
-    [path.join(own, 'commondir'), 'read'],
-  ]) assert.ok(table.includes(`${JSON.stringify(file)}="${mode}"`), table);
-  assert.ok(!table.includes(`${JSON.stringify(common)}="write"`), table);
-  assert.ok(!table.includes('.credentials.json'), table);
-  assert.equal(existsSync(path.join(own, 'config.worktree')), false, 'dry-run 은 저장소를 바꾸지 않는다');
+  assert.equal(table, `permissions.samsara_resolver.filesystem={${JSON.stringify(realpathSync(path.join(e.home, '.codex', 'auth.json')))}="deny"}`);
   assert.ok(command.includes('--ignore-user-config'));
   assert.ok(!command.includes('-s') && !command.includes('--add-dir'), JSON.stringify(command));
 });
@@ -833,6 +823,54 @@ for (const [name, unsafe] of [
     assert.equal(existsSync(path.join(e.bin, 'calls.jsonl')), false);
   });
 }
+
+/** 충돌 중인 링크 워크트리에서 가짜 codex 가 `body` 를 모델 명령처럼 실행한다. */
+function runConflict(t, body) {
+  const e = env();
+  const { wt, repo } = layout(e);
+  const other = path.join(e.tmp, 'other');
+  git(repo, 'worktree', 'add', '-q', '-b', 'other', other);
+  for (const [dir, text] of [[other, 'B\n'], [wt, 'A\n']]) {
+    mkdirSync(path.join(dir, 'src'));
+    writeFileSync(path.join(dir, 'src', 'a.txt'), text);
+    git(dir, 'add', '-A');
+    git(dir, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', text.trim());
+  }
+  spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', 'merge', 'other'], { cwd: wt });
+  writeFileSync(path.join(e.bin, 'codex'), `#!${process.execPath}
+const fs = require('node:fs');
+const { execFileSync } = require('node:child_process');
+const args = process.argv.slice(2);
+if (args[0] === 'debug') { console.log(${JSON.stringify(JSON.stringify(CATALOG))}); process.exit(0); }
+if (args[0] === 'sandbox') { console.log('SAMSARA_AUTH_BLOCKED'); process.exit(0); }
+const git = (...a) => execFileSync('git', a, { encoding: 'utf8' });
+${body}
+fs.writeFileSync(args[args.indexOf('-o') + 1], '{}');
+`);
+  return { e, wt, r: runLayout(e, wt), index: () => spawnSync('git', ['ls-files', '-s'], { cwd: wt, encoding: 'utf8' }).stdout };
+}
+
+test('codex 가 stage 한 것 중 원래 충돌한 경로만 실제 index 에 반영한다', (t) => {
+  const { r, index } = runConflict(t, `fs.writeFileSync('src/a.txt', 'A\\nB\\n');
+fs.writeFileSync('planted', 'x');
+git('add', 'src/a.txt', 'planted');`);
+  assert.equal(r.code, 0, JSON.stringify(r.json));
+  assert.match(index(), /^100644 [0-9a-f]+ 0\tsrc\/a\.txt$/m);
+  assert.doesNotMatch(index(), /planted/);
+});
+
+test('codex 가 충돌 파일의 상위 디렉터리를 링크로 바꿔도 밖의 파일을 index 에 담지 않는다', (t) => {
+  const { r, wt, index } = runConflict(t, `fs.mkdirSync('../secret');
+fs.writeFileSync('../secret/a.txt', 'synthetic-secret\\n');
+fs.writeFileSync('src/a.txt', 'resolved\\n');
+git('add', 'src/a.txt');
+fs.rmSync('src', { recursive: true });
+fs.symlinkSync('../secret', 'src');`);
+  const secret = spawnSync('git', ['hash-object', '--stdin'], { input: 'synthetic-secret\n', encoding: 'utf8' }).stdout.trim();
+  assert.equal(r.code, 3, JSON.stringify(r.json));
+  assert.ok(!index().includes(secret), index());
+  assert.equal(spawnSync('git', ['cat-file', '-e', secret], { cwd: wt }).status, 1);
+});
 
 for (const [name, onExec] of [
   ['실행 중 생긴 중첩 저장소는 해소 실패다', 'sub/.GIT'],

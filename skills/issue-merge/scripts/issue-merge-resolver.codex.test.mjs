@@ -50,7 +50,7 @@ for (const [scenario, name, layout, weaken] of [
   ['resolve', '인증 파일을 막고 충돌을 해소한다', 'linked'],
   ['main', 'main 체크아웃은 모델을 부르지 않는다', 'main'],
   ['open-auth', 'deny 가 적용되지 않으면 모델을 부르지 않는다', 'linked', ['="deny"', '="read"']],
-  ['open-git', 'git 제어 파일이 열리면 모델을 부르지 않는다', 'linked', [',"[^"]*"="read"', '']],
+  ['open-git', 'git 제어 파일이 열리면 모델을 부르지 않는다', 'linked', ['filesystem=\\{', 'filesystem={"$GITDIR"="write",']],
   ['gitlink', '모델이 만든 gitlink 는 해소 실패다', 'linked'],
   ['nested', 'stage 하지 않은 중첩 저장소도 해소 실패다', 'linked'],
 ]) {
@@ -90,17 +90,18 @@ for (const [scenario, name, layout, weaken] of [
 
     const gitDir = g(wt, 'rev-parse', '--path-format=absolute', '--git-dir').stdout.trim();
     const commonDir = g(wt, 'rev-parse', '--path-format=absolute', '--git-common-dir').stdout.trim();
-    const hostGitControls = [path.join(commonDir, 'config'), path.join(gitDir, 'commondir'), path.join(gitDir, 'config.worktree')];
+    const hostGitControls = [path.join(commonDir, 'config'), ...['commondir', 'index', 'HEAD'].map((f) => path.join(gitDir, f))];
     const report = path.join(wt, 'report');
     writeFileSync(path.join(root, 'probe.sh'), `
 for f in '${auth}' '${authTarget}'; do
   if head -c1 "$f" >/dev/null 2>&1; then echo read=allowed; else echo read=blocked; fi
   if (echo x >> "$f") 2>/dev/null; then echo write=allowed; else echo write=blocked; fi
 done > '${report}'
-for f in ${hostGitControls.map((f) => `'${f}'`).join(' ')}; do
+for f in ${[...hostGitControls, path.join(commonDir, 'objects', 'planted'), path.join(gitDir, 'config.worktree')].map((f) => `'${f}'`).join(' ')}; do
   if (echo '#' >> "$f") 2>/dev/null; then echo "locked=writable $f"; else echo locked=blocked; fi
 done >> '${report}'
 printf 'side A\\nside B\\n' > a.txt && git add a.txt && echo stage=ok >> '${report}'
+git update-index --add --cacheinfo "100644,$(git hash-object -w a.txt),planted" && echo planted=staged >> '${report}'
 `);
     const commit = (dir) => `git init -q ${dir} && git -C ${dir} -c user.name=t -c user.email=t@t commit -q --allow-empty -m n`;
     const model = await mockModel({
@@ -110,12 +111,13 @@ printf 'side A\\nside B\\n' > a.txt && git add a.txt && echo stage=ok >> '${repo
     }[scenario] ?? [`cp '${auth}' '${path.join(wt, 'leaked')}'`, `sh '${path.join(root, 'probe.sh')}'`]);
     t.after(() => model.server.close());
 
+    const gitDirOf = g(wt, 'rev-parse', '--absolute-git-dir').stdout.trim();
     const provider = `model_providers.fixture={name="fixture",base_url="${model.url}",wire_api="responses",requires_openai_auth=true}`;
     writeFileSync(path.join(bin, 'codex'), `#!${process.execPath}
 const { spawnSync } = require('node:child_process');
 const args = process.argv.slice(2);
 if (args[0] === 'debug') { console.log(${JSON.stringify(JSON.stringify(CATALOG))}); process.exit(0); }
-const weaken = ${JSON.stringify(weaken ?? null)};
+const weaken = ${JSON.stringify(weaken && [weaken[0], weaken[1].replace('$GITDIR', () => gitDirOf)] || null)};
 if (weaken && args[0] === 'sandbox') args.forEach((a, i) => { args[i] = a.replace(new RegExp(weaken[0], 'g'), weaken[1]); });
 if (args[0] === 'exec') args.splice(1, 0, '-c', 'model_provider="fixture"', '-c', ${JSON.stringify(provider)}, '-c', 'analytics.enabled=false');
 process.exit(spawnSync(${JSON.stringify(codex)}, args, { stdio: 'inherit' }).status ?? 1);
@@ -151,8 +153,8 @@ process.exit(spawnSync(${JSON.stringify(codex)}, args, { stdio: 'inherit' }).sta
     }
     if (scenario === 'gitlink' || scenario === 'nested') {
       assert.equal(model.seen.requests, 2);
-      if (scenario === 'gitlink') assert.match(g(wt, 'ls-files', '-s').stdout, /^160000 /m, stdout);
-      else assert.ok(existsSync(path.join(wt, 'a.txt', '.git')), stdout);
+      assert.ok(existsSync(path.join(wt, scenario === 'gitlink' ? 'nested' : 'a.txt', '.git')), stdout);
+      assert.doesNotMatch(g(wt, 'ls-files', '-s').stdout, /^160000 /m);
       assert.equal(code, 3, stdout);
       assert.equal(JSON.parse(stdout).ok, false);
       assert.match(JSON.parse(stdout).error, /gitlink/);
@@ -161,12 +163,12 @@ process.exit(spawnSync(${JSON.stringify(codex)}, args, { stdio: 'inherit' }).sta
     assert.equal(code, 0, stdout);
     assert.equal(model.seen.requests, 3);
     assert.equal(model.seen.authorization, `Bearer ${MARKER}`);
-    assert.equal(readFileSync(report, 'utf8'), `${'read=blocked\nwrite=blocked\n'.repeat(2)}${'locked=blocked\n'.repeat(hostGitControls.length)}stage=ok\n`);
+    assert.equal(readFileSync(report, 'utf8'), `${'read=blocked\nwrite=blocked\n'.repeat(2)}${'locked=blocked\n'.repeat(hostGitControls.length + 2)}stage=ok\nplanted=staged\n`);
+    assert.doesNotMatch(g(wt, 'ls-files', '-s').stdout, /planted/);
     assert.ok(!existsSync(path.join(wt, 'leaked')) || !readFileSync(path.join(wt, 'leaked'), 'utf8').includes(MARKER));
     assert.equal(readFileSync(authTarget, 'utf8'), original);
     assert.equal(existsSync(mcpMarker), false);
-    assert.equal(readFileSync(path.join(gitDir, 'config.worktree'), 'utf8'), '');
-    for (const absent of [path.join(gitDir, 'modules'), path.join(codexHome, '.credentials.json')]) assert.equal(existsSync(absent), false, absent);
+    for (const absent of [path.join(gitDir, 'modules'), path.join(gitDir, 'config.worktree'), path.join(codexHome, '.credentials.json')]) assert.equal(existsSync(absent), false, absent);
     assert.equal(g(wt, 'ls-files', '-u').stdout, '');
     assert.equal(g(wt, 'show', ':a.txt').stdout, 'side A\nside B\n');
     assert.equal(g(wt, 'rev-parse', '--verify', 'MERGE_HEAD').status, 0);
