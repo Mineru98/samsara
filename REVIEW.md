@@ -22,18 +22,18 @@
 
 ## 2. 고위험 경계 및 Blast Radius 매핑
 
-아래 영역은 줄 수와 무관하게 하한 이상으로 판정한다.
+아래 영역을 건드리는 변경은 코드 줄 수와 무관하게 하한 이상으로 판정하고 필수 확인까지 깊게 리뷰한다. 경로는 어디를 깊게 볼지를 알려 줄 뿐이고, `HIGH`는 **"HIGH가 되는 조건"** 열에 해당할 때 판정한다(dots-review-ops `PROMPT.md` 5절). 하한이 `HIGH`인 행은 실질 변경이 곧 그 조건에 해당하는 경우에만 두고, 이유를 조건 열에 적는다.
 
-| 영역 / 경로 패턴 | 위험 사유 | 하한 | 필수 확인 사항 |
-| :--- | :--- | :--- | :--- |
-| `skills/issue-merge/scripts/issue-merge*.mjs`, `tools/shared/worktree-provider.mjs` | merge·close, 워크트리·브랜치 삭제 | `HIGH` | 승인 검증·head 고정, 재실행 경로 |
-| `tools/shared/issue-common.mjs`, `tools/shared/commit-check.mjs`, `tools/shared/issue-redact*` | 커밋·push, 비밀값 가림 | `HIGH` | push 대상 브랜치, `scripts/evidence-push-guard.test.mjs`, `scripts/security-secrets.test.mjs` |
-| `hooks/**`, `tools/shared/worktree-environment.mjs` | 사용자 컴퓨터의 명령 실행·차단 | `HIGH` | 실행 명령 범위, 사용자 승인, timeout |
-| `tools/issue-ontology/**`, `tools/shared/issue-ontology.mjs`, `tools/shared/issue-relations.mjs` | 착수·PR·merge 게이트 | `HIGH` | 위반·조회 실패가 막히는지 |
-| `.claude-plugin/*.json`, `.codex-plugin/plugin.json`, `.agents/plugins/marketplace.json`, `skills/issue-version/scripts/issue-version.mjs` | 설치, 태그·릴리즈 | `HIGH` (버전 값만 올리면 `LOW`) | `node scripts/verify-distribution.mjs` |
-| `skills/*/SKILL.md`, `skills/*/references/**`, `agents/**` | 에이전트가 따르는 절차 | `MID` (확인 없이 하는 일이 늘면 `HIGH`) | 실제 명령·옵션·exit 와 일치 |
-| `skills/*/contracts/*-phase-api-v1.json`, `skills/*/schemas/issue-phase/*` | phase 계약 소비자 | `MID` (호환이 깨지면 `HIGH`) | 버전 유지 가능 여부, phase 테스트 |
-| `tools/shared/issue-lock.mjs`, `tools/shared/issue-journal.mjs`, `tools/shared/issue-recovery.mjs`, `tools/shared/issue-settings.mjs` | 동시 실행·복구·설정 보존 | `MID` (설정 신뢰 정책 변경은 `HIGH`) | 중단·병렬 실행, 기존 키 보존 |
+| 영역 / 경로 패턴 | 위험 사유 | 하한 | HIGH가 되는 조건 | 필수 확인 사항 |
+| :--- | :--- | :--- | :--- | :--- |
+| `skills/issue-merge/scripts/issue-merge*.mjs`, `tools/shared/worktree-provider.mjs` | merge·close, 워크트리·브랜치 삭제 | `MID` | merge·close·삭제 대상 판정, 승인 검증·head 고정 조건 변경 | 승인 검증·head 고정, 재실행 경로 |
+| `tools/shared/issue-common.mjs`, `tools/shared/commit-check.mjs`, `tools/shared/issue-redact*` | 커밋·push, 비밀값 가림 | `MID` | push 대상 브랜치 결정 변경, 비밀값 가림 범위가 줄어듦 | push 대상 브랜치, `scripts/evidence-push-guard.test.mjs`, `scripts/security-secrets.test.mjs` |
+| `hooks/**`, `tools/shared/worktree-environment.mjs` | 사용자 컴퓨터의 명령 실행·차단 | `MID` | 실행하는 명령 범위가 넓어지거나 차단·timeout 조건이 약해짐 | 실행 명령 범위, 사용자 승인, timeout |
+| `tools/issue-ontology/**`, `tools/shared/issue-ontology.mjs`, `tools/shared/issue-relations.mjs` | 착수·PR·merge 게이트 | `MID` | 게이트 위반·조회 실패가 통과로 바뀜 | 위반·조회 실패가 막히는지 |
+| `.claude-plugin/*.json`, `.codex-plugin/plugin.json`, `.agents/plugins/marketplace.json`, `skills/issue-version/scripts/issue-version.mjs` | 설치, 태그·릴리즈 | `MID` | 설치 대상·권한, 태그·릴리즈 생성 방식 변경(버전 값만 올리면 `LOW`) | `node scripts/verify-distribution.mjs` |
+| `skills/*/SKILL.md`, `skills/*/references/**`, `agents/**` | 에이전트가 따르는 절차 | `MID` | 확인 없이 하는 일이 늘어남 | 실제 명령·옵션·exit 와 일치 |
+| `skills/*/contracts/*-phase-api-v1.json`, `skills/*/schemas/issue-phase/*` | phase 계약 소비자 | `MID` | phase 계약 호환이 깨짐 | 버전 유지 가능 여부, phase 테스트 |
+| `tools/shared/issue-lock.mjs`, `tools/shared/issue-journal.mjs`, `tools/shared/issue-recovery.mjs`, `tools/shared/issue-settings.mjs` | 동시 실행·복구·설정 보존 | `MID` | 설정 신뢰 정책 변경 | 중단·병렬 실행, 기존 키 보존 |
 
 ---
 
@@ -106,10 +106,18 @@
 - 릴리즈가 아닌 PR 의 낡은 `docs/platforms.md` 저장소 검사 행(`INFO`).
 - `docs/architecture/0.4.0/**` 분석 문서의 옛 줄 번호·상태(시점 기록).
 
+
+---
+
+## 7. 후속 이슈와 검증 불가 항목 (Do Not Spawn)
+
+- `MINOR`·`INFO`는 Receipt에만 남긴다. 후속 이슈는 이번 diff가 만들지 않았고 PR 범위 밖이라 이월한 `MAJOR`(`FOLLOW_UP`)로만 만들고, 라벨은 다음 패치 버전이다.
+- 실기기 확인, 저장소 설정 변경, 운영 DB 측정처럼 에이전트가 수행할 수 없는 확인은 결함이 아니다. `EVIDENCE`에 "미검증: <항목>"으로 적고 이를 이유로 `CHANGES_REQUIRED`를 내지 않는다. 그 확인이 이슈 완료 조건이면 Orchestrator가 그 이슈에 `needs:user`를 붙이고, 새 이슈는 만들지 않는다.
+
 ---
 
 <!-- review:meta
-LAST_COMPACTED: 2026-12-09
-CYCLE: 0
+LAST_COMPACTED: 2026-12-13
+CYCLE: 1
 LINE_BUDGET: 180
 -->

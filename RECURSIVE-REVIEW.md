@@ -13,6 +13,8 @@
 2. **`HIGH` 리스크 상향 또는 사용자 개입**: 위험 등급 분류가 빗나갔거나, 사용자가 `HIGH` PR 승인 과정에서 새로운 정책/경계 기준을 제시한 경우
 3. **머지 후 장애 / 롤백 / Forward-Fix**: `STATE: merged` 이후 회귀, 롤백, 또는 긴급 수정 PR이 발생한 경우
 4. **기존 규칙의 진부화(Stale)**: `REVIEW.md`에 적힌 경로, 테스트 커맨드, 제약이 실제 코드베이스와 어긋나거나 CI 도구로 대체된 경우
+5. **등급 과잉(Over-classification)**: 최근 병합된 PR 20건 중 최신 Receipt가 `HIGH`인 비율이 40%를 넘거나(병합된 PR이 20건 미만이면 판단하지 않는다), 고위험 경계 표의 같은 행 때문에 `HIGH`가 된 PR이 연속 3건 사용자에게 수정 요청 없이 승인된 경우. 그 행의 하한을 내리거나 "HIGH가 되는 조건"을 좁힌다.
+6. **후속 이슈 증식**: 같은 종류의 리뷰 지적이 후속 이슈 3건 이상으로 이어졌거나, 한 PR의 리뷰가 3회차까지 `PASS`를 받지 못한 경우. 암묵지라면 규칙이나 테스트로 올리고, 아니라면 `REVIEW.md` 6·7절에 "이슈로 만들 필요 없는 지적"으로 추가한다.
 
 이 저장소의 갱신 신호는 다음과 같다.
 
@@ -43,13 +45,14 @@
 
 ## 3. 재귀 개선 실행 절차 (Execution Loop)
 
-Orchestrator 또는 리뷰 에이전트는 트리거 조건 충족 시 다음 순서로 `REVIEW.md`를 갱신한다.
+트리거 조건 충족 시 다음 순서로 `REVIEW.md`를 갱신한다. 리뷰 에이전트(Dots)는 갱신 신호와 근거를 Receipt의 `NEXT`로 전달하고, 파일 수정과 PR 작성은 Orchestrator가 한다.
 
 1. **신호 수집 (Collect)**:
    - 최근 머지된 PR의 diff, `<!-- dots:review -->` 지적 사항, `<!-- orchestrator:state -->` 메모, 머지 후 Incident/Fix PR을 확인한다.
    - `git log -E --grep='^(fix|revert|hotfix)'` 로 반복 수정 지점을 찾는다. 생성물인 capability bundle 의 변경 횟수는 근거로 세지 않는다.
    - GitHub 이슈, `.issue/*/evidence/**` 의 리뷰 결과와 리포트, GitHub 릴리즈 노트를 읽는다.
    - `docs/architecture/0.4.0/09-risk-register.md`, ADR, `docs/platforms.md` 를 대조한다. 시점 기록이므로 현재 코드에서 다시 확인한 것만 옮긴다.
+   - 트리거 5·6은 숫자로 판단한다. `gh pr list --state merged --limit 20 --json number,comments`로 PR마다 마지막 `<!-- dots:review -->`의 `RISK`와 `ROUND`를 세고, 리뷰 지적을 옮겨 만든 열린 후속 이슈("후속", "FOLLOW_UP" 같은 이관 표기가 있는 이슈)를 센다. 측정값은 갱신 PR 본문에 적는다.
 2. **암묵지 필터링 (Filter)**:
    - *"이 교훈은 코드만 읽어서는 알 수 없고, 현재 CI가 자동으로 잡지 못하는가?"* → **아니오**면 즉시 중단한다.
 3. **병합 및 재구성 (Synthesize & Compact)**:
@@ -64,6 +67,7 @@ Orchestrator 또는 리뷰 에이전트는 트리거 조건 충족 시 다음 �
    - 하단 `<!-- review:meta -->`의 `LAST_COMPACTED`와 `CYCLE`을 갱신한다.
 5. **안전한 반영 (Commit / PR)**:
    - 변경사항이 단순 규칙/문서 보완이면 `LOW`, 고위험 경계(`HIGH` 판정 기준)를 변경하는 경우에는 `MID` 이상 PR로 올려 [dots-review-ops PROMPT.md](https://github.com/Mineru98/dots-review-ops/blob/main/PROMPT.md)의 Review Receipt 규약을 거쳐 병합한다.
+   - 고위험 경계 표의 하한을 내리거나 "HIGH가 되는 조건"을 좁히는 갱신은 리뷰 기준을 완화하는 정책 변경이다. Risk와 무관하게 트리거 5의 수치와 함께 사용자 확인을 받은 뒤 병합한다.
 
 ---
 
@@ -77,3 +81,5 @@ Orchestrator 또는 리뷰 에이전트는 트리거 조건 충족 시 다음 �
 - [ ] 참조하는 경로·스크립트·테스트 커맨드가 현재 HEAD에서 유효한가?
 - [ ] 공개해도 되는 내용인가? 비밀값, 개인정보, 로컬 경로, 아직 고치지 않은 약점의 재현 방법이 없어야 한다.
 - [ ] 공통 모듈과 에이전트 규칙이 스킬별 사본이 아니라 원본(`tools/shared/`, `agents/`)을 가리키는가?
+- [ ] 고위험 경계 표의 모든 행에 "HIGH가 되는 조건"이 적혀 있고, 하한이 `HIGH`인 행에는 그 이유가 적혀 있는가?
+- [ ] 이번 갱신이 등급이나 규칙을 올리기만 했다면, 내려야 할 행이 없는지 트리거 5의 수치로 확인했는가?
