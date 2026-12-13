@@ -261,6 +261,7 @@ agy에 넘기기 전에 호출자는 인덱스에서 공통 조상 내용을 읽
 Codex resolver 는 Linux·macOS 의 링크된 git worktree 만 지원한다. 아래 배치면 모델을 부르기 전에 `CODEX_LAYOUT_UNSUPPORTED` 로 exit 2 다. `--runner claude` 로 돌린다. claude runner 에는 인증 파일 보호가 없다.
 
 - main 체크아웃, git worktree 가 아닌 경로, Windows
+- `CODEX_HOME` 값에 `..` 가 있다
 - `CODEX_HOME`·인증 파일의 경로(거치는 심볼릭 링크 포함)를 모델 명령이 바꿀 수 있다. 워크트리, /tmp, `$TMPDIR`, git 디렉터리, `objects` 아래가 그렇다
 - git 제어 경로를 모델 명령이 바꿀 수 있다. 워크트리, /tmp, `$TMPDIR` 아래를 거치는 경우다. 워크트리 경로, git 디렉터리, config 와 include 대상, global config, hooks 를 본다
 - 인증 파일이나 git config·hook 파일에 하드링크가 있다

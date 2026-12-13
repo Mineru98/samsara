@@ -315,6 +315,9 @@ export function codexLayoutError(worktree, env = process.env, platform = process
     const open = [worktree, '/tmp', env.TMPDIR && path.resolve(worktree, env.TMPDIR)].filter(Boolean);
     const ids = (files) => new Set(files.map(fileId).filter(Boolean));
 
+    // codexHome 은 `..` 를 문자열로 지운다. 앞에 링크가 있으면 codex 가 여는 디렉터리와 달라진다.
+    if (env.CODEX_HOME?.split(path.sep).includes('..')) return `CODEX_HOME 에 \`..\` 가 있다: ${env.CODEX_HOME}`;
+
     const home = codexHome(worktree, env);
     const authFiles = CODEX_AUTH_FILES.map((name) => path.join(home, name));
     const authRoots = ids([...open, gitDir, path.join(commonDir, 'objects')]);
