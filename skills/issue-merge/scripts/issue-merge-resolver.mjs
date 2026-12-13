@@ -328,7 +328,8 @@ function writableRemote(worktree, roots, env) {
   const urls = lines(['remote']).flatMap((name) => [[], ['--push']].flatMap((push) => lines(['remote', 'get-url', '--all', ...push, name])));
   return urls.find((url) => {
     if (/^[\w+.-]+::/.test(url)) return true;
-    const local = url.startsWith('file://') ? url.slice('file://'.length) : /^[^/]*:/.test(url) ? null : url;
+    // git 은 file URL 의 percent-encoding 을 푼다. 풀 수 없으면 배치 점검이 던진 오류로 거부한다.
+    const local = url.startsWith('file://') ? decodeURIComponent(url.slice('file://'.length)) : /^[^/]*:/.test(url) ? null : url;
     return local !== null && replaceable(path.isAbsolute(local) ? local : `${worktree}/${local}`, roots);
   }) ?? null;
 }
