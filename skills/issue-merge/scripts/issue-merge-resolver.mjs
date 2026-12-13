@@ -10,7 +10,7 @@
  * 모델은 버전 없는 계열로 적는다. codex 는 `codex debug models` 카탈로그에서 계열별 최고 버전을 고르고,
  * claude 는 `opus`·`fable` 별칭을 그대로 넘겨 CLI 가 최신 버전으로 해석하게 한다.
  */
-import { accessSync, constants, existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { accessSync, constants, existsSync, lstatSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
@@ -183,15 +183,136 @@ export function resolverInstructions() {
   return text.replace(/^---\n[\s\S]*?\n---\n/, '').trim();
 }
 
+/* ------------------------------------------------------ Codex 인증 보호 (#573) */
+
+const CODEX_PROFILE = 'samsara_resolver';
+const CODEX_AUTH_FILES = ['auth.json', '.credentials.json'];
+const PROBE_OK = 'SAMSARA_PROTECTED';
+const PROBE_EXPOSED = 42;
+// 모델과 같은 profile 의 샌드박스에서 돈다. 인증 파일은 열리지 않고, 보호 파일은 쓰기로 열리지 않고,
+// 보호 디렉터리에는 새 파일을 만들 수 없어야 한다. node 의 spawnSync 로 부른 codex sandbox 에서는
+// console.log 출력이 유실돼 fs.writeSync 로 쓴다.
+const AUTH_PROBE = "const fs=require('node:fs'),path=require('node:path');const [r,w,d]=JSON.parse(process.argv[1]);"
+  + `const exposed=(what,f)=>{fs.writeSync(2,what+' '+f);process.exit(${PROBE_EXPOSED})};`
+  + "for(const f of r){try{fs.closeSync(fs.openSync(f,'r'))}catch{continue}exposed('read',f)}"
+  + "for(const f of w){try{fs.closeSync(fs.openSync(f,'r+'))}catch{continue}exposed('write',f)}"
+  + "for(const dir of d){const f=path.join(dir,'.samsara-probe-'+process.pid);try{fs.closeSync(fs.openSync(f,'wx'))}catch{continue}"
+  + `fs.unlinkSync(f);exposed('create',dir)}fs.writeSync(1,'${PROBE_OK}')`;
+
+const FALSE_VALUE = /^(false|no|off|0|)$/i;
+// git-lfs 가 설치하는 filter 는 PATH 의 git-lfs 가 데이터를 바꿀 뿐 워크트리의 프로그램을 부르지 않는다.
+const LFS_FILTER = /^git-lfs (clean|smudge|filter-process)( --skip)?( -- %f)?$/;
+
+/**
+ * 모델이 고친 워크트리에서 호스트 git(resolve --continue 의 add·commit 등)이 외부 프로그램을 부르게 하는 구성.
+ * 처음 걸린 설정 키나 hook 이름을 돌려주고, 없으면 null.
+ */
+export function gitCallback(entries, hooks = []) {
+  for (const [key, value] of entries) {
+    const k = key.toLowerCase();
+    if (k === 'core.hookspath' || k === 'diff.external' || /^diff\..+\.(textconv|command)$/.test(k) || /^merge\..+\.driver$/.test(k)) return key;
+    if (k === 'core.fsmonitor' && !FALSE_VALUE.test(value)) return key;
+    if (/^filter\..+\.(clean|smudge|process)$/.test(k) && !LFS_FILTER.test(value)) return key;
+  }
+  const hook = hooks.find((name) => !name.endsWith('.sample'));
+  return hook ? `hooks/${hook}` : null;
+}
+
+function nearestExisting(file) {
+  let dir = file;
+  while (!existsSync(dir) && path.dirname(dir) !== dir) dir = path.dirname(dir);
+  return dir;
+}
+
+const unsupported = (error) => ({ errorCode: 'CODEX_AUTH_PROTECTION_UNSUPPORTED', error });
+
+/**
+ * Codex resolver 를 돌려도 되는 배치인지 본다. 막아야 하면 `failure`, 아니면 profile 인자와 샌드박스 점검 대상.
+ * 지원 범위는 Linux·macOS 의 연결 워크트리다. main 체크아웃은 .git 이 워크트리(모델 쓰기 범위) 안에 있다.
+ */
+export function codexGuard(worktree, env = process.env) {
+  if (!['linux', 'darwin'].includes(process.platform)) {
+    return { failure: unsupported(`${process.platform} 에서는 Codex resolver 의 인증 보호를 확인할 수 없어 실행하지 않는다.`) };
+  }
+  // 호스트 명령은 워크트리를 cwd 로 돈다. PATH 의 상대 항목은 모델이 만든 파일을 git 으로 부를 수 있다.
+  if ((env.PATH || '').split(path.delimiter).some((dir) => !path.isAbsolute(dir))) {
+    return { failure: { errorCode: 'CODEX_GIT_CALLBACK_REFUSED', error: 'PATH 에 빈 항목이나 상대 경로가 있어 호스트 명령이 워크트리의 파일을 실행할 수 있다. PATH 를 절대 경로로만 두고 다시 실행한다.' } };
+  }
+  const dirs = git(['rev-parse', '--path-format=absolute', '--show-toplevel', '--git-dir', '--git-common-dir'], { cwd: worktree });
+  if (dirs.code !== 0) return { failure: unsupported(`워크트리의 git 디렉터리를 읽지 못했다: ${dirs.err}`) };
+  const [top, gitDir, commonDir] = dirs.out.split('\n');
+  const dotGit = path.join(top, '.git');
+  if (gitDir === commonDir || !lstatSync(dotGit, { throwIfNoEntry: false })?.isFile()) {
+    return { failure: unsupported('main 체크아웃은 .git 이 모델 쓰기 범위 안에 있어 호스트 git 설정과 hook 을 지킬 수 없다. issue-merge 의 연결 워크트리에서 돌린다.') };
+  }
+  const config = git(['config', '--list', '-z', '--show-origin'], { cwd: top });
+  if (config.code !== 0) return { failure: unsupported(`git 설정을 읽지 못했다: ${config.err}`) };
+  const entries = [];
+  const fields = config.out.split('\0');
+  for (let i = 0; i + 1 < fields.length; i += 2) {
+    const [key, ...value] = fields[i + 1].split('\n');
+    entries.push({ origin: fields[i], key, value: value.join('\n') });
+  }
+  const hooksDir = path.join(commonDir, 'hooks');
+  const callback = gitCallback(entries.map(({ key, value }) => [key, value]), existsSync(hooksDir) ? readdirSync(hooksDir) : []);
+  if (callback) {
+    return { failure: { errorCode: 'CODEX_GIT_CALLBACK_REFUSED', error: `호스트 git 이 모델이 고친 워크트리에서 외부 프로그램을 부를 수 있는 구성이라 실행하지 않는다: ${callback}. 해당 설정을 끈 뒤 다시 실행한다.` } };
+  }
+  const configFiles = entries.filter(({ origin }) => origin.startsWith('file:')).map(({ origin }) => path.resolve(top, origin.slice(5)));
+  // 아직 없는 include 대상은 모델이 만들 수 있으면 다음 git 호출부터 설정이 된다.
+  for (const { origin, key, value } of entries) {
+    if (!/^include(if\..+)?\.path$/i.test(key) || !value) continue;
+    const base = origin.startsWith('file:') ? path.dirname(path.resolve(top, origin.slice(5))) : top;
+    configFiles.push(value.startsWith('~/') ? path.join(os.homedir(), value.slice(2)) : path.resolve(base, value));
+  }
+  const home = path.resolve(worktree, env.CODEX_HOME || path.join(os.homedir(), '.codex'));
+  const authFiles = CODEX_AUTH_FILES.map((name) => path.join(home, name)).filter((file) => existsSync(file)).map((file) => realpathSync(file));
+  if (authFiles.some((file) => statSync(file).nlink > 1)) {
+    return { failure: { errorCode: 'CODEX_AUTH_PROTECTION_UNVERIFIED', error: '인증 파일에 하드 링크가 있어 다른 경로로 읽힐 수 있다.' } };
+  }
+  // 심볼릭 링크 경로에 deny 를 걸면 codex 가 세션을 만들지 못하므로 실제 대상에 건다.
+  const table = [...authFiles.map((file) => [file, 'deny']), [dotGit, 'read']]
+    .map(([file, mode]) => `${JSON.stringify(file)}="${mode}"`).join(',');
+  return {
+    dotGit,
+    args: [
+      '-c', `default_permissions="${CODEX_PROFILE}"`,
+      '-c', `permissions.${CODEX_PROFILE}.extends=":workspace"`,
+      '-c', `permissions.${CODEX_PROFILE}.filesystem={${table}}`,
+    ],
+    probe: [
+      authFiles,
+      [...new Set([...authFiles, dotGit, ...configFiles.filter((file) => existsSync(file))])],
+      [...new Set([home, ...authFiles.map((file) => path.dirname(file)), gitDir, commonDir, hooksDir,
+        ...configFiles.filter((file) => !existsSync(file))].map(nearestExisting))],
+    ],
+  };
+}
+
+/** 모델 호출 전에 같은 profile 로 샌드박스를 띄워 보호를 확인한다. 막아야 하면 { errorCode, error }. */
+function codexProtectionError(worktree, guard) {
+  const r = run('codex', ['sandbox', ...guard.args, '-P', CODEX_PROFILE, '-C', worktree, '--', process.execPath, '-e', AUTH_PROBE, JSON.stringify(guard.probe)],
+    { cwd: worktree, timeout: 30_000 });
+  if (r.code === 0 && r.out.includes(PROBE_OK)) return null;
+  if (r.code === PROBE_EXPOSED) {
+    return { errorCode: 'CODEX_AUTH_PROTECTION_UNVERIFIED', error: `Codex 샌드박스에서 보호해야 할 경로가 열려 모델 실행을 중단했다: ${redact(r.err.slice(-500))}` };
+  }
+  return {
+    errorCode: 'SANDBOX_UNAVAILABLE',
+    error: `Codex 샌드박스 사전 점검 실패: ${redact((r.err || r.out || '원인을 확인할 수 없다').slice(-2000))}`,
+  };
+}
+
 /** 실행할 명령. stdin 으로 넘길 본문도 함께 돌려준다. */
-export function buildCommand(runner, { model, effort }, { worktree, prompt, out, instructions, gitDir }) {
+export function buildCommand(runner, { model, effort }, { worktree, prompt, out, instructions, permissions = [] }) {
   if (runner === 'codex') {
-    // 링크된 워크트리의 index·merge 상태는 주 저장소 .git 아래에 있어 샌드박스 쓰기 범위에 따로 넣는다.
-    const extra = gitDir ? ['--add-dir', gitDir] : [];
+    // 모델은 워크트리만 쓴다. index 와 merge 상태는 호스트의 resolve --continue 가 쓴다.
+    // `-s` 를 함께 주면 profile 의 deny 가 무효가 된다. 사용자 config 의 MCP 서버는 샌드박스 밖에서 돌아
+    // 인증 파일을 읽을 수 있으므로 config 를 읽지 않는다.
     return {
       cmd: 'codex',
       args: ['exec', '-C', worktree, '-m', model, '-c', `model_reasoning_effort="${effort}"`,
-        '-s', 'workspace-write', ...extra, '-o', out, '-'],
+        '--ignore-user-config', ...permissions, '-c', 'approval_policy="never"', '-o', out, '-'],
       input: `${instructions}\n\n# 이번 작업\n\n${prompt}`,
       cwd: worktree,
     };
@@ -287,7 +408,7 @@ export function cmdResolver(args) {
       const steps = resolveLadder(runner);
       const step = steps[Number(args.step) - 1];
       if (!step) usageError(`${runner} 사다리는 1~${steps.length} 단계다: ${args.step}`);
-      const gitDir = git(['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: worktree });
+      const guard = runner === 'codex' ? codexGuard(worktree) : null;
       const instructions = resolverInstructions();
       if (runner === 'agy' && !args.dryRun) {
         const stages = git(['ls-files', '-u', '-z'], { cwd: worktree });
@@ -317,13 +438,12 @@ export function cmdResolver(args) {
         if (ancestors.length) prompt += `\n\n# 충돌 파일 공통 조상 (JSON 데이터)\n${JSON.stringify(ancestors)}`;
       }
       const command = buildCommand(runner, step, {
-        worktree, out, prompt, instructions,
-        gitDir: gitDir.code === 0 ? gitDir.out : null,
+        worktree, out, prompt, instructions, permissions: guard?.args,
       });
       // 지침 전문은 길어서 요약에서는 자리표시로 바꾼다.
       const shown = command.args.map((a) => (a === instructions ? '<지침 및 작업>' : a));
       const summary = { runner, ...step, worktree, out, command: [command.cmd, ...shown] };
-      if (args.dryRun) print({ dryRun: true, ...summary });
+      if (args.dryRun) print({ dryRun: true, ...summary, blocked: guard?.failure });
       // resolver 는 커밋하지 않고 merge 상태도 지우지 않는다. 권한 패턴을 피해 가는 git 호출도 있으니
       // HEAD 와 MERGE_HEAD 를 실행 전후로 비교해 한 번 더 막는다.
       const state = () => ({
@@ -332,16 +452,12 @@ export function cmdResolver(args) {
       });
       const before = state();
       if (before.head.code !== 0) print({ error: `워크트리의 HEAD 를 읽지 못했다: ${before.head.err}` }, 2);
-      if (runner === 'codex' && process.platform === 'linux') {
-        const help = run('codex', ['sandbox', '--help'], { cwd: worktree, timeout: 30_000 });
-        const legacy = /^\s*linux\s/m.test(help.out);
-        const check = help.code === 0
-          ? run('codex', ['sandbox', ...(legacy ? ['linux'] : []), '-c', 'sandbox_mode="workspace-write"', '--', 'true'], { cwd: worktree, timeout: 30_000 })
-          : help;
-        if (check.code !== 0) print({
-          errorCode: 'SANDBOX_UNAVAILABLE',
-          error: `Codex 샌드박스 사전 점검 실패: ${redact((check.err || check.out || '원인을 확인할 수 없다').slice(-2000))}`,
-        }, 2);
+      let dotGitBefore = null;
+      if (guard) {
+        if (guard.failure) print(guard.failure, 2);
+        const failure = codexProtectionError(worktree, guard);
+        if (failure) print(failure, 2);
+        dotGitBefore = readFileSync(guard.dotGit, 'utf8');
       }
       const r = run(command.cmd, command.args, { cwd: command.cwd, input: command.input });
       let agyError = null;
@@ -363,7 +479,16 @@ export function cmdResolver(args) {
       const headChanged = after.head.code !== 0 || after.head.out !== before.head.out;
       const mergeLost = before.merging && !after.merging;
       const agyIncomplete = runner === 'agy' && (agyError || !r.out || /auto-denied|permission check failed/i.test(r.err));
-      let ok = r.code === 0 && !headChanged && !mergeLost && !agyIncomplete;
+      // 뒤이어 호스트 git(resolve --continue)이 이 워크트리에서 돈다. 같은 조건이 그대로인지 다시 본다.
+      let guardAfter = null;
+      if (guard) {
+        guardAfter = codexGuard(worktree).failure ?? null;
+        let dotGitAfter = null;
+        try { dotGitAfter = readFileSync(guard.dotGit, 'utf8'); } catch {}
+        if (!guardAfter && dotGitAfter !== dotGitBefore) guardAfter = { errorCode: 'CODEX_AUTH_PROTECTION_UNVERIFIED', error: '워크트리의 .git 파일이 바뀌었다.' };
+        if (guardAfter) guardAfter.error = `모델 실행 뒤 호스트 git 보호 조건이 깨졌다: ${guardAfter.error} 이 워크트리에서 git 명령(--continue·--abort 포함)을 돌리지 말고 사람에게 넘긴다.`;
+      }
+      let ok = r.code === 0 && !headChanged && !mergeLost && !agyIncomplete && !guardAfter;
       let checkResults = [];
       if (runner === 'agy' && ok) {
         let result;
@@ -418,7 +543,8 @@ export function cmdResolver(args) {
         headChanged: headChanged || undefined,
         mergeLost: mergeLost || undefined,
         headBefore: headChanged || mergeLost ? before.head.out : undefined,
-        error: headChanged || mergeLost
+        errorCode: guardAfter?.errorCode,
+        error: guardAfter ? guardAfter.error : headChanged || mergeLost
           ? `resolver 가 ${headChanged ? '커밋해 HEAD 를 옮겼' : 'merge 상태를 지웠'}다. 해소 실패로 세고 `
             + `git -C ${worktree} reset --hard ${before.head.out} 로 되돌린 뒤 resolve 로 다시 돌린다.`
           : agyError || (agyIncomplete ? 'agy 실행이 응답을 생성하지 못했거나 권한 요청이 거부됐다.' : undefined),
