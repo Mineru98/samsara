@@ -397,13 +397,32 @@ function rawStageError(worktree, entries, env) {
  * 모델이 쓸 수 없는 HOME 아래에 워크트리의 실제 경로를 키로 둔다.
  */
 const markerDir = () => path.join(os.homedir(), '.issue', 'codex-resolver');
-const markerFile = (worktree, extension = 'json') => path.join(markerDir(), `${createHash('sha256').update(realpathSync.native(worktree)).digest('hex')}.${extension}`);
+
+/** 저장소 항목은 없거나, 현재 사용자만 접근하는 symlink 아닌 디렉터리·파일이어야 한다. 아니면 던진다. */
+function checkStoreEntry(file, directory) {
+  const stat = lstatSync(file, { throwIfNoEntry: false });
+  if (!stat) return;
+  const problem = stat.isSymbolicLink() ? 'symlink 다'
+    : !(directory ? stat.isDirectory() : stat.isFile()) ? `${directory ? '디렉터리' : '일반 파일'}가 아니다`
+      : stat.uid !== process.getuid() ? '현재 사용자 소유가 아니다'
+        : stat.mode & 0o077 ? 'group·other 권한이 있다' : null;
+  if (problem) throw Object.assign(new Error(`codex 표지 저장소를 믿을 수 없다. ${problem}: ${file}`), { code: 'CODEX_STORE_UNTRUSTED' });
+}
+
+/** 저장소 안의 경로는 여기서만 얻는다. 점검을 건너뛰고 읽거나 쓰는 길이 없다. */
+function markerFile(worktree, extension = 'json') {
+  const dir = markerDir();
+  checkStoreEntry(dir, true);
+  const file = path.join(dir, `${createHash('sha256').update(realpathSync.native(worktree)).digest('hex')}.${extension}`);
+  checkStoreEntry(file, false);
+  return file;
+}
 
 function markWorktree(worktree) {
   const dir = git(['rev-parse', '--absolute-git-dir'], { cwd: worktree });
   if (dir.code !== 0) throw new Error('git 디렉터리를 읽지 못했다.');
   mkdirSync(markerDir(), { recursive: true, mode: 0o700 });
-  writeFileSync(markerFile(worktree), JSON.stringify({ worktree, gitDir: dir.out, pointer: readFileSync(path.join(worktree, '.git'), 'utf8') }));
+  writeFileSync(markerFile(worktree), JSON.stringify({ worktree, gitDir: dir.out, pointer: readFileSync(path.join(worktree, '.git'), 'utf8') }), { mode: 0o600 });
 }
 
 /** 살아 있는 표지, 없으면 null. 워크트리를 지웠거나 다시 만들었으면 git 디렉터리가 더는 이 워크트리를 가리키지 않는다. */
@@ -448,7 +467,22 @@ export function clearCodexMark(worktree) {
  * 믿을 수 있으면 이 프로세스의 환경을 제어한 환경으로 바꾸고, 아니면 git 상태를 건드리지 않고 `blocked` 에 거절 내용을 담는다.
  */
 export function guardCodexWorktree(worktree) {
-  const marked = markedAncestor(worktree);
+  let marked;
+  try {
+    marked = markedAncestor(worktree);
+  } catch (error) {
+    if (error.code !== 'CODEX_STORE_UNTRUSTED') throw error;
+    // 저장소를 믿을 수 없으면 표지가 있는지도 알 수 없으므로 모든 워크트리에서 멈춘다.
+    return {
+      blocked: {
+        errorCode: error.code,
+        reason: redact(error.message),
+        recovery: 'git 상태와 표지는 바꾸지 않았다. reason 의 경로를 `ls -ld` 로 보고 내용을 직접 확인한다. '
+          + '확인한 뒤 디렉터리는 `chmod 700`, 파일은 `chmod 600` 을 적용한다. symlink 면 가리키는 내용을 확인하고 그 자리에 실제 디렉터리·파일을 둔다. '
+          + '다른 사용자 소유면 소유자를 현재 사용자로 바꾼다. 표지는 남겨 두고 다시 실행한다.',
+      },
+    };
+  }
   if (!marked) return null;
   const { root, mark } = marked;
   const file = path.join(root, '.git');
@@ -476,16 +510,7 @@ export function guardCodexWorktree(worktree) {
 
 /** --abort 가 버릴 모델의 편집을 남긴다. 다음 사다리 단계의 프롬프트에 넣는다. 남기지 못하면 던진다. */
 export function saveCodexDiff(worktree) {
-  // diff 에는 커밋하지 않은 소스가 담긴다. 다른 계정이 읽거나 바꿔치기할 수 있는 디렉터리에는 쓰지 않는다.
-  const dir = markerDir();
-  const stat = lstatSync(dir);
-  const problem = !stat.isDirectory() ? 'symlink 이거나 디렉터리가 아니다'
-    : stat.uid !== process.getuid() ? '현재 사용자 소유가 아니다'
-      : stat.mode & 0o077 ? 'group·other 권한이 있다' : null;
-  if (problem) {
-    throw new Error(`해소 diff 를 저장하지 않았다. 저장 디렉터리가 ${problem}: ${dir}. `
-      + '현재 사용자 소유의 실제 디렉터리로 두고 chmod 700 을 적용한 뒤 다시 실행한다.');
-  }
+  // diff 에는 커밋하지 않은 소스가 담긴다. markerFile 의 점검을 통과한 저장소에만 쓴다.
   // 앞선 시도가 남긴 diff 를 덮지 않는다.
   const file = markerFile(worktree, `${Date.now()}.diff`);
   // 바이트가 바뀌지 않게 git 이 파일에 직접 쓴다. stage 한 해소까지 담으려고 HEAD 와 견준다.
@@ -804,7 +829,7 @@ export function cmdResolver(args) {
       const blocked = guard?.blocked;
       // 표지가 있으면 호스트 git 은 제어한 환경에서 돌고, 점검과 runner 는 사용자 환경을 받는다.
       const userEnv = guard?.userEnv ?? process.env;
-      if (blocked) print({ ...blocked, error: `Codex resolver 를 돌린 워크트리를 믿을 수 없다. ${blocked.reason}. ${blocked.recovery}` }, 2);
+      if (blocked) print({ ...blocked, error: `이 워크트리에서는 resolver 를 돌리지 않는다. ${blocked.reason}. ${blocked.recovery}` }, 2);
       const permissions = runner === 'codex' ? codexPermissions(worktree) : null;
       const instructions = resolverInstructions();
       if (runner === 'agy' && !args.dryRun) {
