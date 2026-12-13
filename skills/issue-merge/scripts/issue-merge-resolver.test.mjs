@@ -808,6 +808,14 @@ for (const [name, unsafe] of [
   ['Git config 하드링크', (f) => linkSync(path.join(f.repo, '.git', 'config'), path.join(f.wt, 'config-link'))],
   // 그 config 는 모델이 고칠 수 있다. 가짜 index 항목을 얹으면 뒤의 `git add -u` 가 gitlink 로 올린다.
   ['원래 있던 중첩 저장소', (f) => mkdirSync(path.join(f.wt, 'vendor', '.git'), { recursive: true })],
+  ['활성 hook', (f) => writeFileSync(path.join(f.repo, '.git', 'hooks', 'pre-commit'), '#!/bin/sh\nnpm run lint\n', { mode: 0o755 })],
+  ['fsmonitor 명령', (f) => git(f.repo, 'config', 'core.fsmonitor', 'sh watch.sh')],
+  ['filter 명령', (f) => git(f.repo, 'config', 'filter.x.clean', 'sh clean.sh')],
+  ['git-lfs 뒤에 덧붙인 filter', (f) => git(f.repo, 'config', 'filter.lfs.clean', 'git-lfs clean -- %f; sh x.sh')],
+  ['merge driver', (f) => git(f.repo, 'config', 'merge.x.driver', 'sh merge.sh %A')],
+  ['textconv', (f) => git(f.repo, 'config', 'diff.x.textconv', 'sh show.sh')],
+  ['상대 경로 credential helper', (f) => git(f.repo, 'config', 'credential.helper', '!sh ./scripts/cred.sh')],
+  ['워크트리 안의 sshCommand', (f) => git(f.repo, 'config', 'core.sshCommand', `${f.wt}/ssh.sh -v`)],
   ['gitlink', (f) => git(f.wt, 'update-index', '--add', '--cacheinfo', `160000,${'1'.repeat(40)},sub`)],
 ]) {
   test(`codex 는 위험한 배치에서 모델을 부르지 않는다 — ${name}`, (t) => {
@@ -851,12 +859,17 @@ fs.writeFileSync(args[args.indexOf('-o') + 1], '{}');
 }
 
 test('codex 가 stage 한 것 중 원래 충돌한 경로만 실제 index 에 반영한다', (t) => {
-  const { r, index } = runConflict(t, `fs.writeFileSync('src/a.txt', 'A\\nB\\n');
+  const { r, wt, index } = runConflict(t, `fs.writeFileSync('src/a.txt', 'A\\nB\\n');
 fs.writeFileSync('planted', 'x');
 git('add', 'src/a.txt', 'planted');`);
   assert.equal(r.code, 0, JSON.stringify(r.json));
   assert.match(index(), /^100644 [0-9a-f]+ 0\tsrc\/a\.txt$/m);
   assert.doesNotMatch(index(), /planted/);
+  git(wt, 'config', 'user.name', 't');
+  git(wt, 'config', 'user.email', 't@t');
+  const done = spawnSync(process.execPath, [SCRIPT, 'resolve', '--continue', '--worktree', wt], { cwd: wt, encoding: 'utf8' });
+  assert.equal(JSON.parse(done.stdout).committed, true, done.stdout + done.stderr);
+  assert.equal(spawnSync('git', ['ls-tree', '-r', '--name-only', 'HEAD'], { cwd: wt, encoding: 'utf8' }).stdout, 'src/a.txt\n');
 });
 
 test('codex 가 충돌 파일의 상위 디렉터리를 링크로 바꿔도 밖의 파일을 index 에 담지 않는다', (t) => {
@@ -896,6 +909,19 @@ fs.writeFileSync(args[args.indexOf('-o') + 1], '{}');
     assert.match(r.json.error, /중첩 저장소/);
   });
 }
+
+test('흔한 git 설정은 codex 를 막지 않는다', () => {
+  const e = env();
+  const { wt, repo } = layout(e);
+  for (const [key, value] of [
+    ['filter.lfs.clean', 'git-lfs clean -- %f'], ['filter.lfs.smudge', 'git-lfs smudge -- %f'], ['filter.lfs.process', 'git-lfs filter-process'],
+    ['core.fsmonitor', 'true'], ['credential.helper', '!/usr/bin/gh auth git-credential'],
+    ['core.sshCommand', 'ssh -i ~/.ssh/id -o UserKnownHostsFile=/dev/null'], ['gpg.program', 'gpg'],
+  ]) git(repo, 'config', key, value);
+  writeFileSync(path.join(repo, '.git', 'hooks', 'post-update'), '#!/bin/sh\n', { mode: 0o644 });
+  const r = runLayout(e, wt);
+  assert.equal(r.code, 0, JSON.stringify(r.json));
+});
 
 test('codex 배치 점검은 Windows 를 거부한다', async () => {
   const { codexLayoutError } = await import('./issue-merge-resolver.mjs');
