@@ -978,6 +978,44 @@ git('rm', '-q', '--cached', 'src/a.txt');`);
   assert.equal(removed.index(), '');
 });
 
+/** src/a.txt 의 stage 2·3 mode 를 바꿔 다시 적는다. */
+function restage(wt, key, modes) {
+  git(wt, 'config', key, 'false');
+  const lines = spawnSync('git', ['ls-files', '-u'], { cwd: wt, encoding: 'utf8' }).stdout.trim().split('\n');
+  const input = lines.map((line) => {
+    const [, sha, stage] = line.split(/\s+/);
+    return `${modes[stage]} ${sha} ${stage}\tsrc/a.txt\n`;
+  }).join('');
+  assert.equal(spawnSync('git', ['update-index', '--index-info'], { cwd: wt, input: `0 ${'0'.repeat(40)}\tsrc/a.txt\n${input}` }).status, 0);
+}
+
+for (const [name, key, modes, expected] of [
+  ['filemode 를 보지 않으면 ours 의 실행 권한을 따른다', 'core.filemode', { 2: '100644', 3: '100755' }, '100644'],
+  ['symlinks 를 쓰지 않으면 링크 충돌을 링크로 담는다', 'core.symlinks', { 2: '120000', 3: '120000' }, '120000'],
+]) {
+  test(`해소 결과의 mode: ${name}`, (t) => {
+    const { r, index } = runConflict(t, RESOLVE, ({ wt }) => restage(wt, key, modes));
+    assert.equal(r.code, 0, JSON.stringify(r.json));
+    assert.match(index(), new RegExp(`^${expected} [0-9a-f]+ 0\\tsrc/a\\.txt\\n$`));
+  });
+}
+
+test('SHA-256 저장소의 해소 결과도 index 에 담는다', (t) => {
+  process.env.GIT_DEFAULT_HASH = 'sha256';
+  t.after(() => delete process.env.GIT_DEFAULT_HASH);
+  const { r, index } = runConflict(t, RESOLVE);
+  assert.equal(r.code, 0, JSON.stringify(r.json));
+  assert.match(index(), /^100644 [0-9a-f]{64} 0\tsrc\/a\.txt\n$/);
+});
+
+test('모델이 .git 포인터를 바꾸면 되돌리고 실패한다', (t) => {
+  const { r, wt } = runConflict(t, `${RESOLVE}
+fs.writeFileSync('.git', 'gitdir: ' + process.cwd() + '/.fake\\n');`);
+  assert.equal(r.code, 3, JSON.stringify(r.json));
+  assert.match(r.json.error, /\.git/);
+  assert.match(readFileSync(path.join(wt, '.git'), 'utf8'), /\/worktrees\/wt\n$/);
+});
+
 test('모델 실행 중 구성이 지원 범위를 벗어나면 index 에 쓰지 않는다', (t) => {
   const { r, index } = runConflict(t, `${RESOLVE}
 fs.writeFileSync('../repo/.git/hooks/post-index-change', '#!/bin/sh\\n', { mode: 0o755 });`);
