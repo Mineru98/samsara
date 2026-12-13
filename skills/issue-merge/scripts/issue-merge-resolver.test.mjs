@@ -449,8 +449,8 @@ test('모델이 hook 구성을 바꾸면 성공으로 보고하지 않는다', (
   const r = runCodex(e, wt);
   assert.equal(r.code, 4, JSON.stringify(r.json));
   assert.equal(r.json.ok, false);
-  assert.equal(r.json.errorCode, 'CODEX_GIT_CALLBACK_REFUSED');
-  assert.match(r.json.error, /보호 조건이 깨졌다.*사람에게 넘긴다/);
+  assert.equal(r.json.errorCode, 'CODEX_AUTH_PROTECTION_UNVERIFIED');
+  assert.match(r.json.error, /보호 조건이 깨졌다.*main\/\.git\/config.*사람에게 넘긴다/);
 });
 
 test('모델이 워크트리의 .git 파일을 바꾸면 성공으로 보고하지 않는다', () => {
@@ -461,7 +461,52 @@ test('모델이 워크트리의 .git 파일을 바꾸면 성공으로 보고하�
   const r = runCodex(e, wt);
   assert.equal(r.code, 4, JSON.stringify(r.json));
   assert.equal(r.json.errorCode, 'CODEX_AUTH_PROTECTION_UNVERIFIED');
-  assert.match(r.json.error, /\.git 파일이 바뀌었다/);
+  assert.match(r.json.error, /보호 경로가 바뀌었다: .*wt\/\.git\./);
+});
+
+/** 호출을 기록하고 진짜 git 을 부르는 git. 가짜 모델은 끝날 때 MODEL_DONE 을 남긴다. */
+function loggedGit(e, script) {
+  const log = path.join(e.tmp, 'git.log');
+  const real = spawnSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).stdout.trim();
+  writeFileSync(path.join(e.bin, 'git'), `#!/bin/sh\necho "git $*" >> '${log}'\nexec '${real}' "$@"\n`);
+  chmodSync(path.join(e.bin, 'git'), 0o755);
+  codexDoing(e, `${script} && echo MODEL_DONE >> '${log}'`);
+  return () => readFileSync(log, 'utf8').split('MODEL_DONE\n')[1].split('\n').filter(Boolean);
+}
+
+for (const [name, tamper] of [
+  ['.git 파일', (e) => `printf 'gitdir: ${path.join(e.tmp, 'main', '.git', 'worktrees', 'wt')}\\n\\n' > .git`],
+  ['공통 git 설정', (e) => `printf '[core]\\n\\tfsmonitor = ./fsm\\n' >> '${path.join(e.tmp, 'main', '.git', 'config')}'`],
+  ['hook', (e) => `printf '#!/bin/sh\\n' > '${path.join(e.tmp, 'main', '.git', 'hooks', 'pre-commit')}'`],
+  ['PATH 의 git', (e) => `mkdir -p '${path.join(e.home, 'bin')}' && printf '#!/bin/sh\\n' > '${path.join(e.home, 'bin', 'git')}'`],
+  ['아직 없는 전역 설정', (e) => `printf '[core]\\n\\tfsmonitor = ./fsm\\n' > '${path.join(e.home, '.gitconfig')}'`],
+]) {
+  test(`모델이 보호 경로(${name})를 바꾸면 호스트 git 을 한 번도 부르지 않고 exit 4 로 멈춘다`, () => {
+    const e = env();
+    const wt = linkedRepo(e);
+    const afterModel = loggedGit(e, tamper(e));
+    writeFileSync(path.join(e.tmp, 'p.md'), 'x');
+    const r = spawnSync(process.execPath, [SCRIPT, 'resolver', 'run', '--runner', 'codex', '--step', '1', '--worktree', wt,
+      '--prompt-file', path.join(e.tmp, 'p.md'), '--out', path.join(e.tmp, 'o')], {
+      cwd: e.tmp, encoding: 'utf8',
+      env: { PATH: [e.bin, path.join(e.home, 'bin'), process.env.PATH].join(path.delimiter), HOME: e.home, GIT_CEILING_DIRECTORIES: scratch },
+    });
+    const json = JSON.parse(r.stdout);
+    assert.equal(r.status, 4, r.stdout);
+    assert.equal(json.errorCode, 'CODEX_AUTH_PROTECTION_UNVERIFIED');
+    assert.deepEqual(afterModel(), []);
+  });
+}
+
+test('보호 경로가 그대로면 모델 뒤 상태 확인을 거쳐 기존처럼 성공한다', () => {
+  const e = env();
+  const { repo } = conflicted(e);
+  const afterModel = loggedGit(e, 'printf "feat\\nmain\\n" > a.txt');
+  const r = runIn(e, repo);
+  assert.equal(r.code, 0, JSON.stringify(r.json));
+  assert.equal(r.json.ok, true);
+  assert.equal(r.json.errorCode, undefined);
+  assert.ok(afterModel().some((line) => line.includes('rev-parse --verify HEAD')), afterModel().join('\n'));
 });
 
 test('CLI 가 실패하면 exit 3 과 stderr 꼬리를 돌려준다', () => {

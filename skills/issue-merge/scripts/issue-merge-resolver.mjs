@@ -10,7 +10,8 @@
  * 모델은 버전 없는 계열로 적는다. codex 는 `codex debug models` 카탈로그에서 계열별 최고 버전을 고르고,
  * claude 는 `opus`·`fable` 별칭을 그대로 넘겨 CLI 가 최신 버전으로 해석하게 한다.
  */
-import { accessSync, constants, existsSync, lstatSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { accessSync, constants, existsSync, lstatSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
@@ -243,6 +244,22 @@ function nearestExisting(file) {
   return dir;
 }
 
+/**
+ * 호스트 git 이 어떤 설정·hook·프로그램을 쓸지 정하는 경로의 지문. 모델 실행 뒤에는 git 을 부르기 전에
+ * 이것부터 비교해야 하므로 git 없이 파일을 직접 읽는다. 읽지 못하면 예외를 던진다.
+ */
+export function trustFingerprint(paths) {
+  return paths.map((file) => {
+    const link = lstatSync(file, { throwIfNoEntry: false });
+    const target = link && statSync(file, { throwIfNoEntry: false });
+    const body = !target ? null : target.isDirectory() ? readdirSync(file).sort()
+      : target.isFile() ? createHash('sha256').update(readFileSync(file)).digest('hex') : null;
+    // 다른 워크트리의 git 이 같은 내용으로 config 를 다시 써도 오탐하지 않도록 inode·시각은 보지 않는다.
+    const meta = [link, target].map((s) => s && [s.mode, s.uid]);
+    return [file, JSON.stringify([link?.isSymbolicLink() ? readlinkSync(file) : null, meta, body])];
+  });
+}
+
 const unsupported = (error) => ({ errorCode: 'CODEX_AUTH_PROTECTION_UNSUPPORTED', error });
 
 /**
@@ -303,7 +320,9 @@ export function codexGuard(worktree, env = process.env) {
   const table = [...authFiles.map((file) => [file, 'deny']), [dotGit, 'read']]
     .map(([file, mode]) => `${JSON.stringify(file)}="${mode}"`).join(',');
   return {
-    dotGit,
+    // 모델이 바꾸면 다음 호스트 git 이 다른 git 디렉터리·설정·hook·git 실행 파일을 쓰게 되는 경로.
+    trust: [...new Set([dotGit, path.join(gitDir, 'commondir'), path.join(gitDir, 'config.worktree'), hooksDir,
+      ...configFiles, ...programs, ...(env.PATH || '').split(path.delimiter).map((dir) => path.join(dir, 'git'))])],
     args: [
       '-c', `default_permissions="${CODEX_PROFILE}"`,
       '-c', `permissions.${CODEX_PROFILE}.extends=":workspace"`,
@@ -489,12 +508,12 @@ export function cmdResolver(args) {
       });
       const before = state();
       if (before.head.code !== 0) print({ error: `워크트리의 HEAD 를 읽지 못했다: ${before.head.err}` }, 2);
-      let dotGitBefore = null;
+      let trustBefore = null;
       if (guard) {
         if (guard.failure) print(guard.failure, 2);
         const failure = codexProtectionError(worktree, guard);
         if (failure) print(failure, 2);
-        dotGitBefore = readFileSync(guard.dotGit, 'utf8');
+        trustBefore = trustFingerprint(guard.trust);
       }
       const r = run(command.cmd, command.args, { cwd: command.cwd, input: command.input });
       let agyError = null;
@@ -512,17 +531,33 @@ export function cmdResolver(args) {
           r.out = '';
         }
       }
+      // 뒤이어 호스트 git(state·resolve --continue)이 이 워크트리에서 돈다. git 을 부르기 전에
+      // 모델 실행 전 지문과 git 없이 비교하고, 다르거나 읽지 못하면 git 을 한 번도 부르지 않고 멈춘다.
+      if (guard) {
+        let changed;
+        try {
+          const now = new Map(trustFingerprint(guard.trust));
+          changed = trustBefore.find(([file, sig]) => now.get(file) !== sig)?.[0];
+        } catch (error) {
+          changed = `확인할 수 없음 (${error.code || error.message})`;
+        }
+        if (changed) {
+          print({
+            ok: false, code: r.code, ...summary,
+            errorCode: 'CODEX_AUTH_PROTECTION_UNVERIFIED',
+            error: `모델 실행 뒤 호스트 git 보호 조건이 깨졌다: 보호 경로가 바뀌었다: ${changed}. 이 워크트리에서 git 명령(--continue·--abort 포함)을 돌리지 말고 사람에게 넘긴다.`,
+            stderr: r.code === 0 ? undefined : r.err.slice(-2000),
+          }, 4);
+        }
+      }
       const after = state();
       const headChanged = after.head.code !== 0 || after.head.out !== before.head.out;
       const mergeLost = before.merging && !after.merging;
       const agyIncomplete = runner === 'agy' && (agyError || !r.out || /auto-denied|permission check failed/i.test(r.err));
-      // 뒤이어 호스트 git(resolve --continue)이 이 워크트리에서 돈다. 같은 조건이 그대로인지 다시 본다.
+      // 지문이 같아도 인덱스의 서브모듈처럼 git 으로만 보이는 조건이 있어 다시 본다.
       let guardAfter = null;
       if (guard) {
         guardAfter = codexGuard(worktree).failure ?? null;
-        let dotGitAfter = null;
-        try { dotGitAfter = readFileSync(guard.dotGit, 'utf8'); } catch {}
-        if (!guardAfter && dotGitAfter !== dotGitBefore) guardAfter = { errorCode: 'CODEX_AUTH_PROTECTION_UNVERIFIED', error: '워크트리의 .git 파일이 바뀌었다.' };
         if (guardAfter) guardAfter.error = `모델 실행 뒤 호스트 git 보호 조건이 깨졌다: ${guardAfter.error} 이 워크트리에서 git 명령(--continue·--abort 포함)을 돌리지 말고 사람에게 넘긴다.`;
       }
       let ok = r.code === 0 && !headChanged && !mergeLost && !agyIncomplete && !guardAfter;
