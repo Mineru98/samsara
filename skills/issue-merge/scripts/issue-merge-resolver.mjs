@@ -481,7 +481,7 @@ export function saveCodexDiff(worktree) {
   // 바이트가 바뀌지 않게 git 이 파일에 직접 쓴다. stage 한 해소까지 담으려고 HEAD 와 견준다.
   const out = openSync(file, 'wx');
   try {
-    const r = spawnSync('git', ['diff', '--binary', '--no-ext-diff', '--no-textconv', 'HEAD'], { cwd: worktree, encoding: 'utf8', stdio: ['ignore', out, 'pipe'] });
+    const r = spawnSync('git', ['diff', '--binary', '--no-ext-diff', '--no-textconv', '--no-color', '--src-prefix=a/', '--dst-prefix=b/', 'HEAD'], { cwd: worktree, encoding: 'utf8', stdio: ['ignore', out, 'pipe'] });
     if (r.status !== 0) throw new Error(`해소 diff 를 저장하지 못했다: ${r.error?.message ?? r.stderr.trim()}`);
   } finally {
     closeSync(out);
