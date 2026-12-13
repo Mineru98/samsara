@@ -10,7 +10,7 @@
  * 모델은 버전 없는 계열로 적는다. codex 는 `codex debug models` 카탈로그에서 계열별 최고 버전을 고르고,
  * claude 는 `opus`·`fable` 별칭을 그대로 넘겨 CLI 가 최신 버전으로 해석하게 한다.
  */
-import { accessSync, constants, existsSync, lstatSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
+import { accessSync, constants, existsSync, lstatSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
@@ -213,6 +213,8 @@ export function gitCallback(entries, hooks = []) {
     if (k === 'core.hookspath' || k === 'diff.external' || /^diff\..+\.(textconv|command)$/.test(k) || /^merge\..+\.driver$/.test(k)) return key;
     if (k === 'core.fsmonitor' && !FALSE_VALUE.test(value)) return key;
     if (/^filter\..+\.(clean|smudge|process)$/.test(k) && !LFS_FILTER.test(value)) return key;
+    // 서명 프로그램은 commit 이 워크트리를 cwd 로 부른다. 상대 경로나 셸 명령이면 모델이 고친 파일을 실행할 수 있다.
+    if ((k === 'gpg.program' || /^gpg\..+\.(program|defaultkeycommand)$/.test(k)) && value && !path.isAbsolute(value)) return key;
   }
   const hook = hooks.find((name) => !name.endsWith('.sample'));
   return hook ? `hooks/${hook}` : null;
@@ -253,11 +255,19 @@ export function codexGuard(worktree, env = process.env) {
     const [key, ...value] = fields[i + 1].split('\n');
     entries.push({ origin: fields[i], key, value: value.join('\n') });
   }
+  // 서브모듈의 .git 은 워크트리 안이라 모델이 바꿀 수 있고, 호스트의 git add -u 가 그 설정을 읽는다.
+  const index = git(['ls-files', '-s', '-z'], { cwd: top });
+  if (index.code !== 0) return { failure: unsupported(`인덱스를 읽지 못했다: ${index.err}`) };
+  if (index.out.split('\0').some((entry) => entry.startsWith('160000 '))) {
+    return { failure: { errorCode: 'CODEX_GIT_CALLBACK_REFUSED', error: '서브모듈이 있는 워크트리다. 서브모듈의 .git 은 모델이 바꿀 수 있어 호스트 git 이 그 설정을 실행할 수 있다.' } };
+  }
   const hooksDir = path.join(commonDir, 'hooks');
   const callback = gitCallback(entries.map(({ key, value }) => [key, value]), existsSync(hooksDir) ? readdirSync(hooksDir) : []);
   if (callback) {
     return { failure: { errorCode: 'CODEX_GIT_CALLBACK_REFUSED', error: `호스트 git 이 모델이 고친 워크트리에서 외부 프로그램을 부를 수 있는 구성이라 실행하지 않는다: ${callback}. 해당 설정을 끈 뒤 다시 실행한다.` } };
   }
+  // 절대 경로로 적힌 서명 프로그램은 모델이 바꾸지 못해야 한다.
+  const programs = entries.filter(({ key, value }) => /^gpg\.(.+\.)?(program|defaultkeycommand)$/i.test(key) && value).map(({ value }) => value);
   const configFiles = entries.filter(({ origin }) => origin.startsWith('file:')).map(({ origin }) => path.resolve(top, origin.slice(5)));
   // 아직 없는 include 대상은 모델이 만들 수 있으면 다음 git 호출부터 설정이 된다.
   for (const { origin, key, value } of entries) {
@@ -282,17 +292,25 @@ export function codexGuard(worktree, env = process.env) {
     ],
     probe: [
       authFiles,
-      [...new Set([...authFiles, dotGit, ...configFiles.filter((file) => existsSync(file))])],
+      [...new Set([...authFiles, dotGit, ...[...configFiles, ...programs].filter((file) => existsSync(file))])],
+      // PATH 의 디렉터리에 모델이 git 을 심으면 resolver 와 --continue 의 호스트 명령이 그것을 부른다.
       [...new Set([home, ...authFiles.map((file) => path.dirname(file)), gitDir, commonDir, hooksDir,
-        ...configFiles.filter((file) => !existsSync(file))].map(nearestExisting))],
+        ...configFiles.filter((file) => !existsSync(file)), ...(env.PATH || '').split(path.delimiter)].map(nearestExisting))],
     ],
   };
 }
 
 /** 모델 호출 전에 같은 profile 로 샌드박스를 띄워 보호를 확인한다. 막아야 하면 { errorCode, error }. */
 function codexProtectionError(worktree, guard) {
-  const r = run('codex', ['sandbox', ...guard.args, '-P', CODEX_PROFILE, '-C', worktree, '--', process.execPath, '-e', AUTH_PROBE, JSON.stringify(guard.probe)],
-    { cwd: worktree, timeout: 30_000 });
+  // exec 는 --ignore-user-config 로 돈다. sandbox 에는 그 옵션이 없어 빈 CODEX_HOME 으로 사용자 config 를 뺀다.
+  const emptyHome = mkdtempSync(path.join(os.tmpdir(), 'samsara-codex-probe-'));
+  let r;
+  try {
+    r = run('codex', ['sandbox', ...guard.args, '-P', CODEX_PROFILE, '-C', worktree, '--', process.execPath, '-e', AUTH_PROBE, JSON.stringify(guard.probe)],
+      { cwd: worktree, timeout: 30_000, env: { ...process.env, CODEX_HOME: emptyHome } });
+  } finally {
+    rmSync(emptyHome, { recursive: true, force: true });
+  }
   if (r.code === 0 && r.out.includes(PROBE_OK)) return null;
   if (r.code === PROBE_EXPOSED) {
     return { errorCode: 'CODEX_AUTH_PROTECTION_UNVERIFIED', error: `Codex 샌드박스에서 보호해야 할 경로가 열려 모델 실행을 중단했다: ${redact(r.err.slice(-500))}` };

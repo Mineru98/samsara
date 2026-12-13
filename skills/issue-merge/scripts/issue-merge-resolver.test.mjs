@@ -319,7 +319,7 @@ function codexProbe(e, probe) {
 const fs = require('node:fs');
 const args = process.argv.slice(2);
 if (args[0] === 'debug') { console.log(${JSON.stringify(JSON.stringify(CATALOG))}); process.exit(0); }
-if (args[0] === 'sandbox') { fs.writeFileSync(${JSON.stringify(path.join(e.tmp, 'sandbox-args'))}, JSON.stringify(args)); ${probe} }
+if (args[0] === 'sandbox') { fs.writeFileSync(${JSON.stringify(path.join(e.tmp, 'sandbox-args'))}, JSON.stringify(args)); fs.writeFileSync(${JSON.stringify(path.join(e.tmp, 'sandbox-home'))}, process.env.CODEX_HOME + '\\n' + fs.readdirSync(process.env.CODEX_HOME).length); ${probe} }
 fs.writeFileSync(${JSON.stringify(marker)}, 'yes');
 console.log('{"verdict":"resolved"}');
 `);
@@ -365,7 +365,12 @@ test('Codex 사전 점검은 모델과 같은 profile 로 인증·git 보호 경
   const common = realpathSync(path.join(e.tmp, 'main', '.git'));
   assert.deepEqual(read, [auth]);
   for (const file of [auth, path.join(realpathSync(wt), '.git'), path.join(common, 'config')]) assert.ok(write.includes(file), `${file} ∉ ${write}`);
-  for (const dir of [realpathSync(path.join(e.home, '.codex')), path.join(common, 'worktrees', 'wt'), common, path.join(common, 'hooks')]) assert.ok(create.includes(dir), `${dir} ∉ ${create}`);
+  for (const dir of [realpathSync(path.join(e.home, '.codex')), path.join(common, 'worktrees', 'wt'), common, path.join(common, 'hooks'), e.bin]) assert.ok(create.includes(dir), `${dir} ∉ ${create}`);
+  // 사용자 config 를 읽지 않도록 빈 CODEX_HOME 으로 점검하고 지운다.
+  const [probeHome, count] = readFileSync(path.join(e.tmp, 'sandbox-home'), 'utf8').split('\n');
+  assert.notEqual(probeHome, path.join(e.home, '.codex'));
+  assert.equal(count, '0');
+  assert.equal(existsSync(probeHome), false);
 });
 
 for (const [name, setup, errorCode, error] of [
@@ -376,6 +381,12 @@ for (const [name, setup, errorCode, error] of [
   ['fsmonitor', (e) => { const wt = linkedRepo(e); spawnSync('git', ['config', 'core.fsmonitor', './fsmon'], { cwd: wt }); return wt; }, 'CODEX_GIT_CALLBACK_REFUSED', /core\.fsmonitor/],
   ['textconv', (e) => { const wt = linkedRepo(e); spawnSync('git', ['config', 'diff.x.textconv', './t'], { cwd: wt }); return wt; }, 'CODEX_GIT_CALLBACK_REFUSED', /diff\.x\.textconv/],
   ['merge driver', (e) => { const wt = linkedRepo(e); spawnSync('git', ['config', 'merge.x.driver', './m %A'], { cwd: wt }); return wt; }, 'CODEX_GIT_CALLBACK_REFUSED', /merge\.x\.driver/],
+  ['서브모듈', (e) => {
+    const wt = linkedRepo(e);
+    spawnSync('git', ['update-index', '--add', '--cacheinfo', `160000,${spawnSync('git', ['rev-parse', 'HEAD'], { cwd: wt, encoding: 'utf8' }).stdout.trim()},sub`], { cwd: wt });
+    return wt;
+  }, 'CODEX_GIT_CALLBACK_REFUSED', /서브모듈/],
+  ['상대 경로 서명 명령', (e) => { const wt = linkedRepo(e); spawnSync('git', ['config', 'gpg.ssh.defaultKeyCommand', 'sh tools/key.sh'], { cwd: wt }); return wt; }, 'CODEX_GIT_CALLBACK_REFUSED', /gpg\.ssh\.defaultkeycommand/i],
   ['인증 파일 하드 링크', (e) => {
     const wt = linkedRepo(e);
     mkdirSync(path.join(e.home, '.codex'));
