@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const harmlessAssignments = new Set(['LANG', 'LC_ALL', 'TZ', 'TERM', 'NO_COLOR']);
+const diagnosticVariables = new Set(['HERDR_ENV', 'HERDR_WORKSPACE_ID', 'HERDR_TAB_ID', 'HERDR_PANE_ID', 'PATH', 'SHELL']);
 const issueRef = value => /^[^/]+\/\d+-[^/]+$/.test(value);
 const assignment = value => /^[a-zA-Z_][a-zA-Z0-9_]*=/.test(value);
 const name = value => path.basename(value);
@@ -39,6 +40,24 @@ function supportedSegment(words, cwd) {
   if (['describe', 'diff', 'grep', 'help', 'log', 'ls-files', 'rev-parse', 'show', 'show-ref', 'status', 'version'].includes(args[i]) && args.length !== i + 1) return false;
   if (args[i] === 'branch' && args.slice(i + 1).some(arg => arg.startsWith('-') && !['--list', '-l', '--show-current'].includes(arg))) return false;
   return gitCommands.has(args[i]);
+}
+
+function isUnmanagedRead(segments, cwd) {
+  if (segments.some(({ words, redirection }) => redirection || words.some(word => word.dynamic))) return false;
+  if (segments.length === 2 && segments[0].following === '|') {
+    const [left, right] = segments;
+    return left.words[0]?.text === 'grep' && supportedSegment(left.words, cwd)
+      && right.words.length === 1 && right.words[0].text === 'head';
+  }
+  if (segments.length !== 1) return false;
+  const [command, ...args] = segments[0].words.map(word => word.text);
+  switch (command) {
+    case 'printenv': return args.length > 0 && args.every(arg => diagnosticVariables.has(arg));
+    case 'find': return args.length === 3 && Boolean(args[0]) && !args[0].startsWith('-') && args[1] === '-maxdepth' && /^\d+$/.test(args[2]);
+    case 'gh': return args.length === 2 && args[0] === 'repo' && args[1] === 'view';
+    case 'herdr': return args.length === 1 && args[0] === '--help';
+    default: return false;
+  }
 }
 
 function reinterpretedWords(words) {
@@ -485,8 +504,11 @@ export function shellActions(command, cwd, { deadline = Date.now() + 3500, workt
   segments.push({ words, targets, preceding, following: null, redirection, outputRedirect, unresolvedOutput });
   const unsafeSyntax = reinterpretedSyntax(normalized);
   const allWords = tokenize(normalized).filter(token => !token.op);
-  const unsafe = unsafeQuoted(command) || unsafeSyntax || reinterpretedWords(allWords)
-    || tokens.some(token => token.op && !['&&', ';', '\n'].includes(token.op))
+  const reinterpreted = unsafeQuoted(command) || unsafeSyntax || reinterpretedWords(allWords);
+  if (!reinterpreted && command === expanded.output && !command.includes('\r') && isUnmanagedRead(segments, cwd)) {
+    return [{ kind: 'unmanaged-read', cwd }];
+  }
+  const unsafe = reinterpreted || tokens.some(token => token.op && !['&&', ';', '\n'].includes(token.op))
     || segments.some(segment => !supportedSegment(segment.words, cwd) || reinterpretedWords(segment.words));
   const actions = unsafeSyntax ? [] : expanded.nested.flatMap(text => shellActions(text, cwd, { deadline, worktree }).map(action => {
     if (action.kind === 'commit' || action.kind === 'create') return { kind: 'ambiguous', cwd: action.cwd, candidate: action.kind };
