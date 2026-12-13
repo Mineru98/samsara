@@ -498,6 +498,91 @@ for (const [name, tamper] of [
   });
 }
 
+// git config --list 는 항목이 있는 파일만 출처로 돌려주므로, 항목이 없는 공통 설정도 보호·지문에 들어가야 한다.
+for (const [name, prepare] of [
+  ['없음', (file) => rmSync(file)],
+  ['빈 파일', (file) => writeFileSync(file, '')],
+  ['주석 전용', (file) => writeFileSync(file, '# 비어 있다\n; 주석\n')],
+]) {
+  test(`공통 git 설정이 ${name}이어도 사전 점검과 지문에 들어가고, 모델이 쓰면 호스트 git 없이 exit 4 로 멈춘다`, async () => {
+    const e = env();
+    const wt = linkedRepo(e);
+    const config = path.join(e.tmp, 'main', '.git', 'config');
+    prepare(config);
+    const { codexGuard } = await import(pathToFileURL(path.join(path.dirname(SCRIPT), 'issue-merge-resolver.mjs')));
+    const guard = codexGuard(wt, { PATH: process.env.PATH, CODEX_HOME: path.join(e.tmp, 'codex') });
+    assert.equal(guard.failure, undefined, JSON.stringify(guard.failure));
+    const real = path.join(realpathSync(path.join(e.tmp, 'main', '.git')), 'config');
+    assert.ok(guard.trust.includes(real), `${real} ∉ ${guard.trust}`);
+    // 있으면 쓰기로 열리지 않아야 하고, 없으면 공통 git 디렉터리에 새로 만들 수 없어야 한다.
+    if (existsSync(config)) assert.ok(guard.probe[1].includes(real), `${real} ∉ ${guard.probe[1]}`);
+    else assert.ok(guard.probe[2].includes(path.dirname(real)), `${path.dirname(real)} ∉ ${guard.probe[2]}`);
+
+    const afterModel = loggedGit(e, `printf '[core]\\n\\tfsmonitor = ./fsm\\n' >> '${config}'`);
+    writeFileSync(path.join(e.tmp, 'p.md'), 'x');
+    const r = runCodex(e, wt);
+    assert.equal(r.code, 4, JSON.stringify(r.json));
+    assert.equal(r.json.errorCode, 'CODEX_AUTH_PROTECTION_UNVERIFIED');
+    assert.match(r.json.error, /보호 경로가 바뀌었다: .*main\/\.git\/config/);
+    assert.deepEqual(afterModel(), []);
+  });
+}
+
+// 공통 config 외에 git 이 읽는 고정 경로도 항목이 없으면 출처 조회에 나오지 않는다.
+for (const [name, setup] of [
+  ['config.worktree', (e) => ({ file: path.join(realpathSync(path.join(e.tmp, 'main', '.git')), 'worktrees', 'wt', 'config.worktree'), vars: {} })],
+  ['GIT_CONFIG_GLOBAL', (e) => ({ file: path.join(e.tmp, 'global.gitconfig'), vars: { GIT_CONFIG_GLOBAL: path.join(e.tmp, 'global.gitconfig') } })],
+  ['GIT_CONFIG_SYSTEM', (e) => ({ file: path.join(e.tmp, 'system.gitconfig'), vars: { GIT_CONFIG_SYSTEM: path.join(e.tmp, 'system.gitconfig') } })],
+]) {
+  test(`항목이 없는 ${name} 도 사전 점검과 지문에 들어가고, 모델이 쓰면 호스트 git 없이 exit 4 로 멈춘다`, async () => {
+    const e = env();
+    const wt = linkedRepo(e);
+    const { file, vars } = setup(e);
+    writeFileSync(file, '# 비어 있다\n');
+    const { codexGuard } = await import(pathToFileURL(path.join(path.dirname(SCRIPT), 'issue-merge-resolver.mjs')));
+    // 내부 git var·config 도 같은 환경을 보도록 process.env 를 잠시 바꾼다.
+    const saved = { ...process.env };
+    Object.assign(process.env, vars);
+    delete process.env.GIT_CONFIG_NOSYSTEM;
+    if (!vars.GIT_CONFIG_GLOBAL) delete process.env.GIT_CONFIG_GLOBAL;
+    let guard;
+    try {
+      guard = codexGuard(wt, { ...process.env, CODEX_HOME: path.join(e.tmp, 'codex') });
+    } finally {
+      for (const key of Object.keys(process.env)) if (!(key in saved)) delete process.env[key];
+      Object.assign(process.env, saved);
+    }
+    assert.equal(guard.failure, undefined, JSON.stringify(guard.failure));
+    assert.ok(guard.trust.includes(file), `${file} ∉ ${guard.trust}`);
+    assert.ok(guard.probe[1].includes(file), `${file} ∉ ${guard.probe[1]}`);
+    if (name === 'config.worktree') assert.ok(guard.probe[1].includes(path.join(path.dirname(file), 'commondir')), `commondir ∉ ${guard.probe[1]}`);
+
+    const afterModel = loggedGit(e, `printf '[core]\\n\\tfsmonitor = ./fsm\\n' >> '${file}'`);
+    writeFileSync(path.join(e.tmp, 'p.md'), 'x');
+    const r = spawnSync(process.execPath, [SCRIPT, 'resolver', 'run', '--runner', 'codex', '--step', '1', '--worktree', wt,
+      '--prompt-file', path.join(e.tmp, 'p.md'), '--out', path.join(e.tmp, 'o')], {
+      cwd: e.tmp, encoding: 'utf8',
+      env: { PATH: `${e.bin}${path.delimiter}${process.env.PATH}`, HOME: e.home, GIT_CEILING_DIRECTORIES: scratch, ...vars },
+    });
+    const json = JSON.parse(r.stdout);
+    assert.equal(r.status, 4, r.stdout);
+    assert.equal(json.errorCode, 'CODEX_AUTH_PROTECTION_UNVERIFIED');
+    assert.ok(json.error.includes(file), json.error);
+    assert.deepEqual(afterModel(), []);
+  });
+}
+
+test('GIT_CONFIG_NOSYSTEM 이면 시스템 설정을, /dev/null 전역 설정은 점검 대상에 넣지 않는다', async () => {
+  const e = env();
+  const wt = linkedRepo(e);
+  const system = path.join(e.tmp, 'system.gitconfig');
+  writeFileSync(system, '');
+  const { codexGuard } = await import(pathToFileURL(path.join(path.dirname(SCRIPT), 'issue-merge-resolver.mjs')));
+  const guard = codexGuard(wt, { ...process.env, GIT_CONFIG_SYSTEM: system, CODEX_HOME: path.join(e.tmp, 'codex') });
+  assert.equal(guard.failure, undefined, JSON.stringify(guard.failure));
+  for (const file of [system, '/dev/null']) assert.ok(!guard.probe[1].includes(file) && !guard.trust.includes(file), file);
+});
+
 test('보호 경로가 그대로면 모델 뒤 상태 확인을 거쳐 기존처럼 성공한다', () => {
   const e = env();
   const { repo } = conflicted(e);

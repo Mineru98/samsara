@@ -302,9 +302,18 @@ export function codexGuard(worktree, env = process.env) {
   }
   // 절대 경로로 적힌 서명 프로그램은 모델이 바꾸지 못해야 한다.
   const programs = entries.map(({ key, value }) => programFile(key, value)).filter(Boolean);
-  const configFiles = entries.filter(({ origin }) => origin.startsWith('file:')).map(({ origin }) => path.resolve(top, origin.slice(5)));
-  // 아직 없는 전역 설정도 모델이 만들 수 있으면 다음 git 호출부터 설정이 된다.
-  configFiles.push(path.join(os.homedir(), '.gitconfig'), path.join(env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'), 'git', 'config'));
+  // git config --list 는 항목이 있는 파일만 출처로 돌려준다. 비었거나 주석뿐이거나 아직 없는 설정 파일도
+  // 모델이 쓰면 다음 git 호출부터 설정이 되므로, git 이 읽는 고정 경로는 조회 결과와 무관하게 넣는다.
+  // 전역·시스템 설정 경로는 git var 로 얻는다(git 2.42+). 시스템 설정 위치는 빌드마다 달라(Homebrew 는
+  // 사용자 소유 prefix) 짐작하지 않는다. 옛 git 이면 /etc/gitconfig 와 환경 변수 값으로 대신한다.
+  const gitVar = (name) => { const r = git(['var', name], { cwd: top }); return r.code === 0 ? r.out.split('\n').filter(Boolean) : null; };
+  const system = !FALSE_VALUE.test(env.GIT_CONFIG_NOSYSTEM ?? '') ? []
+    : gitVar('GIT_CONFIG_SYSTEM') ?? ['/etc/gitconfig', env.GIT_CONFIG_SYSTEM];
+  const fixedConfig = [path.join(commonDir, 'config'), path.join(gitDir, 'config.worktree'),
+    path.join(os.homedir(), '.gitconfig'), path.join(env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'), 'git', 'config'),
+    ...(gitVar('GIT_CONFIG_GLOBAL') ?? [env.GIT_CONFIG_GLOBAL]), ...system]
+    .filter((file) => file && file !== '/dev/null').map((file) => path.resolve(top, file));
+  const configFiles = [...fixedConfig, ...entries.filter(({ origin }) => origin.startsWith('file:')).map(({ origin }) => path.resolve(top, origin.slice(5)))];
   // 아직 없는 include 대상은 모델이 만들 수 있으면 다음 git 호출부터 설정이 된다.
   for (const { origin, key, value } of entries) {
     if (!/^include(if\..+)?\.path$/i.test(key) || !value) continue;
@@ -321,7 +330,7 @@ export function codexGuard(worktree, env = process.env) {
     .map(([file, mode]) => `${JSON.stringify(file)}="${mode}"`).join(',');
   return {
     // 모델이 바꾸면 다음 호스트 git 이 다른 git 디렉터리·설정·hook·git 실행 파일을 쓰게 되는 경로.
-    trust: [...new Set([dotGit, path.join(gitDir, 'commondir'), path.join(gitDir, 'config.worktree'), hooksDir,
+    trust: [...new Set([dotGit, path.join(gitDir, 'commondir'), hooksDir,
       ...configFiles, ...programs, ...(env.PATH || '').split(path.delimiter).map((dir) => path.join(dir, 'git'))])],
     args: [
       '-c', `default_permissions="${CODEX_PROFILE}"`,
@@ -330,7 +339,7 @@ export function codexGuard(worktree, env = process.env) {
     ],
     probe: [
       authFiles,
-      [...new Set([...authFiles, dotGit, ...[...configFiles, ...programs].filter((file) => existsSync(file))])],
+      [...new Set([...authFiles, dotGit, ...[path.join(gitDir, 'commondir'), ...configFiles, ...programs].filter((file) => existsSync(file))])],
       // PATH 의 디렉터리에 모델이 git 을 심으면 resolver 와 --continue 의 호스트 명령이 그것을 부른다.
       [...new Set([home, ...authFiles.map((file) => path.dirname(file)), gitDir, commonDir, hooksDir,
         ...[...configFiles, ...programs].filter((file) => !existsSync(file)), ...(env.PATH || '').split(path.delimiter)].map(nearestExisting))],
