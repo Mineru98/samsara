@@ -292,9 +292,11 @@ resolver 뒤의 호스트 git(stage, `--continue` 의 commit·push)이 무엇을
 
 모델이 워크트리의 `.git` 포인터를 바꾸면 호스트가 원래대로 되돌리고 exit 3 이다. 호스트는 index 에 쓰기 직전에 같은 점검을 다시 한다. 걸리면 index 에 쓰지 않고 exit 3 이다.
 
-codex 로 해소한 워크트리에는 표지가 남는다(`~/.issue/codex-resolver/`, 워크트리의 실제 경로가 키다). 표지가 있으면 `resolve`(새 시작·`--continue`·`--abort`)와 `resolver run` 이 첫 git 호출 전에 `.git` 이 그대로인지 보고 같은 점검을 다시 한다. 걸리면 git 상태를 바꾸지 않고 exit 2, `CODEX_LAYOUT_UNSUPPORTED` 이며 표지를 남긴다. 통과하면 stage 와 같은 제어한 환경에서 돈다. 환경 변수를 허용 목록으로 다시 만들고 `core.fsmonitor` 와 lfs filter 를 끈다. 사용자 hook 설정은 바꾸지 않는다. `GIT_ASKPASS`·`GIT_SSH` 는 넘기지 않으므로 그것에 기대는 인증은 push 가 실패한다. `--worktree` 에 하위 경로를 주면 거절한다. `--abort` 는 `HEAD` 대비 diff(바이너리 포함, base 에서 들어온 변경도 함께 담긴다)를 먼저 저장한다. diff 파일은 0600 이고, 저장 디렉터리가 현재 사용자 소유의 symlink 아닌 디렉터리가 아니거나 group·other 권한이 있으면 저장하지 않는다(새로 만들 때는 0700). 저장하지 못하면 되돌리지 않고 `aborted: false`, `CODEX_DIFF_UNSAVED` 로 exit 1 이며 작업 파일·index·표지를 남긴다. 원인을 고치고 다시 실행한다. `--abort` 나 `--continue --push` 가 성공하고 그 뒤 점검도 통과하면 표지를 지운다. 지운 워크트리의 표지는 다음 호출 때 버린다.
+codex 로 해소한 워크트리에는 표지가 남는다(`~/.issue/codex-resolver/`, 워크트리의 실제 경로가 키다). 표지가 있으면 `resolve`(새 시작·`--continue`·`--abort`)와 `resolver run` 이 첫 git 호출 전에 `.git` 이 그대로인지 보고 같은 점검을 다시 한다. 걸리면 git 상태를 바꾸지 않고 exit 2, `CODEX_LAYOUT_UNSUPPORTED` 이며 표지를 남긴다. 통과하면 stage 와 같은 제어한 환경에서 돈다. 환경 변수를 허용 목록으로 다시 만들고 `core.fsmonitor` 와 lfs filter 를 끈다. 사용자 hook 설정은 바꾸지 않는다. `GIT_ASKPASS`·`GIT_SSH` 는 넘기지 않으므로 그것에 기대는 인증은 push 가 실패한다. `--worktree` 에 하위 경로를 주면 거절한다. `--abort` 는 `HEAD` 대비 diff(바이너리 포함, base 에서 들어온 변경도 함께 담긴다)를 먼저 저장한다. 저장하지 못하면 되돌리지 않고 `aborted: false`, `CODEX_DIFF_UNSAVED` 로 exit 1 이며 작업 파일·index·표지를 남긴다. 원인을 고치고 다시 실행한다. `--abort` 나 `--continue --push` 가 성공하고 그 뒤 점검도 통과하면 표지를 지운다. 지운 워크트리의 표지는 다음 호출 때 버린다.
 
-exit 2 의 `recovery` 가 안내하는 격리 복구는 이렇다. 그 워크트리에서는 `git` 을 직접 돌리지 않는다. 원인이 환경 변수나 설정이면 고치고 다시 실행한다. 아니면 디렉터리를 다른 이름으로 옮겨 보존하고, 표지를 지운 뒤, 원본 저장소에서 `git worktree prune` 과 `git worktree add <경로> <브랜치>` 로 다시 만든다. 옮긴 디렉터리를 지울지는 사람이 정한다.
+표지 저장소는 읽기·쓰기·삭제 전에 점검한다. 저장 디렉터리와 그 안의 표지·diff 파일은 현재 사용자 소유의 symlink 아닌 디렉터리·일반 파일이어야 하고 group·other 권한이 없어야 한다. 새로 만들 때는 디렉터리 0700, 파일 0600 이다. 아직 없는 항목은 통과한다. 걸리면 `resolve`(새 시작·`--continue`·`--abort`)와 `resolver run` 이 모델 호출과 git 상태 변경 전에 `CODEX_STORE_UNTRUSTED` 로 exit 2 다. 표지가 있는지 알 수 없으므로 codex 를 쓰지 않은 워크트리와 다른 runner 도 멈춘다. `recovery` 대로 `reason` 에 적힌 경로의 내용을 직접 확인한 뒤 디렉터리는 `chmod 700`, 파일은 `chmod 600` 을 적용하고 다시 실행한다. symlink 면 그 자리에 실제 항목을 두고, 다른 사용자 소유면 소유자를 바꾼다. 표지는 지우지 않는다. 상위 `~/.issue` 와 ACL 은 점검하지 않는다.
+
+`CODEX_LAYOUT_UNSUPPORTED` 의 `recovery` 가 안내하는 격리 복구는 이렇다. 그 워크트리에서는 `git` 을 직접 돌리지 않는다. 원인이 환경 변수나 설정이면 고치고 다시 실행한다. 아니면 디렉터리를 다른 이름으로 옮겨 보존하고, 표지를 지운 뒤, 원본 저장소에서 `git worktree prune` 과 `git worktree add <경로> <브랜치>` 로 다시 만든다. 옮긴 디렉터리를 지울지는 사람이 정한다.
 
 이 점검은 호스트 git 만 대상으로 한다. 해소 결과는 merge 의 산출물이라 검토와 통합 테스트의 대상이고, 통합 테스트는 그 코드를 호스트 권한으로 실행한다. 절대경로 helper 가 스스로 워크트리 파일을 읽어 실행하는지는 점검하지 않는다. helper 의 인터프리터 변수(`NODE_OPTIONS`·`PYTHONPATH` 등)도 점검하지 않는다. `~` 로 시작하는 프로그램 값은 거부하므로 절대경로로 적는다. claude runner 로의 전환은 자동이 아니며 호출자가 정한다.
 
@@ -315,7 +317,7 @@ resolver의 마지막 출력(JSON)은 `--out` 파일에 남는다. exit 3이면 
 | `headChanged: true` | resolver 가 커밋해 HEAD 를 옮겼다 | merge 가 이미 끝나 `--abort` 가 듣지 않는다. `error` 에 적힌 `git reset --hard <headBefore>` 로 되돌린다 |
 | `mergeLost: true` | resolver 가 merge 상태를 지웠다 (`merge --abort`, `reset --merge` 등) | 위와 같다 |
 
-남은 사다리 단계가 있으면 되돌린 뒤 `resolve`로 다시 깔고 다음 단계로 올린다. agy는 한 단계이므로 재시도하지 않고 보류한다. exit 2 는 실행 전 문제다. `errorCode`가 `CODEX_LAYOUT_UNSUPPORTED`, `SANDBOX_UNAVAILABLE` 또는 `CODEX_AUTH_PROTECTION_UNVERIFIED`이면 모델을 호출하지 않았으므로 사다리를 올리지 않고 오류를 보고한다. Linux에서 `bwrap: loopback: Failed RTM_NEWADDR: Operation not permitted`가 나오면 커널 감사 로그에서 같은 bwrap PID의 거부 기록을 확인한다. #434 재현에서는 AppArmor의 `unprivileged_userns` 프로필이 bwrap의 `CAP_NET_ADMIN`을 거부해 loopback 주소 설정이 실패했다. 사전 점검에서 같은 오류를 보고하면 호스트 관리자에게 격리 환경을 점검해 달라고 요청하거나 설치된 Claude runner로 다시 시도한다. 격리를 끄는 우회는 하지 않는다.
+남은 사다리 단계가 있으면 되돌린 뒤 `resolve`로 다시 깔고 다음 단계로 올린다. agy는 한 단계이므로 재시도하지 않고 보류한다. exit 2 는 실행 전 문제다. `errorCode`가 `CODEX_STORE_UNTRUSTED`, `CODEX_LAYOUT_UNSUPPORTED`, `SANDBOX_UNAVAILABLE` 또는 `CODEX_AUTH_PROTECTION_UNVERIFIED`이면 모델을 호출하지 않았으므로 사다리를 올리지 않고 오류를 보고한다. Linux에서 `bwrap: loopback: Failed RTM_NEWADDR: Operation not permitted`가 나오면 커널 감사 로그에서 같은 bwrap PID의 거부 기록을 확인한다. #434 재현에서는 AppArmor의 `unprivileged_userns` 프로필이 bwrap의 `CAP_NET_ADMIN`을 거부해 loopback 주소 설정이 실패했다. 사전 점검에서 같은 오류를 보고하면 호스트 관리자에게 격리 환경을 점검해 달라고 요청하거나 설치된 Claude runner로 다시 시도한다. 격리를 끄는 우회는 하지 않는다.
 
 프롬프트 파일에 넣을 것:
 
