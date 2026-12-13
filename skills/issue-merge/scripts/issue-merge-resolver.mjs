@@ -10,7 +10,7 @@
  * 모델은 버전 없는 계열로 적는다. codex 는 `codex debug models` 카탈로그에서 계열별 최고 버전을 고르고,
  * claude 는 `opus`·`fable` 별칭을 그대로 넘겨 CLI 가 최신 버전으로 해석하게 한다.
  */
-import { accessSync, constants, existsSync, lstatSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { accessSync, constants, copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
@@ -345,13 +345,12 @@ export function codexLayoutError(worktree, env = process.env, platform = process
 
     const home = codexHome(worktree, env);
     const authFiles = CODEX_AUTH_FILES.map((name) => path.join(home, name));
-    const authRoots = ids([...open, gitDir, path.join(commonDir, 'objects')]);
-    const exposedAuth = [home, ...authFiles].find((file) => replaceable(file, authRoots));
+    const roots = ids(open);
+    const exposedAuth = [home, ...authFiles].find((file) => replaceable(file, roots));
     if (exposedAuth) return `모델 명령이 Codex 인증 경로를 바꿀 수 있다: ${exposedAuth}`;
 
     const controls = gitControlPaths(worktree, gitDir, commonDir, env);
-    const controlRoots = ids(open);
-    const exposed = controls.find((file) => replaceable(file, controlRoots));
+    const exposed = controls.find((file) => replaceable(file, roots));
     if (exposed) return `모델 명령이 Git 제어 경로를 바꿀 수 있다: ${exposed}`;
 
     const shared = [...authFiles, ...controls].find(hardlinked);
@@ -373,33 +372,65 @@ export function codexPermissions(worktree, env = process.env) {
   // 그래서 profile 에는 있는 경로만 넣는다.
   const authFiles = CODEX_AUTH_FILES.map((name) => path.join(home, name)).filter((file) => existsSync(file));
   // 심볼릭 링크 경로에 deny 를 걸면 codex 가 세션을 만들지 못하므로 실제 대상에 건다.
-  const access = new Map(authFiles.map((file) => [realpathSync(file), 'deny']));
-  const prepare = [];
+  const table = [...new Set(authFiles.map((file) => realpathSync(file)))].map((file) => `${JSON.stringify(file)}="deny"`).join(',');
   const controlFiles = [];
   const dirs = git(['rev-parse', '--path-format=absolute', '--git-dir', '--git-common-dir'], { cwd: worktree });
   if (dirs.code === 0) {
     const [gitDir, commonDir] = dirs.out.split('\n');
-    access.set(gitDir, 'write');
-    access.set(path.join(commonDir, 'objects'), 'write');
-    // 모델 명령이 새로 만들면 호스트의 git 이 읽는 경로는 빈 채로 먼저 만들어 잠근다.
-    prepare.push(path.join(gitDir, 'config.worktree'));
-    const hostGitControls = ['commondir', 'gitdir', 'modules']
-      .map((name) => path.join(gitDir, name)).filter((file) => existsSync(file));
-    for (const file of [...prepare, ...hostGitControls]) access.set(file, 'read');
-    controlFiles.push(...['commondir', 'gitdir', 'config.worktree'].map((name) => path.join(gitDir, name)), path.join(commonDir, 'config'));
+    controlFiles.push(...['index', 'HEAD', 'commondir'].map((name) => path.join(gitDir, name)), path.join(commonDir, 'config'));
   }
-  const table = [...access].map(([file, mode]) => `${JSON.stringify(file)}="${mode}"`).join(',');
   return {
     authFiles,
     controlFiles,
-    prepare,
     args: [
       '-c', `default_permissions="${CODEX_PROFILE}"`,
       '-c', `permissions.${CODEX_PROFILE}.extends=":workspace"`,
-      '-c', `permissions.${CODEX_PROFILE}.filesystem={${table}}`,
+      ...(table ? ['-c', `permissions.${CODEX_PROFILE}.filesystem={${table}}`] : []),
     ],
   };
 }
+
+/* ------------------------------------------------------------- git 상태 */
+
+// 모델의 git 은 임시 index·objects 에 쓴다. 실제 git 디렉터리는 읽기 전용이라 호스트 git 이 읽는 것을 바꾸지 못한다.
+function privateGitState(worktree) {
+  const paths = git(['rev-parse', '--path-format=absolute', '--git-path', 'index', '--git-path', 'objects'], { cwd: worktree });
+  if (paths.code !== 0) throw new Error('git index 경로를 읽지 못했다.');
+  const [index, objects] = paths.out.split('\n');
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'samsara-resolver-git-'));
+  process.once('exit', () => rmSync(dir, { recursive: true, force: true }));
+  mkdirSync(path.join(dir, 'objects'));
+  copyFileSync(index, path.join(dir, 'index'));
+  return { GIT_INDEX_FILE: path.join(dir, 'index'), GIT_OBJECT_DIRECTORY: path.join(dir, 'objects'), GIT_ALTERNATE_OBJECT_DIRECTORIES: objects };
+}
+
+function unmergedPaths(worktree, env = process.env) {
+  const r = git(['ls-files', '-u', '-z'], { cwd: worktree, env });
+  if (r.code !== 0) throw new Error('충돌 index 를 읽지 못했다.');
+  return new Set(r.out.split('\0').filter(Boolean).map((entry) => entry.slice(entry.indexOf('\t') + 1)));
+}
+
+/**
+ * 임시 index 는 내용을 믿지 않는다. 원래 충돌한 경로 중 모델이 해소 표시한 것만 워크트리에서 다시 stage 한다.
+ * 실패하면 이유, 아니면 null.
+ */
+function stageResolved(worktree, conflicted, privateIndex) {
+  try {
+    const left = unmergedPaths(worktree, { ...process.env, GIT_INDEX_FILE: privateIndex });
+    const resolved = [...conflicted].filter((file) => !left.has(file));
+    if (!resolved.length) return null;
+    // 디렉터리가 된 경로를 add 하면 그 아래가 모두 담긴다.
+    if (resolved.some((file) => lstatSync(path.join(worktree, file), { throwIfNoEntry: false })?.isDirectory())) {
+      return '충돌 파일 자리에 디렉터리가 있다.';
+    }
+    const added = git(['--literal-pathspecs', 'add', '-A', '--', ...resolved], { cwd: worktree });
+    return added.code === 0 ? null : redact(added.err);
+  } catch (error) {
+    return redact(error.message);
+  }
+}
+
+/* ---------------------------------------------------------------- 점검 */
 
 function codexProtectionError(worktree, { args, authFiles, controlFiles }) {
   // 모델은 --ignore-user-config 로 도는데 codex sandbox 에는 그 옵션이 없어, 빈 CODEX_HOME 으로 사용자 config 를 뺀다.
@@ -428,7 +459,8 @@ export function buildCommand(runner, { model, effort }, { worktree, prompt, out,
       // `-s` 를 함께 주면 profile 의 deny 가 무효가 된다.
       args: ['exec', '-C', worktree, '-m', model, '-c', `model_reasoning_effort="${effort}"`,
         '--ignore-user-config', ...permissions.args, '-c', 'approval_policy="never"', '-o', out, '-'],
-      input: `${instructions}\n\n# 이번 작업\n\n${prompt}`,
+      input: `${instructions}\n\n# git 환경\n\n실제 git 디렉터리는 읽기 전용이고 index·objects 는 임시 사본이다. 저장소 검사는 `
+        + `\`env -u GIT_INDEX_FILE -u GIT_OBJECT_DIRECTORY -u GIT_ALTERNATE_OBJECT_DIRECTORIES <명령>\` 으로 돌린다.\n\n# 이번 작업\n\n${prompt}`,
       cwd: worktree,
     };
   }
@@ -567,6 +599,8 @@ export function cmdResolver(args) {
       });
       const before = state();
       if (before.head.code !== 0) print({ error: `워크트리의 HEAD 를 읽지 못했다: ${before.head.err}` }, 2);
+      let gitState = null;
+      let conflicted = null;
       if (permissions) {
         const reason = codexLayoutError(worktree);
         if (reason) {
@@ -576,11 +610,12 @@ export function cmdResolver(args) {
               + 'claude runner 에는 인증 파일 보호가 없다.',
           }, 2);
         }
-        for (const file of permissions.prepare) if (!existsSync(file)) writeFileSync(file, '');
         const failure = codexProtectionError(worktree, permissions);
         if (failure) print(failure, 2);
+        conflicted = unmergedPaths(worktree);
+        gitState = privateGitState(worktree);
       }
-      const r = run(command.cmd, command.args, { cwd: command.cwd, input: command.input });
+      const r = run(command.cmd, command.args, { cwd: command.cwd, input: command.input, env: { ...process.env, ...gitState } });
       let agyError = null;
       if (runner === 'agy' && r.code === 0) {
         try {
@@ -600,8 +635,14 @@ export function cmdResolver(args) {
       const headChanged = after.head.code !== 0 || after.head.out !== before.head.out;
       const mergeLost = before.merging && !after.merging;
       const agyIncomplete = runner === 'agy' && (agyError || !r.out || /auto-denied|permission check failed/i.test(r.err));
-      const nestedAdded = Boolean(permissions) && (hasGitlink(worktree) || nestedRepo(worktree) !== null);
+      const nestedAdded = Boolean(gitState)
+        && (hasGitlink(worktree, { ...process.env, GIT_INDEX_FILE: gitState.GIT_INDEX_FILE }) || nestedRepo(worktree) !== null);
       let ok = r.code === 0 && !headChanged && !mergeLost && !agyIncomplete && !nestedAdded;
+      let stageError = null;
+      if (gitState && ok) {
+        stageError = stageResolved(worktree, conflicted, gitState.GIT_INDEX_FILE);
+        ok = !stageError;
+      }
       let checkResults = [];
       if (runner === 'agy' && ok) {
         let result;
@@ -663,6 +704,7 @@ export function cmdResolver(args) {
           : headChanged || mergeLost
             ? `resolver 가 ${headChanged ? '커밋해 HEAD 를 옮겼' : 'merge 상태를 지웠'}다. 해소 실패로 세고 `
               + `git -C ${worktree} reset --hard ${before.head.out} 로 되돌린 뒤 resolve 로 다시 돌린다.`
+            : stageError ? `해소한 파일을 stage 하지 못했다: ${stageError}`
             : agyError || (agyIncomplete ? 'agy 실행이 응답을 생성하지 못했거나 권한 요청이 거부됐다.' : undefined),
         checks: checkResults.length ? checkResults : undefined,
         stderr: r.code === 0 && !agyIncomplete ? undefined : r.err.slice(-2000),

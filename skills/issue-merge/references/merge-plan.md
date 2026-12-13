@@ -262,7 +262,7 @@ Codex resolver 는 Linux·macOS 의 링크된 git worktree 만 지원한다. 아
 
 - main 체크아웃, git worktree 가 아닌 경로, Windows
 - `CODEX_HOME` 값에 `..` 가 있다
-- `CODEX_HOME`·인증 파일의 경로(거치는 심볼릭 링크 포함)를 모델 명령이 바꿀 수 있다. 워크트리, /tmp, `$TMPDIR`, git 디렉터리, `objects` 아래가 그렇다
+- `CODEX_HOME`·인증 파일의 경로(거치는 심볼릭 링크 포함)를 모델 명령이 바꿀 수 있다. 워크트리, /tmp, `$TMPDIR` 아래가 그렇다
 - git 제어 경로를 모델 명령이 바꿀 수 있다. 워크트리, /tmp, `$TMPDIR` 아래를 거치는 경우다. 워크트리 경로, git 디렉터리, config 와 include 대상, global config, hooks 를 본다
 - 인증 파일이나 git config·hook 파일에 하드링크가 있다
 - index 에 gitlink(submodule·중첩 저장소)가 있다
@@ -276,10 +276,9 @@ Codex resolver 의 권한:
 
 - named permission profile `samsara_resolver` 를 `-c` 로 넘긴다. `-s`·`--add-dir` 는 쓰지 않는다. `-s workspace-write` 는 profile 의 deny 를 무효화한다.
 - `CODEX_HOME` 의 `auth.json`·`.credentials.json` 은 모델 명령이 읽지도 쓰지도 못한다. 심볼릭 링크면 대상 파일을 막는다.
-- git 은 워크트리의 git 디렉터리와 `objects` 만 쓸 수 있다. git 디렉터리의 `commondir`·`gitdir`·`modules` 는 있으면 잠근다. resolver 뒤에 호스트에서 도는 git 까지 지키는 격리는 아니다.
-- 잠글 `config.worktree` 가 없으면 빈 것을 먼저 만든다. profile 에 없는 경로를 넣으면 codex 가 간헐적으로 세션 생성에 실패하거나 파일을 남긴다.
+- 실제 git 디렉터리와 `objects` 는 읽기 전용이다. 모델의 git 은 임시 디렉터리의 index·objects 사본에 쓴다. `git add` 는 되지만 그 결과는 그대로 쓰지 않는다. 실행이 성공하면 원래 충돌한 경로 중 모델이 해소 표시한 것만 호스트가 워크트리 내용으로 stage 한다. 모델이 새로 stage 한 다른 파일은 untracked 로 남는다.
 - `--ignore-user-config` 로 실행한다. 사용자 `config.toml` 의 MCP 서버는 샌드박스 밖에서 돌아 인증 파일을 읽을 수 있다. 그래서 거기에 둔 custom model provider·proxy·`cli_auth_credentials_store` 설정도 적용되지 않는다. 그 설정이 필요하면 claude runner 로 돌린다.
-- 모델 호출 전에 같은 profile 의 샌드박스에서 인증 파일이 읽기·쓰기로, git 디렉터리의 `commondir`·`gitdir`·`config.worktree` 와 공용 `config` 가 쓰기로 열리지 않는지 확인한다. 열리면 `CODEX_AUTH_PROTECTION_UNVERIFIED`, 샌드박스를 띄우지 못하면 `SANDBOX_UNAVAILABLE` 로 exit 2 다.
+- 모델 호출 전에 같은 profile 의 샌드박스에서 인증 파일이 읽기·쓰기로, git 디렉터리의 `index`·`HEAD`·`commondir` 와 공용 `config` 가 쓰기로 열리지 않는지 확인한다. 열리면 `CODEX_AUTH_PROTECTION_UNVERIFIED`, 샌드박스를 띄우지 못하면 `SANDBOX_UNAVAILABLE` 로 exit 2 다.
 
 resolver의 마지막 출력(JSON)은 `--out` 파일에 남는다. exit 3이면 해소 실패로 센다.
 
