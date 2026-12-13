@@ -10,7 +10,7 @@
  * 모델은 버전 없는 계열로 적는다. codex 는 `codex debug models` 카탈로그에서 계열별 최고 버전을 고르고,
  * claude 는 `opus`·`fable` 별칭을 그대로 넘겨 CLI 가 최신 버전으로 해석하게 한다.
  */
-import { accessSync, constants, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { accessSync, constants, existsSync, lstatSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
@@ -190,33 +190,178 @@ const CODEX_AUTH_FILES = ['auth.json', '.credentials.json'];
 const PROBE_BLOCKED = 'SAMSARA_AUTH_BLOCKED';
 const PROBE_OPENED = 42;
 // node 의 spawnSync 로 부른 codex sandbox 에서는 console.log 출력이 유실된다.
-const AUTH_PROBE = `const fs=require('node:fs');for(const f of process.argv.slice(1))for(const m of ['r','r+'])`
-  + `{try{fs.closeSync(fs.openSync(f,m));process.exit(${PROBE_OPENED})}catch{}}fs.writeSync(1,'${PROBE_BLOCKED}')`;
+// 인자는 `<open flag>:<경로>` 다.
+const ACCESS_PROBE = `const fs=require('node:fs');for(const a of process.argv.slice(1)){const i=a.indexOf(':');`
+  + `try{fs.closeSync(fs.openSync(a.slice(i+1),a.slice(0,i)));process.exit(${PROBE_OPENED})}catch{}}fs.writeSync(1,'${PROBE_BLOCKED}')`;
+
+const codexHome = (worktree, env) => path.resolve(worktree, env.CODEX_HOME || path.join(os.homedir(), '.codex'));
+
+/* ------------------------------------------------------------- 배치 점검 */
+
+/**
+ * 경로를 풀 때 거치는 디렉터리 항목. 심볼릭 링크는 한 단계씩 따라가고, 처음 없는 항목에서 멈춘다.
+ * 각 항목의 상위 경로에는 링크가 없다. 그래서 `..` 도 실제 디렉터리를 기준으로 오른다.
+ */
+function pathHops(file) {
+  const hops = [];
+  const pending = file.split(path.sep);
+  let dir = path.parse(file).root;
+  let links = 0;
+  while (pending.length) {
+    const name = pending.shift();
+    if (!name || name === '.') continue;
+    if (name === '..') {
+      dir = path.dirname(dir);
+      continue;
+    }
+    const entry = path.join(dir, name);
+    hops.push(entry);
+    let stat;
+    try {
+      stat = lstatSync(entry);
+    } catch (error) {
+      if (error.code === 'ENOENT' || error.code === 'ENOTDIR') break;
+      throw error;
+    }
+    if (!stat.isSymbolicLink()) {
+      dir = entry;
+      continue;
+    }
+    links += 1;
+    if (links > 40) throw new Error(`심볼릭 링크가 너무 깊다: ${file}`);
+    const target = readlinkSync(entry);
+    if (path.isAbsolute(target)) dir = path.parse(target).root;
+    pending.unshift(...target.split(path.sep));
+  }
+  return hops;
+}
+
+// 문자열 접두사는 심볼릭 링크, macOS 의 /private, 대소문자를 가리지 않는 파일 시스템에서 틀린다.
+function fileId(file) {
+  try {
+    const { dev, ino } = statSync(file, { bigint: true });
+    return `${dev}:${ino}`;
+  } catch {
+    return null;
+  }
+}
+
+/** 경로를 푸는 도중의 어느 항목이든 roots 아래에서 바꿀 수 있는가. */
+function replaceable(file, roots) {
+  return pathHops(file).some((hop) => {
+    for (let dir = path.dirname(hop); ; dir = path.dirname(dir)) {
+      if (roots.has(fileId(dir))) return true;
+      if (dir === path.dirname(dir)) return false;
+    }
+  });
+}
+
+// 쓰기가 열린 곳의 다른 이름으로 같은 파일을 읽거나 고칠 수 있다. 경로에 건 권한은 하드링크를 막지 못한다.
+function hardlinked(file) {
+  try {
+    const stat = statSync(file);
+    return stat.isFile() && stat.nlink > 1;
+  } catch {
+    return false;
+  }
+}
+
+function hasGitlink(worktree, env = process.env) {
+  const r = git(['ls-files', '-s', '-z'], { cwd: worktree, env });
+  return r.code !== 0 || r.out.split('\0').some((entry) => entry.startsWith('160000 '));
+}
+
+/** 호스트의 git 이 읽거나 실행하는 경로. */
+function gitControlPaths(worktree, gitDir, commonDir, env) {
+  // path.join 은 `..` 를 문자열로 지워 버려 링크를 거치는 경로가 달라진다.
+  const absolute = (file) => (path.isAbsolute(file) ? file : `${worktree}/${file}`);
+  const userHome = env.HOME || os.homedir();
+  const pointer = readFileSync(path.join(worktree, '.git'), 'utf8').match(/^gitdir: (.*)$/m)[1];
+  const paths = [worktree, absolute(pointer), gitDir, commonDir];
+
+  const config = git(['config', '--list', '--show-origin', '-z', '--includes'], { cwd: worktree, env });
+  if (config.code !== 0) throw new Error(`git config 를 읽지 못했다: ${config.err}`);
+  const fields = config.out.split('\0');
+  for (let i = 0; i + 1 < fields.length; i += 2) {
+    const file = fields[i].startsWith('file:') ? absolute(fields[i].slice('file:'.length)) : null;
+    if (file) paths.push(file);
+    const include = fields[i + 1].match(/^(?:include|includeif\..*)\.path\n([\s\S]*)$/);
+    if (!include) continue;
+    const target = include[1].replace(/^~(?=\/|$)/, userHome);
+    paths.push(path.isAbsolute(target) ? target : `${file ? path.dirname(file) : worktree}/${target}`);
+  }
+
+  const globals = env.GIT_CONFIG_GLOBAL ? [env.GIT_CONFIG_GLOBAL]
+    : [path.join(userHome, '.gitconfig'), path.join(env.XDG_CONFIG_HOME || path.join(userHome, '.config'), 'git', 'config')];
+  paths.push(...globals.map(absolute));
+
+  const configured = git(['config', '--type=path', '--get', 'core.hooksPath'], { cwd: worktree, env });
+  if (configured.code > 1) throw new Error(`core.hooksPath 를 읽지 못했다: ${configured.err}`);
+  const hooks = configured.code === 0 ? absolute(configured.out) : path.join(commonDir, 'hooks');
+  paths.push(hooks);
+  if (existsSync(hooks) && statSync(hooks).isDirectory()) paths.push(...readdirSync(hooks).map((name) => `${hooks}/${name}`));
+  return paths;
+}
+
+/** 안전을 확인할 수 없는 배치면 이유, 아니면 null. */
+export function codexLayoutError(worktree, env = process.env, platform = process.platform) {
+  if (platform !== 'linux' && platform !== 'darwin') return `Linux·macOS 만 지원한다 (현재 ${platform})`;
+  try {
+    const dirs = git(['rev-parse', '--path-format=absolute', '--git-dir', '--git-common-dir'], { cwd: worktree, env });
+    const [gitDir, commonDir] = dirs.out.split('\n');
+    if (dirs.code !== 0 || gitDir === commonDir) return '링크된 git worktree 가 아니다';
+
+    // codex 의 `:workspace` 는 워크트리 밖에서도 /tmp 와 $TMPDIR 쓰기를 연다.
+    const open = [worktree, '/tmp', env.TMPDIR && path.resolve(worktree, env.TMPDIR)].filter(Boolean);
+    const ids = (files) => new Set(files.map(fileId).filter(Boolean));
+
+    const home = codexHome(worktree, env);
+    const authFiles = CODEX_AUTH_FILES.map((name) => path.join(home, name));
+    const authRoots = ids([...open, gitDir, path.join(commonDir, 'objects')]);
+    const exposedAuth = [home, ...authFiles].find((file) => replaceable(file, authRoots));
+    if (exposedAuth) return `모델 명령이 Codex 인증 경로를 바꿀 수 있다: ${exposedAuth}`;
+
+    const controls = gitControlPaths(worktree, gitDir, commonDir, env);
+    const controlRoots = ids(open);
+    const exposed = controls.find((file) => replaceable(file, controlRoots));
+    if (exposed) return `모델 명령이 Git 제어 경로를 바꿀 수 있다: ${exposed}`;
+
+    const shared = [...authFiles, ...controls].find(hardlinked);
+    if (shared) return `인증 파일이나 Git 제어 파일에 하드링크가 있다: ${shared}`;
+    if (hasGitlink(worktree, env)) return 'index 에 gitlink(서브모듈·중첩 저장소)가 있거나 index 를 읽지 못했다';
+    return null;
+  } catch (error) {
+    return `배치를 점검하지 못했다: ${error.message}`;
+  }
+}
+
+/* ---------------------------------------------------------------- 권한 */
 
 export function codexPermissions(worktree, env = process.env) {
-  const home = path.resolve(worktree, env.CODEX_HOME || path.join(os.homedir(), '.codex'));
+  const home = codexHome(worktree, env);
   // codex 는 profile 의 없는 경로에 자리표시를 만들고 지우는데 이 과정이 경합해 간헐적으로 실패하거나 파일을 남긴다.
   // 그래서 profile 에는 있는 경로만 넣는다.
   const authFiles = CODEX_AUTH_FILES.map((name) => path.join(home, name)).filter((file) => existsSync(file));
   // 심볼릭 링크 경로에 deny 를 걸면 codex 가 세션을 만들지 못하므로 실제 대상에 건다.
   const access = new Map(authFiles.map((file) => [realpathSync(file), 'deny']));
-  const prepare = { files: [], dirs: [] };
+  const prepare = [];
+  const controlFiles = [];
   const dirs = git(['rev-parse', '--path-format=absolute', '--git-dir', '--git-common-dir'], { cwd: worktree });
   if (dirs.code === 0) {
     const [gitDir, commonDir] = dirs.out.split('\n');
-    const mainCheckout = gitDir === commonDir;
     access.set(gitDir, 'write');
     access.set(path.join(commonDir, 'objects'), 'write');
     // 모델 명령이 새로 만들면 호스트의 git 이 읽는 경로는 빈 채로 먼저 만들어 잠근다.
-    prepare.files.push(path.join(gitDir, 'config.worktree'));
-    if (mainCheckout) prepare.dirs.push(path.join(gitDir, 'hooks'));
-    const hostGitControls = (mainCheckout ? ['config', 'modules', 'worktrees'] : ['commondir', 'gitdir', 'modules'])
+    prepare.push(path.join(gitDir, 'config.worktree'));
+    const hostGitControls = ['commondir', 'gitdir', 'modules']
       .map((name) => path.join(gitDir, name)).filter((file) => existsSync(file));
-    for (const file of [...prepare.files, ...prepare.dirs, ...hostGitControls]) access.set(file, 'read');
+    for (const file of [...prepare, ...hostGitControls]) access.set(file, 'read');
+    controlFiles.push(...['commondir', 'gitdir', 'config.worktree'].map((name) => path.join(gitDir, name)), path.join(commonDir, 'config'));
   }
   const table = [...access].map(([file, mode]) => `${JSON.stringify(file)}="${mode}"`).join(',');
   return {
     authFiles,
+    controlFiles,
     prepare,
     args: [
       '-c', `default_permissions="${CODEX_PROFILE}"`,
@@ -226,15 +371,17 @@ export function codexPermissions(worktree, env = process.env) {
   };
 }
 
-function codexProtectionError(worktree, { args, authFiles }) {
+function codexProtectionError(worktree, { args, authFiles, controlFiles }) {
   // 모델은 --ignore-user-config 로 도는데 codex sandbox 에는 그 옵션이 없어, 빈 CODEX_HOME 으로 사용자 config 를 뺀다.
   const emptyHome = mkdtempSync(path.join(os.tmpdir(), 'samsara-codex-home-'));
-  const r = run('codex', ['sandbox', ...args, '-P', CODEX_PROFILE, '-C', worktree, '--', process.execPath, '-e', AUTH_PROBE, ...authFiles],
+  // exec 처럼 default_permissions 로 profile 을 고르게 `-P` 를 주지 않는다. `-C` 는 `-P` 를 요구해 cwd 로 대신한다.
+  const targets = [...authFiles.flatMap((file) => [`r:${file}`, `r+:${file}`]), ...controlFiles.map((file) => `r+:${file}`)];
+  const r = run('codex', ['sandbox', ...args, '--', process.execPath, '-e', ACCESS_PROBE, ...targets],
     { cwd: worktree, timeout: 30_000, env: { ...process.env, CODEX_HOME: emptyHome } });
   rmSync(emptyHome, { recursive: true, force: true });
   if (r.code === 0 && r.out.includes(PROBE_BLOCKED)) return null;
   if (r.code === PROBE_OPENED) {
-    return { errorCode: 'CODEX_AUTH_PROTECTION_UNVERIFIED', error: 'Codex 샌드박스에서 인증 파일이 열려 모델 실행을 중단했다.' };
+    return { errorCode: 'CODEX_AUTH_PROTECTION_UNVERIFIED', error: 'Codex 샌드박스에서 인증 파일이나 Git 제어 파일이 열려 모델 실행을 중단했다.' };
   }
   return {
     errorCode: 'SANDBOX_UNAVAILABLE',
@@ -391,8 +538,15 @@ export function cmdResolver(args) {
       const before = state();
       if (before.head.code !== 0) print({ error: `워크트리의 HEAD 를 읽지 못했다: ${before.head.err}` }, 2);
       if (permissions) {
-        for (const dir of permissions.prepare.dirs) mkdirSync(dir, { recursive: true });
-        for (const file of permissions.prepare.files) if (!existsSync(file)) writeFileSync(file, '');
+        const reason = codexLayoutError(worktree);
+        if (reason) {
+          print({
+            errorCode: 'CODEX_LAYOUT_UNSUPPORTED',
+            error: `Codex resolver 가 지원하지 않는 배치다. ${redact(reason)}. claude runner(--runner claude)를 사용한다. `
+              + 'claude runner 에는 인증 파일 보호가 없다.',
+          }, 2);
+        }
+        for (const file of permissions.prepare) if (!existsSync(file)) writeFileSync(file, '');
         const failure = codexProtectionError(worktree, permissions);
         if (failure) print(failure, 2);
       }
@@ -416,7 +570,8 @@ export function cmdResolver(args) {
       const headChanged = after.head.code !== 0 || after.head.out !== before.head.out;
       const mergeLost = before.merging && !after.merging;
       const agyIncomplete = runner === 'agy' && (agyError || !r.out || /auto-denied|permission check failed/i.test(r.err));
-      let ok = r.code === 0 && !headChanged && !mergeLost && !agyIncomplete;
+      const gitlinkAdded = Boolean(permissions) && hasGitlink(worktree);
+      let ok = r.code === 0 && !headChanged && !mergeLost && !agyIncomplete && !gitlinkAdded;
       let checkResults = [];
       if (runner === 'agy' && ok) {
         let result;
@@ -474,7 +629,8 @@ export function cmdResolver(args) {
         error: headChanged || mergeLost
           ? `resolver 가 ${headChanged ? '커밋해 HEAD 를 옮겼' : 'merge 상태를 지웠'}다. 해소 실패로 세고 `
             + `git -C ${worktree} reset --hard ${before.head.out} 로 되돌린 뒤 resolve 로 다시 돌린다.`
-          : agyError || (agyIncomplete ? 'agy 실행이 응답을 생성하지 못했거나 권한 요청이 거부됐다.' : undefined),
+          : gitlinkAdded ? 'resolver 실행 뒤 index 에 gitlink(중첩 저장소)가 있거나 index 를 읽지 못했다. 해소 실패로 세고 resolve --abort 로 되돌린다.'
+            : agyError || (agyIncomplete ? 'agy 실행이 응답을 생성하지 못했거나 권한 요청이 거부됐다.' : undefined),
         checks: checkResults.length ? checkResults : undefined,
         stderr: r.code === 0 && !agyIncomplete ? undefined : r.err.slice(-2000),
       }, ok ? 0 : 3);
