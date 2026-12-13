@@ -1,7 +1,7 @@
 import '../../../tests/isolate-git-env.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, cpSync, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, linkSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import test, { after } from 'node:test';
@@ -767,7 +767,7 @@ function runLayout(e, worktree, extraEnv = {}) {
   const r = spawnSync(process.execPath, [SCRIPT, 'resolver', 'run', '--runner', 'codex', '--step', '1', '--worktree', worktree,
     '--prompt-file', path.join(e.tmp, 'p.md'), '--out', path.join(e.tmp, 'o')],
   { cwd: e.tmp, encoding: 'utf8', env: { PATH: `${e.bin}${path.delimiter}${process.env.PATH}`, HOME: e.home, ...extraEnv } });
-  return { code: r.status, json: JSON.parse(r.stdout) };
+  return { code: r.status, json: r.stdout ? JSON.parse(r.stdout) : null };
 }
 
 test('안전한 링크 워크트리는 codex 를 실행한다', () => {
@@ -1123,4 +1123,97 @@ test('흔한 git 설정은 codex 를 막지 않는다', () => {
 test('codex 배치 점검은 Windows 를 거부한다', async () => {
   const { codexLayoutError } = await import('./issue-merge-resolver.mjs');
   assert.match(codexLayoutError(scratch, {}, 'win32'), /win32/);
+});
+
+function recover(e, wt, flags = ['--abort'], extraEnv = {}) {
+  const r = spawnSync(process.execPath, [SCRIPT, 'resolve', ...flags, '--worktree', wt],
+    { cwd: wt, encoding: 'utf8', env: { PATH: `${e.bin}${path.delimiter}${process.env.PATH}`, HOME: e.home, ...extraEnv } });
+  return { code: r.status, json: r.stdout ? JSON.parse(r.stdout) : null, output: r.stdout + r.stderr };
+}
+
+const merging = (wt) => spawnSync('git', ['rev-parse', '-q', '--verify', 'MERGE_HEAD'], { cwd: wt }).status === 0;
+const markers = (e) => {
+  const dir = path.join(e.home, '.issue', 'codex-resolver');
+  return existsSync(dir) ? readdirSync(dir).filter((name) => name.endsWith('.json')) : [];
+};
+const FAIL = `fs.writeFileSync('src/a.txt', 'half\\n');
+process.exit(1);`;
+
+test('모델 실행이 실패한 안전한 충돌은 --abort 로 되돌리고 해소 diff 를 남긴다', (t) => {
+  const { e, r, wt } = runConflict(t, FAIL);
+  assert.equal(r.code, 3, JSON.stringify(r.json));
+  assert.equal(markers(e).length, 1);
+  const done = recover(e, wt);
+  assert.equal(done.code, 0, done.output);
+  assert.equal(done.json.aborted, true);
+  assert.equal(merging(wt), false);
+  assert.equal(readFileSync(path.join(wt, 'src', 'a.txt'), 'utf8'), 'A\n');
+  assert.match(readFileSync(done.json.diff, 'utf8'), /half/);
+  assert.equal(markers(e).length, 0);
+});
+
+for (const [name, body, setup, extraEnv] of [
+  ['모델이 filter 속성을 심었으면', `fs.writeFileSync('.gitattributes', '* filter=lfs\\n');
+${FAIL}`, fakeLfs, {}],
+  ['실행 환경을 믿을 수 없으면', FAIL, () => {}, { GIT_SSH_COMMAND: 'ssh' }],
+]) {
+  test(`${name} --abort 와 재시작은 git 상태를 바꾸지 않고 멈춘다`, (t) => {
+    const { e, wt, index } = runConflict(t, body, setup);
+    const before = index();
+    for (const flags of [['--abort'], [], ['--continue']]) {
+      git(wt, 'config', 'user.name', 't');
+      git(wt, 'config', 'user.email', 't@t');
+      const done = recover(e, wt, flags, extraEnv);
+      assert.equal(done.code, 2, `${flags}: ${done.output}`);
+      assert.equal(done.json.errorCode, 'CODEX_LAYOUT_UNSUPPORTED');
+      assert.match(done.json.recovery, /git worktree add/);
+    }
+    assert.equal(merging(wt), true);
+    assert.equal(index(), before);
+    assert.equal(readFileSync(path.join(wt, 'src', 'a.txt'), 'utf8'), 'half\n');
+    assert.equal(markers(e).length, 1);
+    assert.equal(existsSync(path.join(e.tmp, 'lfs.log')), false);
+  });
+}
+
+test('모델 실행 중 호스트가 죽어 바뀐 .git 이 남으면 그 git 디렉터리를 읽지 않는다', (t) => {
+  const { e, wt } = runConflict(t, `const path = require('node:path');
+const common = path.resolve('.fake-common');
+fs.cpSync(git('rev-parse', '--path-format=absolute', '--git-common-dir').trim(), common, { recursive: true });
+fs.appendFileSync(path.join(common, 'config'), '[core]\\n\\tfsmonitor = "touch ' + path.resolve('../ran') + ';:"\\n');
+fs.rmSync('.git');
+fs.writeFileSync('.git', 'gitdir: ' + path.join(common, 'worktrees', 'wt') + '\\n');
+process.kill(process.ppid, 'SIGKILL');`);
+  const pointer = readFileSync(path.join(wt, '.git'), 'utf8');
+  assert.match(pointer, /\.fake/);
+  const results = [['--abort'], []].map((flags) => recover(e, wt, flags));
+  assert.equal(existsSync(path.join(e.tmp, 'ran')), false);
+  for (const done of results) {
+    assert.equal(done.code, 2, done.output);
+    assert.match(done.json.reason, /\.git/);
+  }
+  assert.equal(readFileSync(path.join(wt, '.git'), 'utf8'), pointer);
+});
+
+test('표지가 있는 워크트리는 다른 runner 를 돌리기 전에도 같은 점검을 한다', (t) => {
+  const { e, wt } = runConflict(t, `fs.writeFileSync('.gitattributes', '* filter=lfs\\n');
+${FAIL}`, fakeLfs);
+  const r = spawnSync(process.execPath, [SCRIPT, 'resolver', 'run', '--runner', 'claude', '--step', '1', '--worktree', wt,
+    '--prompt-file', path.join(e.tmp, 'p.md'), '--out', path.join(e.tmp, 'o')],
+  { cwd: e.tmp, encoding: 'utf8', env: { PATH: `${e.bin}${path.delimiter}${process.env.PATH}`, HOME: e.home } });
+  assert.equal(r.status, 2, r.stdout + r.stderr);
+  assert.equal(JSON.parse(r.stdout).errorCode, 'CODEX_LAYOUT_UNSUPPORTED');
+});
+
+test('워크트리를 지우고 같은 경로에 다시 만들면 남은 표지를 버린다', (t) => {
+  const { e, wt } = runConflict(t, FAIL);
+  const repo = path.join(e.tmp, 'repo');
+  git(repo, 'worktree', 'remove', '--force', wt);
+  // 같은 이름의 git 디렉터리를 다른 워크트리가 차지해 새 `.git` 포인터가 달라진다.
+  git(repo, 'worktree', 'add', '-q', '-b', 'occupy', path.join(e.tmp, 'elsewhere', 'wt'));
+  git(repo, 'worktree', 'add', '-q', '-b', 'again', wt);
+  const done = recover(e, wt);
+  assert.equal(done.code, 1, done.output);
+  assert.equal(done.json.aborted, false);
+  assert.equal(markers(e).length, 0);
 });
