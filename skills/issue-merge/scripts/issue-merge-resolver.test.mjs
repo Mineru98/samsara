@@ -1136,6 +1136,8 @@ const markers = (e) => {
   const dir = path.join(e.home, '.issue', 'codex-resolver');
   return existsSync(dir) ? readdirSync(dir).filter((name) => name.endsWith('.json')) : [];
 };
+const storeDir = (e) => path.join(e.home, '.issue', 'codex-resolver');
+const markFile = (e) => path.join(storeDir(e), markers(e)[0]);
 const FAIL = `fs.writeFileSync('src/a.txt', 'half\\n');
 process.exit(1);`;
 
@@ -1261,14 +1263,17 @@ test('--continue --push 가 끝나면 표지를 지우고 커밋만 하면 남�
   assert.equal(markers(e).length, 0);
 });
 
-/** `resolve --abort` 의 보존용 diff 조회만 바꾸는 가짜 git. 모델 실행 뒤에 둔다. */
-function fakeDiff(e, action) {
+/** 인자가 pattern 에 맞는 호출에서 action 을 먼저 실행하는 가짜 git. 모델 실행 뒤에 둔다. */
+function fakeGit(e, pattern, action) {
   const real = spawnSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).stdout.trim();
   writeFileSync(path.join(e.bin, 'git'), `#!/bin/sh
-case "$*" in 'diff '*) ${action};; esac
+case "$*" in '${pattern}'*) ${action};; esac
 exec '${real}' "$@"
 `, { mode: 0o755 });
 }
+
+/** `resolve --abort` 의 보존용 diff 조회만 바꾼다. */
+const fakeDiff = (e, action) => fakeGit(e, 'diff ', action);
 
 for (const [name, sabotage, advice] of [
   ['조회하지 못하면', (e) => fakeDiff(e, 'exit 128')],
@@ -1276,15 +1281,8 @@ for (const [name, sabotage, advice] of [
     const dir = path.join(e.home, '.issue', 'codex-resolver');
     chmodSync(dir, 0o500);
   }],
-  ['group 이 접근할 수 있는 저장 디렉터리면', (e) => chmodSync(path.join(e.home, '.issue', 'codex-resolver'), 0o750), /chmod 700/],
-  ['other 가 접근할 수 있는 저장 디렉터리면', (e) => chmodSync(path.join(e.home, '.issue', 'codex-resolver'), 0o701), /chmod 700/],
-  ['symlink 인 저장 디렉터리면', (e) => {
-    const dir = path.join(e.home, '.issue', 'codex-resolver');
-    renameSync(dir, path.join(e.tmp, 'store'));
-    symlinkSync(path.join(e.tmp, 'store'), dir);
-  }, /symlink/],
-  // root 없이는 chown 할 수 없으므로 CLI 가 보는 현재 uid 를 바꾼다.
-  ['다른 사용자 소유인 저장 디렉터리면', () => [`--import=data:text/javascript,process.getuid=()=>${process.getuid() + 1}`], /소유/],
+  // 점검을 통과한 뒤에 권한이 열려도 저장하지 않는다. guard 다음의 첫 호스트 git 에서 바꾼다.
+  ['저장하기 직전에 저장 디렉터리 권한이 열리면', (e) => fakeGit(e, 'branch --show-current', `chmod 750 '${storeDir(e)}'`), /group·other/],
 ]) {
   test(`해소 diff 를 ${name} --abort 는 되돌리지 않고 실패로 보고한다`, (t) => {
     const { e, wt, index } = runConflict(t, FAIL);
@@ -1305,11 +1303,12 @@ for (const [name, sabotage, advice] of [
 }
 
 for (const umask of [0o000, 0o022]) {
-  test(`umask ${umask.toString(8).padStart(3, '0')} 에서도 해소 diff 와 저장 디렉터리는 소유자만 접근한다`, (t) => {
+  test(`umask ${umask.toString(8).padStart(3, '0')} 에서도 표지·해소 diff·저장 디렉터리는 소유자만 접근한다`, (t) => {
     // 자식 프로세스는 이 umask 를 물려받는다.
     const previous = process.umask(umask);
     t.after(() => process.umask(previous));
     const { e, wt } = runConflict(t, FAIL);
+    assert.equal(statSync(markFile(e)).mode & 0o777, 0o600);
     const done = recover(e, wt);
     assert.equal(done.code, 0, done.output);
     assert.equal(statSync(path.dirname(done.json.diff)).mode & 0o777, 0o700);
@@ -1354,3 +1353,102 @@ test('표시용 diff 설정이 있어도 저장한 해소 diff 를 적용할 수
   git(wt, 'apply', done.json.diff);
   assert.equal(readFileSync(path.join(wt, 'src', 'a.txt'), 'utf8'), 'A\nB\n');
 });
+
+/*
+ * 표지 저장소(디렉터리와 그 안의 파일)는 현재 사용자만 접근하는 실제 항목일 때만 읽고 쓴다.
+ * 아니면 모델 호출과 git 변경 전에 CODEX_STORE_UNTRUSTED 로 멈춘다.
+ */
+const moveAndLink = (from, to) => {
+  renameSync(from, to);
+  symlinkSync(to, from);
+};
+// root 없이는 chown 할 수 없으므로 CLI 가 보는 현재 uid 를 바꾼다.
+const otherUid = () => [`--import=data:text/javascript,process.getuid=()=>${process.getuid() + 1}`];
+const BAD_STORE = [
+  ['저장 디렉터리가 0755 면', (e) => chmodSync(storeDir(e), 0o755), /group·other/],
+  ['저장 디렉터리를 group 이 접근할 수 있으면', (e) => chmodSync(storeDir(e), 0o750), /group·other/],
+  ['저장 디렉터리를 other 가 접근할 수 있으면', (e) => chmodSync(storeDir(e), 0o701), /group·other/],
+  ['저장 디렉터리가 다른 사용자 소유면', otherUid, /소유/],
+  ['저장 디렉터리가 symlink 면', (e) => moveAndLink(storeDir(e), path.join(e.tmp, 'store')), /symlink/],
+];
+const BAD_MARK = [
+  ['표지 파일이 0644 면', (e) => chmodSync(markFile(e), 0o644), /group·other/],
+  ['표지 파일이 symlink 면', (e) => moveAndLink(markFile(e), path.join(e.tmp, 'mark.json')), /symlink/],
+];
+
+/** 저장소를 망가뜨리고 CLI 에 넘길 node 인자를 돌려준다. */
+function spoil(e, sabotage) {
+  const nodeArgs = sabotage(e);
+  return Array.isArray(nodeArgs) ? nodeArgs : [];
+}
+
+function gitSnapshot(wt) {
+  const out = (...args) => spawnSync('git', args, { cwd: wt, encoding: 'utf8' }).stdout;
+  return { head: out('rev-parse', 'HEAD'), index: out('ls-files', '-s'), merging: merging(wt), content: readFileSync(path.join(wt, 'src', 'a.txt'), 'utf8') };
+}
+
+function assertStoreRefused(done, problem, label) {
+  assert.equal(done.code, 2, `${label}: ${done.output}`);
+  assert.equal(done.json.errorCode, 'CODEX_STORE_UNTRUSTED', `${label}: ${done.output}`);
+  assert.match(done.json.reason, problem);
+  assert.match(done.json.recovery, /내용.*확인.*chmod 700.*chmod 600/);
+  assert.doesNotMatch(done.json.recovery, /지운 뒤|삭제|\brm\b/);
+}
+
+/** 가짜 CLI 를 호출 기록을 남기는 것으로 바꾸고 `resolver run` 을 돌린다. */
+function assertModelNotCalled(e, wt, nodeArgs, problem) {
+  fakeCli(e.bin, 'codex');
+  fakeCli(e.bin, 'claude');
+  writeFileSync(path.join(e.tmp, 'p.md'), 'x');
+  for (const runner of ['codex', 'claude']) {
+    const r = spawnSync(process.execPath, [...nodeArgs, SCRIPT, 'resolver', 'run', '--runner', runner, '--step', '1', '--worktree', wt,
+      '--prompt-file', path.join(e.tmp, 'p.md'), '--out', path.join(e.tmp, 'o')],
+    { cwd: e.tmp, encoding: 'utf8', env: { PATH: `${e.bin}${path.delimiter}${process.env.PATH}`, HOME: e.home } });
+    assert.equal(existsSync(path.join(e.bin, 'calls.jsonl')), false, `${runner} 모델을 불렀다`);
+    assertStoreRefused({ code: r.status, json: JSON.parse(r.stdout), output: r.stdout + r.stderr }, problem, runner);
+  }
+}
+
+for (const [name, sabotage, problem] of [...BAD_STORE, ...BAD_MARK]) {
+  test(`${name} resolve 와 resolver run 은 git 상태를 바꾸지 않고 멈춘다`, (t) => {
+    // 해소와 stage 가 끝난 상태라 점검이 없으면 --continue 가 커밋하고 --abort 가 되돌린다.
+    const { e, r, wt } = runConflict(t, RESOLVE);
+    assert.equal(r.code, 0, JSON.stringify(r.json));
+    git(wt, 'config', 'user.name', 't');
+    git(wt, 'config', 'user.email', 't@t');
+    const before = gitSnapshot(wt);
+    const nodeArgs = spoil(e, sabotage);
+    for (const flags of [[], ['--continue'], ['--abort']]) {
+      assertStoreRefused(recover(e, wt, flags, {}, nodeArgs), problem, `resolve ${flags}`);
+      assert.deepEqual(gitSnapshot(wt), before, `resolve ${flags}`);
+    }
+    assertModelNotCalled(e, wt, nodeArgs, problem);
+    assert.equal(markers(e).length, 1);
+  });
+}
+
+for (const [name, sabotage, problem] of BAD_STORE) {
+  test(`표지가 없어도 ${name} resolve 는 merge 를 시작하지 않고 모델을 부르지 않는다`, () => {
+    const e = env();
+    const { wt, repo } = layout(e);
+    const origin = path.join(e.tmp, 'origin.git');
+    spawnSync('git', ['init', '-q', '--bare', '-b', 'main', origin]);
+    git(repo, 'remote', 'add', 'origin', origin);
+    git(repo, 'config', 'user.name', 't');
+    git(repo, 'config', 'user.email', 't@t');
+    for (const [dir, text] of [[repo, 'B\n'], [wt, 'A\n']]) {
+      mkdirSync(path.join(dir, 'src'));
+      writeFileSync(path.join(dir, 'src', 'a.txt'), text);
+      git(dir, 'add', '-A');
+      git(dir, 'commit', '-qm', text.trim());
+    }
+    git(repo, 'push', '-q', 'origin', 'main');
+    mkdirSync(storeDir(e), { recursive: true, mode: 0o700 });
+    const before = gitSnapshot(wt);
+    const nodeArgs = spoil(e, sabotage);
+    assertStoreRefused(recover(e, wt, ['--base', 'main'], {}, nodeArgs), problem, 'resolve');
+    assert.deepEqual(gitSnapshot(wt), before);
+    assertModelNotCalled(e, wt, nodeArgs, problem);
+    assert.deepEqual(readdirSync(storeDir(e)), []);
+  });
+}
