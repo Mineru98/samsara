@@ -266,8 +266,9 @@ Codex resolver 는 Linux·macOS 의 링크된 git worktree 만 지원한다. 아
 - git 제어 경로를 모델 명령이 바꿀 수 있다. 워크트리, /tmp, `$TMPDIR` 아래를 거치는 경우다. 워크트리 경로, git 디렉터리, config 와 include 대상, global config, hooks 를 본다
 - 인증 파일이나 git config·hook 파일에 하드링크가 있다
 - index 에 gitlink(submodule·중첩 저장소)가 있다
+- 워크트리 안에 중첩 `.git`(vendor clone, `.terraform/modules` 등. 무시된 경로 포함)이나 읽을 수 없는 디렉터리가 있다
 
-실행 뒤에 gitlink, 새 중첩 `.git`, 읽을 수 없는 디렉터리가 생기면 exit 3 이다. 호스트 git 이 중첩 저장소의 fsmonitor 를 실행할 수 있으므로 그 워크트리에서 git 을 돌리기 전에 새 중첩 `.git` 을 지운다.
+실행 뒤에 gitlink, 중첩 `.git`, 읽을 수 없는 디렉터리가 생기면 exit 3 이다. 호스트 git 이 중첩 저장소의 fsmonitor 를 실행할 수 있으므로 그 워크트리에서 git 을 돌리기 전에 새 중첩 `.git` 을 지운다.
 
 git config 값이 명령으로 실행하는 워크트리 파일(filter, fsmonitor, merge driver 등)은 검사하지 않는다.
 

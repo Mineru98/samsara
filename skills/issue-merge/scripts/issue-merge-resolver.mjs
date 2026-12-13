@@ -272,11 +272,11 @@ function hasGitlink(worktree, env = process.env) {
 }
 
 /**
- * 워크트리 안의 중첩 `.git` 과 읽지 못한 디렉터리. stage 하지 않은 중첩 저장소도 뒤의 `git add -u` 가 gitlink 로
- * 올리고 호스트 git 이 그 fsmonitor 를 실행한다. index 에는 없으므로 파일 시스템을 본다.
+ * 워크트리 안의 첫 중첩 `.git` 이나 읽지 못한 디렉터리. 없으면 null.
+ * 그 config 는 모델이 고칠 수 있고, stage 하지 않았어도 뒤의 `git add -u` 가 gitlink 로 올리면 호스트 git 이
+ * 그 fsmonitor 를 실행한다. index 에는 없으므로 파일 시스템을 본다.
  */
-function nestedRepos(worktree) {
-  const found = new Set();
+function nestedRepo(worktree) {
   const pending = [worktree];
   while (pending.length) {
     const dir = pending.pop();
@@ -284,17 +284,16 @@ function nestedRepos(worktree) {
     try {
       entries = readdirSync(dir, { withFileTypes: true });
     } catch {
-      found.add(dir);
-      continue;
+      return dir;
     }
     for (const entry of entries) {
       // 대소문자를 가리지 않는 파일 시스템에서는 `.GIT` 도 저장소다.
       if (entry.name.toLowerCase() === '.git') {
-        if (dir !== worktree) found.add(path.join(dir, entry.name));
+        if (dir !== worktree) return path.join(dir, entry.name);
       } else if (entry.isDirectory()) pending.push(path.join(dir, entry.name));
     }
   }
-  return found;
+  return null;
 }
 
 /** 호스트의 git 이 읽거나 실행하는 경로. */
@@ -358,6 +357,8 @@ export function codexLayoutError(worktree, env = process.env, platform = process
     const shared = [...authFiles, ...controls].find(hardlinked);
     if (shared) return `인증 파일이나 Git 제어 파일에 하드링크가 있다: ${shared}`;
     if (hasGitlink(worktree, env)) return 'index 에 gitlink(서브모듈·중첩 저장소)가 있거나 index 를 읽지 못했다';
+    const nested = nestedRepo(worktree);
+    if (nested) return `워크트리에 중첩 git 저장소나 읽을 수 없는 디렉터리가 있다: ${nested}`;
     return null;
   } catch (error) {
     return `배치를 점검하지 못했다: ${error.message}`;
@@ -579,7 +580,6 @@ export function cmdResolver(args) {
         const failure = codexProtectionError(worktree, permissions);
         if (failure) print(failure, 2);
       }
-      const reposBefore = permissions && nestedRepos(worktree);
       const r = run(command.cmd, command.args, { cwd: command.cwd, input: command.input });
       let agyError = null;
       if (runner === 'agy' && r.code === 0) {
@@ -600,8 +600,7 @@ export function cmdResolver(args) {
       const headChanged = after.head.code !== 0 || after.head.out !== before.head.out;
       const mergeLost = before.merging && !after.merging;
       const agyIncomplete = runner === 'agy' && (agyError || !r.out || /auto-denied|permission check failed/i.test(r.err));
-      const nestedAdded = Boolean(permissions)
-        && (hasGitlink(worktree) || [...nestedRepos(worktree)].some((repo) => !reposBefore.has(repo)));
+      const nestedAdded = Boolean(permissions) && (hasGitlink(worktree) || nestedRepo(worktree) !== null);
       let ok = r.code === 0 && !headChanged && !mergeLost && !agyIncomplete && !nestedAdded;
       let checkResults = [];
       if (runner === 'agy' && ok) {
