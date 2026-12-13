@@ -1265,7 +1265,7 @@ test('--continue --push 가 끝나면 표지를 지우고 커밋만 하면 남�
 function fakeDiff(e, action) {
   const real = spawnSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).stdout.trim();
   writeFileSync(path.join(e.bin, 'git'), `#!/bin/sh
-[ "$*" = 'diff --no-ext-diff --no-textconv' ] && ${action}
+case "$*" in 'diff '*) ${action};; esac
 exec '${real}' "$@"
 `, { mode: 0o755 });
 }
@@ -1274,12 +1274,13 @@ for (const [name, sabotage] of [
   ['조회하지 못하면', (e) => fakeDiff(e, 'exit 128')],
   ['쓰지 못하면', (e) => {
     const dir = path.join(e.home, '.issue', 'codex-resolver');
-    mkdirSync(path.join(dir, markers(e)[0].replace('.json', '.diff')));
+    chmodSync(dir, 0o500);
   }],
 ]) {
   test(`해소 diff 를 ${name} --abort 는 되돌리지 않고 실패로 보고한다`, (t) => {
     const { e, wt, index } = runConflict(t, FAIL);
     const before = index();
+    t.after(() => chmodSync(path.join(e.home, '.issue', 'codex-resolver'), 0o700));
     sabotage(e);
     const done = recover(e, wt);
     assert.equal(done.code, 1, done.output);
@@ -1298,6 +1299,22 @@ test('빈 해소 diff 는 저장에 성공한 것으로 보고 되돌린다', (t
   const done = recover(e, wt);
   assert.equal(done.code, 0, done.output);
   assert.equal(done.json.aborted, true);
-  assert.equal(readFileSync(done.json.diff, 'utf8'), '\n');
+  assert.equal(readFileSync(done.json.diff, 'utf8'), '');
   assert.equal(markers(e).length, 0);
 });
+
+for (const [name, bytes] of [
+  ['stage 까지 끝난 해소', Buffer.from('A\nB\n')],
+  ['바이너리', Buffer.from('A\0B\n')],
+  ['끝 공백과 UTF-8 이 아닌 바이트', Buffer.from([0xff, 0x0a, 0x78, 0x20, 0x20, 0x20, 0x0a])],
+]) {
+  test(`저장한 해소 diff 를 적용하면 ${name} 내용이 그대로 돌아온다`, (t) => {
+    const { e, r, wt } = runConflict(t, `fs.writeFileSync('src/a.txt', Buffer.from(${JSON.stringify([...bytes])}));
+git('add', 'src/a.txt');`);
+    assert.equal(r.code, 0, JSON.stringify(r.json));
+    const done = recover(e, wt);
+    assert.equal(done.json.aborted, true, done.output);
+    git(wt, 'apply', done.json.diff);
+    assert.deepEqual(readFileSync(path.join(wt, 'src', 'a.txt')), bytes);
+  });
+}
