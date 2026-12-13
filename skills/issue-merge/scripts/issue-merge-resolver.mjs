@@ -200,6 +200,22 @@ const AUTH_PROBE = "const fs=require('node:fs'),path=require('node:path');const 
   + `fs.unlinkSync(f);exposed('create',dir)}fs.writeSync(1,'${PROBE_OK}')`;
 
 const FALSE_VALUE = /^(false|no|off|0|)$/i;
+// 호스트 git(commit 서명, --continue --push)이 워크트리를 cwd 로 부르는 프로그램 설정.
+const PROGRAM_KEY = /^(gpg\.program|gpg\..+\.(program|defaultkeycommand)|core\.sshcommand|core\.askpass)$/;
+const CREDENTIAL_KEY = /^credential\.(.+\.)?helper$/;
+// 인자가 없는 절대 경로 하나만 받는다. 인자나 셸 구문이 있으면 모델이 고친 파일을 넘길 수 있다.
+const SINGLE_PROGRAM = /^\/[^\s;&|<>()$`\\"'*?[\]{}#]+$/;
+const BUNDLED_HELPER = /^(store|cache( --timeout=\d+)?|osxkeychain|manager|manager-core|libsecret)$/;
+const GH_HELPER = /^!(\/[^\s;&|<>()$`\\"'*?[\]{}#]+\/(gh|glab)) auth git-credential$/;
+
+/** 호스트 git 이 부를 프로그램 파일. 설정 값이 허용 형식일 때만 의미가 있다. */
+function programFile(key, value) {
+  const k = key.toLowerCase();
+  if (PROGRAM_KEY.test(k) && SINGLE_PROGRAM.test(value)) return value;
+  if (CREDENTIAL_KEY.test(k)) return value.match(GH_HELPER)?.[1] ?? (SINGLE_PROGRAM.test(value) ? value : null);
+  return null;
+}
+
 // git-lfs 가 설치하는 filter 는 PATH 의 git-lfs 가 데이터를 바꿀 뿐 워크트리의 프로그램을 부르지 않는다.
 const LFS_FILTER = /^git-lfs (clean|smudge|filter-process)( --skip)?( -- %f)?$/;
 
@@ -213,8 +229,9 @@ export function gitCallback(entries, hooks = []) {
     if (k === 'core.hookspath' || k === 'diff.external' || /^diff\..+\.(textconv|command)$/.test(k) || /^merge\..+\.driver$/.test(k)) return key;
     if (k === 'core.fsmonitor' && !FALSE_VALUE.test(value)) return key;
     if (/^filter\..+\.(clean|smudge|process)$/.test(k) && !LFS_FILTER.test(value)) return key;
-    // 서명 프로그램은 commit 이 워크트리를 cwd 로 부른다. 상대 경로나 셸 명령이면 모델이 고친 파일을 실행할 수 있다.
-    if ((k === 'gpg.program' || /^gpg\..+\.(program|defaultkeycommand)$/.test(k)) && value && !path.isAbsolute(value)) return key;
+    // 프로그램 설정은 인자 없는 절대 경로만 받는다. 상대 경로나 셸 명령이면 모델이 고친 파일을 실행할 수 있다.
+    if (PROGRAM_KEY.test(k) && value && !programFile(key, value)) return key;
+    if (CREDENTIAL_KEY.test(k) && value && !BUNDLED_HELPER.test(value) && !programFile(key, value)) return key;
   }
   const hook = hooks.find((name) => !name.endsWith('.sample'));
   return hook ? `hooks/${hook}` : null;
@@ -267,8 +284,10 @@ export function codexGuard(worktree, env = process.env) {
     return { failure: { errorCode: 'CODEX_GIT_CALLBACK_REFUSED', error: `호스트 git 이 모델이 고친 워크트리에서 외부 프로그램을 부를 수 있는 구성이라 실행하지 않는다: ${callback}. 해당 설정을 끈 뒤 다시 실행한다.` } };
   }
   // 절대 경로로 적힌 서명 프로그램은 모델이 바꾸지 못해야 한다.
-  const programs = entries.filter(({ key, value }) => /^gpg\.(.+\.)?(program|defaultkeycommand)$/i.test(key) && value).map(({ value }) => value);
+  const programs = entries.map(({ key, value }) => programFile(key, value)).filter(Boolean);
   const configFiles = entries.filter(({ origin }) => origin.startsWith('file:')).map(({ origin }) => path.resolve(top, origin.slice(5)));
+  // 아직 없는 전역 설정도 모델이 만들 수 있으면 다음 git 호출부터 설정이 된다.
+  configFiles.push(path.join(os.homedir(), '.gitconfig'), path.join(env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'), 'git', 'config'));
   // 아직 없는 include 대상은 모델이 만들 수 있으면 다음 git 호출부터 설정이 된다.
   for (const { origin, key, value } of entries) {
     if (!/^include(if\..+)?\.path$/i.test(key) || !value) continue;
@@ -295,7 +314,7 @@ export function codexGuard(worktree, env = process.env) {
       [...new Set([...authFiles, dotGit, ...[...configFiles, ...programs].filter((file) => existsSync(file))])],
       // PATH 의 디렉터리에 모델이 git 을 심으면 resolver 와 --continue 의 호스트 명령이 그것을 부른다.
       [...new Set([home, ...authFiles.map((file) => path.dirname(file)), gitDir, commonDir, hooksDir,
-        ...configFiles.filter((file) => !existsSync(file)), ...(env.PATH || '').split(path.delimiter)].map(nearestExisting))],
+        ...[...configFiles, ...programs].filter((file) => !existsSync(file)), ...(env.PATH || '').split(path.delimiter)].map(nearestExisting))],
     ],
   };
 }
@@ -568,7 +587,7 @@ export function cmdResolver(args) {
           : agyError || (agyIncomplete ? 'agy 실행이 응답을 생성하지 못했거나 권한 요청이 거부됐다.' : undefined),
         checks: checkResults.length ? checkResults : undefined,
         stderr: r.code === 0 && !agyIncomplete ? undefined : r.err.slice(-2000),
-      }, ok ? 0 : 3);
+      }, ok ? 0 : guardAfter ? 4 : 3);
     }
     usageError(action ? `알 수 없는 resolver 명령: ${action}` : 'resolver 명령이 필요하다 (runner|ladder|run)');
   } catch (e) {

@@ -387,6 +387,9 @@ for (const [name, setup, errorCode, error] of [
     return wt;
   }, 'CODEX_GIT_CALLBACK_REFUSED', /서브모듈/],
   ['상대 경로 서명 명령', (e) => { const wt = linkedRepo(e); spawnSync('git', ['config', 'gpg.ssh.defaultKeyCommand', 'sh tools/key.sh'], { cwd: wt }); return wt; }, 'CODEX_GIT_CALLBACK_REFUSED', /gpg\.ssh\.defaultkeycommand/i],
+  ['인자로 스크립트를 넘기는 서명 명령', (e) => { const wt = linkedRepo(e); spawnSync('git', ['config', 'gpg.ssh.defaultKeyCommand', '/bin/sh tools/key.sh'], { cwd: wt }); return wt; }, 'CODEX_GIT_CALLBACK_REFUSED', /gpg\.ssh\.defaultkeycommand/i],
+  ['셸 조각 credential helper', (e) => { const wt = linkedRepo(e); spawnSync('git', ['config', 'credential.helper', '!./helper.sh'], { cwd: wt }); return wt; }, 'CODEX_GIT_CALLBACK_REFUSED', /credential\.helper/],
+  ['인자 있는 core.sshCommand', (e) => { const wt = linkedRepo(e); spawnSync('git', ['config', 'core.sshCommand', 'ssh -F ./ssh_config'], { cwd: wt }); return wt; }, 'CODEX_GIT_CALLBACK_REFUSED', /core\.sshcommand/i],
   ['인증 파일 하드 링크', (e) => {
     const wt = linkedRepo(e);
     mkdirSync(path.join(e.home, '.codex'));
@@ -408,15 +411,18 @@ for (const [name, setup, errorCode, error] of [
   });
 }
 
-test('git-lfs 표준 filter 는 막지 않는다', () => {
+test('git-lfs 표준 filter 와 gh credential helper 는 막지 않고 프로그램은 점검 대상에 넣는다', () => {
   const e = env();
   const wt = linkedRepo(e);
-  for (const [k, v] of [['filter.lfs.clean', 'git-lfs clean -- %f'], ['filter.lfs.smudge', 'git-lfs smudge -- %f'], ['filter.lfs.process', 'git-lfs filter-process']]) {
+  for (const [k, v] of [['credential.https://github.com.helper', `!${path.join(e.tmp, 'tools', 'gh')} auth git-credential`], ['credential.helper', 'store'],['filter.lfs.clean', 'git-lfs clean -- %f'], ['filter.lfs.smudge', 'git-lfs smudge -- %f'], ['filter.lfs.process', 'git-lfs filter-process']]) {
     spawnSync('git', ['config', k, v], { cwd: wt });
   }
   const marker = codexProbe(e, "fs.writeSync(1, 'SAMSARA_PROTECTED'); process.exit(0);");
   assert.equal(runCodex(e, wt).code, 0);
   assert.equal(existsSync(marker), true);
+  // 아직 없는 gh 와 전역 설정은 가장 가까운 상위 디렉터리에 새 파일을 만들 수 없어야 한다.
+  const create = JSON.parse(JSON.parse(readFileSync(path.join(e.tmp, 'sandbox-args'), 'utf8')).at(-1))[2];
+  for (const dir of [e.tmp, e.home]) assert.ok(create.includes(dir), `${dir} ∉ ${create}`);
 });
 
 test('Windows 에서는 Codex resolver 를 돌리지 않는다', async () => {
@@ -441,10 +447,21 @@ test('모델이 hook 구성을 바꾸면 성공으로 보고하지 않는다', (
   codexDoing(e, `git config --file ${JSON.stringify(path.join(e.tmp, 'main', '.git', 'config'))} core.hooksPath .h`);
   writeFileSync(path.join(e.tmp, 'p.md'), 'x');
   const r = runCodex(e, wt);
-  assert.equal(r.code, 3, JSON.stringify(r.json));
+  assert.equal(r.code, 4, JSON.stringify(r.json));
   assert.equal(r.json.ok, false);
   assert.equal(r.json.errorCode, 'CODEX_GIT_CALLBACK_REFUSED');
   assert.match(r.json.error, /보호 조건이 깨졌다.*사람에게 넘긴다/);
+});
+
+test('모델이 워크트리의 .git 파일을 바꾸면 성공으로 보고하지 않는다', () => {
+  const e = env();
+  const wt = linkedRepo(e);
+  codexDoing(e, `printf 'gitdir: ${path.join(e.tmp, 'main', '.git', 'worktrees', 'wt')}\\n\\n' > .git`);
+  writeFileSync(path.join(e.tmp, 'p.md'), 'x');
+  const r = runCodex(e, wt);
+  assert.equal(r.code, 4, JSON.stringify(r.json));
+  assert.equal(r.json.errorCode, 'CODEX_AUTH_PROTECTION_UNVERIFIED');
+  assert.match(r.json.error, /\.git 파일이 바뀌었다/);
 });
 
 test('CLI 가 실패하면 exit 3 과 stderr 꼬리를 돌려준다', () => {
