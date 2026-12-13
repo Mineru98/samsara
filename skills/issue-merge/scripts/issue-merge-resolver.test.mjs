@@ -1189,11 +1189,11 @@ process.kill(process.ppid, 'SIGKILL');`);
   rmSync(readFileSync(path.join(e.tmp, 'private'), 'utf8'), { recursive: true });
   const pointer = readFileSync(path.join(wt, '.git'), 'utf8');
   assert.match(pointer, /\.fake/);
-  const results = [['--abort'], []].map((flags) => recover(e, wt, flags));
+  const results = [...[['--abort'], []].map((flags) => recover(e, wt, flags)), recover(e, path.join(wt, 'src'))];
   assert.equal(existsSync(path.join(e.tmp, 'ran')), false);
   for (const done of results) {
     assert.equal(done.code, 2, done.output);
-    assert.match(done.json.reason, /\.git/);
+    assert.match(done.json.reason, /\.git|최상위/);
   }
   assert.equal(readFileSync(path.join(wt, '.git'), 'utf8'), pointer);
 });
@@ -1218,5 +1218,45 @@ test('워크트리를 지우고 같은 경로에 다시 만들면 남은 표지�
   const done = recover(e, wt);
   assert.equal(done.code, 1, done.output);
   assert.equal(done.json.aborted, false);
+  assert.equal(markers(e).length, 0);
+});
+
+/** 표지가 있는 워크트리에서 가짜 claude 를 돌려 받은 환경 변수를 남긴다. */
+test('표지가 있는 워크트리의 runner 는 사용자 환경을 그대로 받는다', (t) => {
+  const { e, wt } = runConflict(t, FAIL);
+  const seen = path.join(e.tmp, 'seen');
+  writeFileSync(path.join(e.bin, 'claude'), `#!${process.execPath}
+require('node:fs').writeFileSync(${JSON.stringify(seen)}, process.env.ANTHROPIC_API_KEY ?? '');
+`, { mode: 0o755 });
+  const r = spawnSync(process.execPath, [SCRIPT, 'resolver', 'run', '--runner', 'claude', '--step', '1', '--worktree', wt,
+    '--prompt-file', path.join(e.tmp, 'p.md'), '--out', path.join(e.tmp, 'o')],
+  { cwd: e.tmp, encoding: 'utf8', env: { PATH: `${e.bin}${path.delimiter}${process.env.PATH}`, HOME: e.home, ANTHROPIC_API_KEY: 'synthetic' } });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.equal(readFileSync(seen, 'utf8'), 'synthetic');
+});
+
+test('표지가 있는 안전한 워크트리에서 codex 를 다시 돌릴 수 있다', (t) => {
+  const { e, wt } = runConflict(t, FAIL);
+  const again = runLayout(e, wt);
+  assert.equal(again.code, 3, JSON.stringify(again.json));
+});
+
+test('--continue --push 가 끝나면 표지를 지우고 커밋만 하면 남긴다', (t) => {
+  const { e, r, wt } = runConflict(t, RESOLVE, ({ e, repo }) => {
+    const origin = path.join(e.tmp, 'origin.git');
+    spawnSync('git', ['init', '-q', '--bare', origin]);
+    git(repo, 'remote', 'add', 'origin', origin);
+    git(repo, 'config', 'user.name', 't');
+    git(repo, 'config', 'user.email', 't@t');
+  });
+  assert.equal(r.code, 0, JSON.stringify(r.json));
+  const committed = recover(e, wt, ['--continue']);
+  assert.equal(committed.code, 0, committed.output);
+  assert.equal(markers(e).length, 1);
+  const approved = spawnSync(process.execPath, [SCRIPT, 'approve', '--operation', 'conflict-push', '--worktree', wt],
+    { cwd: wt, encoding: 'utf8', env: { PATH: `${e.bin}${path.delimiter}${process.env.PATH}`, HOME: e.home } });
+  assert.equal(approved.status, 0, approved.stdout + approved.stderr);
+  const pushed = recover(e, wt, ['--continue', '--push']);
+  assert.equal(pushed.code, 0, pushed.output);
   assert.equal(markers(e).length, 0);
 });
