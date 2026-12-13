@@ -29,7 +29,7 @@
  * 요구사항: git, Node 18+, (github 면 gh 로그인 / jira 면 baseUrl·projectKey·토큰)
  */
 import { createHash } from 'node:crypto';
-import { mkdirSync, existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import { mkdirSync, existsSync, readFileSync, realpathSync, rmSync, statSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import {
@@ -40,7 +40,7 @@ import {
 import { createTracker, gitHost, reportStatusFailure, setTrackerStatus, validRelations } from './issue-tracker.mjs';
 import { cmdPhase, triggerIssues } from './issue-merge-phase.mjs';
 import { reportSettingsError, SettingsError } from './issue-settings.mjs';
-import { cmdResolver } from './issue-merge-resolver.mjs';
+import { cmdResolver, codexLayoutError, codexMarker } from './issue-merge-resolver.mjs';
 import { clearMergeConflictEvidence, recordMergeConflictEvidence } from './merge-conflict-evidence.mjs';
 import { ciGate, cmdCi, readNoCi } from './issue-merge-ci.mjs';
 import { gateAction } from './issue-ontology.mjs';
@@ -681,6 +681,7 @@ function cmdResolve(args) {
   if (args.abort) {
     const r = git(['merge', '--abort'], { cwd: wt });
     if (r.code === 0) {
+      rmSync(codexMarker(wt), { force: true });
       try { clearMergeConflictEvidence(wt); } catch { console.error('! 병합 충돌 증거를 정리하지 못했다.'); }
     }
     console.log(JSON.stringify({ aborted: r.code === 0, worktree: wt, branch, reason: r.code === 0 ? null : redact(r.err) }, null, 2));
@@ -695,6 +696,12 @@ function cmdResolve(args) {
   }
 
   if (args.continue) {
+    // codex 가 고친 워크트리에서는 git add·commit·push 를 돌리기 전에 모델 호출 전과 같은 점검을 다시 한다.
+    const reason = existsSync(codexMarker(wt)) ? codexLayoutError(wt) : null;
+    if (reason) {
+      console.log(JSON.stringify({ committed: false, worktree: wt, branch, errorCode: 'CODEX_LAYOUT_UNSUPPORTED', reason: redact(reason) }, null, 2));
+      process.exit(2);
+    }
     const entries = unmergedEntries(wt);
     const left = [...entries, ...stagedConflicts(wt, entries)]
       .map((e) => {
@@ -748,6 +755,7 @@ function cmdResolve(args) {
   }
 
   try { clearMergeConflictEvidence(wt); } catch { fail('이전 병합 충돌 증거를 정리하지 못했다.'); }
+  rmSync(codexMarker(wt), { force: true });
   gitAdmin(wt, 'issue-merge resolve', () => git(['fetch', 'origin', base, '--prune'], { cwd: wt }));
   // zdiff3 는 마커에 공통 조상을 함께 찍는다. 조상이 없으면 어느 쪽이 무엇을 바꿨는지 알 수 없다.
   const m = git(['-c', 'merge.conflictStyle=zdiff3', 'merge', '--no-edit', '--no-rerere-autoupdate', `origin/${base}`], { cwd: wt });

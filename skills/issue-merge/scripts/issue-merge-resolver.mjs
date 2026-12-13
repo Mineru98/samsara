@@ -17,6 +17,7 @@ import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { findRepoRoot, git, readFailureReason, run, resolveSettingOrInvalid, writeIssueSettings } from './issue-common.mjs';
+import { untrustedGitConfig, untrustedGitEnv } from './issue-merge-git-trust.mjs';
 import { redact } from './issue-redact.mjs';
 import { detectHarness, SETTINGS_SCHEMA } from './issue-settings.mjs';
 
@@ -296,29 +297,11 @@ function nestedRepo(worktree) {
   return null;
 }
 
-// git-lfs 가 설치하는 값. PATH 의 git-lfs 만 부른다.
-const LFS_FILTERS = new Set(['git-lfs clean -- %f', 'git-lfs smudge -- %f', 'git-lfs smudge --skip -- %f', 'git-lfs filter-process', 'git-lfs filter-process --skip']);
-const HELPER_KEY = /^(core\.(sshcommand|askpass|gitproxy)|credential\.(.*\.)?helper|gpg\.(.*\.)?program|gpg\.ssh\.defaultkeycommand|remote\..*\.(receivepack|uploadpack))$/;
-
 /**
- * 호스트의 git 이 실행하는 콜백 설정이나 hook. 모델이 고친 워크트리 파일을 부를 수 있는지는 명령 문자열로
- * 증명할 수 없어 있으면 거부한다. commit·push helper 는 흔해서 로컬 파일을 가리킬 때만 거부한다.
+ * push 는 로컬 remote 의 hook 을 실행한다. 네트워크 URL 이거나 모델이 바꿀 수 없는 절대경로만 받는다.
+ * 아니면 그 URL, 모두 받을 수 있으면 null.
  */
-function hostCallback({ entries, hooks }, roots, userHome) {
-  const localFile = (token) => (/^(\/|~\/)/.test(token)
-    ? replaceable(token.replace(/^~/, userHome), roots)
-    : /^\.\.?\//.test(token) || (token.includes('/') && !/^[-$]|[=:]/.test(token)));
-  for (const [key, value] of entries) {
-    if (key === 'core.fsmonitor' && !/^(true|false|yes|no|on|off|1|0)?$/i.test(value)) return key;
-    if (/^filter\..*\.(clean|smudge|process)$/.test(key) && !LFS_FILTERS.has(value)) return key;
-    if (/^(merge\..*\.driver|diff\.external|diff\..*\.(command|textconv))$/.test(key)) return key;
-    if (HELPER_KEY.test(key) && value.replace(/^!/, '').split(/[\s;|&()<>'"]+/).some(localFile)) return key;
-  }
-  return hooks.find((file) => !file.endsWith('.sample') && isExecutable(file)) ?? null;
-}
-
-/** push 는 로컬 remote 의 hook 을 실행한다. 모델이 바꿀 수 있는 remote 나 transport helper 가 있으면 그 URL. */
-function writableRemote(worktree, roots, env) {
+function untrustedRemote(worktree, roots, env) {
   const lines = (args) => {
     const r = git(args, { cwd: worktree, env });
     if (r.code !== 0) throw new Error(`git remote 를 읽지 못했다: ${r.err}`);
@@ -327,10 +310,14 @@ function writableRemote(worktree, roots, env) {
   // get-url 은 insteadOf 와 pushurl 을 적용한 값을 낸다.
   const urls = lines(['remote']).flatMap((name) => [[], ['--push']].flatMap((push) => lines(['remote', 'get-url', '--all', ...push, name])));
   return urls.find((url) => {
+    // `<helper>::` 는 remote helper 를, 모르는 scheme 은 git-remote-<scheme> 을 실행한다.
     if (/^[\w+.-]+::/.test(url)) return true;
+    if (/^(https?|ssh|git):\/\//i.test(url)) return false;
     // git 은 file URL 의 percent-encoding 을 푼다. 풀 수 없으면 배치 점검이 던진 오류로 거부한다.
-    const local = url.startsWith('file://') ? decodeURIComponent(url.slice('file://'.length)) : /^[^/]*:/.test(url) ? null : url;
-    return local !== null && replaceable(path.isAbsolute(local) ? local : `${worktree}/${local}`, roots);
+    const file = url.startsWith('file://') ? decodeURIComponent(url.slice('file://'.length)) : null;
+    if (file === null && /^[^/]*:/.test(url)) return /^[^/:]+:\/\//.test(url);
+    const local = file ?? url;
+    return !path.isAbsolute(local) || replaceable(local, roots);
   }) ?? null;
 }
 
@@ -369,24 +356,36 @@ function gitControlPaths(worktree, gitDir, commonDir, env) {
   return { paths: [...paths, hooks, ...hookFiles], entries, hooks: hookFiles };
 }
 
+/** codex 로 해소한 워크트리의 표지. 모델이 쓸 수 없는 git 디렉터리에 둔다. */
+export function codexMarker(worktree) {
+  const dir = git(['rev-parse', '--absolute-git-dir'], { cwd: worktree });
+  if (dir.code !== 0) throw new Error('git 디렉터리를 읽지 못했다.');
+  return path.join(dir.out, 'samsara-codex-resolver');
+}
+
 /** 안전을 확인할 수 없는 배치면 이유, 아니면 null. */
 export function codexLayoutError(worktree, env = process.env, platform = process.platform) {
   if (platform !== 'linux' && platform !== 'darwin') return `Linux·macOS 만 지원한다 (현재 ${platform})`;
   try {
-    const dirs = git(['rev-parse', '--path-format=absolute', '--git-dir', '--git-common-dir'], { cwd: worktree, env });
-    const [gitDir, commonDir] = dirs.out.split('\n');
-    if (dirs.code !== 0 || gitDir === commonDir) return '링크된 git worktree 가 아니다';
-
     // codex 의 `:workspace` 는 워크트리 밖에서도 /tmp 와 $TMPDIR 쓰기를 연다.
     const open = [worktree, '/tmp', env.TMPDIR && path.resolve(worktree, env.TMPDIR)].filter(Boolean);
     const ids = (files) => new Set(files.map(fileId).filter(Boolean));
+    const roots = ids(open);
+    const trust = { writable: (file) => replaceable(file, roots), home: env.HOME || os.homedir() };
+
+    // 아래의 git 호출도 이 환경을 쓰므로 먼저 본다.
+    const variable = untrustedGitEnv(env, trust);
+    if (variable) return `허용하지 않는 git 실행 환경 변수가 있다: ${variable}`;
+
+    const dirs = git(['rev-parse', '--path-format=absolute', '--git-dir', '--git-common-dir'], { cwd: worktree, env });
+    const [gitDir, commonDir] = dirs.out.split('\n');
+    if (dirs.code !== 0 || gitDir === commonDir) return '링크된 git worktree 가 아니다';
 
     // codexHome 은 `..` 를 문자열로 지운다. 앞에 링크가 있으면 codex 가 여는 디렉터리와 달라진다.
     if (env.CODEX_HOME?.split(path.sep).includes('..')) return `CODEX_HOME 에 \`..\` 가 있다: ${env.CODEX_HOME}`;
 
     const home = codexHome(worktree, env);
     const authFiles = CODEX_AUTH_FILES.map((name) => path.join(home, name));
-    const roots = ids(open);
     const exposedAuth = [home, ...authFiles].find((file) => replaceable(file, roots));
     if (exposedAuth) return `모델 명령이 Codex 인증 경로를 바꿀 수 있다: ${exposedAuth}`;
 
@@ -400,10 +399,12 @@ export function codexLayoutError(worktree, env = process.env, platform = process
 
     const shared = [...authFiles, ...controls].find(hardlinked);
     if (shared) return `인증 파일이나 Git 제어 파일에 하드링크가 있다: ${shared}`;
-    const callback = hostCallback(control, roots, env.HOME || os.homedir());
-    if (callback) return `호스트 git 이 실행하는 콜백이 있다: ${callback}`;
-    const remote = writableRemote(worktree, roots, env);
-    if (remote) return `push 가 모델이 바꿀 수 있는 것을 실행하는 remote 다: ${redact(remote)}`;
+    const key = untrustedGitConfig(control.entries, trust);
+    if (key) return `허용 목록 밖의 git 설정이 있다: ${redact(key)}`;
+    const hook = control.hooks.find((file) => !file.endsWith('.sample') && isExecutable(file));
+    if (hook) return `활성 git hook 이 있다: ${hook}`;
+    const remote = untrustedRemote(worktree, roots, env);
+    if (remote) return `허용하지 않는 remote 다: ${redact(remote)}`;
     if (hasGitlink(worktree, env)) return 'index 에 gitlink(서브모듈·중첩 저장소)가 있거나 index 를 읽지 못했다';
     const nested = nestedRepo(worktree);
     if (nested) return `워크트리에 중첩 git 저장소나 읽을 수 없는 디렉터리가 있다: ${nested}`;
@@ -661,6 +662,7 @@ export function cmdResolver(args) {
         }
         const failure = codexProtectionError(worktree, permissions);
         if (failure) print(failure, 2);
+        writeFileSync(codexMarker(worktree), '');
         conflicted = unmergedPaths(worktree);
         gitState = privateGitState(worktree);
       }

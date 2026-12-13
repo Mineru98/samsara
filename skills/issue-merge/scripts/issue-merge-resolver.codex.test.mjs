@@ -127,8 +127,6 @@ process.exit(spawnSync(${JSON.stringify(codex)}, args, { stdio: 'inherit' }).sta
       PATH: `${bin}${path.delimiter}${process.env.PATH}`,
       HOME: home,
       CODEX_HOME: codexHome,
-      GIT_CONFIG_GLOBAL: '/dev/null',
-      GIT_CONFIG_NOSYSTEM: '1',
     };
 
     const control = spawnSync(codex, ['sandbox', '-c', 'default_permissions=":workspace"', '--', 'cat', auth], { cwd: wt, env, encoding: 'utf8', timeout: 30_000 });
