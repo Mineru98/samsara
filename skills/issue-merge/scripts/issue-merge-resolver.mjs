@@ -495,8 +495,23 @@ function unmergedPaths(worktree, env = process.env) {
   return new Set(r.out.split('\0').filter(Boolean).map((entry) => entry.slice(entry.indexOf('\t') + 1)));
 }
 
-/** index 에 담을 항목. 지운 파일이면 null. git 이 워크트리를 읽지 않도록 여기서 바이트를 읽는다. */
-function readResolved(worktree, file, modes, filemode) {
+/**
+ * 모델이 워크트리의 `.git` 포인터를 바꾸면 뒤의 git 이 모델의 git 디렉터리를 읽고 codex 표지도 놓친다.
+ * 바뀌었으면 원래대로 되돌리고 true.
+ */
+function restorePointer(worktree, pointer) {
+  const file = path.join(worktree, '.git');
+  if (lstatSync(file, { throwIfNoEntry: false })?.isFile() && readFileSync(file).equals(pointer)) return false;
+  rmSync(file, { recursive: true, force: true });
+  writeFileSync(file, pointer);
+  return true;
+}
+
+/**
+ * index 에 담을 항목. 지운 파일이면 null. git 이 워크트리를 읽지 않도록 여기서 바이트를 읽는다.
+ * mode 를 파일 시스템이 알려 주지 않으면 git 처럼 ours(stage 2), 없으면 가장 낮은 stage 를 따른다.
+ */
+function readResolved(worktree, file, stages, { filemode, symlinks }) {
   const parts = file.split('/');
   for (let i = 1; i < parts.length; i += 1) {
     const parent = lstatSync(path.join(worktree, ...parts.slice(0, i)), { throwIfNoEntry: false });
@@ -506,16 +521,18 @@ function readResolved(worktree, file, modes, filemode) {
   const full = path.join(worktree, file);
   const stat = lstatSync(full, { throwIfNoEntry: false });
   if (!stat) return null;
+  const ours = (stages.find((entry) => entry.stage === '2') ?? stages[0]).mode;
   if (stat.isSymbolicLink()) {
-    if (!modes.includes('120000')) throw new Error(`충돌 파일이 심볼릭 링크로 바뀌었다: ${file}`);
+    if (!stages.some((entry) => entry.mode === '120000')) throw new Error(`충돌 파일이 심볼릭 링크로 바뀌었다: ${file}`);
     return { mode: '120000', bytes: readlinkSync(full, { encoding: 'buffer' }) };
   }
   if (!stat.isFile() || stat.nlink > 1) throw new Error(`충돌 파일 자리에 디렉터리나 하드링크, 특수 파일이 있다: ${file}`);
   const fd = openSync(full, constants.O_RDONLY | constants.O_NOFOLLOW);
   try {
-    // filemode 를 보지 않는 저장소에서는 충돌 전 mode 를 지킨다.
-    const executable = filemode ? (stat.mode & 0o100) !== 0 : modes.includes('100755');
-    return { mode: executable ? '100755' : '100644', bytes: readFileSync(fd) };
+    const executable = filemode ? (stat.mode & 0o100) !== 0 : ours === '100755';
+    // symlinks 를 쓰지 않는 저장소의 링크는 대상 경로를 담은 일반 파일이다.
+    const mode = !symlinks && ours === '120000' ? ours : executable ? '100755' : '100644';
+    return { mode, bytes: readFileSync(fd) };
   } finally {
     closeSync(fd);
   }
@@ -536,12 +553,18 @@ function stageResolved(worktree, conflicted, privateIndex) {
       return r.out;
     };
     const unmerged = check(git(['ls-files', '-u', '-z'], { cwd: worktree, env })).split('\0').filter(Boolean)
-      .map((entry) => ({ mode: entry.slice(0, 6), file: entry.slice(entry.indexOf('\t') + 1) }));
-    const filemode = git(['config', '--bool', '--get', 'core.filemode'], { cwd: worktree, env }).out !== 'false';
+      .map((entry) => {
+        const tab = entry.indexOf('\t');
+        const [mode, sha, stage] = entry.slice(0, tab).split(' ');
+        return { mode, sha, stage, file: entry.slice(tab + 1) };
+      });
+    const enabled = (key) => git(['config', '--bool', '--get', key], { cwd: worktree, env }).out !== 'false';
+    const trust = { filemode: enabled('core.filemode'), symlinks: enabled('core.symlinks') };
     const lines = resolved.flatMap((file) => {
-      const entry = readResolved(worktree, file, unmerged.filter((u) => u.file === file).map((u) => u.mode), filemode);
+      const stages = unmerged.filter((u) => u.file === file);
+      const entry = readResolved(worktree, file, stages, trust);
       const oid = entry && check(run('git', ['hash-object', '-w', '--no-filters', '--stdin'], { cwd: worktree, env, input: entry.bytes }));
-      const removal = `0 ${'0'.repeat(40)}\t${file}`;
+      const removal = `0 ${'0'.repeat(stages[0].sha.length)}\t${file}`;
       return entry ? [removal, `${entry.mode} ${oid} 0\t${file}`] : [removal];
     });
     check(run('git', ['update-index', '-z', '--index-info'], { cwd: worktree, env, input: `${lines.join('\0')}\0` }));
@@ -722,6 +745,7 @@ export function cmdResolver(args) {
       if (before.head.code !== 0) print({ error: `워크트리의 HEAD 를 읽지 못했다: ${before.head.err}` }, 2);
       let gitState = null;
       let conflicted = null;
+      let pointer = null;
       if (permissions) {
         const reason = codexLayoutError(worktree);
         if (reason) {
@@ -736,8 +760,11 @@ export function cmdResolver(args) {
         writeFileSync(codexMarker(worktree), '');
         conflicted = unmergedPaths(worktree);
         gitState = privateGitState(worktree);
+        pointer = readFileSync(path.join(worktree, '.git'));
       }
       const r = run(command.cmd, command.args, { cwd: command.cwd, input: command.input, env: { ...process.env, ...gitState } });
+      // 아래의 어떤 git 호출보다 먼저 되돌린다.
+      const repointed = pointer !== null && restorePointer(worktree, pointer);
       let agyError = null;
       if (runner === 'agy' && r.code === 0) {
         try {
@@ -759,7 +786,7 @@ export function cmdResolver(args) {
       const agyIncomplete = runner === 'agy' && (agyError || !r.out || /auto-denied|permission check failed/i.test(r.err));
       const nestedAdded = Boolean(gitState)
         && (hasGitlink(worktree, { ...controlledGitEnv(process.env), GIT_INDEX_FILE: gitState.GIT_INDEX_FILE }) || nestedRepo(worktree) !== null);
-      let ok = r.code === 0 && !headChanged && !mergeLost && !agyIncomplete && !nestedAdded;
+      let ok = r.code === 0 && !headChanged && !mergeLost && !agyIncomplete && !nestedAdded && !repointed;
       let stageError = null;
       if (gitState && ok) {
         // 모델이 도는 동안 바뀐 것이 있을 수 있으므로 index 에 쓰기 직전에 다시 점검한다.
@@ -824,6 +851,8 @@ export function cmdResolver(args) {
         error: nestedAdded
           ? 'resolver 실행 뒤 새 중첩 저장소나 gitlink, 읽을 수 없는 디렉터리가 생겼거나 index 를 읽지 못했다. '
             + '해소 실패로 세고, 그 워크트리에서 git 을 돌리기 전에 새 중첩 `.git` 을 지운 뒤 resolve --abort 로 되돌린다.'
+          : repointed
+            ? 'resolver 가 워크트리의 `.git` 포인터를 바꿨다. 원래대로 되돌렸고 해소 실패로 센다.'
           : headChanged || mergeLost
             ? `resolver 가 ${headChanged ? '커밋해 HEAD 를 옮겼' : 'merge 상태를 지웠'}다. 해소 실패로 세고 `
               + `git -C ${worktree} reset --hard ${before.head.out} 로 되돌린 뒤 resolve 로 다시 돌린다.`

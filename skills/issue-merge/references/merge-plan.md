@@ -290,7 +290,7 @@ resolver 뒤의 호스트 git(stage, `--continue` 의 commit·push)이 무엇을
 
 `alias.*` 는 받는다. git 은 내장 명령을 가리는 alias 를 무시하고, resolver 와 `--continue` 는 내장 명령만 부른다.
 
-호스트는 index 에 쓰기 직전에 같은 점검을 다시 한다. 걸리면 index 에 쓰지 않고 exit 3 이다.
+모델이 워크트리의 `.git` 포인터를 바꾸면 호스트가 원래대로 되돌리고 exit 3 이다. 호스트는 index 에 쓰기 직전에 같은 점검을 다시 한다. 걸리면 index 에 쓰지 않고 exit 3 이다.
 
 codex 로 해소한 워크트리는 `resolve --continue` 가 `git add`·commit·push 전에 같은 점검을 다시 한다. 걸리면 커밋하지 않고 exit 2 다. 통과하면 stage 와 같은 제어한 환경에서 돈다. 환경 변수를 허용 목록으로 다시 만들고 `core.fsmonitor` 와 lfs filter 를 끈다. 사용자 hook 설정은 바꾸지 않는다. `GIT_ASKPASS`·`GIT_SSH` 는 넘기지 않으므로 그것에 기대는 인증은 push 가 실패한다. `resolve` 를 새로 시작하거나 `--abort` 하면 이 점검도 풀린다.
 
