@@ -807,6 +807,10 @@ for (const [name, unsafe] of [
     rmSync(f.auth);
     symlinkSync(path.join(tmp, 'auth.json'), f.auth);
   }],
+  ['.. 가 있는 CODEX_HOME', (f) => {
+    mkdirSync(path.join(f.wt, 'sub'));
+    return { env: { CODEX_HOME: `${path.dirname(f.auth)}/../${path.basename(path.dirname(f.auth))}` } };
+  }],
   ['인증 파일 하드링크', (f) => linkSync(f.auth, path.join(f.wt, 'auth-link'))],
   ['/tmp 아래 저장소', (f, e, tmp) => ({ worktree: gitRepo(e, tmp) })],
   ['워크트리 안의 core.hooksPath', (f) => git(f.repo, 'config', 'core.hooksPath', '.githooks')],
