@@ -816,6 +816,8 @@ for (const [name, unsafe] of [
   ['워크트리 안의 core.hooksPath', (f) => git(f.repo, 'config', 'core.hooksPath', '.githooks')],
   ['워크트리 안의 include.path', (f) => git(f.repo, 'config', 'include.path', path.join(f.wt, 'extra.config'))],
   ['Git config 하드링크', (f) => linkSync(path.join(f.repo, '.git', 'config'), path.join(f.wt, 'config-link'))],
+  // 그 config 는 모델이 고칠 수 있다. 가짜 index 항목을 얹으면 뒤의 `git add -u` 가 gitlink 로 올린다.
+  ['원래 있던 중첩 저장소', (f) => mkdirSync(path.join(f.wt, 'vendor', '.git'), { recursive: true })],
   ['gitlink', (f) => git(f.wt, 'update-index', '--add', '--cacheinfo', `160000,${'1'.repeat(40)},sub`)],
 ]) {
   test(`codex 는 위험한 배치에서 모델을 부르지 않는다 — ${name}`, (t) => {
@@ -832,30 +834,28 @@ for (const [name, unsafe] of [
   });
 }
 
-for (const [name, prepare, onExec, code] of [
-  ['실행 중 생긴 중첩 저장소는 해소 실패다', () => {}, 'sub/.GIT', 3],
-  ['실행 중 읽을 수 없게 만든 디렉터리는 해소 실패다', () => {}, 'hidden', 3],
-  ['원래 있던 중첩 저장소는 그대로 둔다', (wt) => mkdirSync(path.join(wt, 'vendor', '.git'), { recursive: true }), null, 0],
+for (const [name, onExec] of [
+  ['실행 중 생긴 중첩 저장소는 해소 실패다', 'sub/.GIT'],
+  ['실행 중 읽을 수 없게 만든 디렉터리는 해소 실패다', 'hidden'],
 ]) {
   test(`codex 실행 뒤 점검: ${name}`, (t) => {
     const e = env();
     const { wt } = layout(e);
-    prepare(wt);
-    const made = onExec && path.join(wt, onExec);
-    if (made) t.after(() => existsSync(made) && chmodSync(made, 0o755));
+    const made = path.join(wt, onExec);
+    t.after(() => existsSync(made) && chmodSync(made, 0o755));
     writeFileSync(path.join(e.bin, 'codex'), `#!${process.execPath}
 const fs = require('node:fs');
 const args = process.argv.slice(2);
 if (args[0] === 'debug') { console.log(${JSON.stringify(JSON.stringify(CATALOG))}); process.exit(0); }
 if (args[0] === 'sandbox') { console.log('SAMSARA_AUTH_BLOCKED'); process.exit(0); }
 const made = ${JSON.stringify(made)};
-if (made) fs.mkdirSync(made, { recursive: true });
-if (made && made.endsWith('hidden')) fs.chmodSync(made, 0);
+fs.mkdirSync(made, { recursive: true });
+if (made.endsWith('hidden')) fs.chmodSync(made, 0);
 fs.writeFileSync(args[args.indexOf('-o') + 1], '{}');
 `);
     const r = runLayout(e, wt);
-    assert.equal(r.code, code, JSON.stringify(r.json));
-    if (code) assert.match(r.json.error, /중첩 저장소/);
+    assert.equal(r.code, 3, JSON.stringify(r.json));
+    assert.match(r.json.error, /중첩 저장소/);
   });
 }
 
