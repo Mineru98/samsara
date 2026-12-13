@@ -270,17 +270,26 @@ Codex resolver 는 Linux·macOS 의 링크된 git worktree 만 지원한다. 아
 
 실행 뒤에 gitlink, 중첩 `.git`, 읽을 수 없는 디렉터리가 생기면 exit 3 이다. 호스트 git 이 중첩 저장소의 fsmonitor 를 실행할 수 있으므로 그 워크트리에서 git 을 돌리기 전에 새 중첩 `.git` 을 지운다.
 
-resolver 뒤의 호스트 git(stage, `--continue` 의 commit·push)이 실행하는 콜백이 있어도 거부한다. 콜백 명령이 워크트리 파일을 부르는지는 증명할 수 없다.
+resolver 뒤의 호스트 git(stage, `--continue` 의 commit·push)이 무엇을 실행하는지 확신할 수 없어도 거부한다. 허용 목록 방식이다. 목록은 `scripts/issue-merge-git-trust.mjs` 에 있다.
 
+- 실효 git config(system·global·local·worktree·include)의 키가 목록에 없다. 모르는 키는 무해해도 거부한다
+- 실행되는 값이 형태에 맞지 않는다
+  - credential helper: 모델이 바꿀 수 없는 절대경로 프로그램 하나, `<절대경로>/gh|glab auth git-credential`, git 에 딸린 `store`·`cache`·`osxkeychain`·`manager`·`manager-core`·`libsecret`
+  - `core.sshCommand`·`core.gitProxy`·`gpg.program`·`gpg.*.program`·`gpg.ssh.defaultKeyCommand`·`remote.*.receivepack|uploadpack`: 인자 없는 절대경로
+  - `core.askPass`, `GIT_ASKPASS`·`SSH_ASKPASS`·`GIT_SSH`: 절대경로
+  - editor·pager(설정과 `GIT_EDITOR`·`GIT_PAGER`·`EDITOR`·`VISUAL`·`PAGER` 등): 흔한 이름(`vim`·`less`·`code` 등)이나 절대경로. 인자는 `-` 로 시작하는 옵션만
+  - `core.fsmonitor`: boolean. `filter.*.clean|smudge|process`: git-lfs 기본값
+- `merge.*.driver`, `diff.external`, `diff.*.command|textconv`, `hook.*`, `lfs.customtransfer.*` 처럼 목록에 없는 실행 설정
+- 그 밖의 `GIT_*` 환경 변수. `GIT_SSH_COMMAND`·`GIT_EXEC_PATH`·`GIT_CONFIG_*` 가 여기 든다. 작성자·커밋터 값처럼 데이터만 담는 것은 받는다
 - `.sample` 이 아닌 실행 가능한 hook
-- boolean 이 아닌 `core.fsmonitor`
-- git-lfs 기본값이 아닌 `filter.*.clean|smudge|process`
-- `merge.*.driver`, `diff.external`, `diff.*.command|textconv`
-- 상대 경로나 모델 명령이 바꿀 수 있는 파일을 가리키는 `core.sshCommand`·`core.askPass`·`core.gitProxy`·`credential.helper`·`gpg.program`·`gpg.ssh.defaultKeyCommand`·`remote.*.receivepack|uploadpack`
-- 워크트리, /tmp, `$TMPDIR` 를 거치는 로컬 remote, `<helper>::` 형식 remote
-- 호스트 `PATH` 의 상대 항목(빈 항목 포함)이나 위 위치를 거치는 항목
+- remote 가 `https`·`http`·`ssh`·`git` URL, `host:path` 형식, 모델이 바꿀 수 없는 절대경로(`file://` 포함) 중 하나가 아니다
+- 호스트 `PATH` 에 상대 항목(빈 항목 포함)이나 모델이 바꿀 수 있는 항목이 있다
 
-여기 적지 않은 설정 키와 환경 변수(`GIT_SSH_COMMAND` 등)는 검사하지 않는다. helper 가 `sh x.sh` 처럼 경로 구분자 없이 워크트리 파일을 부르는 형태는 가려내지 못한다. claude runner 로의 전환은 자동이 아니며 호출자가 정한다.
+`alias.*` 는 받는다. git 은 내장 명령을 가리는 alias 를 무시하고, resolver 와 `--continue` 는 내장 명령만 부른다.
+
+codex 로 해소한 워크트리는 `resolve --continue` 가 `git add`·commit·push 전에 같은 점검을 다시 한다. 걸리면 커밋하지 않고 exit 2 다. `resolve` 를 새로 시작하거나 `--abort` 하면 이 점검도 풀린다.
+
+이 점검은 호스트 git 만 대상으로 한다. 해소 결과는 merge 의 산출물이라 검토와 통합 테스트의 대상이고, 통합 테스트는 그 코드를 호스트 권한으로 실행한다. 절대경로 helper 가 스스로 워크트리 파일을 읽어 실행하는지는 점검하지 않는다. claude runner 로의 전환은 자동이 아니며 호출자가 정한다.
 
 Codex resolver 의 권한:
 
