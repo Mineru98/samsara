@@ -852,6 +852,12 @@ for (const [name, unsafe] of [
   ['상대 DYLD_LIBRARY_PATH', () => ({ env: { DYLD_LIBRARY_PATH: 'lib' } })],
   ['워크트리 밖 상대 remote', (f) => git(f.repo, 'remote', 'add', 'origin', '../bare.git')],
   ['알 수 없는 transport', (f) => git(f.repo, 'remote', 'add', 'origin', 'hg://example.invalid/r')],
+  ['다른 이름의 filter 에 둔 git-lfs', (f) => git(f.repo, 'config', 'filter.x.clean', 'git-lfs clean -- %f')],
+  ['filter 속성이 있는 추적 파일', (f) => {
+    writeFileSync(path.join(f.wt, '.gitattributes'), '*.bin filter=lfs\n');
+    writeFileSync(path.join(f.wt, 'a.bin'), 'x');
+    git(f.wt, 'add', '-A');
+  }],
   ['remote 이름이 아닌 pushRemote', (f) => git(f.repo, 'config', 'branch.wt.pushRemote', './bare.git')],
   ...[
     ['GIT_SSH_COMMAND', 'ssh'], ['GIT_EXEC_PATH', '/usr/lib/git-core'], ['GIT_PROXY_COMMAND', '/bin/true'],
@@ -875,7 +881,7 @@ for (const [name, unsafe] of [
 }
 
 /** 충돌 중인 링크 워크트리에서 가짜 codex 가 `body` 를 모델 명령처럼 실행한다. */
-function runConflict(t, body) {
+function runConflict(t, body, setup = () => {}) {
   const e = env();
   const { wt, repo } = layout(e);
   const other = path.join(e.tmp, 'other');
@@ -897,6 +903,7 @@ const git = (...a) => execFileSync('git', a, { encoding: 'utf8' });
 ${body}
 fs.writeFileSync(args[args.indexOf('-o') + 1], '{}');
 `);
+  setup({ e, wt, repo });
   return { e, wt, r: runLayout(e, wt), index: () => spawnSync('git', ['ls-files', '-s'], { cwd: wt, encoding: 'utf8' }).stdout };
 }
 
@@ -930,6 +937,75 @@ git('add', 'src/a.txt');`);
     assert.equal(head(), before);
   });
 }
+
+/** git-lfs 를 설정하고, 불리면 `lfs.log` 를 남기는 가짜 git-lfs 를 PATH 에 둔다. */
+function fakeLfs({ e, repo }) {
+  writeFileSync(path.join(e.bin, 'git-lfs'), `#!/bin/sh\necho "$@" >> '${path.join(e.tmp, 'lfs.log')}'\ncat\n`, { mode: 0o755 });
+  git(repo, 'config', 'filter.lfs.clean', 'git-lfs clean -- %f');
+  git(repo, 'config', 'filter.lfs.smudge', 'git-lfs smudge -- %f');
+}
+
+const RESOLVE = `fs.writeFileSync('src/a.txt', 'A\\nB\\n');
+git('add', 'src/a.txt');`;
+
+test('모델이 만든 속성으로는 stage 와 --continue 에서 filter 가 실행되지 않는다', (t) => {
+  const { e, r, wt } = runConflict(t, `fs.writeFileSync('.gitattributes', '* filter=lfs\\n');
+fs.writeFileSync('src/a.txt', 'A\\nB\\n');
+execFileSync('git', ['-c', 'filter.lfs.clean=', 'add', 'src/a.txt']);`, fakeLfs);
+  assert.equal(r.code, 0, JSON.stringify(r.json));
+  assert.equal(existsSync(path.join(e.tmp, 'lfs.log')), false);
+  git(wt, 'config', 'user.name', 't');
+  git(wt, 'config', 'user.email', 't@t');
+  const done = resolveContinue(e, wt);
+  assert.equal(JSON.parse(done.stdout).committed, true, done.stdout + done.stderr);
+  assert.equal(existsSync(path.join(e.tmp, 'lfs.log')), false);
+  assert.equal(spawnSync('git', ['show', 'HEAD:src/a.txt'], { cwd: wt, encoding: 'utf8' }).stdout, 'A\nB\n');
+});
+
+test('정상 text 충돌 해소는 양쪽 내용을 담고 미해결 항목을 없앤다', (t) => {
+  const { r, wt, index } = runConflict(t, RESOLVE);
+  assert.equal(r.code, 0, JSON.stringify(r.json));
+  assert.match(index(), /^100644 [0-9a-f]+ 0\tsrc\/a\.txt\n$/);
+  assert.equal(spawnSync('git', ['show', ':src/a.txt'], { cwd: wt, encoding: 'utf8' }).stdout, 'A\nB\n');
+});
+
+test('해소 결과의 실행 권한과 삭제를 index 에 반영한다', (t) => {
+  const executable = runConflict(t, `${RESOLVE}
+fs.chmodSync('src/a.txt', 0o755);`);
+  assert.match(executable.index(), /^100755 [0-9a-f]+ 0\tsrc\/a\.txt\n$/);
+  const removed = runConflict(t, `fs.rmSync('src/a.txt');
+git('rm', '-q', '--cached', 'src/a.txt');`);
+  assert.equal(removed.r.code, 0, JSON.stringify(removed.r.json));
+  assert.equal(removed.index(), '');
+});
+
+test('모델 실행 중 구성이 지원 범위를 벗어나면 index 에 쓰지 않는다', (t) => {
+  const { r, index } = runConflict(t, `${RESOLVE}
+fs.writeFileSync('../repo/.git/hooks/post-index-change', '#!/bin/sh\\n', { mode: 0o755 });`);
+  assert.equal(r.code, 3, JSON.stringify(r.json));
+  assert.match(r.json.error, /hook/);
+  assert.doesNotMatch(index(), / 0\tsrc\/a\.txt/);
+});
+
+test('줄바꿈 변환 대상에 CRLF 로 해소하면 index 에 쓰지 않는다', (t) => {
+  const { r, index } = runConflict(t, `fs.writeFileSync('src/a.txt', 'A\\r\\nB\\r\\n');
+git('add', 'src/a.txt');`, ({ repo }) => git(repo, 'config', 'core.autocrlf', 'input'));
+  assert.equal(r.code, 3, JSON.stringify(r.json));
+  assert.match(r.json.error, /CRLF/);
+  assert.doesNotMatch(index(), / 0\tsrc\/a\.txt/);
+});
+
+test('원시 바이트로 담을 수 없는 속성의 충돌 파일이면 모델을 부르지 않는다', (t) => {
+  const { e, r } = runConflict(t, RESOLVE, ({ wt }) => writeFileSync(path.join(wt, '.gitattributes'), '*.txt ident\n'));
+  assert.equal(r.code, 2, JSON.stringify(r.json));
+  assert.equal(existsSync(path.join(e.bin, 'calls.jsonl')), false);
+});
+
+test('호스트 git 의 환경은 허용한 변수만으로 다시 만든다', async () => {
+  const { controlledGitEnv } = await import('./issue-merge-git-trust.mjs');
+  const env = controlledGitEnv({ PATH: '/usr/bin', HOME: '/h', EDITOR: 'code', GIT_ASKPASS: '/a', GIT_PAGER: 'less', LD_LIBRARY_PATH: '/l', GIT_AUTHOR_NAME: 't' });
+  assert.deepEqual(Object.keys(env).filter((key) => !/^GIT_(CONFIG_|EDITOR|TERMINAL)/.test(key)).sort(), ['GIT_AUTHOR_NAME', 'HOME', 'PATH']);
+});
 
 test('codex 가 stage 한 것 중 원래 충돌한 경로만 실제 index 에 반영한다', (t) => {
   const { e, r, wt, index } = runConflict(t, `fs.writeFileSync('src/a.txt', 'A\\nB\\n');
