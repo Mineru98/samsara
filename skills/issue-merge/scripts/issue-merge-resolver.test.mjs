@@ -816,6 +816,21 @@ for (const [name, unsafe] of [
   ['textconv', (f) => git(f.repo, 'config', 'diff.x.textconv', 'sh show.sh')],
   ['상대 경로 credential helper', (f) => git(f.repo, 'config', 'credential.helper', '!sh ./scripts/cred.sh')],
   ['워크트리 안의 sshCommand', (f) => git(f.repo, 'config', 'core.sshCommand', `${f.wt}/ssh.sh -v`)],
+  ['/tmp 의 로컬 remote', (f, e, tmp) => git(f.repo, 'remote', 'add', 'origin', path.join(tmp, 'bare.git'))],
+  ['워크트리를 가리키는 상대 file remote', (f) => git(f.repo, 'remote', 'add', 'origin', './bare.git')],
+  ['pushurl 만 /tmp 인 remote', (f, e, tmp) => {
+    git(f.repo, 'remote', 'add', 'origin', 'https://example.invalid/r.git');
+    git(f.repo, 'config', 'remote.origin.pushurl', `file://${tmp}/bare.git`);
+  }],
+  ['insteadOf 로 /tmp 를 가리키는 remote', (f, e, tmp) => {
+    git(f.repo, 'config', `url.${tmp}/.insteadOf`, 'mirror:');
+    git(f.repo, 'remote', 'add', 'origin', 'mirror:bare.git');
+  }],
+  ['transport helper remote', (f) => git(f.repo, 'remote', 'add', 'origin', 'ext::sh push.sh')],
+  ['gpg.ssh.defaultKeyCommand', (f) => git(f.repo, 'config', 'gpg.ssh.defaultKeyCommand', './k.sh')],
+  ['core.gitProxy', (f) => git(f.repo, 'config', 'core.gitProxy', './proxy.sh')],
+  ['상대 PATH 항목', (f, e) => ({ env: { PATH: `tools/bin:${e.bin}:${process.env.PATH}` } })],
+  ['쓰기가 열린 PATH 항목', (f, e, tmp) => ({ env: { PATH: `${e.bin}:${process.env.PATH}:${tmp}` } })],
   ['gitlink', (f) => git(f.wt, 'update-index', '--add', '--cacheinfo', `160000,${'1'.repeat(40)},sub`)],
 ]) {
   test(`codex 는 위험한 배치에서 모델을 부르지 않는다 — ${name}`, (t) => {
@@ -919,6 +934,9 @@ test('흔한 git 설정은 codex 를 막지 않는다', () => {
     ['core.sshCommand', 'ssh -i ~/.ssh/id -o UserKnownHostsFile=/dev/null'], ['gpg.program', 'gpg'],
   ]) git(repo, 'config', key, value);
   writeFileSync(path.join(repo, '.git', 'hooks', 'post-update'), '#!/bin/sh\n', { mode: 0o644 });
+  for (const [name, url] of [['origin', 'git@github.com:o/r.git'], ['web', 'https://example.invalid/r.git'], ['ssh', 'ssh://git@[::1]/r.git'], ['disk', path.join(e.home, 'bare.git')]]) {
+    git(repo, 'remote', 'add', name, url);
+  }
   const r = runLayout(e, wt);
   assert.equal(r.code, 0, JSON.stringify(r.json));
 });
