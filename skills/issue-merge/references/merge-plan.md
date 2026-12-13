@@ -276,9 +276,11 @@ resolver 뒤의 호스트 git(stage, `--continue` 의 commit·push)이 실행하
 - boolean 이 아닌 `core.fsmonitor`
 - git-lfs 기본값이 아닌 `filter.*.clean|smudge|process`
 - `merge.*.driver`, `diff.external`, `diff.*.command|textconv`
-- 상대 경로나 모델 명령이 바꿀 수 있는 파일을 가리키는 `core.sshCommand`·`core.askPass`·`credential.helper`·`gpg.program`·`remote.*.receivepack|uploadpack`
+- 상대 경로나 모델 명령이 바꿀 수 있는 파일을 가리키는 `core.sshCommand`·`core.askPass`·`core.gitProxy`·`credential.helper`·`gpg.program`·`gpg.ssh.defaultKeyCommand`·`remote.*.receivepack|uploadpack`
+- 워크트리, /tmp, `$TMPDIR` 를 거치는 로컬 remote, `<helper>::` 형식 remote
+- 호스트 `PATH` 의 상대 항목(빈 항목 포함)이나 위 위치를 거치는 항목
 
-helper 가 `sh x.sh` 처럼 경로 구분자 없이 워크트리 파일을 부르는 형태는 가려내지 못한다. claude runner 로의 전환은 자동이 아니며 호출자가 정한다.
+여기 적지 않은 설정 키와 환경 변수(`GIT_SSH_COMMAND` 등)는 검사하지 않는다. helper 가 `sh x.sh` 처럼 경로 구분자 없이 워크트리 파일을 부르는 형태는 가려내지 못한다. claude runner 로의 전환은 자동이 아니며 호출자가 정한다.
 
 Codex resolver 의 권한:
 
