@@ -1,0 +1,8 @@
+#573 v2 양성 대조 보강: 사용자 config 영향을 빼고 같은 조건에서 비교 (codex-cli 0.177.3, Linux)
+빈 CODEX_HOME, $HOME 아래 합성 인증 파일 <fixture>/auth.json, cwd <fixture>/wt. 실제 인증·모델 호출 없음.
+
+$ CODEX_HOME=<empty> codex sandbox -c 'default_permissions=":workspace"' -- cat <fixture>/auth.json
+{"OPENAI_API_KEY":"synthetic-auth-marker"}
+
+$ CODEX_HOME=<empty> codex sandbox -c 'default_permissions="p"' -c 'permissions.p.extends=":workspace"' -c 'permissions.p.filesystem={"<fixture>/auth.json"="deny"}' -P p -C <fixture>/wt -- cat <fixture>/auth.json
+cat: <fixture>/auth.json: Permission denied

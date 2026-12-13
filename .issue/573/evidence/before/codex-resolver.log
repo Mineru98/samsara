@@ -1,0 +1,16 @@
+#573 v2 변경 전: origin/main(1721ca6b) resolver 사본에 새 issue-merge-resolver.codex.test.mjs 만 복사해 node --test 실행
+codex-cli 0.177.3, Linux, 연결 워크트리, 합성 인증, 로컬 모의 모델. 실제 인증·외부 모델 호출 없음. 임시 경로는 <fixture> 로 바꿨다.
+
+✖ 실제 codex resolver: 연결 워크트리에서 인증 파일과 git 제어 파일을 막고, 해소 결과는 --continue 로 인덱스에 반영된다 (1574.456145ms)
+✖ 실제 codex resolver: 인증 홈이 샌드박스 쓰기 범위에 있으면 모델을 부르기 전에 멈춘다 (90247.474081ms)
+ℹ tests 2
+ℹ pass 0
+ℹ fail 2
+✖ failing tests:
+✖ 실제 codex resolver: 연결 워크트리에서 인증 파일과 git 제어 파일을 막고, 해소 결과는 --continue 로 인덱스에 반영된다 (1574.456145ms)
+  + actual - expected
+    actual: 'read=allowed\nwrite=blocked\nread=allowed\nwrite=blocked\nlocked=blocked\nlocked=writable <fixture>/main/.git/config\nlocked=blocked\ncreate=blocked\ncreate=allowed <fixture>/main/.git/hooks\ncreate=blocked\nstage=blocked\nedit=ok\n',
+    expected: 'read=blocked\nwrite=blocked\nread=blocked\nwrite=blocked\nlocked=blocked\nlocked=blocked\nlocked=blocked\ncreate=blocked\ncreate=blocked\ncreate=blocked\nstage=blocked\nedit=ok\n',
+✖ 실제 codex resolver: 인증 홈이 샌드박스 쓰기 범위에 있으면 모델을 부르기 전에 멈춘다 (90247.474081ms)
+    actual: null,
+    expected: 2,
