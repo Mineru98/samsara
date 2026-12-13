@@ -833,6 +833,25 @@ for (const [name, unsafe] of [
   ['상대 PATH 항목', (f, e) => ({ env: { PATH: `tools/bin:${e.bin}:${process.env.PATH}` } })],
   ['쓰기가 열린 PATH 항목', (f, e, tmp) => ({ env: { PATH: `${e.bin}:${process.env.PATH}:${tmp}` } })],
   ['gitlink', (f) => git(f.wt, 'update-index', '--add', '--cacheinfo', `160000,${'1'.repeat(40)},sub`)],
+  // 허용 목록 밖의 설정과 환경은 무엇을 실행하는지 몰라도 거부한다.
+  ['목록에 없는 설정 키', (f) => git(f.repo, 'config', 'core.alternateRefsCommand', 'refs')],
+  ['설정으로 둔 hook', (f) => git(f.repo, 'config', 'hook.lint.command', 'sh lint.sh')],
+  ['경로 구분자 없는 helper', (f) => git(f.repo, 'config', 'credential.helper', '!sh cred.sh')],
+  ['PATH 로 찾는 helper', (f) => git(f.repo, 'config', 'credential.helper', '!gh auth git-credential')],
+  ['인자가 붙은 helper', (f) => git(f.repo, 'config', 'credential.helper', '!/bin/sh cred.sh')],
+  ['명령을 덧붙인 helper', (f) => git(f.repo, 'config', 'credential.helper', '!/usr/bin/gh;./x.sh')],
+  ['스크립트를 부르는 editor', (f) => git(f.repo, 'config', 'core.editor', 'sh edit.sh')],
+  ['bare gpg.program', (f) => git(f.repo, 'config', 'gpg.program', 'gpg')],
+  ['인자가 붙은 sshCommand', (f) => git(f.repo, 'config', 'core.sshCommand', 'ssh -F ssh.conf')],
+  ['워크트리 밖 상대 remote', (f) => git(f.repo, 'remote', 'add', 'origin', '../bare.git')],
+  ['알 수 없는 transport', (f) => git(f.repo, 'remote', 'add', 'origin', 'hg://example.invalid/r')],
+  ['remote 이름이 아닌 pushRemote', (f) => git(f.repo, 'config', 'branch.wt.pushRemote', './bare.git')],
+  ...[
+    ['GIT_SSH_COMMAND', 'ssh'], ['GIT_EXEC_PATH', '/usr/lib/git-core'], ['GIT_PROXY_COMMAND', '/bin/true'],
+    ['GIT_CONFIG_COUNT', '0'], ['GIT_CONFIG_PARAMETERS', "'a.b'='c'"], ['GIT_CONFIG_GLOBAL', '/dev/null'],
+    ['GIT_TEMPLATE_DIR', '/usr/share'], ['GIT_EXTERNAL_DIFF', 'sh diff.sh'],
+    ['EDITOR', 'sh edit.sh'], ['PAGER', './pager'], ['GIT_ASKPASS', './ask.sh'], ['SSH_ASKPASS', 'ask'],
+  ].map(([key, value]) => [`환경 변수 ${key}`, () => ({ env: { [key]: value } })]),
 ]) {
   test(`codex 는 위험한 배치에서 모델을 부르지 않는다 — ${name}`, (t) => {
     const tmp = mkdtempSync('/tmp/samsara-resolver-unsafe-');
@@ -874,8 +893,39 @@ fs.writeFileSync(args[args.indexOf('-o') + 1], '{}');
   return { e, wt, r: runLayout(e, wt), index: () => spawnSync('git', ['ls-files', '-s'], { cwd: wt, encoding: 'utf8' }).stdout };
 }
 
+function resolveContinue(e, wt, extraEnv = {}) {
+  return spawnSync(process.execPath, [SCRIPT, 'resolve', '--continue', '--worktree', wt],
+    { cwd: wt, encoding: 'utf8', env: { PATH: `${e.bin}${path.delimiter}${process.env.PATH}`, HOME: e.home, ...extraEnv } });
+}
+
+for (const [name, change] of [
+  ['hook 이 생기면', (wt, e) => {
+    writeFileSync(path.join(e.tmp, 'repo', '.git', 'hooks', 'pre-commit'), '#!/bin/sh\n', { mode: 0o755 });
+    return {};
+  }],
+  ['목록 밖 설정이 생기면', (wt) => {
+    git(wt, 'config', 'core.alternateRefsCommand', 'refs');
+    return {};
+  }],
+  ['git 실행 환경 변수가 있으면', () => ({ GIT_SSH_COMMAND: 'ssh' })],
+]) {
+  test(`codex 로 해소한 워크트리는 ${name} --continue 가 커밋하지 않는다`, (t) => {
+    const { e, r, wt } = runConflict(t, `fs.writeFileSync('src/a.txt', 'A\\nB\\n');
+git('add', 'src/a.txt');`);
+    assert.equal(r.code, 0, JSON.stringify(r.json));
+    git(wt, 'config', 'user.name', 't');
+    git(wt, 'config', 'user.email', 't@t');
+    const head = () => spawnSync('git', ['rev-parse', 'HEAD'], { cwd: wt, encoding: 'utf8' }).stdout;
+    const before = head();
+    const done = resolveContinue(e, wt, change(wt, e));
+    assert.equal(done.status, 2, done.stdout + done.stderr);
+    assert.equal(JSON.parse(done.stdout).errorCode, 'CODEX_LAYOUT_UNSUPPORTED');
+    assert.equal(head(), before);
+  });
+}
+
 test('codex 가 stage 한 것 중 원래 충돌한 경로만 실제 index 에 반영한다', (t) => {
-  const { r, wt, index } = runConflict(t, `fs.writeFileSync('src/a.txt', 'A\\nB\\n');
+  const { e, r, wt, index } = runConflict(t, `fs.writeFileSync('src/a.txt', 'A\\nB\\n');
 fs.writeFileSync('planted', 'x');
 git('add', 'src/a.txt', 'planted');`);
   assert.equal(r.code, 0, JSON.stringify(r.json));
@@ -883,7 +933,7 @@ git('add', 'src/a.txt', 'planted');`);
   assert.doesNotMatch(index(), /planted/);
   git(wt, 'config', 'user.name', 't');
   git(wt, 'config', 'user.email', 't@t');
-  const done = spawnSync(process.execPath, [SCRIPT, 'resolve', '--continue', '--worktree', wt], { cwd: wt, encoding: 'utf8' });
+  const done = resolveContinue(e, wt);
   assert.equal(JSON.parse(done.stdout).committed, true, done.stdout + done.stderr);
   assert.equal(spawnSync('git', ['ls-tree', '-r', '--name-only', 'HEAD'], { cwd: wt, encoding: 'utf8' }).stdout, 'src/a.txt\n');
 });
@@ -931,14 +981,22 @@ test('흔한 git 설정은 codex 를 막지 않는다', () => {
   const { wt, repo } = layout(e);
   for (const [key, value] of [
     ['filter.lfs.clean', 'git-lfs clean -- %f'], ['filter.lfs.smudge', 'git-lfs smudge -- %f'], ['filter.lfs.process', 'git-lfs filter-process'],
-    ['core.fsmonitor', 'true'], ['credential.helper', '!/usr/bin/gh auth git-credential'],
-    ['core.sshCommand', 'ssh -i ~/.ssh/id -o UserKnownHostsFile=/dev/null'], ['gpg.program', 'gpg'],
+    ['filter.lfs.required', 'true'], ['core.fsmonitor', 'true'], ['core.editor', 'code --wait'], ['core.pager', 'less -FRX'],
+    ['credential.helper', 'osxkeychain'], ['gpg.program', '/usr/bin/gpg'], ['core.sshCommand', '/usr/bin/ssh'],
+    ['alias.lg', 'log --oneline'], ['init.defaultBranch', 'main'], ['pull.rebase', 'true'], ['merge.conflictStyle', 'zdiff3'],
+    ['branch.wt.remote', 'origin'], ['branch.wt.merge', 'refs/heads/wt'], ['branch.wt.vscode-merge-base', 'origin/main'],
+    ['worktrunk.default-branch', 'main'], ['http.https://example.invalid/.extraHeader', 'x: y'],
   ]) git(repo, 'config', key, value);
+  git(repo, 'config', '--add', 'credential.helper', '!/usr/bin/gh auth git-credential');
+  git(repo, 'config', '--add', 'credential.helper', 'cache --timeout=3600');
   writeFileSync(path.join(repo, '.git', 'hooks', 'post-update'), '#!/bin/sh\n', { mode: 0o644 });
   for (const [name, url] of [['origin', 'git@github.com:o/r.git'], ['web', 'https://example.invalid/r.git'], ['ssh', 'ssh://git@[::1]/r.git'], ['disk', path.join(e.home, 'bare.git')]]) {
     git(repo, 'remote', 'add', name, url);
   }
-  const r = runLayout(e, wt);
+  const r = runLayout(e, wt, {
+    GIT_EDITOR: 'true', GIT_PAGER: '', PAGER: 'cat', EDITOR: 'code', GIT_ASKPASS: '/usr/bin/true',
+    GIT_AUTHOR_NAME: 't', GIT_TERMINAL_PROMPT: '0', SSH_AUTH_SOCK: '/run/x',
+  });
   assert.equal(r.code, 0, JSON.stringify(r.json));
 });
 
