@@ -10,7 +10,7 @@
  * 모델은 버전 없는 계열로 적는다. codex 는 `codex debug models` 카탈로그에서 계열별 최고 버전을 고르고,
  * claude 는 `opus`·`fable` 별칭을 그대로 넘겨 CLI 가 최신 버전으로 해석하게 한다.
  */
-import { accessSync, constants, existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { accessSync, constants, existsSync, mkdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
@@ -183,15 +183,71 @@ export function resolverInstructions() {
   return text.replace(/^---\n[\s\S]*?\n---\n/, '').trim();
 }
 
+const CODEX_PROFILE = 'samsara_resolver';
+
+const CODEX_AUTH_FILES = ['auth.json', '.credentials.json'];
+
+const PROBE_BLOCKED = 'SAMSARA_AUTH_BLOCKED';
+const PROBE_OPENED = 42;
+// node 의 spawnSync 로 부른 codex sandbox 에서는 console.log 출력이 유실된다.
+const AUTH_PROBE = `const fs=require('node:fs');for(const f of process.argv.slice(1))for(const m of ['r','r+'])`
+  + `{try{fs.closeSync(fs.openSync(f,m));process.exit(${PROBE_OPENED})}catch{}}fs.writeSync(1,'${PROBE_BLOCKED}')`;
+
+export function codexPermissions(worktree, env = process.env) {
+  const home = path.resolve(worktree, env.CODEX_HOME || path.join(os.homedir(), '.codex'));
+  // codex 는 profile 의 없는 경로에 자리표시를 만들고 지우는데 이 과정이 경합해 간헐적으로 실패하거나 파일을 남긴다.
+  // 그래서 profile 에는 있는 경로만 넣는다.
+  const authFiles = CODEX_AUTH_FILES.map((name) => path.join(home, name)).filter((file) => existsSync(file));
+  // 심볼릭 링크 경로에 deny 를 걸면 codex 가 세션을 만들지 못하므로 실제 대상에 건다.
+  const access = new Map(authFiles.map((file) => [realpathSync(file), 'deny']));
+  const prepare = { files: [], dirs: [] };
+  const dirs = git(['rev-parse', '--path-format=absolute', '--git-dir', '--git-common-dir'], { cwd: worktree });
+  if (dirs.code === 0) {
+    const [gitDir, commonDir] = dirs.out.split('\n');
+    const mainCheckout = gitDir === commonDir;
+    access.set(gitDir, 'write');
+    access.set(path.join(commonDir, 'objects'), 'write');
+    // 모델 명령이 새로 만들면 호스트의 git 이 읽는 경로는 빈 채로 먼저 만들어 잠근다.
+    prepare.files.push(path.join(gitDir, 'config.worktree'));
+    if (mainCheckout) prepare.dirs.push(path.join(gitDir, 'hooks'));
+    const hostGitControls = (mainCheckout ? ['config', 'modules', 'worktrees'] : ['commondir', 'gitdir', 'modules'])
+      .map((name) => path.join(gitDir, name)).filter((file) => existsSync(file));
+    for (const file of [...prepare.files, ...prepare.dirs, ...hostGitControls]) access.set(file, 'read');
+  }
+  const table = [...access].map(([file, mode]) => `${JSON.stringify(file)}="${mode}"`).join(',');
+  return {
+    authFiles,
+    prepare,
+    args: [
+      '-c', `default_permissions="${CODEX_PROFILE}"`,
+      '-c', `permissions.${CODEX_PROFILE}.extends=":workspace"`,
+      '-c', `permissions.${CODEX_PROFILE}.filesystem={${table}}`,
+    ],
+  };
+}
+
+function codexProtectionError(worktree, { args, authFiles }) {
+  const r = run('codex', ['sandbox', ...args, '-P', CODEX_PROFILE, '-C', worktree, '--', process.execPath, '-e', AUTH_PROBE, ...authFiles],
+    { cwd: worktree, timeout: 30_000 });
+  if (r.code === 0 && r.out.includes(PROBE_BLOCKED)) return null;
+  if (r.code === PROBE_OPENED) {
+    return { errorCode: 'CODEX_AUTH_PROTECTION_UNVERIFIED', error: 'Codex 샌드박스에서 인증 파일이 열려 모델 실행을 중단했다.' };
+  }
+  return {
+    errorCode: 'SANDBOX_UNAVAILABLE',
+    error: `Codex 샌드박스 사전 점검 실패: ${redact((r.err || r.out || '원인을 확인할 수 없다').slice(-2000))}`,
+  };
+}
+
 /** 실행할 명령. stdin 으로 넘길 본문도 함께 돌려준다. */
-export function buildCommand(runner, { model, effort }, { worktree, prompt, out, instructions, gitDir }) {
+export function buildCommand(runner, { model, effort }, { worktree, prompt, out, instructions, permissions }) {
   if (runner === 'codex') {
-    // 링크된 워크트리의 index·merge 상태는 주 저장소 .git 아래에 있어 샌드박스 쓰기 범위에 따로 넣는다.
-    const extra = gitDir ? ['--add-dir', gitDir] : [];
     return {
       cmd: 'codex',
+      // 사용자 config 의 MCP 서버는 샌드박스 밖에서 돌아 인증 파일을 읽을 수 있으므로 config 를 읽지 않는다.
+      // `-s` 를 함께 주면 profile 의 deny 가 무효가 된다.
       args: ['exec', '-C', worktree, '-m', model, '-c', `model_reasoning_effort="${effort}"`,
-        '-s', 'workspace-write', ...extra, '-o', out, '-'],
+        '--ignore-user-config', ...permissions.args, '-c', 'approval_policy="never"', '-o', out, '-'],
       input: `${instructions}\n\n# 이번 작업\n\n${prompt}`,
       cwd: worktree,
     };
@@ -287,7 +343,7 @@ export function cmdResolver(args) {
       const steps = resolveLadder(runner);
       const step = steps[Number(args.step) - 1];
       if (!step) usageError(`${runner} 사다리는 1~${steps.length} 단계다: ${args.step}`);
-      const gitDir = git(['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: worktree });
+      const permissions = runner === 'codex' ? codexPermissions(worktree) : null;
       const instructions = resolverInstructions();
       if (runner === 'agy' && !args.dryRun) {
         const stages = git(['ls-files', '-u', '-z'], { cwd: worktree });
@@ -317,8 +373,7 @@ export function cmdResolver(args) {
         if (ancestors.length) prompt += `\n\n# 충돌 파일 공통 조상 (JSON 데이터)\n${JSON.stringify(ancestors)}`;
       }
       const command = buildCommand(runner, step, {
-        worktree, out, prompt, instructions,
-        gitDir: gitDir.code === 0 ? gitDir.out : null,
+        worktree, out, prompt, instructions, permissions,
       });
       // 지침 전문은 길어서 요약에서는 자리표시로 바꾼다.
       const shown = command.args.map((a) => (a === instructions ? '<지침 및 작업>' : a));
@@ -332,16 +387,11 @@ export function cmdResolver(args) {
       });
       const before = state();
       if (before.head.code !== 0) print({ error: `워크트리의 HEAD 를 읽지 못했다: ${before.head.err}` }, 2);
-      if (runner === 'codex' && process.platform === 'linux') {
-        const help = run('codex', ['sandbox', '--help'], { cwd: worktree, timeout: 30_000 });
-        const legacy = /^\s*linux\s/m.test(help.out);
-        const check = help.code === 0
-          ? run('codex', ['sandbox', ...(legacy ? ['linux'] : []), '-c', 'sandbox_mode="workspace-write"', '--', 'true'], { cwd: worktree, timeout: 30_000 })
-          : help;
-        if (check.code !== 0) print({
-          errorCode: 'SANDBOX_UNAVAILABLE',
-          error: `Codex 샌드박스 사전 점검 실패: ${redact((check.err || check.out || '원인을 확인할 수 없다').slice(-2000))}`,
-        }, 2);
+      if (permissions) {
+        for (const dir of permissions.prepare.dirs) mkdirSync(dir, { recursive: true });
+        for (const file of permissions.prepare.files) if (!existsSync(file)) writeFileSync(file, '');
+        const failure = codexProtectionError(worktree, permissions);
+        if (failure) print(failure, 2);
       }
       const r = run(command.cmd, command.args, { cwd: command.cwd, input: command.input });
       let agyError = null;

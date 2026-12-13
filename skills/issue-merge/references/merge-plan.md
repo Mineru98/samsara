@@ -258,6 +258,15 @@ agy에서 검사가 필요하면 위 명령에 `--checks-file <plan-dir>/checks.
 agy에 넘기기 전에 호출자는 인덱스에서 공통 조상 내용을 읽어 프롬프트에 제공한다. 이미 편집한 충돌 파일은 덮어쓰지 않는다.
 
 `run`은 해당 모델로 `codex exec`, `claude -p` 또는 `agy -p`를 워크트리에서 부른다.
+Codex resolver 의 권한:
+
+- named permission profile `samsara_resolver` 를 `-c` 로 넘긴다. `-s`·`--add-dir` 는 쓰지 않는다. `-s workspace-write` 는 profile 의 deny 를 무효화한다.
+- `CODEX_HOME` 의 `auth.json`·`.credentials.json` 은 모델 명령이 읽지도 쓰지도 못한다. 심볼릭 링크면 대상 파일을 막는다.
+- git 은 워크트리의 git 디렉터리와 `objects` 만 쓸 수 있다. `commondir`·`config`·`hooks` 처럼 호스트 git 의 동작을 바꾸는 항목은 잠근다.
+- 잠글 `config.worktree`(main 체크아웃은 `hooks` 도)가 없으면 빈 것을 먼저 만든다. profile 에 없는 경로를 넣으면 codex 가 간헐적으로 세션 생성에 실패하거나 파일을 남긴다.
+- `--ignore-user-config` 로 실행한다. 사용자 `config.toml` 의 MCP 서버는 샌드박스 밖에서 돌아 인증 파일을 읽을 수 있다. 그래서 거기에 둔 custom model provider·proxy·`cli_auth_credentials_store` 설정도 적용되지 않는다. 그 설정이 필요하면 claude runner 로 돌린다.
+- 모델 호출 전에 같은 profile 의 샌드박스에서 인증 파일이 열리지 않는지 확인한다. 열리면 `CODEX_AUTH_PROTECTION_UNVERIFIED`, 샌드박스를 띄우지 못하면 `SANDBOX_UNAVAILABLE` 로 exit 2 다.
+
 resolver의 마지막 출력(JSON)은 `--out` 파일에 남는다. exit 3이면 해소 실패로 센다.
 
 | 출력 | 뜻 | 되돌리기 |
@@ -267,7 +276,7 @@ resolver의 마지막 출력(JSON)은 `--out` 파일에 남는다. exit 3이면 
 | `headChanged: true` | resolver 가 커밋해 HEAD 를 옮겼다 | merge 가 이미 끝나 `--abort` 가 듣지 않는다. `error` 에 적힌 `git reset --hard <headBefore>` 로 되돌린다 |
 | `mergeLost: true` | resolver 가 merge 상태를 지웠다 (`merge --abort`, `reset --merge` 등) | 위와 같다 |
 
-남은 사다리 단계가 있으면 되돌린 뒤 `resolve`로 다시 깔고 다음 단계로 올린다. agy는 한 단계이므로 재시도하지 않고 보류한다. exit 2 는 실행 전 문제다. `errorCode: SANDBOX_UNAVAILABLE`이면 모델을 호출하지 않았으므로 사다리를 올리지 않고 오류를 보고한다. Linux에서 `bwrap: loopback: Failed RTM_NEWADDR: Operation not permitted`가 나오면 커널 감사 로그에서 같은 bwrap PID의 거부 기록을 확인한다. #434 재현에서는 AppArmor의 `unprivileged_userns` 프로필이 bwrap의 `CAP_NET_ADMIN`을 거부해 loopback 주소 설정이 실패했다. 사전 점검에서 같은 오류를 보고하면 호스트 관리자에게 격리 환경을 점검해 달라고 요청하거나 설치된 Claude runner로 다시 시도한다. 격리를 끄는 우회는 하지 않는다.
+남은 사다리 단계가 있으면 되돌린 뒤 `resolve`로 다시 깔고 다음 단계로 올린다. agy는 한 단계이므로 재시도하지 않고 보류한다. exit 2 는 실행 전 문제다. `errorCode`가 `SANDBOX_UNAVAILABLE` 또는 `CODEX_AUTH_PROTECTION_UNVERIFIED`이면 모델을 호출하지 않았으므로 사다리를 올리지 않고 오류를 보고한다. Linux에서 `bwrap: loopback: Failed RTM_NEWADDR: Operation not permitted`가 나오면 커널 감사 로그에서 같은 bwrap PID의 거부 기록을 확인한다. #434 재현에서는 AppArmor의 `unprivileged_userns` 프로필이 bwrap의 `CAP_NET_ADMIN`을 거부해 loopback 주소 설정이 실패했다. 사전 점검에서 같은 오류를 보고하면 호스트 관리자에게 격리 환경을 점검해 달라고 요청하거나 설치된 Claude runner로 다시 시도한다. 격리를 끄는 우회는 하지 않는다.
 
 프롬프트 파일에 넣을 것:
 
