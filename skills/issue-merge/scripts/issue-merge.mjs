@@ -690,6 +690,8 @@ function cmdResolve(args) {
       console.log(JSON.stringify({ aborted: false, worktree: wt, branch, errorCode: 'CODEX_DIFF_UNSAVED', reason: redact(error.message) }, null, 2));
       process.exit(1);
     }
+    // plumbing 으로 stage 한 항목에는 stat 이 없어 reset 이 `not uptodate` 로 멈춘다.
+    if (guard) git(['update-index', '-q', '--refresh'], { cwd: wt });
     const r = git(['merge', '--abort'], { cwd: wt });
     // 되돌린 뒤에도 믿을 수 있는 상태일 때만 표지를 지운다.
     const recovered = r.code === 0 && git(['rev-parse', '-q', '--verify', 'MERGE_HEAD'], { cwd: wt }).code !== 0;

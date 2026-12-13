@@ -476,10 +476,16 @@ export function guardCodexWorktree(worktree) {
 
 /** --abort 가 버릴 모델의 편집을 남긴다. 다음 사다리 단계의 프롬프트에 넣는다. 남기지 못하면 던진다. */
 export function saveCodexDiff(worktree) {
-  const diff = git(['diff', '--no-ext-diff', '--no-textconv'], { cwd: worktree });
-  if (diff.code !== 0) throw new Error(`해소 diff 를 읽지 못했다: ${diff.err}`);
-  const file = markerFile(worktree, 'diff');
-  writeFileSync(file, `${diff.out}\n`);
+  // 앞선 시도가 남긴 diff 를 덮지 않는다.
+  const file = markerFile(worktree, `${Date.now()}.diff`);
+  // 바이트가 바뀌지 않게 git 이 파일에 직접 쓴다. stage 한 해소까지 담으려고 HEAD 와 견준다.
+  const out = openSync(file, 'wx');
+  try {
+    const r = spawnSync('git', ['diff', '--binary', '--no-ext-diff', '--no-textconv', 'HEAD'], { cwd: worktree, encoding: 'utf8', stdio: ['ignore', out, 'pipe'] });
+    if (r.status !== 0) throw new Error(`해소 diff 를 저장하지 못했다: ${r.error?.message ?? r.stderr.trim()}`);
+  } finally {
+    closeSync(out);
+  }
   return file;
 }
 
