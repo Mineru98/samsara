@@ -425,6 +425,20 @@ function codexMark(worktree) {
   return null;
 }
 
+/**
+ * 주어진 경로와 그 상위에서 첫 표지를 찾는다. 하위 경로를 받아도 git 은 위로 올라가 같은 `.git` 을 읽는다.
+ */
+function markedAncestor(worktree) {
+  for (const start of [path.resolve(worktree), realpathSync.native(worktree)]) {
+    for (let root = start; ; root = path.dirname(root)) {
+      const mark = codexMark(root);
+      if (mark) return { root, mark };
+      if (root === path.dirname(root)) break;
+    }
+  }
+  return null;
+}
+
 export function clearCodexMark(worktree) {
   rmSync(markerFile(worktree), { force: true });
 }
@@ -434,18 +448,20 @@ export function clearCodexMark(worktree) {
  * 믿을 수 있으면 이 프로세스의 환경을 제어한 환경으로 바꾸고, 아니면 git 상태를 건드리지 않고 `blocked` 에 거절 내용을 담는다.
  */
 export function guardCodexWorktree(worktree) {
-  const mark = codexMark(worktree);
-  if (!mark) return null;
-  const file = path.join(worktree, '.git');
+  const marked = markedAncestor(worktree);
+  if (!marked) return null;
+  const { root, mark } = marked;
+  const file = path.join(root, '.git');
   const same = lstatSync(file, { throwIfNoEntry: false })?.isFile() && readFileSync(file, 'utf8') === mark.pointer;
-  const reason = same ? codexLayoutError(worktree) : '워크트리의 `.git` 이 codex 실행 전과 다르다';
+  const reason = fileId(root) !== fileId(worktree) ? `--worktree 에는 워크트리 최상위를 지정한다: ${root}`
+    : !same ? '워크트리의 `.git` 이 codex 실행 전과 다르다' : codexLayoutError(worktree);
   if (reason) {
     return {
       blocked: {
         errorCode: 'CODEX_LAYOUT_UNSUPPORTED',
         reason: redact(reason),
         recovery: `이 워크트리에서는 git 을 돌리지 않는다. 변경과 표지는 그대로 두었다. 원인이 환경 변수나 설정이면 고치고 다시 실행한다. `
-          + `아니면 디렉터리를 다른 이름으로 옮겨 보존하고, 표지 ${markerFile(worktree)} 를 지운 뒤, 원본 저장소에서 `
+          + `아니면 디렉터리를 다른 이름으로 옮겨 보존하고, 표지 ${markerFile(root)} 를 지운 뒤, 원본 저장소에서 `
           + '`git worktree prune` 과 `git worktree add <경로> <브랜치>` 로 다시 만든다.',
       },
     };
@@ -455,7 +471,7 @@ export function guardCodexWorktree(worktree) {
   const controlled = controlledGitEnv(original);
   for (const name of Object.keys(process.env)) delete process.env[name];
   Object.assign(process.env, controlled);
-  return { blocked: null, recheck: () => codexLayoutError(worktree, original) };
+  return { blocked: null, userEnv: original, recheck: () => codexLayoutError(worktree, original) };
 }
 
 /** --abort 가 버릴 모델의 편집을 남긴다. 다음 사다리 단계의 프롬프트에 넣는다. */
@@ -645,13 +661,13 @@ function stageResolved(worktree, conflicted, privateIndex) {
 
 /* ---------------------------------------------------------------- 점검 */
 
-function codexProtectionError(worktree, { args, authFiles, controlFiles }) {
+function codexProtectionError(worktree, { args, authFiles, controlFiles }, env) {
   // 모델은 --ignore-user-config 로 도는데 codex sandbox 에는 그 옵션이 없어, 빈 CODEX_HOME 으로 사용자 config 를 뺀다.
   const emptyHome = mkdtempSync(path.join(os.tmpdir(), 'samsara-codex-home-'));
   // exec 처럼 default_permissions 로 profile 을 고르게 `-P` 를 주지 않는다. `-C` 는 `-P` 를 요구해 cwd 로 대신한다.
   const targets = [...authFiles.flatMap((file) => [`r:${file}`, `r+:${file}`]), ...controlFiles.map((file) => `r+:${file}`)];
   const r = run('codex', ['sandbox', ...args, '--', process.execPath, '-e', ACCESS_PROBE, ...targets],
-    { cwd: worktree, timeout: 30_000, env: { ...process.env, CODEX_HOME: emptyHome } });
+    { cwd: worktree, timeout: 30_000, env: { ...env, CODEX_HOME: emptyHome } });
   rmSync(emptyHome, { recursive: true, force: true });
   if (r.code === 0 && r.out.includes(PROBE_BLOCKED)) return null;
   if (r.code === PROBE_OPENED) {
@@ -768,7 +784,10 @@ export function cmdResolver(args) {
       const steps = resolveLadder(runner);
       const step = steps[Number(args.step) - 1];
       if (!step) usageError(`${runner} 사다리는 1~${steps.length} 단계다: ${args.step}`);
-      const blocked = args.dryRun ? null : guardCodexWorktree(worktree)?.blocked;
+      const guard = args.dryRun ? null : guardCodexWorktree(worktree);
+      const blocked = guard?.blocked;
+      // 표지가 있으면 호스트 git 은 제어한 환경에서 돌고, 점검과 runner 는 사용자 환경을 받는다.
+      const userEnv = guard?.userEnv ?? process.env;
       if (blocked) print({ ...blocked, error: `Codex resolver 를 돌린 워크트리를 믿을 수 없다. ${blocked.reason}. ${blocked.recovery}` }, 2);
       const permissions = runner === 'codex' ? codexPermissions(worktree) : null;
       const instructions = resolverInstructions();
@@ -818,7 +837,7 @@ export function cmdResolver(args) {
       let conflicted = null;
       let pointer = null;
       if (permissions) {
-        const reason = codexLayoutError(worktree);
+        const reason = codexLayoutError(worktree, userEnv);
         if (reason) {
           print({
             errorCode: 'CODEX_LAYOUT_UNSUPPORTED',
@@ -826,14 +845,14 @@ export function cmdResolver(args) {
               + 'claude runner 에는 인증 파일 보호가 없다.',
           }, 2);
         }
-        const failure = codexProtectionError(worktree, permissions);
+        const failure = codexProtectionError(worktree, permissions, userEnv);
         if (failure) print(failure, 2);
         markWorktree(worktree);
         conflicted = unmergedPaths(worktree);
         gitState = privateGitState(worktree);
         pointer = readFileSync(path.join(worktree, '.git'));
       }
-      const r = run(command.cmd, command.args, { cwd: command.cwd, input: command.input, env: { ...process.env, ...gitState } });
+      const r = run(command.cmd, command.args, { cwd: command.cwd, input: command.input, env: { ...userEnv, ...gitState } });
       // 아래의 어떤 git 호출보다 먼저 되돌린다.
       const repointed = pointer !== null && restorePointer(worktree, pointer);
       let agyError = null;
@@ -861,7 +880,7 @@ export function cmdResolver(args) {
       let stageError = null;
       if (gitState && ok) {
         // 모델이 도는 동안 바뀐 것이 있을 수 있으므로 index 에 쓰기 직전에 다시 점검한다.
-        stageError = codexLayoutError(worktree) ?? stageResolved(worktree, conflicted, gitState.GIT_INDEX_FILE);
+        stageError = codexLayoutError(worktree, userEnv) ?? stageResolved(worktree, conflicted, gitState.GIT_INDEX_FILE);
         ok = !stageError;
       }
       let checkResults = [];
@@ -879,7 +898,7 @@ export function cmdResolver(args) {
         if (result) {
           checkResults = checks.map(({ command: check, baseExit, branchExit }) => {
             const [exe, ...argv] = check.split(' ');
-            const actual = spawnSync(exe, argv, { cwd: worktree, encoding: 'utf8', timeout: 600_000 });
+            const actual = spawnSync(exe, argv, { cwd: worktree, env: userEnv, encoding: 'utf8', timeout: 600_000 });
             const code = actual.status ?? null;
             const stdout = redact(actual.stdout || '');
             const stderr = redact(actual.stderr || '');

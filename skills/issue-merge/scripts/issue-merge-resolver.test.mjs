@@ -1253,7 +1253,7 @@ test('--continue --push 가 끝나면 표지를 지우고 커밋만 하면 남�
   const committed = recover(e, wt, ['--continue']);
   assert.equal(committed.code, 0, committed.output);
   assert.equal(markers(e).length, 1);
-  const approved = spawnSync(process.execPath, [SCRIPT, 'approve', '--operation', 'conflict-push', '--worktree', wt],
+  const approved = spawnSync(process.execPath, [SCRIPT, 'approve', '--operation', 'conflict-push', '--worktree', wt, '--critic', 'proceed'],
     { cwd: wt, encoding: 'utf8', env: { PATH: `${e.bin}${path.delimiter}${process.env.PATH}`, HOME: e.home } });
   assert.equal(approved.status, 0, approved.stdout + approved.stderr);
   const pushed = recover(e, wt, ['--continue', '--push']);

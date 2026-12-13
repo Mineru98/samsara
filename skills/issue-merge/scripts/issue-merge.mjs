@@ -724,6 +724,8 @@ function cmdResolve(args) {
     }
     if (args.push) {
       continuePush(root, wt, branch);
+      // 여기까지 오면 push 가 끝났다. 실패는 위에서 종료한다.
+      if (guard && !guard.recheck()) clearCodexMark(wt);
       return;
     }
     const error = commitResolution(wt);
