@@ -271,6 +271,32 @@ function hasGitlink(worktree, env = process.env) {
   return r.code !== 0 || r.out.split('\0').some((entry) => entry.startsWith('160000 '));
 }
 
+/**
+ * 워크트리 안의 중첩 `.git` 과 읽지 못한 디렉터리. stage 하지 않은 중첩 저장소도 뒤의 `git add -u` 가 gitlink 로
+ * 올리고 호스트 git 이 그 fsmonitor 를 실행한다. index 에는 없으므로 파일 시스템을 본다.
+ */
+function nestedRepos(worktree) {
+  const found = new Set();
+  const pending = [worktree];
+  while (pending.length) {
+    const dir = pending.pop();
+    let entries;
+    try {
+      entries = readdirSync(dir, { withFileTypes: true });
+    } catch {
+      found.add(dir);
+      continue;
+    }
+    for (const entry of entries) {
+      // 대소문자를 가리지 않는 파일 시스템에서는 `.GIT` 도 저장소다.
+      if (entry.name.toLowerCase() === '.git') {
+        if (dir !== worktree) found.add(path.join(dir, entry.name));
+      } else if (entry.isDirectory()) pending.push(path.join(dir, entry.name));
+    }
+  }
+  return found;
+}
+
 /** 호스트의 git 이 읽거나 실행하는 경로. */
 function gitControlPaths(worktree, gitDir, commonDir, env) {
   // path.join 은 `..` 를 문자열로 지워 버려 링크를 거치는 경로가 달라진다.
@@ -553,6 +579,7 @@ export function cmdResolver(args) {
         const failure = codexProtectionError(worktree, permissions);
         if (failure) print(failure, 2);
       }
+      const reposBefore = permissions && nestedRepos(worktree);
       const r = run(command.cmd, command.args, { cwd: command.cwd, input: command.input });
       let agyError = null;
       if (runner === 'agy' && r.code === 0) {
@@ -573,8 +600,9 @@ export function cmdResolver(args) {
       const headChanged = after.head.code !== 0 || after.head.out !== before.head.out;
       const mergeLost = before.merging && !after.merging;
       const agyIncomplete = runner === 'agy' && (agyError || !r.out || /auto-denied|permission check failed/i.test(r.err));
-      const gitlinkAdded = Boolean(permissions) && hasGitlink(worktree);
-      let ok = r.code === 0 && !headChanged && !mergeLost && !agyIncomplete && !gitlinkAdded;
+      const nestedAdded = Boolean(permissions)
+        && (hasGitlink(worktree) || [...nestedRepos(worktree)].some((repo) => !reposBefore.has(repo)));
+      let ok = r.code === 0 && !headChanged && !mergeLost && !agyIncomplete && !nestedAdded;
       let checkResults = [];
       if (runner === 'agy' && ok) {
         let result;
@@ -629,10 +657,13 @@ export function cmdResolver(args) {
         headChanged: headChanged || undefined,
         mergeLost: mergeLost || undefined,
         headBefore: headChanged || mergeLost ? before.head.out : undefined,
-        error: headChanged || mergeLost
-          ? `resolver 가 ${headChanged ? '커밋해 HEAD 를 옮겼' : 'merge 상태를 지웠'}다. 해소 실패로 세고 `
-            + `git -C ${worktree} reset --hard ${before.head.out} 로 되돌린 뒤 resolve 로 다시 돌린다.`
-          : gitlinkAdded ? 'resolver 실행 뒤 index 에 gitlink(중첩 저장소)가 있거나 index 를 읽지 못했다. 해소 실패로 세고 resolve --abort 로 되돌린다.'
+        // 중첩 저장소 경고가 먼저다. 다른 안내의 `git reset --hard` 가 심어진 fsmonitor 를 실행할 수 있다.
+        error: nestedAdded
+          ? 'resolver 실행 뒤 새 중첩 저장소나 gitlink, 읽을 수 없는 디렉터리가 생겼거나 index 를 읽지 못했다. '
+            + '해소 실패로 세고, 그 워크트리에서 git 을 돌리기 전에 새 중첩 `.git` 을 지운 뒤 resolve --abort 로 되돌린다.'
+          : headChanged || mergeLost
+            ? `resolver 가 ${headChanged ? '커밋해 HEAD 를 옮겼' : 'merge 상태를 지웠'}다. 해소 실패로 세고 `
+              + `git -C ${worktree} reset --hard ${before.head.out} 로 되돌린 뒤 resolve 로 다시 돌린다.`
             : agyError || (agyIncomplete ? 'agy 실행이 응답을 생성하지 못했거나 권한 요청이 거부됐다.' : undefined),
         checks: checkResults.length ? checkResults : undefined,
         stderr: r.code === 0 && !agyIncomplete ? undefined : r.err.slice(-2000),
