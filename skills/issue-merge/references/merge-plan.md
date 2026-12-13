@@ -270,7 +270,15 @@ Codex resolver 는 Linux·macOS 의 링크된 git worktree 만 지원한다. 아
 
 실행 뒤에 gitlink, 중첩 `.git`, 읽을 수 없는 디렉터리가 생기면 exit 3 이다. 호스트 git 이 중첩 저장소의 fsmonitor 를 실행할 수 있으므로 그 워크트리에서 git 을 돌리기 전에 새 중첩 `.git` 을 지운다.
 
-git config 값이 명령으로 실행하는 워크트리 파일(filter, fsmonitor, merge driver 등)은 검사하지 않는다.
+resolver 뒤의 호스트 git(stage, `--continue` 의 commit·push)이 실행하는 콜백이 있어도 거부한다. 콜백 명령이 워크트리 파일을 부르는지는 증명할 수 없다.
+
+- `.sample` 이 아닌 실행 가능한 hook
+- boolean 이 아닌 `core.fsmonitor`
+- git-lfs 기본값이 아닌 `filter.*.clean|smudge|process`
+- `merge.*.driver`, `diff.external`, `diff.*.command|textconv`
+- 상대 경로나 모델 명령이 바꿀 수 있는 파일을 가리키는 `core.sshCommand`·`core.askPass`·`credential.helper`·`gpg.program`·`remote.*.receivepack|uploadpack`
+
+helper 가 `sh x.sh` 처럼 경로 구분자 없이 워크트리 파일을 부르는 형태는 가려내지 못한다. claude runner 로의 전환은 자동이 아니며 호출자가 정한다.
 
 Codex resolver 의 권한:
 

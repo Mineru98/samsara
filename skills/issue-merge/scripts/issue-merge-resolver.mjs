@@ -296,13 +296,35 @@ function nestedRepo(worktree) {
   return null;
 }
 
-/** 호스트의 git 이 읽거나 실행하는 경로. */
+// git-lfs 가 설치하는 값. PATH 의 git-lfs 만 부른다.
+const LFS_FILTERS = new Set(['git-lfs clean -- %f', 'git-lfs smudge -- %f', 'git-lfs smudge --skip -- %f', 'git-lfs filter-process', 'git-lfs filter-process --skip']);
+const HELPER_KEY = /^(core\.(sshcommand|askpass)|credential\.(.*\.)?helper|gpg\.(.*\.)?program|remote\..*\.(receivepack|uploadpack))$/;
+
+/**
+ * 호스트의 git 이 실행하는 콜백 설정이나 hook. 모델이 고친 워크트리 파일을 부를 수 있는지는 명령 문자열로
+ * 증명할 수 없어 있으면 거부한다. commit·push helper 는 흔해서 로컬 파일을 가리킬 때만 거부한다.
+ */
+function hostCallback({ entries, hooks }, roots, userHome) {
+  const localFile = (token) => (/^(\/|~\/)/.test(token)
+    ? replaceable(token.replace(/^~/, userHome), roots)
+    : /^\.\.?\//.test(token) || (token.includes('/') && !/^[-$]|[=:]/.test(token)));
+  for (const [key, value] of entries) {
+    if (key === 'core.fsmonitor' && !/^(true|false|yes|no|on|off|1|0)?$/i.test(value)) return key;
+    if (/^filter\..*\.(clean|smudge|process)$/.test(key) && !LFS_FILTERS.has(value)) return key;
+    if (/^(merge\..*\.driver|diff\.external|diff\..*\.(command|textconv))$/.test(key)) return key;
+    if (HELPER_KEY.test(key) && value.replace(/^!/, '').split(/[\s;|&()<>'"]+/).some(localFile)) return key;
+  }
+  return hooks.find((file) => !file.endsWith('.sample') && isExecutable(file)) ?? null;
+}
+
+/** 호스트의 git 이 읽거나 실행하는 경로와 유효 설정. */
 function gitControlPaths(worktree, gitDir, commonDir, env) {
   // path.join 은 `..` 를 문자열로 지워 버려 링크를 거치는 경로가 달라진다.
   const absolute = (file) => (path.isAbsolute(file) ? file : `${worktree}/${file}`);
   const userHome = env.HOME || os.homedir();
   const pointer = readFileSync(path.join(worktree, '.git'), 'utf8').match(/^gitdir: (.*)$/m)[1];
   const paths = [worktree, absolute(pointer), gitDir, commonDir];
+  const entries = [];
 
   const config = git(['config', '--list', '--show-origin', '-z', '--includes'], { cwd: worktree, env });
   if (config.code !== 0) throw new Error(`git config 를 읽지 못했다: ${config.err}`);
@@ -310,6 +332,9 @@ function gitControlPaths(worktree, gitDir, commonDir, env) {
   for (let i = 0; i + 1 < fields.length; i += 2) {
     const file = fields[i].startsWith('file:') ? absolute(fields[i].slice('file:'.length)) : null;
     if (file) paths.push(file);
+    const [key, ...value] = fields[i + 1].split('\n');
+    // 값 없는 항목은 boolean true 다.
+    entries.push([key, value.length ? value.join('\n') : 'true']);
     const include = fields[i + 1].match(/^(?:include|includeif\..*)\.path\n([\s\S]*)$/);
     if (!include) continue;
     const target = include[1].replace(/^~(?=\/|$)/, userHome);
@@ -323,9 +348,8 @@ function gitControlPaths(worktree, gitDir, commonDir, env) {
   const configured = git(['config', '--type=path', '--get', 'core.hooksPath'], { cwd: worktree, env });
   if (configured.code > 1) throw new Error(`core.hooksPath 를 읽지 못했다: ${configured.err}`);
   const hooks = configured.code === 0 ? absolute(configured.out) : path.join(commonDir, 'hooks');
-  paths.push(hooks);
-  if (existsSync(hooks) && statSync(hooks).isDirectory()) paths.push(...readdirSync(hooks).map((name) => `${hooks}/${name}`));
-  return paths;
+  const hookFiles = existsSync(hooks) && statSync(hooks).isDirectory() ? readdirSync(hooks).map((name) => `${hooks}/${name}`) : [];
+  return { paths: [...paths, hooks, ...hookFiles], entries, hooks: hookFiles };
 }
 
 /** 안전을 확인할 수 없는 배치면 이유, 아니면 null. */
@@ -349,12 +373,15 @@ export function codexLayoutError(worktree, env = process.env, platform = process
     const exposedAuth = [home, ...authFiles].find((file) => replaceable(file, roots));
     if (exposedAuth) return `모델 명령이 Codex 인증 경로를 바꿀 수 있다: ${exposedAuth}`;
 
-    const controls = gitControlPaths(worktree, gitDir, commonDir, env);
+    const control = gitControlPaths(worktree, gitDir, commonDir, env);
+    const controls = control.paths;
     const exposed = controls.find((file) => replaceable(file, roots));
     if (exposed) return `모델 명령이 Git 제어 경로를 바꿀 수 있다: ${exposed}`;
 
     const shared = [...authFiles, ...controls].find(hardlinked);
     if (shared) return `인증 파일이나 Git 제어 파일에 하드링크가 있다: ${shared}`;
+    const callback = hostCallback(control, roots, env.HOME || os.homedir());
+    if (callback) return `호스트 git 이 실행하는 콜백이 있다: ${callback}`;
     if (hasGitlink(worktree, env)) return 'index 에 gitlink(서브모듈·중첩 저장소)가 있거나 index 를 읽지 못했다';
     const nested = nestedRepo(worktree);
     if (nested) return `워크트리에 중첩 git 저장소나 읽을 수 없는 디렉터리가 있다: ${nested}`;
