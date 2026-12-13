@@ -826,6 +826,7 @@ for (const [name, unsafe] of [
     git(f.repo, 'config', `url.${tmp}/.insteadOf`, 'mirror:');
     git(f.repo, 'remote', 'add', 'origin', 'mirror:bare.git');
   }],
+  ['percent-encoding 한 file remote', (f, e, tmp) => git(f.repo, 'remote', 'add', 'origin', `file://${tmp.replace('/tmp', '/%74mp')}/bare.git`)],
   ['transport helper remote', (f) => git(f.repo, 'remote', 'add', 'origin', 'ext::sh push.sh')],
   ['gpg.ssh.defaultKeyCommand', (f) => git(f.repo, 'config', 'gpg.ssh.defaultKeyCommand', './k.sh')],
   ['core.gitProxy', (f) => git(f.repo, 'config', 'core.gitProxy', './proxy.sh')],
