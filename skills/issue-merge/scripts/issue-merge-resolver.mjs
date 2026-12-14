@@ -17,7 +17,7 @@ import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { findRepoRoot, git, readFailureReason, run, resolveSettingOrInvalid, writeIssueSettings } from './issue-common.mjs';
-import { codexGuard, nestedRepo, sandboxProbe, trustChange, trustFingerprint } from './issue-merge-codex-guard.mjs';
+import { codexGuard, mainCheckout, nestedRepo, sandboxProbe, trustChange, trustFingerprint } from './issue-merge-codex-guard.mjs';
 import { redact } from './issue-redact.mjs';
 import { detectHarness, SETTINGS_SCHEMA } from './issue-settings.mjs';
 
@@ -71,9 +71,10 @@ export function detectRunners(env = process.env) {
   return Object.fromEntries(RUNNERS.map((r) => [r, Boolean(findCommand(r, env))]));
 }
 
-/** 허용되지 않는 값은 경고하고 미설정으로 본다. 설치 상태로 실행 계열을 정한다. */
-function configuredRunner() {
-  const { value, error } = resolveSettingOrInvalid('merge.resolverRunner', { root: findRepoRoot() });
+/** 허용되지 않는 값은 경고하고 미설정으로 본다. 설치 상태로 실행 계열을 정한다.
+ * projectFile 을 주면 git 없이 읽는다: 경로면 그 파일을 저장소 설정으로, null 이면 사용자 설정만. */
+function configuredRunner(projectFile) {
+  const { value, error } = resolveSettingOrInvalid('merge.resolverRunner', projectFile === undefined ? { root: findRepoRoot() } : { projectFile: projectFile ?? undefined });
   if (error) console.error(`! ${error.message} — 설정이 없는 것으로 보고 설치 상태로 정한다.`);
   return value ?? null;
 }
@@ -81,10 +82,10 @@ function configuredRunner() {
 /**
  * 설정 → 설치 상태 순으로 정한다. 둘 다 설치돼 있고 설정이 없으면 codex 를 쓴다.
  */
-export function chooseRunner(env = process.env) {
+export function chooseRunner(env = process.env, projectFile) {
   const installed = detectRunners(env);
   const available = RUNNERS.filter((r) => installed[r]);
-  const configured = configuredRunner();
+  const configured = configuredRunner(projectFile);
 
   if (detectHarness(SCRIPT_DIR, env) === 'agy') {
     const runner = RUNNERS.find((name) => installed[name]);
@@ -109,6 +110,23 @@ export function chooseRunner(env = process.env) {
     return { runner: normal[0], source: 'only-installed', installed, configured };
   }
   return { runner: DEFAULT_RUNNER, source: 'default', installed, configured };
+}
+
+/**
+ * 이 워크트리의 resolver 가 codex 로 정해지는 환경인가. 그렇다면 resolve 는 호스트 git 을 부르기 전에 codexGuard 를 다시 통과해야 한다.
+ * 직전 resolver 가 무엇이었는지는 기록하지 않으므로 `resolver runner` 와 같은 규칙(설정 → 설치 상태)으로 판정하되 git 을 부르지 않는다.
+ * codex 가 아니라는 판정은 사용자 설정과 설치 상태로만 내린다. 주 체크아웃의 저장소 설정은 워크트리의 .git 파일을 따라가 찾으므로
+ * codex 로 올리는 데만 쓴다. 주 체크아웃을 정할 수 없거나 설정을 읽지 못하면 codex 로 본다.
+ */
+export function codexExpected(worktree, env = process.env) {
+  if (!findCommand('codex', env)) return false;
+  try {
+    if (chooseRunner(env, null).runner === 'codex') return true;
+    const main = mainCheckout(worktree);
+    return !main || chooseRunner(env, path.join(main, '.issue', 'settings.json')).runner === 'codex';
+  } catch {
+    return true;
+  }
 }
 
 export function setRunner(runner) {

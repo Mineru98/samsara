@@ -40,8 +40,8 @@ import {
 import { createTracker, gitHost, reportStatusFailure, setTrackerStatus, validRelations } from './issue-tracker.mjs';
 import { cmdPhase, triggerIssues } from './issue-merge-phase.mjs';
 import { reportSettingsError, SettingsError } from './issue-settings.mjs';
-import { nestedRepo, trackedPaths } from './issue-merge-codex-guard.mjs';
-import { cmdResolver } from './issue-merge-resolver.mjs';
+import { codexGuard, nestedRepo, trackedPaths } from './issue-merge-codex-guard.mjs';
+import { cmdResolver, codexExpected } from './issue-merge-resolver.mjs';
 import { clearMergeConflictEvidence, recordMergeConflictEvidence } from './merge-conflict-evidence.mjs';
 import { ciGate, cmdCi, readNoCi } from './issue-merge-ci.mjs';
 import { gateAction } from './issue-ontology.mjs';
@@ -668,10 +668,15 @@ function withIncoming(wt, files) {
  * 이 명령은 충돌 지점만 알려주고 멈춘다. 헌크를 어떻게 합칠지는 서브에이전트가 정한다.
  */
 function cmdResolve(args) {
-  const root = repoRoot();
   if (!args.worktree) usageError('resolve 에 --worktree <경로> 가 필요하다');
   const wt = path.resolve(args.worktree);
   if (!existsSync(wt)) fail(`워크트리를 찾을 수 없다: ${wt}`);
+  // resolver 가 다녀간 워크트리일 수 있다. 시작·진행 보고·--continue·--abort 모두 첫 git 호출 전에 본다.
+  if (codexExpected(wt)) {
+    const refused = hostGitError(wt);
+    if (refused) fail(refused);
+  }
+  const root = repoRoot();
   if (wt === baseTreePath(root)) fail('base 워크트리에서는 해소하지 않는다. 작업 브랜치의 워크트리를 지정한다.');
 
   const branch = currentBranch(wt);
@@ -696,8 +701,8 @@ function cmdResolve(args) {
   }
 
   if (args.continue) {
-    const nested = nestedRepoError(wt);
-    if (nested) fail(nested);
+    const refused = hostGitError(wt);
+    if (refused) fail(refused);
     const entries = unmergedEntries(wt);
     const left = [...entries, ...stagedConflicts(wt, entries)]
       .map((e) => {
@@ -781,24 +786,31 @@ function cmdResolve(args) {
 const REVISION_MESSAGE = 'fix(merge): critic 지적에 따라 충돌 해소 보정';
 
 /**
- * 추적 경로 자리의 중첩 저장소는 git add -u 가 gitlink 로 기록하고, 이후 git 이 그 저장소의 설정을 실행한다(#573).
- * resolver 가 끝난 뒤 생긴 것도 막도록, 워크트리 파일을 읽는 git 을 부르기 전에 본다(인덱스 목록만 git 으로 읽는다).
- * 추적 경로와 무관한 저장소(무시된 node_modules 등)는 막지 않는다. 있으면 오류 문장.
+ * resolver 뒤에 이 워크트리에서 호스트 git 을 돌려도 되는지 본다(#573). 안 되면 오류 문장.
+ * resolver 의 사후 확인이 실패했는지는 어디에도 남기지 않는다. 대신 resolver 가 codex 로 정해지는 환경이면 모델 호출 전과
+ * 같은 점검(codexGuard)을 처음부터 다시 하고, git 없이 보는 단계에서 막히면 git 을 한 번도 부르지 않는다.
+ * 그 밖의 환경에서는 추적 경로 자리의 중첩 저장소만 본다. git add -u 가 그것을 gitlink 로 기록하면 이후 git 이 그 저장소의
+ * 설정을 실행한다. 추적 경로와 무관한 저장소(무시된 node_modules 등)는 막지 않는다.
  */
-function nestedRepoError(wt) {
+function hostGitError(wt) {
+  const handoff = '이 워크트리에서 git 명령을 돌리지 말고 사람에게 넘긴다.';
+  if (codexExpected(wt)) {
+    const { failure } = codexGuard(wt);
+    return failure ? `호스트 git 보호 점검을 통과하지 못해 진행하지 않았다(${failure.errorCode}): ${failure.error} ${handoff}` : null;
+  }
   let nested;
   try {
     nested = nestedRepo(wt, trackedPaths(wt));
   } catch (error) {
     nested = `확인할 수 없음 (${error.code || error.message})`;
   }
-  return nested ? `추적 경로 자리에 중첩 git 저장소가 있어 커밋하지 않았다: ${nested}. 이 워크트리에서 git 명령을 돌리지 말고 사람에게 넘긴다.` : null;
+  return nested ? `추적 경로 자리에 중첩 git 저장소가 있어 커밋하지 않았다: ${nested}. ${handoff}` : null;
 }
 
 /** 추적 중인 파일만 담는다. 의미 충돌 수정·재생성한 생성물은 들어가고, 검사가 남긴 새 파일은 빠진다. */
 function commitResolution(wt) {
-  const nested = nestedRepoError(wt);
-  if (nested) return nested;
+  const refused = hostGitError(wt);
+  if (refused) return refused;
   // --continue 로 merge 를 이미 커밋했고 그 뒤 바뀐 추적 파일이 없으면 커밋할 것이 없다. 실패가 아니다.
   // git 출력 문구는 untracked 유무와 언어 설정에 따라 바뀌므로 상태로 판정한다.
   const merging = git(['rev-parse', '-q', '--verify', 'MERGE_HEAD'], { cwd: wt }).code === 0;

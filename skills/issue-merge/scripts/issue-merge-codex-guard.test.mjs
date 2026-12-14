@@ -1,7 +1,7 @@
 import '../../../tests/isolate-git-env.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test, { after } from 'node:test';
@@ -13,11 +13,13 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
  *   B. 외부 명령 출력은 정확히 하나의 절대 경로로 증명될 때만 경로로 쓴다.
  *   C. 조회에 실패하면 기본 경로로 추정하지 않고 멈춘다.
  *   D. 모델 실행 뒤에는 git 을 부르기 전에 git 없이 기준을 확인한다.
+ *   E. 사후 확인 실패를 어디에도 남기지 않는다. resolver 뒤에 호스트 git 을 돌리는 진입점은 git 을 부르기 전에 같은 점검을
+ *      git 없이 처음부터 다시 하고, 통과하지 못하면 git 호출 0회로 멈춘다.
  * codex 와 git 은 호출을 한 파일에 순서대로 남기는 테스트 더블이다. 실제 인증·모델·샌드박스는 쓰지 않는다.
  */
 const DIR = path.dirname(fileURLToPath(import.meta.url));
 const SCRIPT = path.join(DIR, 'issue-merge.mjs');
-const { codexGuard, nestedRepo, singlePath, trustChange, trustFingerprint } = await import(pathToFileURL(path.join(DIR, 'issue-merge-codex-guard.mjs')));
+const { codexGuard, indexEntries, nestedRepo, parseConfig, singlePath, trustChange, trustFingerprint } = await import(pathToFileURL(path.join(DIR, 'issue-merge-codex-guard.mjs')));
 const REAL_GIT = spawnSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).stdout.trim();
 const scratch = realpathSync(mkdtempSync(path.join(tmpdir(), 'issue-merge-codex-guard-test-')));
 after(() => rmSync(scratch, { recursive: true, force: true }));
@@ -628,4 +630,290 @@ test('--dry-run 은 profile 인자를 보여 주고, 막히는 환경이면 사�
   assert.equal(blocked.code, 0, blocked.text);
   assert.equal(blocked.json.blocked.errorCode, 'CODEX_GIT_CALLBACK_REFUSED');
   assert.equal(calls(w, 'codex'), 0);
+});
+
+/* --------------------------------- 원칙 E: resolver 뒤 진입점의 무상태 재검증 */
+
+const GUARD_FIRST = 'git rev-parse --path-format=absolute --show-toplevel';
+const hostRan = (w) => path.join(w.tmp, 'host-ran');
+/** 호스트 git 이 실행하면 표지를 남기는 프로그램을 `file` 에 만드는 sh 조각. */
+const program = (w, file) => `printf '#!/bin/sh\\ntouch %s\\n' ${sh(hostRan(w))} > ${sh(file)} && chmod +x ${sh(file)}`;
+
+/** tracked.txt 가 충돌한 채 merge 가 진행 중인 워크트리. origin 은 주 체크아웃이다. conflict 가 false 면 충돌 없이 뒤처져 있다. */
+function merging({ conflict = true, ...options } = {}) {
+  const w = tracked(options);
+  w.g = (cwd, ...args) => spawnSync(REAL_GIT, ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd, encoding: 'utf8' });
+  w.g(w.main, 'remote', 'add', 'origin', w.main);
+  w.g(w.main, 'config', 'user.name', 't');
+  w.g(w.main, 'config', 'user.email', 't@t');
+  writeFileSync(path.join(w.main, conflict ? 'tracked.txt' : 'main-only.txt'), 'main\n');
+  w.g(w.main, 'add', '-A');
+  w.g(w.main, 'commit', '-qm', 'main');
+  w.g(w.main, 'fetch', '-q', 'origin');
+  if (conflict) {
+    writeFileSync(path.join(w.wt, 'tracked.txt'), 'feat\n');
+    w.g(w.wt, 'commit', '-qam', 'feat');
+    assert.equal(w.g(w.wt, 'merge', 'origin/main').status, 1);
+  }
+  return w;
+}
+
+/** 새 프로세스로 `resolve` 를 부른다. 이 호출이 부른 git 만 남도록 기록을 비운다. */
+function resolveCli(w, more = [], extra = {}) {
+  rmSync(w.log, { force: true });
+  const r = spawnSync(process.execPath, [SCRIPT, 'resolve', '--worktree', w.wt, '--base', 'main', ...more], { cwd: w.main, encoding: 'utf8', env: envOf(w, extra) });
+  let json = null;
+  try { json = JSON.parse(r.stdout); } catch { /* 거부되면 stderr 한 줄이다 */ }
+  return { code: r.status, json, text: r.stdout + r.stderr };
+}
+
+const headRef = (w) => readFileSync(path.join(w.common, 'refs', 'heads', 'feat', '1-x'), 'utf8');
+
+/** git 을 한 번도 부르지 않고 거부했고, 심은 프로그램이 돌지 않았고, 브랜치와 진행 중인 merge 가 그대로다. git 없이 본다. */
+function assertRefusedWithoutGit(w, r, error, head) {
+  assert.notEqual(r.code, 0, r.text);
+  assert.match(r.text, /호스트 git 보호 점검을 통과하지 못해 진행하지 않았다.*사람에게 넘긴다/);
+  assert.match(r.text, error);
+  assert.deepEqual(events(w), [], '호스트 git·codex 호출 0회');
+  assert.equal(existsSync(hostRan(w)), false);
+  assert.equal(headRef(w), head);
+}
+
+// 모델(테스트 더블)이 워크트리에서 돌리는 명령. 실제 샌드박스가 없어 보호 경로에도 쓴다.
+const PLANTS = [
+  ['공통 hooks 의 hook', (w) => program(w, path.join(w.common, 'hooks', 'pre-commit')), /hooks\/pre-commit/, 'CODEX_AUTH_PROTECTION_UNVERIFIED'],
+  ['공통 config 의 core.fsmonitor', (w) => `${program(w, path.join(w.wt, 'fsm.sh'))} && printf '[core]\\n\\tfsmonitor = %s/fsm.sh\\n' ${sh(w.wt)} >> ${sh(path.join(w.common, 'config'))}`, /core\.fsmonitor/, 'CODEX_AUTH_PROTECTION_UNVERIFIED'],
+  ['config.worktree 의 core.hooksPath', (w) => `printf '[core]\\n\\thooksPath = %s\\n' ${sh(w.wt)} > ${sh(path.join(w.gitDir, 'config.worktree'))}`, /core\.hookspath/, 'CODEX_AUTH_PROTECTION_UNVERIFIED'],
+  ['전역 설정이 include 한 파일의 filter', (w) => `printf '[include]\\n\\tpath = extra.inc\\n' > ${sh(path.join(w.home, '.gitconfig'))} && printf '[filter "x"]\\n\\tclean = ./run\\n' > ${sh(path.join(w.home, 'extra.inc'))}`, /filter\.x\.clean/, 'CODEX_AUTH_PROTECTION_UNVERIFIED'],
+  ['조건이 맞지 않는 includeIf 대상의 diff.external', (w) => `printf '[includeIf "gitdir:/nowhere/"]\\n\\tpath = %s\\n' ${sh(path.join(w.home, 'cond.inc'))} >> ${sh(path.join(w.common, 'config'))} && printf '[diff]\\n\\texternal = ./run\\n' > ${sh(path.join(w.home, 'cond.inc'))}`, /diff\.external/, 'CODEX_AUTH_PROTECTION_UNVERIFIED'],
+  ['해석할 수 없는 공통 config', (w) => `printf '[core\\n' >> ${sh(path.join(w.common, 'config'))}`, /git 없이 해석하지 못해/, 'CODEX_AUTH_PROTECTION_UNVERIFIED'],
+  ['추적 파일 자리의 중첩 저장소', (w) => plantRepo(w, 'tracked.txt'), /중첩 git 저장소/, 'CODEX_GIT_CALLBACK_REFUSED'],
+];
+
+for (const [name, plant, error, errorCode] of PLANTS) {
+  test(`E: 모델이 심은 ${name} 때문에 exit 4 로 끝난 뒤, 별도 프로세스의 resolve --continue 는 호스트 git 0회로 멈춘다`, () => {
+    const w = merging({ model: plant });
+    const head = headRef(w);
+    const r = run(w);
+    assert.equal(r.code, 4, r.text);
+    assert.equal(r.json.errorCode, errorCode);
+    assert.deepEqual(gitAfterModel(w), []);
+    assertRefusedWithoutGit(w, resolveCli(w, ['--continue']), error, head);
+    assert.ok(existsSync(path.join(w.gitDir, 'MERGE_HEAD')), '진행 중인 merge 를 건드리지 않는다');
+  });
+}
+
+// resolver 뒤에 대상 워크트리에서 호스트 git 을 돌리는 진입점 전부. 새 진입점은 여기에 더한다.
+const ENTRIES = [
+  ['resolve (진행 중인 merge 보고)', [], 'git ls-files -u -z'],
+  ['resolve --continue', ['--continue'], 'git ls-files -u -z'],
+  ['resolve --continue --push', ['--continue', '--push'], 'git ls-files -u -z'],
+  ['resolve --abort', ['--abort'], 'git merge --abort'],
+];
+
+for (const [name, more, work] of ENTRIES) {
+  test(`E: ${name} 는 다른 git 보다 먼저 같은 점검을 하고, 위험 구성이 있으면 호스트 git 0회로 멈춘다`, () => {
+    const w = merging();
+    const head = headRef(w);
+    spawnSync('sh', ['-c', PLANTS[0][1](w)], { cwd: w.wt });
+    assertRefusedWithoutGit(w, resolveCli(w, more), PLANTS[0][2], head);
+    assert.ok(existsSync(path.join(w.gitDir, 'MERGE_HEAD')));
+    rmSync(path.join(w.common, 'hooks', 'pre-commit'));
+    resolveCli(w, more);
+    assert.equal(events(w)[0], GUARD_FIRST, events(w).slice(0, 3).join(' | '));
+    assert.ok(events(w).includes(work), `점검을 통과하면 원래 하던 git 작업을 한다: ${work}`);
+  });
+}
+
+test('E: resolve (새로 판을 깔 때) 는 다른 git 보다 먼저 같은 점검을 하고, 위험 구성이 있으면 호스트 git 0회로 멈춘다', () => {
+  const w = merging({ conflict: false });
+  const head = headRef(w);
+  spawnSync('sh', ['-c', PLANTS[1][1](w)], { cwd: w.wt });
+  assertRefusedWithoutGit(w, resolveCli(w), PLANTS[1][2], head);
+  writeFileSync(path.join(w.common, 'config'), readFileSync(path.join(w.common, 'config'), 'utf8').replace(/\[core\]\n\tfsmonitor = .*\n/, ''));
+  const started = resolveCli(w);
+  assert.equal(started.code, 0, started.text);
+  assert.equal(started.json.clean, true);
+  assert.equal(events(w)[0], GUARD_FIRST);
+});
+
+test('E: 보정 커밋과 resolver run --runner codex 의 다음 단계도 위험 구성이 있으면 호스트 git 0회로 멈춘다', () => {
+  const w = merging();
+  writeFileSync(path.join(w.wt, 'tracked.txt'), 'resolved\n');
+  const merged = resolveCli(w, ['--continue']);
+  assert.equal(merged.json?.committed, true, merged.text);
+  const head = headRef(w);
+  writeFileSync(path.join(w.wt, 'tracked.txt'), 'revised\n');
+  spawnSync('sh', ['-c', PLANTS[0][1](w)], { cwd: w.wt });
+  assertRefusedWithoutGit(w, resolveCli(w, ['--continue']), PLANTS[0][2], head);
+  rmSync(w.log, { force: true });
+  assertStoppedBeforeProbe(w, run(w), 'CODEX_GIT_CALLBACK_REFUSED', PLANTS[0][2]);
+  assert.deepEqual(events(w), []);
+});
+
+test('E: 정상 완료 뒤에는 진행 보고·--continue·보정 커밋이 그대로 된다', () => {
+  const w = merging({ model: () => "printf 'resolved\\n' > tracked.txt" });
+  const r = run(w);
+  assert.equal(r.code, 0, r.text);
+  assert.equal(r.json.ok, true);
+  const report = resolveCli(w);
+  assert.equal(report.json?.alreadyInProgress, true, report.text);
+  const merged = resolveCli(w, ['--continue']);
+  assert.equal(merged.code, 0, merged.text);
+  assert.equal(merged.json.committed, true);
+  assert.equal(existsSync(path.join(w.gitDir, 'MERGE_HEAD')), false);
+  writeFileSync(path.join(w.wt, 'tracked.txt'), 'revised\n');
+  const revised = resolveCli(w, ['--continue']);
+  assert.equal(revised.code, 0, revised.text);
+  assert.equal(revised.json.committed, true);
+  assert.equal(w.g(w.wt, 'log', '-1', '--format=%s').stdout.trim(), 'fix(merge): critic 지적에 따라 충돌 해소 보정');
+  assert.equal(w.g(w.wt, 'status', '--porcelain', '--untracked-files=no').stdout, '');
+});
+
+test('E: 정상 완료 뒤에는 --abort 로 되돌릴 수 있고, 사후 확인이 실패했어도 점검을 다시 통과하면 진행된다', () => {
+  const w = merging({ model: () => "printf 'resolved\\n' > tracked.txt" });
+  assert.equal(run(w).code, 0);
+  const aborted = resolveCli(w, ['--abort']);
+  assert.equal(aborted.json?.aborted, true, aborted.text);
+  // 다른 세션이 실행 중에 공통 config 를 바꾼 경우(오탐)처럼, 위험하지 않은 변경으로 난 exit 4 는 다음 명령을 막지 않는다.
+  const benign = merging({ model: (x) => `printf 'resolved\\n' > tracked.txt && printf '[branch "feat/1-x"]\\n\\tremote = origin\\n' >> ${sh(path.join(x.common, 'config'))}` });
+  assert.equal(run(benign).code, 4);
+  const merged = resolveCli(benign, ['--continue']);
+  assert.equal(merged.json?.committed, true, merged.text);
+});
+
+test('E: resolver 가 codex 로 정해지지 않는 환경에서는 전체 점검을 걸지 않고, 저장소 설정이 codex 면 건다', () => {
+  const hook = (w) => {
+    writeFileSync(path.join(w.common, 'hooks', 'pre-commit'), '#!/bin/sh\nexit 0\n');
+    chmodSync(path.join(w.common, 'hooks', 'pre-commit'), 0o755);
+    writeFileSync(path.join(w.wt, 'tracked.txt'), 'resolved\n');
+  };
+  const absent = merging();
+  rmSync(path.join(absent.bin, 'codex'));
+  hook(absent);
+  const plain = resolveCli(absent, ['--continue']);
+  assert.equal(plain.json?.committed, true, plain.text);
+
+  const claude = merging();
+  writeFileSync(path.join(claude.bin, 'claude'), '#!/bin/sh\n');
+  chmodSync(path.join(claude.bin, 'claude'), 0o755);
+  mkdirSync(path.join(claude.home, '.issue'));
+  writeFileSync(path.join(claude.home, '.issue', 'settings.json'), JSON.stringify({ merge: { resolverRunner: 'claude' } }));
+  hook(claude);
+  const head = headRef(claude);
+  // 저장소 설정은 주 체크아웃의 것만 읽는다. 모델이 쓸 수 있는 워크트리 쪽 파일은 판정을 바꾸지 못한다.
+  mkdirSync(path.join(claude.main, '.issue'));
+  writeFileSync(path.join(claude.main, '.issue', 'settings.json'), JSON.stringify({ merge: { resolverRunner: 'codex' } }));
+  mkdirSync(path.join(claude.wt, '.issue'));
+  writeFileSync(path.join(claude.wt, '.issue', 'settings.json'), JSON.stringify({ merge: { resolverRunner: 'claude' } }));
+  assertRefusedWithoutGit(claude, resolveCli(claude, ['--continue']), /hooks\/pre-commit/, head);
+  // 저장소 설정을 읽지 못하면 codex 가 아니라고 보지 않는다.
+  rmSync(path.join(claude.main, '.issue', 'settings.json'));
+  mkdirSync(path.join(claude.main, '.issue', 'settings.json'));
+  assertRefusedWithoutGit(claude, resolveCli(claude, ['--continue']), /hooks\/pre-commit/, head);
+  rmSync(path.join(claude.main, '.issue'), { recursive: true });
+  const allowed = resolveCli(claude, ['--continue']);
+  assert.equal(allowed.json?.committed, true, allowed.text);
+});
+
+test('E: 워크트리의 .git 파일을 돌려 다른 주 체크아웃의 저장소 설정을 읽게 해도 점검이 꺼지지 않는다', () => {
+  const w = merging();
+  const head = headRef(w);
+  writeFileSync(path.join(w.bin, 'claude'), '#!/bin/sh\n');
+  chmodSync(path.join(w.bin, 'claude'), 0o755);
+  const fake = path.join(w.wt, 'sub');
+  cpSync(w.common, path.join(fake, '.git'), { recursive: true });
+  spawnSync('sh', ['-c', `${program(w, path.join(w.wt, 'fsm.sh'))} && printf '[core]\\n\\tfsmonitor = %s/fsm.sh\\n' ${sh(w.wt)} >> ${sh(path.join(fake, '.git', 'config'))}`], { cwd: w.wt });
+  mkdirSync(path.join(fake, '.issue'));
+  writeFileSync(path.join(fake, '.issue', 'settings.json'), JSON.stringify({ merge: { resolverRunner: 'claude' } }));
+  writeFileSync(path.join(w.wt, '.git'), `gitdir: ${path.join(fake, '.git', 'worktrees', 'wt')}\n`);
+  assertRefusedWithoutGit(w, resolveCli(w, ['--continue']), /core\.fsmonitor/, head);
+});
+
+test('E: git 설정 파일은 git 과 같은 문법으로만 읽고, 해석하지 못하면 건너뛰지 않는다', () => {
+  const text = '\uFEFF# c\r\n[core]\r\n\tbare = false ; c\n\tfsmonitor\n[remote "o\\"r\\\\i"] url = "a  b" c \\\n  d # z\n[Filter.X]\n\tClean = "q#;"\\t.\n[a "b"]\n\tk=\n';
+  const file = path.join(mkdtempSync(path.join(scratch, 'cfg-')), 'config');
+  writeFileSync(file, text);
+  const listed = spawnSync(REAL_GIT, ['config', '--file', file, '--list', '-z'], { encoding: 'utf8' }).stdout.split('\0').filter(Boolean)
+    .map((item) => (item.includes('\n') ? { key: item.slice(0, item.indexOf('\n')), value: item.slice(item.indexOf('\n') + 1) } : { key: item, value: '' }));
+  assert.deepEqual(parseConfig(Buffer.from(text)), listed);
+  assert.deepEqual(parseConfig(Buffer.from(text)).map((entry) => entry.key), ['core.bare', 'core.fsmonitor', 'remote.o"r\\i.url', 'filter.x.clean', 'a.b.k']);
+  for (const bad of ['[core\n', '[core]\n\tname value\n', 'orphan = 1\n', '[core]\n\tk = "open\n', '[core]\n\tk = a\\qb\n', '[co re]\n', '[core]\n\t1k = v\n', '[core "hookspath\0"]\n\tx = /dir\n', '[core]\n\tfsmonitor = false\0/evil\n', Buffer.from([0x5b, 0x61, 0x5d, 0x0a, 0x6b, 0x3d, 0xff, 0x0a])]) {
+    assert.throws(() => parseConfig(Buffer.from(bad)), JSON.stringify(String(bad)));
+  }
+});
+
+test('E: 심볼릭 링크를 지나는 `..` include 는 git 이 여는 파일과 달라질 수 있어 git 0회로 멈춘다', () => {
+  const w = merging();
+  const head = headRef(w);
+  mkdirSync(path.join(w.tmp, 'real', 'deep'), { recursive: true });
+  symlinkSync(path.join(w.tmp, 'real', 'deep'), path.join(w.home, 'link'));
+  writeFileSync(path.join(w.tmp, 'real', 'evil.inc'), `[core]\n\thooksPath = ${w.wt}\n`);
+  writeFileSync(path.join(w.home, '.gitconfig'), '[include]\n\tpath = link/../evil.inc\n');
+  assertRefusedWithoutGit(w, resolveCli(w, ['--continue']), /include 경로가 가리키는 파일의 위치를 확정할 수 없다/, head);
+  // 심볼릭 링크를 지나지 않는 `..` 는 그대로 따라가 읽는다.
+  writeFileSync(path.join(w.home, '.gitconfig'), `[include]\n\tpath = ../${path.basename(w.home)}/plain.inc\n`);
+  writeFileSync(path.join(w.home, 'plain.inc'), `[core]\n\thooksPath = ${w.wt}\n`);
+  assertRefusedWithoutGit(w, resolveCli(w, ['--continue']), /core\.hookspath/, head);
+});
+
+test('E: 인덱스는 git 없이 git 과 같은 목록으로 읽고, 읽을 수 없는 형식(split·sparse·손상)은 없다고 보지 않는다', () => {
+  const tmp = mkdtempSync(path.join(scratch, 'idx-'));
+  const env = { PATH: '/usr/bin:/bin', HOME: tmp, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null' };
+  const g = (cwd, ...args) => spawnSync(REAL_GIT, ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd, env, encoding: 'utf8' });
+  const repo = (name, init = []) => {
+    const dir = path.join(tmp, name);
+    g(tmp, 'init', '-q', ...init, dir);
+    for (const file of ['a', 'dir/b', 'dir/deep/한글 파일.txt', `${'x'.repeat(200)}/${'y'.repeat(200)}`, 'z']) {
+      mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+      writeFileSync(path.join(dir, file), file);
+    }
+    g(dir, 'add', '-A');
+    return dir;
+  };
+  const listed = (dir) => g(dir, 'ls-files', '-s', '-z').stdout.split('\0').filter(Boolean).map((line) => `${Number.parseInt(line.split(' ')[0], 8)} ${line.slice(line.indexOf('\t') + 1)}`);
+  const parsed = (dir, hashLen) => indexEntries(path.join(dir, '.git', 'index'), hashLen).map((entry) => `${entry.mode} ${entry.path}`);
+  for (const [name, init, prepare, hashLen] of [
+    ['v2', [], [], 20],
+    ['v3', [], [['add', '-N', 'new file.txt']], 20],
+    ['v4', [], [['update-index', '--index-version', '4']], 20],
+    ['sha256', ['--object-format=sha256'], [], 32],
+    ['gitlink', [], [['update-index', '--add', '--cacheinfo', `160000,${'1'.repeat(40)},sub`]], 20],
+  ]) {
+    const dir = repo(name, init);
+    writeFileSync(path.join(dir, 'new file.txt'), 'n');
+    for (const args of prepare) assert.equal(g(dir, ...args).status, 0, name);
+    assert.deepEqual(parsed(dir, hashLen), listed(dir), name);
+    if (name === 'gitlink') assert.ok(indexEntries(path.join(dir, '.git', 'index')).some((entry) => entry.mode === 0o160000 && entry.path === 'sub'));
+  }
+  assert.deepEqual(indexEntries(path.join(tmp, 'no-index')), []);
+  const split = repo('split');
+  g(split, 'commit', '-qm', 'x');
+  g(split, 'update-index', '--split-index');
+  writeFileSync(path.join(split, 'later'), 'l');
+  g(split, 'add', 'later');
+  assert.throws(() => parsed(split), /link/);
+  const sparse = repo('sparse');
+  g(sparse, 'commit', '-qm', 'x');
+  g(sparse, 'sparse-checkout', 'init', '--cone', '--sparse-index');
+  g(sparse, 'sparse-checkout', 'set', 'none');
+  assert.throws(() => parsed(sparse), /sdir/);
+  const file = path.join(repo('broken'), '.git', 'index');
+  const raw = readFileSync(file);
+  for (const broken of [raw.subarray(0, raw.length - 30), Buffer.concat([raw.subarray(0, 100), Buffer.from([raw[100] ^ 1]), raw.subarray(101)]), Buffer.alloc(0), Buffer.from('not an index at all, but long enough to hold a header')]) {
+    writeFileSync(file, broken);
+    assert.throws(() => indexEntries(file));
+  }
+});
+
+test('E: git 없이 읽을 수 없는 인덱스나 서브모듈이 있으면 git 을 부르지 않고 멈춘다', () => {
+  const w = merging();
+  const head = headRef(w);
+  const index = path.join(w.gitDir, 'index');
+  const raw = readFileSync(index);
+  writeFileSync(index, raw.subarray(0, raw.length - 30));
+  assertRefusedWithoutGit(w, resolveCli(w, ['--continue']), /인덱스를 git 없이 읽지 못해/, head);
+  writeFileSync(index, raw);
+  w.g(w.wt, 'update-index', '--add', '--cacheinfo', `160000,${'1'.repeat(40)},sub`);
+  assertRefusedWithoutGit(w, resolveCli(w, ['--continue']), /서브모듈/, head);
 });

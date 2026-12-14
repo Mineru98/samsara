@@ -10,6 +10,8 @@
  *   C. 조회에 실패하면 기본 경로로 추정하지 않고 멈춘다.
  *   D. 지문(trustFingerprint·trustChange)과 중첩 저장소 검사(nestedRepo)는 git 없이 파일만 읽는다.
  *      모델 실행 뒤 git 을 부르기 전에 확인한다.
+ *   E. 점검(codexGuard)은 git 을 부르기 전에 설정 파일·hook·인덱스를 git 없이 먼저 읽는다. 여기서 막히면 git 호출은
+ *      0회다. 실패 표지를 남기지 않으므로, resolver 뒤에 호스트 git 을 돌리는 명령은 매번 이 점검을 처음부터 다시 한다.
  *
  * 지원 범위는 Linux·macOS 의 연결 워크트리, git 2.42 이상이다.
  */
@@ -103,6 +105,152 @@ function gitCallback(entries) {
   return null;
 }
 
+/* ------------------------------------------------- git 없는 설정·인덱스 읽기 */
+
+const HEADER = /\[([A-Za-z0-9.-]+)(?:[ \t]+"((?:[^"\\\n]|\\[^\n])*)")?\]/y;
+const NAME = /([A-Za-z][A-Za-z0-9-]*)[ \t]*/y;
+const ESCAPE = { n: '\n', t: '\t', b: '\b', '"': '"', '\\': '\\' };
+
+/**
+ * git 설정 파일 내용(Buffer)을 git 없이 읽은 `{ key, value }` 목록. 값 없는 변수는 `git config --list` 처럼 빈 값이다.
+ * git 이 받는 문법만 받는다. 해석하지 못하는 줄이나 UTF-8 이 아닌 내용은 건너뛰지 않고 예외를 던진다.
+ */
+export function parseConfig(raw) {
+  const text = new TextDecoder('utf-8', { fatal: true }).decode(raw).replaceAll('\r\n', '\n');
+  // git 은 NUL 에서 이름과 값을 잘라 읽는다.
+  if (text.includes('\0')) throw new Error('NUL 문자가 있다');
+  const entries = [];
+  let section = null;
+  let at = 0;
+  const bad = (why) => { throw new Error(`${text.slice(0, at).split('\n').length}번째 줄: ${why}`); };
+  const match = (pattern) => {
+    pattern.lastIndex = at;
+    const found = pattern.exec(text);
+    if (found) at = pattern.lastIndex;
+    return found;
+  };
+  const readValue = () => {
+    let [out, gap, quoted, comment] = ['', '', false, false];
+    for (;;) {
+      const c = text[at];
+      if (c === undefined || c === '\n') return quoted ? bad('따옴표가 닫히지 않았다') : out;
+      at += 1;
+      if (comment) continue;
+      if (!quoted && /[ \t\r]/.test(c)) { if (out) gap += c; continue; }
+      if (!quoted && (c === '#' || c === ';')) { comment = true; continue; }
+      out += gap;
+      gap = '';
+      if (c === '"') { quoted = !quoted; continue; }
+      if (c !== '\\') { out += c; continue; }
+      const next = text[at];
+      at += 1;
+      if (next === '\n') continue;
+      if (!Object.hasOwn(ESCAPE, next ?? '')) bad('알 수 없는 이스케이프');
+      out += ESCAPE[next];
+    }
+  };
+  while (at < text.length) {
+    const c = text[at];
+    if (/[ \t\r\n]/.test(c)) { at += 1; continue; }
+    if (c === '#' || c === ';') { at = text.indexOf('\n', at) < 0 ? text.length : text.indexOf('\n', at); continue; }
+    if (c === '[') {
+      const header = match(HEADER) ?? bad('섹션 머리를 해석하지 못했다');
+      section = header[1].toLowerCase() + (header[2] === undefined ? '' : `.${header[2].replace(/\\(.)/g, '$1')}`);
+      continue;
+    }
+    const name = match(NAME);
+    if (!name || !section) bad('변수 이름을 해석하지 못했다');
+    let value = '';
+    if (text[at] === '=') {
+      at += 1;
+      value = readValue();
+    } else if (at < text.length && text[at] !== '\n') bad('변수 이름 뒤에 = 가 없다');
+    entries.push({ key: `${section}.${name[1].toLowerCase()}`, value });
+  }
+  return entries;
+}
+
+const INCLUDE_KEY = /^include(if\..+)?\.path$/i;
+/** include 값이 가리키는 파일. `~user/`·`%(prefix)/` 처럼 위치를 짐작해야 하면 null. */
+const includeFile = (base, value, env) => (value.startsWith('~/') ? path.join(env.HOME || '', value.slice(2))
+  : path.isAbsolute(value) ? path.resolve(value) : base && !/^[~%]/.test(value) ? path.resolve(path.dirname(base), value) : null);
+
+/**
+ * 설정 파일 하나와 그 include 대상을 git 없이 읽은 항목. 없는 파일은 빈 목록이다. 조건부 include 는 조건을 판정하지 않고
+ * 모두 읽는다(git 이 읽을 수 있는 것의 상위 집합). 해석하지 못하면 멈춘다.
+ */
+function fileEntries(file, env, depth = 0) {
+  if (file === '/dev/null') return [];
+  const found = statSync(file, { throwIfNoEntry: false });
+  if (!found) return [];
+  let entries;
+  try {
+    if (!found.isFile()) throw new Error('일반 파일이 아니다');
+    if (depth > 10) throw new Error('include 가 10단계를 넘는다');
+    entries = parseConfig(readFileSync(file));
+  } catch (error) {
+    stop(UNSUPPORTED, `git 설정 파일을 git 없이 해석하지 못해 호스트 git 을 부르지 않는다: ${file} (${error.message})`);
+  }
+  return entries.flatMap((entry) => {
+    if (!INCLUDE_KEY.test(entry.key) || !entry.value) return [entry];
+    const target = includeFile(file, entry.value, env);
+    // git 은 `..` 를 정규화하지 않고 연다. 심볼릭 링크를 지나는 `..` 는 정규화한 경로와 다른 파일일 수 있다.
+    const literal = entry.value.startsWith('~/') ? `${env.HOME || ''}/${entry.value.slice(2)}` : path.isAbsolute(entry.value) ? entry.value : `${path.dirname(file)}/${entry.value}`;
+    const real = (name) => (statSync(name, { throwIfNoEntry: false }) ? realpathSync.native(name) : null);
+    if (!target || !isCleanPath(target) || real(literal) !== real(target)) stop(UNSUPPORTED, `include 경로가 가리키는 파일의 위치를 확정할 수 없다: ${entry.key}=${entry.value}`);
+    return [entry, ...fileEntries(target, env, depth + 1)];
+  });
+}
+
+/**
+ * 인덱스 파일을 git 없이 읽은 `{ mode, path }` 목록. 파일이 없으면 빈 목록이다. 항목이 다른 파일에 있거나(split index)
+ * 디렉터리로 접혀 있거나(sparse index) 형식·체크섬이 맞지 않으면 예외를 던진다.
+ */
+export function indexEntries(file, hashLen = 20) {
+  if (!lstatSync(file, { throwIfNoEntry: false })) return [];
+  const raw = readFileSync(file);
+  const end = raw.length - hashLen;
+  const version = raw.readUInt32BE(4);
+  if (raw.toString('latin1', 0, 4) !== 'DIRC' || ![2, 3, 4].includes(version)) throw new Error('지원하지 않는 인덱스 형식');
+  const utf8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
+  const entries = [];
+  let at = 12;
+  let previous = Buffer.alloc(0);
+  for (let left = raw.readUInt32BE(8); left > 0; left -= 1) {
+    const start = at;
+    const flags = raw.readUInt16BE(at + 40 + hashLen);
+    const mode = raw.readUInt32BE(at + 24);
+    at += 42 + hashLen + (flags & 0x4000 ? 2 : 0);
+    let strip = 0;
+    if (version === 4) {
+      // 앞 항목 경로의 끝에서 지울 바이트 수(가변 길이 정수) 뒤에 나머지 경로가 온다.
+      let byte = raw[at++];
+      strip = byte & 127;
+      while (byte & 128) {
+        byte = raw[at++];
+        strip = ((strip + 1) << 7) + (byte & 127);
+      }
+    }
+    const nul = raw.indexOf(0, at);
+    if (nul < at || nul >= end || strip > previous.length) throw new Error('인덱스 항목이 잘렸다');
+    previous = version === 4 ? Buffer.concat([previous.subarray(0, previous.length - strip), raw.subarray(at, nul)]) : raw.subarray(at, nul);
+    // 버전 2·3 은 항목 길이를 8의 배수로 맞추는 NUL 1~8개가 붙는다.
+    at = version === 4 ? nul + 1 : start + ((nul - start + 8) & ~7);
+    entries.push({ mode, path: utf8.decode(previous) });
+  }
+  while (at < end) {
+    const name = raw.toString('latin1', at, at + 4);
+    if (name === 'link' || name === 'sdir') throw new Error(`인덱스 확장 ${name}(split·sparse index)은 git 없이 읽을 수 없다`);
+    at += 8 + raw.readUInt32BE(at + 4);
+  }
+  const sum = raw.subarray(end);
+  // index.skipHash 면 체크섬 자리가 0 으로 채워진다.
+  if (at !== end || !(sum.every((byte) => byte === 0) || createHash(hashLen === 32 ? 'sha256' : 'sha1').update(raw.subarray(0, end)).digest().equals(sum))) {
+    throw new Error('인덱스의 길이나 체크섬이 맞지 않는다');
+  }
+  return entries;
+}
+
 /* ------------------------------------------------------------- 보호 대상 */
 
 function nearestExisting(file) {
@@ -141,6 +289,33 @@ export function nestedRepo(worktree, tracked) {
   return null;
 }
 
+/** 워크트리 → git 디렉터리 → 공통 디렉터리를 git 없이 파일 규칙으로 따라간다. 연결 워크트리가 아니거나 하나로 정해지지 않으면 멈춘다. */
+function gitDirs(top) {
+  const dotGit = path.join(top, '.git');
+  if (!lstatSync(dotGit, { throwIfNoEntry: false })?.isFile()) {
+    stop(UNSUPPORTED, 'Codex resolver 는 연결 워크트리에서만 돈다. main 체크아웃은 .git 이 모델 쓰기 범위 안에 있어 호스트 git 설정과 hook 을 지킬 수 없다.');
+  }
+  const pointer = oneLine(readFileSync(dotGit));
+  const target = pointer?.startsWith('gitdir: ') ? pointer.slice('gitdir: '.length) : '';
+  if (!target || target !== target.trim()) stop(UNSUPPORTED, '워크트리의 .git 파일이 `gitdir: <경로>` 한 줄이 아니어서 git 디렉터리를 하나로 정할 수 없다.');
+  const gitDir = path.resolve(top, target);
+  const commonPointer = lstatSync(path.join(gitDir, 'commondir'), { throwIfNoEntry: false })?.isFile() ? oneLine(readFileSync(path.join(gitDir, 'commondir'))) : null;
+  if (!commonPointer) stop(UNSUPPORTED, 'Codex resolver 는 연결 워크트리에서만 돈다. git 디렉터리의 commondir 가 경로 한 줄이 아니다.');
+  const commonDir = path.resolve(gitDir, commonPointer);
+  if (!isCleanPath(gitDir) || !isCleanPath(commonDir)) stop(UNSUPPORTED, 'git 디렉터리 경로에 제어 문자나 앞뒤 공백이 있어 보호 경로를 하나로 정할 수 없다.');
+  return { dotGit, gitDir, commonDir };
+}
+
+/** 연결 워크트리의 주 체크아웃(공통 git 디렉터리 `<주 체크아웃>/.git` 의 상위). git 을 부르지 않는다. 정할 수 없으면 null. */
+export function mainCheckout(worktree) {
+  try {
+    const { commonDir } = gitDirs(realpathSync(path.resolve(worktree)));
+    return path.basename(commonDir) === '.git' ? path.dirname(commonDir) : null;
+  } catch {
+    return null;
+  }
+}
+
 function inspect(worktree, env) {
   if (!['linux', 'darwin'].includes(process.platform)) {
     stop(UNSUPPORTED, `${process.platform} 에서는 Codex resolver 의 인증 보호를 확인할 수 없어 실행하지 않는다.`);
@@ -160,18 +335,36 @@ function inspect(worktree, env) {
   // 워크트리 → git 디렉터리 → 공통 디렉터리를 git 없이 파일 규칙으로 따라간다.
   const top = realpathSync(path.resolve(worktree));
   if (!isCleanPath(top)) stop(UNSUPPORTED, '워크트리 경로에 제어 문자나 앞뒤 공백이 있어 보호 경로를 하나로 정할 수 없다.');
-  const dotGit = path.join(top, '.git');
-  if (!lstatSync(dotGit, { throwIfNoEntry: false })?.isFile()) {
-    stop(UNSUPPORTED, 'Codex resolver 는 연결 워크트리에서만 돈다. main 체크아웃은 .git 이 모델 쓰기 범위 안에 있어 호스트 git 설정과 hook 을 지킬 수 없다.');
+  const { dotGit, gitDir, commonDir } = gitDirs(top);
+  // 전역 설정 경로는 git 의 규칙으로 정한다.
+  let globals;
+  if ('GIT_CONFIG_GLOBAL' in env) globals = [env.GIT_CONFIG_GLOBAL];
+  else if (!env.HOME) stop(UNSUPPORTED, 'HOME 이 없어 git 전역 설정 경로를 정할 수 없다.');
+  else globals = [path.join(env.XDG_CONFIG_HOME || path.join(env.HOME, '.config'), 'git', 'config'), path.join(env.HOME, '.gitconfig')];
+  if (!globals.every(isCleanPath)) stop(UNSUPPORTED, 'git 전역 설정 경로가 정규화된 절대 경로로 정해지지 않는다(HOME·XDG_CONFIG_HOME·GIT_CONFIG_GLOBAL). 전역 설정을 끄려면 GIT_CONFIG_GLOBAL=/dev/null 을 쓴다.');
+
+  const refuseCallback = (key) => key && stop(CALLBACK, `호스트 git 이 모델이 고친 워크트리에서 외부 프로그램을 부를 수 있는 구성이라 실행하지 않는다: ${key}. 해당 설정을 끈 뒤 다시 실행한다.`);
+  const refuseSubmodule = (found) => found && stop(CALLBACK, '서브모듈이 있는 워크트리다. 서브모듈의 .git 은 모델이 바꿀 수 있어 호스트 git 이 그 설정을 실행할 수 있다.');
+  const refuseNested = (nested) => nested && stop(CALLBACK, `추적 경로 자리에 중첩 git 저장소가 있다: ${nested}. 호스트 git 이 그 저장소의 설정을 실행할 수 있어 Codex resolver 를 돌리지 않는다.`);
+  const hooksDir = path.join(commonDir, 'hooks');
+
+  // 원칙 E: 여기까지 git 을 부르지 않았다. git 이 읽을 설정 파일·hook·인덱스를 git 없이 먼저 보고, 막히면 git 호출 0회로 멈춘다.
+  // 시스템 설정은 위치가 빌드마다 달라 환경 변수로 정해진 경우에만 여기서 읽고, 아니면 아래에서 git var 로 확정해 본다.
+  const pinnedSystem = !gitTrue(env.GIT_CONFIG_NOSYSTEM) && isCleanPath(env.GIT_CONFIG_SYSTEM) ? [env.GIT_CONFIG_SYSTEM] : [];
+  const offline = [...pinnedSystem, ...globals, path.join(commonDir, 'config'), path.join(gitDir, 'config.worktree')].flatMap((file) => fileEntries(file, env));
+  refuseCallback(gitCallback(offline));
+  const hook = statSync(hooksDir, { throwIfNoEntry: false })?.isDirectory() ? readdirSync(hooksDir).find((name) => !name.endsWith('.sample')) : null;
+  if (hook) stop(CALLBACK, `호스트 git 이 모델이 고친 워크트리에서 hook 을 실행한다: hooks/${hook}. hook 을 치운 뒤 다시 실행한다.`);
+  const objectFormat = offline.findLast(({ key }) => key.toLowerCase() === 'extensions.objectformat')?.value ?? 'sha1';
+  let staged;
+  try {
+    if (!['sha1', 'sha256'].includes(objectFormat)) throw new Error(`알 수 없는 객체 형식 ${objectFormat}`);
+    staged = indexEntries(path.join(gitDir, 'index'), objectFormat === 'sha256' ? 32 : 20);
+  } catch (error) {
+    stop(UNSUPPORTED, `인덱스를 git 없이 읽지 못해 호스트 git 을 부르지 않는다: ${error.message}`);
   }
-  const pointer = oneLine(readFileSync(dotGit));
-  const target = pointer?.startsWith('gitdir: ') ? pointer.slice('gitdir: '.length) : '';
-  if (!target || target !== target.trim()) stop(UNSUPPORTED, '워크트리의 .git 파일이 `gitdir: <경로>` 한 줄이 아니어서 git 디렉터리를 하나로 정할 수 없다.');
-  const gitDir = path.resolve(top, target);
-  const commonPointer = lstatSync(path.join(gitDir, 'commondir'), { throwIfNoEntry: false })?.isFile() ? oneLine(readFileSync(path.join(gitDir, 'commondir'))) : null;
-  if (!commonPointer) stop(UNSUPPORTED, 'Codex resolver 는 연결 워크트리에서만 돈다. git 디렉터리의 commondir 가 경로 한 줄이 아니다.');
-  const commonDir = path.resolve(gitDir, commonPointer);
-  if (!isCleanPath(gitDir) || !isCleanPath(commonDir)) stop(UNSUPPORTED, 'git 디렉터리 경로에 제어 문자나 앞뒤 공백이 있어 보호 경로를 하나로 정할 수 없다.');
+  refuseSubmodule(staged.some(({ mode }) => mode === 0o160000));
+  refuseNested(nestedRepo(top, staged.map((entry) => entry.path)));
 
   const git = (args) => spawnSync('git', args, { cwd: top, env, maxBuffer: 64 * 1024 * 1024 });
   const reason = (r) => redact(String(r.error?.code ?? r.stderr ?? '').trim().slice(-500)) || `exit ${r.status}`;
@@ -185,12 +378,7 @@ function inspect(worktree, env) {
     }
   }
 
-  // 전역 설정: git 의 규칙으로 경로를 정하고, git var 원문이 그 규칙과 바이트 단위로 같을 때만 진행한다(git 2.42+).
-  let globals;
-  if ('GIT_CONFIG_GLOBAL' in env) globals = [env.GIT_CONFIG_GLOBAL];
-  else if (!env.HOME) stop(UNSUPPORTED, 'HOME 이 없어 git 전역 설정 경로를 정할 수 없다.');
-  else globals = [path.join(env.XDG_CONFIG_HOME || path.join(env.HOME, '.config'), 'git', 'config'), path.join(env.HOME, '.gitconfig')];
-  if (!globals.every(isCleanPath)) stop(UNSUPPORTED, 'git 전역 설정 경로가 정규화된 절대 경로로 정해지지 않는다(HOME·XDG_CONFIG_HOME·GIT_CONFIG_GLOBAL). 전역 설정을 끄려면 GIT_CONFIG_GLOBAL=/dev/null 을 쓴다.');
+  // 전역 설정: git var 원문이 위에서 정한 규칙과 바이트 단위로 같을 때만 진행한다(git 2.42+).
   const globalVar = git(['var', 'GIT_CONFIG_GLOBAL']);
   if (globalVar.status !== 0 || !globalVar.stdout.equals(Buffer.from(globals.map((file) => `${file}\n`).join('')))) {
     stop(UNSUPPORTED, 'git var GIT_CONFIG_GLOBAL 이 git 전역 설정 경로 규칙과 일치하지 않는다. 경로를 추정하지 않고 멈춘다(git 2.42 이상 필요).');
@@ -223,28 +411,21 @@ function inspect(worktree, env) {
     const cut = fields[i + 1].indexOf('\n');
     entries.push({ origin: fields[i], key: cut < 0 ? fields[i + 1] : fields[i + 1].slice(0, cut), value: cut < 0 ? '' : fields[i + 1].slice(cut + 1) });
   }
-  const refused = gitCallback(entries);
-  if (refused) stop(CALLBACK, `호스트 git 이 모델이 고친 워크트리에서 외부 프로그램을 부를 수 있는 구성이라 실행하지 않는다: ${refused}. 해당 설정을 끈 뒤 다시 실행한다.`);
-  const hooksDir = path.join(commonDir, 'hooks');
-  const hook = statSync(hooksDir, { throwIfNoEntry: false })?.isDirectory() ? readdirSync(hooksDir).find((name) => !name.endsWith('.sample')) : null;
-  if (hook) stop(CALLBACK, `호스트 git 이 모델이 고친 워크트리에서 hook 을 실행한다: hooks/${hook}. hook 을 치운 뒤 다시 실행한다.`);
+  // git 이 실제로 읽은 설정(시스템 설정, 환경 변수로 준 설정, 조건이 맞은 include)과 인덱스로 같은 조건을 다시 본다.
+  refuseCallback(gitCallback(entries));
   // 서브모듈의 .git 은 워크트리 안이라 모델이 바꿀 수 있고, 호스트의 git add -u 가 그 설정을 읽는다.
   const index = git(['ls-files', '-s', '-z']);
   if (index.status !== 0) stop(UNSUPPORTED, `인덱스를 읽지 못했다: ${reason(index)}`);
-  if (index.stdout.toString('latin1').split('\0').some((entry) => entry.startsWith('160000 '))) {
-    stop(CALLBACK, '서브모듈이 있는 워크트리다. 서브모듈의 .git 은 모델이 바꿀 수 있어 호스트 git 이 그 설정을 실행할 수 있다.');
-  }
+  refuseSubmodule(index.stdout.toString('latin1').split('\0').some((entry) => entry.startsWith('160000 ')));
   const tracked = trackedPaths(top, env);
-  const nested = nestedRepo(top, tracked);
-  if (nested) stop(CALLBACK, `추적 경로 자리에 중첩 git 저장소가 있다: ${nested}. 호스트 git 이 그 저장소의 설정을 실행할 수 있어 Codex resolver 를 돌리지 않는다.`);
+  refuseNested(nestedRepo(top, tracked));
 
   const originFile = (origin) => (origin.startsWith('file:') ? path.resolve(top, origin.slice('file:'.length)) : null);
   const extraConfig = entries.map(({ origin }) => originFile(origin)).filter(Boolean);
   // 아직 없는 include 대상은 모델이 만들 수 있으면 다음 git 호출부터 설정이 된다. 위치를 짐작해야 하면 멈춘다.
   for (const { origin, key, value } of entries) {
-    if (!/^include(if\..+)?\.path$/i.test(key) || !value) continue;
-    const base = originFile(origin);
-    const file = value.startsWith('~/') ? path.join(env.HOME || '', value.slice(2)) : path.isAbsolute(value) ? path.resolve(value) : base && !/^[~%]/.test(value) ? path.resolve(path.dirname(base), value) : null;
+    if (!INCLUDE_KEY.test(key) || !value) continue;
+    const file = includeFile(originFile(origin), value, env);
     if (!file || !isCleanPath(file)) stop(UNSUPPORTED, `include 경로가 가리키는 파일의 위치를 확정할 수 없다: ${key}=${value}`);
     extraConfig.push(file);
   }
@@ -284,7 +465,7 @@ function inspect(worktree, env) {
 }
 
 /**
- * Codex resolver 를 돌려도 되는 환경인지 본다. 막아야 하면 `{ failure: { errorCode, error } }`,
+ * Codex resolver 를 돌려도 되는 환경인지, 그리고 resolver 뒤에 이 워크트리에서 호스트 git 을 돌려도 되는지 본다. 막아야 하면 `{ failure: { errorCode, error } }`,
  * 아니면 profile 인자(args), 지문 대상(trust), 판정 상태(state), 샌드박스 점검 대상(probe).
  * 확인하지 못한 것은 통과가 아니다. 예상하지 못한 오류도 failure 로 돌려준다.
  */
