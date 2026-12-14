@@ -10,7 +10,7 @@
  * 모델은 버전 없는 계열로 적는다. codex 는 `codex debug models` 카탈로그에서 계열별 최고 버전을 고르고,
  * claude 는 `opus`·`fable` 별칭을 그대로 넘겨 CLI 가 최신 버전으로 해석하게 한다.
  */
-import { accessSync, constants, existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { accessSync, constants, existsSync, lstatSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
@@ -18,6 +18,7 @@ import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { findRepoRoot, git, readFailureReason, run, resolveSettingOrInvalid, writeIssueSettings } from './issue-common.mjs';
 import { codexGuard, mainCheckout, nestedRepo, sandboxProbe, trustChange, trustFingerprint } from './issue-merge-codex-guard.mjs';
+import { beginOperation, listOperations, transition } from './issue-journal.mjs';
 import { redact } from './issue-redact.mjs';
 import { detectHarness, SETTINGS_SCHEMA } from './issue-settings.mjs';
 
@@ -114,7 +115,7 @@ export function chooseRunner(env = process.env, projectFile) {
 
 /**
  * 이 워크트리의 resolver 가 codex 로 정해지는 환경인가. 그렇다면 resolve 는 호스트 git 을 부르기 전에 codexGuard 를 다시 통과해야 한다.
- * 직전 resolver 가 무엇이었는지는 기록하지 않으므로 `resolver runner` 와 같은 규칙(설정 → 설치 상태)으로 판정하되 git 을 부르지 않는다.
+ * 실행 기록 확인(resolverHandoff)과 별개의 이중 방어라 기록에 기대지 않고, `resolver runner` 와 같은 규칙(설정 → 설치 상태)으로 판정하되 git 을 부르지 않는다.
  * codex 가 아니라는 판정은 사용자 설정과 설치 상태로만 내린다. 주 체크아웃의 저장소 설정은 워크트리의 .git 파일을 따라가 찾으므로
  * codex 로 올리는 데만 쓴다. 주 체크아웃을 정할 수 없거나 설정을 읽지 못하면 codex 로 본다.
  */
@@ -234,6 +235,137 @@ export function buildCommand(runner, { model, effort }, { worktree, prompt, out,
   };
 }
 
+/* ------------------------------------------------- 실행 기록 (Journal) */
+
+/**
+ * resolver 실행의 결과를 기존 Operation Journal 에 남기고, 뒤이어 이 워크트리에서 호스트 git 을 돌리는 명령이 그 기록을 본다(#573).
+ * 실행 계열과 무관하다. 모델을 부르기 전에 running 으로 열어 두므로, 사후 보호 확인을 거치지 않고 끝난 실행은 통과로 남지 않는다.
+ *   completed · postCheck passed   사후 확인을 통과했고 해소도 끝났다. 그때의 HEAD·MERGE_HEAD 와 runner 를 함께 적는다
+ *   failed                         보호는 확인했지만 해소가 실패했다(exit 3)
+ *   recovery-required              사후 보호 확인이 실패했다(exit 4)
+ *   running · interrupted          끝을 확인하지 못했다
+ * 기록과 현재 상태는 git 을 부르지 않고 읽는다. 읽지 못한 것은 통과가 아니다.
+ */
+const RESOLVER_OPERATION = 'conflict-resolver';
+const HANDOFF_BLOCKED = '이 워크트리에서 git 명령을 돌리지 말고 사람에게 넘긴다. 워크트리는 버리고 다시 만든다.';
+/** 막힌 이유에 맞는 조치. */
+export const handoffAction = (history) => (history.unlocated ? '--worktree 에는 워크트리의 루트를 준다. 호스트 git 은 돌리지 않았다.'
+  : history.unreadable ? '그 기록을 쓰는 작업이 없는지와 이 워크트리의 resolver 실행이 어떻게 끝났는지 사람이 확인하고, 파일을 옮긴 뒤 다시 실행한다. 그 전에는 이 워크트리에서 git 명령을 돌리지 않는다.'
+    : HANDOFF_BLOCKED);
+const COMMIT_ID = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
+
+/** 워크트리 루트 → git 디렉터리 → 공통 git 디렉터리를 `.git`·`commondir` 파일 규칙으로 따라간다. */
+function gitDirsOf(worktree) {
+  const top = realpathSync(worktree);
+  const dotGit = path.join(top, '.git');
+  if (lstatSync(dotGit).isDirectory()) return { top, gitDir: dotGit, commonDir: realpathSync(dotGit) };
+  const pointer = readFileSync(dotGit, 'utf8').match(/^gitdir: (.+)\n$/)?.[1];
+  if (!pointer) throw new Error('.git 파일이 `gitdir: <경로>` 한 줄이 아니다');
+  const gitDir = path.resolve(top, pointer);
+  const common = readFileSync(path.join(gitDir, 'commondir'), 'utf8').trim();
+  return { top, gitDir, commonDir: realpathSync(path.resolve(gitDir, common)) };
+}
+
+/** HEAD 커밋과 진행 중인 merge 의 상대 커밋. 브랜치 ref 는 loose 파일, 없으면 packed-refs 에서 읽는다. 커밋 하나로 읽히지 않으면 예외. */
+function handoffState({ gitDir, commonDir }) {
+  const read = (file) => {
+    try {
+      return readFileSync(file, 'utf8');
+    } catch (error) {
+      if (error.code === 'ENOENT') return null;
+      throw error;
+    }
+  };
+  let head = read(path.join(gitDir, 'HEAD'))?.trim() ?? '';
+  const ref = head.match(/^ref: (refs\/heads\/\S+)$/)?.[1];
+  if (ref) {
+    head = read(path.join(commonDir, ref))?.trim()
+      ?? read(path.join(commonDir, 'packed-refs'))?.split('\n').find((line) => line.endsWith(` ${ref}`))?.split(' ')[0] ?? '';
+  }
+  const mergeHead = read(path.join(gitDir, 'MERGE_HEAD'))?.trim() ?? null;
+  if (!COMMIT_ID.test(head)) throw new Error('HEAD 커밋을 git 없이 읽지 못했다(reftable 등 파일로 읽을 수 없는 ref 저장 방식 포함)');
+  if (mergeHead !== null && !COMMIT_ID.test(mergeHead)) throw new Error('MERGE_HEAD 가 커밋 하나가 아니다');
+  return { head, mergeHead };
+}
+
+/** 모델을 부르기 직전에 연다. git 을 부르지 않는다. 현재 상태를 git 없이 읽을 수 없는 저장소면 모델을 부르기 전에 예외로 멈춘다. */
+function beginResolverRecord(worktree) {
+  const dirs = gitDirsOf(worktree);
+  handoffState(dirs);
+  const key = `${RESOLVER_OPERATION}:${dirs.top}`;
+  // 이 실행이 허용됐다는 것은 앞선 미완료 기록의 워크트리가 이미 버려졌다는 뜻이다(resolverHandoff). 복구 대기로 남기지 않는다.
+  for (const { record } of listOperations(dirs.top, { gitCommonDir: dirs.commonDir })) {
+    if (record?.idempotencyKey !== key || !['interrupted', 'recovery-required'].includes(record.status)) continue;
+    transition(record, record.status === 'interrupted' ? 'failed' : 'cancelled', { recoveryAction: '워크트리를 다시 만든 뒤의 새 resolver 실행이 닫음' });
+  }
+  const op = beginOperation({ gitCommonDir: dirs.commonDir, operationType: RESOLVER_OPERATION, idempotencyKey: key, worktreePath: dirs.top });
+  return transition(transition(op, 'prepared'), 'running');
+}
+
+/** verdict: passed(사후 확인 통과·해소 완료) | failed(해소 실패) | unverified(사후 보호 확인 실패). git 을 부르지 않는다. */
+function finishResolverRecord(op, runner, verdict, errorCode) {
+  if (verdict === 'passed') {
+    return transition(op, 'completed', { observedState: { postCheck: 'passed', runner, ...handoffState(gitDirsOf(op.worktreePath)) } });
+  }
+  return transition(op, verdict === 'failed' ? 'failed' : 'recovery-required', { errorCode, observedState: { postCheck: verdict === 'failed' ? 'passed' : 'failed', runner } });
+}
+
+/**
+ * 지금 상태를 통과로 기록한다. resolve --continue 가 앞선 통과 기록을 확인하고 직접 커밋해 HEAD 를 옮긴 뒤에 부른다.
+ * 그래야 뒤따르는 --continue --push 와 보정 커밋이 같은 기록 사슬로 이어진다.
+ */
+export function recordResolverPass(worktree, runner) {
+  return finishResolverRecord(beginResolverRecord(worktree), runner, 'passed');
+}
+
+/**
+ * 이 워크트리의 최근 resolver 실행 기록으로 호스트 git 을 이어서 돌려도 되는지 본다. git 을 부르지 않는다.
+ *   { ok: true, runner }        최근 실행이 통과로 기록됐고 지금 HEAD·MERGE_HEAD 가 그 기록과 같다
+ *   { ok: false, reason }       기록이 없거나, 해소 실패로 끝났거나, 기록과 지금 상태가 다르다. 다시 깔고 resolver 를 돌리면 된다
+ *   { blocked: true, reason }   최근 실행의 사후 보호 확인이 통과로 남지 않았거나 기록을 읽지 못했다. 이 워크트리에서는 어떤 git 도 돌리지 않는다
+ * 그 뒤에 이 경로의 워크트리를 지우거나(worktree-cleanup) 새로 만든(worktree-create) 완료 기록이 있으면 앞선 기록은 버려진 워크트리의 것이다.
+ */
+export function resolverHandoff(worktree) {
+  const blocked = (reason) => ({ ok: false, blocked: true, reason });
+  let dirs;
+  let latest = null;
+  try {
+    dirs = gitDirsOf(worktree);
+  } catch (error) {
+    // 기록 위치를 정할 수 없으면 기록을 열 수도 없어 모델이 돌지 않는다. resolver run 은 이 경우를 뒤의 점검에 맡긴다.
+    return { ...blocked(`resolver 실행 기록의 위치를 정하지 못했다: ${redact(error.message)}`), unlocated: true };
+  }
+  try {
+    const here = (file) => typeof file === 'string' && (existsSync(file) ? realpathSync(file) : path.resolve(file)) === dirs.top;
+    for (const { record, file, error } of listOperations(dirs.top, { gitCommonDir: dirs.commonDir }).reverse()) {
+      // 읽는 사이 사라진 파일은 보존 정리가 지운 끝난 기록이다. 끝나지 않은 기록은 정리 대상이 아니다.
+      if (error === 'JOURNAL_NOT_FOUND') continue;
+      if (error) return { ...blocked(`Journal 기록을 읽지 못해 그 뒤의 resolver 실행 결과를 알 수 없다: ${file} (${error})`), unreadable: true };
+      if (!here(record.worktreePath)) continue;
+      if (record.operationType === RESOLVER_OPERATION) latest = record;
+      if (latest || (['worktree-create', 'worktree-cleanup'].includes(record.operationType) && record.status === 'completed')) break;
+    }
+  } catch (error) {
+    return blocked(`resolver 실행 기록을 확인하지 못했다: ${redact(error.message)}`);
+  }
+  if (!latest) return { ok: false, reason: '이 워크트리의 resolver 실행 기록이 없다' };
+  const what = `최근 resolver 실행(${latest.operationId})`;
+  if (latest.status === 'failed') return { ok: false, reason: `${what}이 해소 실패로 끝났다` };
+  if (latest.status !== 'completed' || latest.observedState?.postCheck !== 'passed') {
+    return blocked(`${what}의 사후 보호 확인이 통과로 기록되지 않았다(${latest.status}${latest.errorCode ? ` ${latest.errorCode}` : ''})`);
+  }
+  let now;
+  try {
+    now = handoffState(dirs);
+  } catch (error) {
+    return { ok: false, reason: `지금 상태를 확인하지 못했다: ${redact(error.message)}` };
+  }
+  if (now.head !== latest.observedState.head || now.mergeHead !== latest.observedState.mergeHead) {
+    return { ok: false, reason: `${what} 뒤에 HEAD 나 진행 중인 merge 가 바뀌었다` };
+  }
+  return { ok: true, runner: latest.observedState.runner };
+}
+
 /* ------------------------------------------------------------ 서브커맨드 */
 
 function print(obj, code = 0) {
@@ -304,12 +436,19 @@ export function cmdResolver(args) {
           usageError('--checks-file 에는 command, baseExit, branchExit 를 가진 검사 객체만 넣는다');
         }
       }
+      // 보호를 확인하지 못한 실행이 있었던 워크트리에서는 다시 돌리지 않는다. 이 워크트리에서 도는 git 보다 먼저 본다.
+      const history = resolverHandoff(worktree);
+      const refuse = () => print({ errorCode: 'RESOLVER_HANDOFF_BLOCKED', error: `${history.reason}. ${handoffAction(history)}` }, 2);
+      if (history.blocked && !history.unlocated) refuse();
       const steps = resolveLadder(runner);
       const step = steps[Number(args.step) - 1];
       if (!step) usageError(`${runner} 사다리는 1~${steps.length} 단계다: ${args.step}`);
       // codex 는 인증 파일과 호스트 git 보호를 확인할 수 있는 환경에서만 돈다(issue-merge-codex-guard.mjs).
       const guard = runner === 'codex' ? codexGuard(worktree) : null;
       const instructions = resolverInstructions();
+      // 기록 위치를 정할 수 없으면(.git 파일 변조, 워크트리 루트가 아닌 경로) 기록을 볼 수도 열 수도 없다. 이 경로에서 git 을 부르기 전에 멈춘다.
+      // codex 는 위 codexGuard 가 git 없이 같은 것을 잡아 그 errorCode 로 멈춘다.
+      if (history.unlocated && !guard && !args.dryRun) refuse();
       if (runner === 'agy' && !args.dryRun) {
         const stages = git(['ls-files', '-u', '-z'], { cwd: worktree });
         if (stages.code !== 0) throw new Error('충돌 인덱스를 읽지 못했다.');
@@ -361,6 +500,8 @@ export function cmdResolver(args) {
         // 모델 실행 뒤 git 을 부르기 전에 비교할 기준. git 없이 파일만 읽는다.
         trustBefore = trustFingerprint(guard.trust);
       }
+      // 여기서부터 끝을 기록하지 못하고 죽으면 통과가 아니다. 기록을 열 수 없으면 모델을 부르지 않는다.
+      const record = beginResolverRecord(worktree);
       const r = run(command.cmd, command.args, { cwd: command.cwd, input: command.input });
       let agyError = null;
       if (runner === 'agy' && r.code === 0) {
@@ -381,10 +522,14 @@ export function cmdResolver(args) {
         // 뒤이어 호스트 git(state·resolve --continue)이 이 워크트리에서 돈다. git 을 부르기 전에 기준부터 git 없이
         // 확인하고, 다르거나 읽지 못하면 git 을 한 번도 부르지 않고 멈춘다. 통과하면 git 으로만 보이는 조건을 다시 본다.
         const handoff = '이 워크트리에서 git 명령(--continue·--abort·reset 포함)을 돌리지 말고 사람에게 넘긴다.';
-        const stopped = (errorCode, error) => print({
-          ok: false, code: r.code, ...summary, errorCode, error: `${error} ${handoff}`,
-          stderr: r.code === 0 ? undefined : r.err.slice(-2000),
-        }, 4);
+        const stopped = (errorCode, error) => {
+          // 기록하지 못해도 running 으로 남아 통과가 되지 않는다.
+          try { finishResolverRecord(record, runner, 'unverified', errorCode); } catch { /* 아래 exit 4 가 먼저다 */ }
+          print({
+            ok: false, code: r.code, ...summary, errorCode, error: `${error} ${handoff}`,
+            stderr: r.code === 0 ? undefined : r.err.slice(-2000),
+          }, 4);
+        };
         const changed = trustChange(guard.trust, trustBefore);
         if (changed) stopped('CODEX_AUTH_PROTECTION_UNVERIFIED', `모델 실행 뒤 보호 경로가 바뀌었다: ${changed}.`);
         // 모델이 워크트리에 만든 저장소는 호스트의 git add -u 가 gitlink 로 기록해 그 설정이 실행된다.
@@ -455,6 +600,7 @@ export function cmdResolver(args) {
         }
       }
       if (command.stdoutTo) writeFileSync(command.stdoutTo, `${r.out}\n`, 'utf8');
+      finishResolverRecord(record, runner, ok ? 'passed' : 'failed', ok ? undefined : 'RESOLVER_FAILED');
       print({
         ok, code: r.code, ...summary,
         headChanged: headChanged || undefined,

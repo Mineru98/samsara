@@ -300,7 +300,8 @@ test('워크트리의 HEAD 를 못 읽으면 CLI 를 부르지 않고 멈춘다'
   writeFileSync(path.join(e.tmp, 'p.md'), 'x');
   const r = resolverWithGit(e, 'run', '--runner', 'claude', '--step', '1', '--worktree', e.tmp, '--prompt-file', path.join(e.tmp, 'p.md'), '--out', path.join(e.tmp, 'o'));
   assert.equal(r.code, 2);
-  assert.match(r.json.error, /HEAD/);
+  // git 저장소가 아닌 경로는 HEAD 를 읽기 전에, 실행 기록의 위치를 정하지 못해 멈춘다(#573).
+  assert.match(r.json.error, /resolver 실행 기록의 위치를 정하지 못했다/);
   assert.equal(existsSync(path.join(e.bin, 'calls.jsonl')), false);
 });
 

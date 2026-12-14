@@ -78,12 +78,12 @@ export function journalDir(cwd = process.cwd()) {
   return path.join(repoIdentity(cwd), 'samsara', 'journal');
 }
 
-export function beginOperation({ cwd, ...fields }) {
+/** gitCommonDir 을 주면 git 을 부르지 않고 그 저장소에 기록한다. */
+export function beginOperation({ cwd, gitCommonDir = repoIdentity(cwd), ...fields }) {
   const unknown = Object.keys(fields).filter((key) => !START_FIELDS.includes(key));
   if (unknown.length > 0) throw new TypeError(`journal 에 기록하지 않는 필드: ${unknown.join(', ')}`);
   if (!fields.operationType || !fields.idempotencyKey) throw new TypeError('operationType 과 idempotencyKey 가 필요하다');
 
-  const gitCommonDir = repoIdentity(cwd);
   const dir = ensureDir(gitCommonDir);
   const now = new Date().toISOString();
   prune(dir, Date.now());
@@ -158,9 +158,12 @@ export function readOperation(cwd, operationId) {
   return readFile(path.join(dir, `${operationId}.json`));
 }
 
-/** 시작 순으로 돌려준다. 읽지 못한 파일은 { file, error } 로 남겨 손상을 숨기지 않는다. */
-export function listOperations(cwd) {
-  const dir = journalDir(cwd);
+/**
+ * 시작 순으로 돌려준다. 읽지 못한 파일은 { file, error } 로 남겨 손상을 숨기지 않는다.
+ * gitCommonDir 을 주면 git 을 부르지 않고 그 저장소의 기록을 읽는다.
+ */
+export function listOperations(cwd, { gitCommonDir } = {}) {
+  const dir = gitCommonDir ? path.join(gitCommonDir, 'samsara', 'journal') : journalDir(cwd);
   // existsSync 는 symlink 를 따라가 dangling symlink 를 "없음"으로 본다. symlink 면 assertSafeDirs 가 멈춘다.
   if (!fs.existsSync(dir) && !isSymlink(dir) && !isSymlink(path.dirname(dir))) return [];
   assertSafeDirs(dir);

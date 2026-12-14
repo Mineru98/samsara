@@ -41,7 +41,7 @@ import { createTracker, gitHost, reportStatusFailure, setTrackerStatus, validRel
 import { cmdPhase, triggerIssues } from './issue-merge-phase.mjs';
 import { reportSettingsError, SettingsError } from './issue-settings.mjs';
 import { codexGuard, nestedRepo, trackedPaths } from './issue-merge-codex-guard.mjs';
-import { cmdResolver, codexExpected } from './issue-merge-resolver.mjs';
+import { cmdResolver, codexExpected, handoffAction, recordResolverPass, resolverHandoff } from './issue-merge-resolver.mjs';
 import { clearMergeConflictEvidence, recordMergeConflictEvidence } from './merge-conflict-evidence.mjs';
 import { ciGate, cmdCi, readNoCi } from './issue-merge-ci.mjs';
 import { gateAction } from './issue-ontology.mjs';
@@ -672,6 +672,8 @@ function cmdResolve(args) {
   const wt = path.resolve(args.worktree);
   if (!existsSync(wt)) fail(`워크트리를 찾을 수 없다: ${wt}`);
   // resolver 가 다녀간 워크트리일 수 있다. 시작·진행 보고·--continue·--abort 모두 첫 git 호출 전에 본다.
+  const refusedByHistory = handoffError(args.continue, resolverHandoff(wt));
+  if (refusedByHistory) fail(refusedByHistory);
   if (codexExpected(wt)) {
     const refused = hostGitError(wt);
     if (refused) fail(refused);
@@ -786,8 +788,22 @@ function cmdResolve(args) {
 const REVISION_MESSAGE = 'fix(merge): critic 지적에 따라 충돌 해소 보정';
 
 /**
- * resolver 뒤에 이 워크트리에서 호스트 git 을 돌려도 되는지 본다(#573). 안 되면 오류 문장.
- * resolver 의 사후 확인이 실패했는지는 어디에도 남기지 않는다. 대신 resolver 가 codex 로 정해지는 환경이면 모델 호출 전과
+ * resolver 실행 기록(Journal)으로 이 워크트리에서 호스트 git 을 이어서 돌려도 되는지 본다(#573). 안 되면 오류 문장. git 을 부르지 않는다.
+ * 사후 보호 확인이 통과로 남지 않은 실행이 있었으면 resolve 의 어떤 형태도 진행하지 않는다. 해소를 이어받는 명령(--continue,
+ * --continue --push, 보정 커밋)은 최근 실행이 통과로 기록됐고 지금 HEAD·진행 중인 merge 가 그 기록과 같을 때만 진행한다.
+ * 실행 계열과 무관하다.
+ */
+function handoffError(continuing, history) {
+  if (history.blocked) return `resolver 의 사후 보호 확인이 통과로 기록되지 않아 진행하지 않았다: ${history.reason}. ${handoffAction(history)}`;
+  if (continuing && !history.ok) {
+    return `통과로 기록된 resolver 실행을 확인하지 못해 진행하지 않았다: ${history.reason}. 진행 중인 merge 는 resolve --abort 로 되돌리고 resolve 와 resolver run 으로 다시 시작한다.`;
+  }
+  return null;
+}
+
+/**
+ * resolver 뒤에 이 워크트리에서 호스트 git 을 돌려도 되는지 지금 상태로 한 번 더 본다(#573). 안 되면 오류 문장.
+ * 실행 기록 확인(handoffError)과 별개의 이중 방어다. resolver 가 codex 로 정해지는 환경이면 모델 호출 전과
  * 같은 점검(codexGuard)을 처음부터 다시 하고, git 없이 보는 단계에서 막히면 git 을 한 번도 부르지 않는다.
  * 그 밖의 환경에서는 추적 경로 자리의 중첩 저장소만 본다. git add -u 가 그것을 gitlink 로 기록하면 이후 git 이 그 저장소의
  * 설정을 실행한다. 추적 경로와 무관한 저장소(무시된 node_modules 등)는 막지 않는다.
@@ -809,7 +825,8 @@ function hostGitError(wt) {
 
 /** 추적 중인 파일만 담는다. 의미 충돌 수정·재생성한 생성물은 들어가고, 검사가 남긴 새 파일은 빠진다. */
 function commitResolution(wt) {
-  const refused = hostGitError(wt);
+  const history = resolverHandoff(wt);
+  const refused = handoffError(true, history) ?? hostGitError(wt);
   if (refused) return refused;
   // --continue 로 merge 를 이미 커밋했고 그 뒤 바뀐 추적 파일이 없으면 커밋할 것이 없다. 실패가 아니다.
   // git 출력 문구는 untracked 유무와 언어 설정에 따라 바뀌므로 상태로 판정한다.
@@ -829,7 +846,14 @@ function commitResolution(wt) {
   if (c.code === 0 && merging) {
     try { clearMergeConflictEvidence(wt); } catch { console.error('! 병합 충돌 증거를 정리하지 못했다.'); }
   }
-  return c.code !== 0 ? `커밋 실패: ${c.err || c.out}` : null;
+  if (c.code !== 0) return `커밋 실패: ${c.err || c.out}`;
+  // 확인한 통과 기록 위에서 호스트가 HEAD 를 옮겼다. 뒤따르는 --continue --push·보정 커밋이 이 상태를 기록에서 찾게 한다.
+  try {
+    recordResolverPass(wt, history.runner);
+  } catch (error) {
+    console.error(`! 커밋한 상태를 Journal 에 기록하지 못했다(${redact(error.message)}). 다음 --continue 는 resolver 를 다시 돌린 뒤에만 진행된다.`);
+  }
+  return null;
 }
 
 /** critic 이 본 해소 내용 그대로일 때만 커밋하고 push 한다. push 는 force 가 아니라서 원격이 앞서 있으면 거부된다. */
@@ -1774,7 +1798,7 @@ reportSettingsError(() => {
     case 'resolve': cmdResolve(args); break;
     case 'resolver': cmdResolver(args); break;
     case 'ci': cmdCi(args); break;
-    case 'approve': cmdApprove(repoRoot(), args); break;
+    case 'approve': cmdApprove(repoRoot, args); break;
     case 'merge': cmdMerge(args); break;
     case 'close': cmdClose(args); break;
     case 'unblocked': cmdUnblocked(args); break;

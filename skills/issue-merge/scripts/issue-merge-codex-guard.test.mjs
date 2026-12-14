@@ -1,7 +1,7 @@
 import '../../../tests/isolate-git-env.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, cpSync, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test, { after } from 'node:test';
@@ -20,6 +20,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const DIR = path.dirname(fileURLToPath(import.meta.url));
 const SCRIPT = path.join(DIR, 'issue-merge.mjs');
 const { codexGuard, indexEntries, nestedRepo, parseConfig, singlePath, trustChange, trustFingerprint } = await import(pathToFileURL(path.join(DIR, 'issue-merge-codex-guard.mjs')));
+const { recordResolverPass } = await import(pathToFileURL(path.join(DIR, 'issue-merge-resolver.mjs')));
+const { beginOperation, listOperations, transition } = await import(pathToFileURL(path.join(DIR, 'issue-journal.mjs')));
 const REAL_GIT = spawnSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).stdout.trim();
 const scratch = realpathSync(mkdtempSync(path.join(tmpdir(), 'issue-merge-codex-guard-test-')));
 after(() => rmSync(scratch, { recursive: true, force: true }));
@@ -457,6 +459,7 @@ test('resolver 가 끝난 뒤 생긴 중첩 저장소도 resolve --continue 가 
   writeFileSync(path.join(w.wt, 'tracked.txt'), 'feat\n');
   g(w.wt, 'commit', '-qam', 'feat');
   assert.equal(g(w.wt, 'merge', 'origin/main').status, 1);
+  recordResolverPass(w.wt, 'claude');
   spawnSync('sh', ['-c', plantRepo(w, 'tracked.txt')], { cwd: w.wt });
   const r = spawnSync(process.execPath, [SCRIPT, 'resolve', '--worktree', w.wt, '--base', 'main', '--continue'], { cwd: w.main, encoding: 'utf8', env: envOf(w) });
   assert.notEqual(r.status, 0, r.stdout + r.stderr);
@@ -639,8 +642,11 @@ const hostRan = (w) => path.join(w.tmp, 'host-ran');
 /** 호스트 git 이 실행하면 표지를 남기는 프로그램을 `file` 에 만드는 sh 조각. */
 const program = (w, file) => `printf '#!/bin/sh\\ntouch %s\\n' ${sh(hostRan(w))} > ${sh(file)} && chmod +x ${sh(file)}`;
 
-/** tracked.txt 가 충돌한 채 merge 가 진행 중인 워크트리. origin 은 주 체크아웃이다. conflict 가 false 면 충돌 없이 뒤처져 있다. */
-function merging({ conflict = true, ...options } = {}) {
+/**
+ * tracked.txt 가 충돌한 채 merge 가 진행 중인 워크트리. origin 은 주 체크아웃이다. conflict 가 false 면 충돌 없이 뒤처져 있다.
+ * recorded 면 resolver 가 이 상태에서 정상 완료했다고 Journal 에 기록돼 있다(resolver 대역). 뒤에 run 을 부르면 그 실행의 기록이 최근 기록이 된다.
+ */
+function merging({ conflict = true, recorded = true, ...options } = {}) {
   const w = tracked(options);
   w.g = (cwd, ...args) => spawnSync(REAL_GIT, ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd, encoding: 'utf8' });
   w.g(w.main, 'remote', 'add', 'origin', w.main);
@@ -654,6 +660,7 @@ function merging({ conflict = true, ...options } = {}) {
     writeFileSync(path.join(w.wt, 'tracked.txt'), 'feat\n');
     w.g(w.wt, 'commit', '-qam', 'feat');
     assert.equal(w.g(w.wt, 'merge', 'origin/main').status, 1);
+    if (recorded) recordResolverPass(w.wt, 'codex');
   }
   return w;
 }
@@ -679,6 +686,29 @@ function assertRefusedWithoutGit(w, r, error, head) {
   assert.equal(headRef(w), head);
 }
 
+/** resolver 실행 기록 때문에 git 을 한 번도 부르지 않고 거부했다. 사후 보호 확인이 통과로 남지 않은 워크트리는 사람에게 넘긴다. */
+function assertBlockedByRecord(w, r, reason, head, action = /사람에게 넘긴다\. 워크트리는 버리고 다시 만든다/) {
+  assert.notEqual(r.code, 0, r.text);
+  assert.match(r.text, /사후 보호 확인이 통과로 기록되지 않아 진행하지 않았다/);
+  assert.match(r.text, action);
+  assert.match(r.text, reason);
+  assert.deepEqual(events(w), [], '호스트 git·codex 호출 0회');
+  assert.equal(existsSync(hostRan(w)), false);
+  assert.equal(headRef(w), head);
+}
+
+/** 통과로 기록된 resolver 실행을 확인하지 못해 git 을 한 번도 부르지 않고 거부했다. 다시 깔고 resolver 를 돌리면 된다. */
+function assertNotContinued(w, r, reason, head) {
+  assert.equal(r.code, 1, r.text);
+  assert.match(r.text, /통과로 기록된 resolver 실행을 확인하지 못해 진행하지 않았다.*resolver run 으로 다시 시작한다/);
+  assert.match(r.text, reason);
+  assert.deepEqual(events(w), [], '호스트 git·codex 호출 0회');
+  assert.equal(headRef(w), head);
+}
+
+const records = (w) => listOperations(w.main, { gitCommonDir: w.common }).map((item) => item.record).filter((record) => record?.operationType === 'conflict-resolver');
+const lastRecord = (w) => records(w).at(-1);
+
 // 모델(테스트 더블)이 워크트리에서 돌리는 명령. 실제 샌드박스가 없어 보호 경로에도 쓴다.
 const PLANTS = [
   ['공통 hooks 의 hook', (w) => program(w, path.join(w.common, 'hooks', 'pre-commit')), /hooks\/pre-commit/, 'CODEX_AUTH_PROTECTION_UNVERIFIED'],
@@ -690,7 +720,7 @@ const PLANTS = [
   ['추적 파일 자리의 중첩 저장소', (w) => plantRepo(w, 'tracked.txt'), /중첩 git 저장소/, 'CODEX_GIT_CALLBACK_REFUSED'],
 ];
 
-for (const [name, plant, error, errorCode] of PLANTS) {
+for (const [name, plant, , errorCode] of PLANTS) {
   test(`E: 모델이 심은 ${name} 때문에 exit 4 로 끝난 뒤, 별도 프로세스의 resolve --continue 는 호스트 git 0회로 멈춘다`, () => {
     const w = merging({ model: plant });
     const head = headRef(w);
@@ -698,7 +728,7 @@ for (const [name, plant, error, errorCode] of PLANTS) {
     assert.equal(r.code, 4, r.text);
     assert.equal(r.json.errorCode, errorCode);
     assert.deepEqual(gitAfterModel(w), []);
-    assertRefusedWithoutGit(w, resolveCli(w, ['--continue']), error, head);
+    assertBlockedByRecord(w, resolveCli(w, ['--continue']), new RegExp(`recovery-required ${errorCode}`), head);
     assert.ok(existsSync(path.join(w.gitDir, 'MERGE_HEAD')), '진행 중인 merge 를 건드리지 않는다');
   });
 }
@@ -770,16 +800,11 @@ test('E: 정상 완료 뒤에는 진행 보고·--continue·보정 커밋이 그
   assert.equal(w.g(w.wt, 'status', '--porcelain', '--untracked-files=no').stdout, '');
 });
 
-test('E: 정상 완료 뒤에는 --abort 로 되돌릴 수 있고, 사후 확인이 실패했어도 점검을 다시 통과하면 진행된다', () => {
+test('E: 정상 완료 뒤에는 --abort 로 되돌릴 수 있다', () => {
   const w = merging({ model: () => "printf 'resolved\\n' > tracked.txt" });
   assert.equal(run(w).code, 0);
   const aborted = resolveCli(w, ['--abort']);
   assert.equal(aborted.json?.aborted, true, aborted.text);
-  // 다른 세션이 실행 중에 공통 config 를 바꾼 경우(오탐)처럼, 위험하지 않은 변경으로 난 exit 4 는 다음 명령을 막지 않는다.
-  const benign = merging({ model: (x) => `printf 'resolved\\n' > tracked.txt && printf '[branch "feat/1-x"]\\n\\tremote = origin\\n' >> ${sh(path.join(x.common, 'config'))}` });
-  assert.equal(run(benign).code, 4);
-  const merged = resolveCli(benign, ['--continue']);
-  assert.equal(merged.json?.committed, true, merged.text);
 });
 
 test('E: resolver 가 codex 로 정해지지 않는 환경에서는 전체 점검을 걸지 않고, 저장소 설정이 codex 면 건다', () => {
@@ -916,4 +941,270 @@ test('E: git 없이 읽을 수 없는 인덱스나 서브모듈이 있으면 git
   writeFileSync(index, raw);
   w.g(w.wt, 'update-index', '--add', '--cacheinfo', `160000,${'1'.repeat(40)},sub`);
   assertRefusedWithoutGit(w, resolveCli(w, ['--continue']), /서브모듈/, head);
+});
+
+/* ------------------------------ 원칙 F: resolver 실행 기록(Journal)과 후속 진입점 */
+
+const RESOLVE = "printf 'resolved\\n' > tracked.txt";
+const journalFiles = (w) => readdirSync(path.join(w.common, 'samsara', 'journal')).filter((name) => name.endsWith('.json')).sort();
+
+/** claude·agy 대역을 깔고 그 실행 계열로 resolver 를 돌린다. 워크트리에서 `model` 을 실행한다. */
+function runAs(w, runner, model = RESOLVE) {
+  const answer = runner === 'agy'
+    ? JSON.stringify({ event: 'result', result: { status: 'SUCCESS', response: '{"verdict":"resolved","resolved":[],"semanticRisks":[]}' } })
+    : '{"verdict":"resolved"}';
+  writeFileSync(path.join(w.bin, runner), `#!/bin/sh\nprintf '${runner} run\\n' >> ${sh(w.log)}\n${model} || exit 1\nprintf '%s\\n' ${sh(answer)}\n`);
+  chmodSync(path.join(w.bin, runner), 0o755);
+  const r = spawnSync(process.execPath, [SCRIPT, 'resolver', 'run', '--runner', runner, '--step', '1', '--worktree', w.wt,
+    '--prompt-file', w.prompt, '--out', w.out], { cwd: w.tmp, encoding: 'utf8', env: envOf(w) });
+  let json = null;
+  try { json = JSON.parse(r.stdout); } catch { /* 아래 단언이 stdout 을 보여 준다 */ }
+  return { code: r.status, json, text: r.stdout + r.stderr };
+}
+
+test('F: 정상 완료한 실행은 통과·runner·그때의 HEAD 와 MERGE_HEAD 로 기록되고, 호스트가 커밋할 때마다 기록이 이어진다', () => {
+  const w = merging({ recorded: false, model: () => RESOLVE });
+  const [head, mergeHead] = [w.g(w.wt, 'rev-parse', 'HEAD').stdout.trim(), w.g(w.wt, 'rev-parse', 'MERGE_HEAD').stdout.trim()];
+  assert.equal(run(w).code, 0);
+  assert.equal(records(w).length, 1);
+  assert.equal(lastRecord(w).status, 'completed');
+  assert.equal(lastRecord(w).worktreePath, w.wt);
+  assert.deepEqual(lastRecord(w).observedState, { postCheck: 'passed', runner: 'codex', head, mergeHead });
+
+  const merged = resolveCli(w, ['--continue']);
+  assert.equal(merged.json?.committed, true, merged.text);
+  assert.deepEqual(lastRecord(w).observedState, { postCheck: 'passed', runner: 'codex', head: w.g(w.wt, 'rev-parse', 'HEAD').stdout.trim(), mergeHead: null });
+  // 커밋할 것이 없는 --continue 는 기록을 늘리지 않는다.
+  const count = records(w).length;
+  assert.equal(resolveCli(w, ['--continue']).json?.committed, true);
+  assert.equal(records(w).length, count);
+  writeFileSync(path.join(w.wt, 'tracked.txt'), 'revised\n');
+  assert.equal(resolveCli(w, ['--continue']).json?.committed, true);
+  assert.equal(lastRecord(w).observedState.head, w.g(w.wt, 'rev-parse', 'HEAD').stdout.trim());
+  assert.ok(records(w).every((record) => record.status === 'completed'));
+});
+
+test('F: 사후 보호 확인이 실패한 워크트리는 위험하지 않은 변경이었어도 resolve 의 모든 형태와 resolver 의 다음 단계가 호스트 git 0회로 멈춘다', () => {
+  // 다른 세션이 실행 중에 공통 config 를 바꾼 경우처럼 새 점검으로는 가려낼 수 없는 exit 4 다. 판단은 직전 실행의 기록이 한다.
+  const w = merging({ model: (x) => `${RESOLVE} && printf '[branch "feat/1-x"]\\n\\tremote = origin\\n' >> ${sh(path.join(x.common, 'config'))}` });
+  const head = headRef(w);
+  const r = run(w);
+  assert.equal(r.code, 4, r.text);
+  assert.equal(lastRecord(w).status, 'recovery-required');
+  assert.equal(lastRecord(w).errorCode, 'CODEX_AUTH_PROTECTION_UNVERIFIED');
+  assert.deepEqual(lastRecord(w).observedState, { postCheck: 'failed', runner: 'codex' });
+  for (const more of [[], ['--continue'], ['--continue', '--push'], ['--abort']]) {
+    assertBlockedByRecord(w, resolveCli(w, more), /recovery-required CODEX_AUTH_PROTECTION_UNVERIFIED/, head);
+  }
+  // 실행 계열이 codex 로 정해지지 않는 환경이어도 같다.
+  writeFileSync(path.join(w.bin, 'claude'), '#!/bin/sh\n');
+  chmodSync(path.join(w.bin, 'claude'), 0o755);
+  mkdirSync(path.join(w.home, '.issue'));
+  writeFileSync(path.join(w.home, '.issue', 'settings.json'), JSON.stringify({ merge: { resolverRunner: 'claude' } }));
+  assertBlockedByRecord(w, resolveCli(w, ['--continue']), /recovery-required/, head);
+  for (const next of [() => run(w), () => runAs(w, 'claude')]) {
+    rmSync(w.log, { force: true });
+    const again = next();
+    assert.equal(again.code, 2, again.text);
+    assert.equal(again.json.errorCode, 'RESOLVER_HANDOFF_BLOCKED');
+    assert.deepEqual(events(w), [], '모델·호스트 git 호출 0회');
+  }
+  assert.ok(existsSync(path.join(w.gitDir, 'MERGE_HEAD')), '진행 중인 merge 를 건드리지 않는다');
+  assert.equal(records(w).length, 2, '막힌 실행은 기록을 늘리지 않는다');
+});
+
+test('F: resolver 실행 기록이 없으면 해소를 이어받는 명령만 호스트 git 0회로 멈추고, 보고와 --abort 는 된다', () => {
+  const w = merging({ recorded: false });
+  const head = headRef(w);
+  writeFileSync(path.join(w.wt, 'tracked.txt'), 'resolved\n');
+  for (const more of [['--continue'], ['--continue', '--push']]) {
+    assertNotContinued(w, resolveCli(w, more), /resolver 실행 기록이 없다/, head);
+  }
+  assert.ok(existsSync(path.join(w.gitDir, 'MERGE_HEAD')));
+  assert.equal(resolveCli(w).json?.alreadyInProgress, true);
+  assert.equal(resolveCli(w, ['--abort']).json?.aborted, true);
+});
+
+test('F: 기록 뒤에 HEAD 나 진행 중인 merge 가 바뀌었으면 호스트 git 0회로 멈추고, resolver 를 다시 돌리면 진행된다', () => {
+  const w = merging({ model: () => RESOLVE });
+  // merge 를 되돌리면 기록한 MERGE_HEAD 가 없다.
+  w.g(w.wt, 'merge', '--abort');
+  assertNotContinued(w, resolveCli(w, ['--continue']), /HEAD 나 진행 중인 merge 가 바뀌었다/, headRef(w));
+  // 같은 merge 를 다시 깔아도 그 사이 브랜치에 커밋이 생겼으면 기록한 HEAD 가 아니다.
+  writeFileSync(path.join(w.wt, 'pkg', 'a.txt'), 'y\n');
+  w.g(w.wt, 'commit', '-qam', 'more');
+  assert.equal(w.g(w.wt, 'merge', 'origin/main').status, 1);
+  const head = headRef(w);
+  for (const more of [['--continue'], ['--continue', '--push']]) {
+    assertNotContinued(w, resolveCli(w, more), /HEAD 나 진행 중인 merge 가 바뀌었다/, head);
+  }
+  // packed-refs 로 옮겨도 같은 커밋이면 같은 상태다.
+  assert.equal(run(w).code, 0);
+  w.g(w.main, 'pack-refs', '--all');
+  assert.equal(existsSync(path.join(w.common, 'refs', 'heads', 'feat', '1-x')), false);
+  assert.equal(resolveCli(w, ['--continue']).json?.committed, true);
+});
+
+const UNREADABLE = /사람이 확인하고, 파일을 옮긴 뒤 다시 실행한다\. 그 전에는 이 워크트리에서 git 명령을 돌리지 않는다/;
+
+test('F: Journal 기록을 읽지 못하면 resolve 의 모든 형태가 호스트 git 0회로 멈춘다', () => {
+  const w = merging();
+  const head = headRef(w);
+  const file = path.join(w.common, 'samsara', 'journal', journalFiles(w).at(-1));
+  const text = readFileSync(file, 'utf8');
+  writeFileSync(file, text.slice(0, 40));
+  for (const more of [[], ['--continue'], ['--continue', '--push'], ['--abort']]) {
+    assertBlockedByRecord(w, resolveCli(w, more), /Journal 기록을 읽지 못해.*JOURNAL_CORRUPT/, head, UNREADABLE);
+  }
+  // 내용을 고쳐 통과로 바꾼 기록은 checksum 이 맞지 않는다.
+  writeFileSync(file, text.replace('"head":"', '"head":"0'));
+  assertBlockedByRecord(w, resolveCli(w, ['--continue']), /JOURNAL_CORRUPT/, head, UNREADABLE);
+  writeFileSync(file, text);
+  // journal 폴더가 symlink 면 어느 기록도 믿지 않는다.
+  const dir = path.join(w.common, 'samsara', 'journal');
+  cpSync(dir, path.join(w.tmp, 'elsewhere'), { recursive: true });
+  rmSync(dir, { recursive: true });
+  symlinkSync(path.join(w.tmp, 'elsewhere'), dir);
+  assertBlockedByRecord(w, resolveCli(w, ['--continue']), /JOURNAL_UNSAFE_PATH/, head);
+});
+
+test('F: 해소에 실패한 실행(exit 3) 뒤에는 --continue 가 호스트 git 0회로 멈추고, --abort 로 되돌려 다음 단계를 돌릴 수 있다', () => {
+  const w = merging({ model: () => 'exit 1' });
+  const head = headRef(w);
+  assert.equal(run(w).code, 3);
+  assert.equal(lastRecord(w).status, 'failed');
+  assert.deepEqual(lastRecord(w).observedState, { postCheck: 'passed', runner: 'codex' });
+  writeFileSync(path.join(w.wt, 'tracked.txt'), 'resolved\n');
+  assertNotContinued(w, resolveCli(w, ['--continue']), /해소 실패로 끝났다/, head);
+  assert.equal(resolveCli(w, ['--abort']).json?.aborted, true);
+  assert.equal(resolveCli(w).json?.started, true);
+  writeFileSync(path.join(w.bin, 'codex'), readFileSync(path.join(w.bin, 'codex'), 'utf8').replace('"exit 1"', JSON.stringify(RESOLVE)));
+  assert.equal(run(w).code, 0);
+  assert.equal(resolveCli(w, ['--continue']).json?.committed, true);
+});
+
+test('F: 모델을 돌리던 resolver 프로세스가 죽으면 끝을 확인하지 못한 실행으로 남아 호스트 git 0회로 멈춘다', () => {
+  // 모델 대역이 자신을 부른 resolver 프로세스(부모의 부모)를 죽인다.
+  const w = merging({ model: () => `${RESOLVE} && kill -9 $(ps -o ppid= -p $PPID)` });
+  const head = headRef(w);
+  const r = run(w);
+  assert.notEqual(r.code, 0, r.text);
+  assert.equal(lastRecord(w).status, 'running');
+  for (const more of [[], ['--continue'], ['--abort']]) {
+    assertBlockedByRecord(w, resolveCli(w, more), /running/, head);
+  }
+});
+
+test('F: 워크트리를 지우고 새로 만든 기록이 있으면 버려진 워크트리의 실패 기록은 새 워크트리를 막지 않는다', () => {
+  const w = merging({ model: (x) => `${RESOLVE} && printf '[branch "feat/1-x"]\\n\\tremote = origin\\n' >> ${sh(path.join(x.common, 'config'))}` });
+  assert.equal(run(w).code, 4);
+  const failed = lastRecord(w).operationId;
+  // 다른 경로의 정리 기록은 이 워크트리와 무관하다.
+  for (const worktreePath of [path.join(w.tmp, 'other'), w.wt]) {
+    if (worktreePath === w.wt) {
+      w.g(w.main, 'worktree', 'remove', '--force', w.wt);
+      w.g(w.main, 'worktree', 'add', '-q', w.wt, 'feat/1-x');
+      assert.equal(w.g(w.wt, 'merge', 'origin/main').status, 1);
+    }
+    assertBlockedByRecord(w, resolveCli(w, ['--abort']), /recovery-required/, headRef(w));
+    let op = beginOperation({ cwd: w.main, operationType: 'worktree-cleanup', idempotencyKey: `worktree-cleanup:${worktreePath}`, worktreePath });
+    op = transition(transition(op, 'prepared'), 'running');
+    // 끝나지 않은 정리는 워크트리가 버려졌다는 근거가 아니다.
+    assertBlockedByRecord(w, resolveCli(w, ['--abort']), /recovery-required/, headRef(w));
+    transition(op, 'completed');
+  }
+  assert.equal(resolveCli(w).json?.alreadyInProgress, true);
+  assertNotContinued(w, resolveCli(w, ['--continue']), /resolver 실행 기록이 없다/, headRef(w));
+  writeFileSync(path.join(w.bin, 'codex'), readFileSync(path.join(w.bin, 'codex'), 'utf8').replace(/execSync\(".*", \{ cwd/, `execSync(${JSON.stringify(RESOLVE)}, { cwd`));
+  assert.equal(run(w).code, 0);
+  assert.equal(records(w).find((record) => record.operationId === failed).status, 'cancelled', '버려진 워크트리의 기록은 복구 대기로 남지 않는다');
+  assert.equal(resolveCli(w, ['--continue']).json?.committed, true);
+});
+
+for (const runner of ['claude', 'agy']) {
+  test(`F: ${runner} resolver 의 정상 흐름(실행 → 보고 → --continue → 보정 커밋)은 그대로 되고, 실패한 실행 뒤에는 이어받지 않는다`, () => {
+    const w = merging({ recorded: false });
+    rmSync(path.join(w.bin, 'codex'));
+    const r = runAs(w, runner);
+    assert.equal(r.code, 0, r.text);
+    assert.equal(lastRecord(w).observedState.runner, runner);
+    assert.equal(lastRecord(w).observedState.postCheck, 'passed');
+    assert.equal(resolveCli(w).json?.alreadyInProgress, true);
+    const merged = resolveCli(w, ['--continue']);
+    assert.equal(merged.json?.committed, true, merged.text);
+    assert.equal(lastRecord(w).observedState.runner, runner);
+    writeFileSync(path.join(w.wt, 'tracked.txt'), 'revised\n');
+    assert.equal(resolveCli(w, ['--continue']).json?.committed, true);
+    assert.equal(w.g(w.wt, 'log', '-1', '--format=%s').stdout.trim(), 'fix(merge): critic 지적에 따라 충돌 해소 보정');
+
+    const failing = merging({ recorded: false });
+    rmSync(path.join(failing.bin, 'codex'));
+    assert.equal(runAs(failing, runner, 'false').code, 3);
+    assert.equal(lastRecord(failing).status, 'failed');
+    writeFileSync(path.join(failing.wt, 'tracked.txt'), 'resolved\n');
+    assertNotContinued(failing, resolveCli(failing, ['--continue']), /해소 실패로 끝났다/, headRef(failing));
+    assert.equal(resolveCli(failing, ['--abort']).json?.aborted, true);
+  });
+}
+
+test('F: 진입할 때 통과였어도 커밋 직전에 기록을 다시 보고, 그 사이 기록이 사라졌으면 git add·commit 을 하지 않는다', () => {
+  // --continue 가 미해결 경로를 조회하는 순간 Journal 기록이 지워진다.
+  const w = merging({ git: (x) => `case "$*" in "ls-files -u -z") rm -f ${sh(path.join(x.common, 'samsara', 'journal'))}/*.json;; esac` });
+  const head = headRef(w);
+  writeFileSync(path.join(w.wt, 'tracked.txt'), 'resolved\n');
+  const r = resolveCli(w, ['--continue']);
+  assert.equal(r.code, 1, r.text);
+  assert.match(r.text, /통과로 기록된 resolver 실행을 확인하지 못해 진행하지 않았다: 이 워크트리의 resolver 실행 기록이 없다/);
+  assert.ok(events(w).includes('git ls-files -u -z'));
+  assert.equal(events(w).some((line) => /^git (add|commit)/.test(line)), false);
+  assert.equal(headRef(w), head);
+  assert.ok(existsSync(path.join(w.gitDir, 'MERGE_HEAD')));
+});
+
+function approveCli(w) {
+  rmSync(w.log, { force: true });
+  const r = spawnSync(process.execPath, [SCRIPT, 'approve', '--operation', 'conflict-push', '--worktree', w.wt, '--critic', 'proceed'], { cwd: w.main, encoding: 'utf8', env: envOf(w) });
+  return { code: r.status, json: JSON.parse(r.stdout), text: r.stdout + r.stderr };
+}
+
+test('F: 해소 push 승인(approve --operation conflict-push)도 통과 기록이 지금 상태와 맞을 때만 워크트리에서 git 을 돌린다', () => {
+  const failed = merging({ model: (x) => `${RESOLVE} && ${program(x, path.join(x.wt, 'ext.sh'))} && printf '[diff]\\n\\texternal = %s/ext.sh\\n' ${sh(x.wt)} >> ${sh(path.join(x.common, 'config'))}` });
+  assert.equal(run(failed).code, 4);
+  const refused = approveCli(failed);
+  assert.equal(refused.code, 3, refused.text);
+  assert.equal(refused.json.recorded, false);
+  assert.equal(refused.json.refused[0].refused, 'RESOLVER_HANDOFF_REQUIRED');
+  assert.deepEqual(events(failed), [], '호스트 git 호출 0회');
+  assert.equal(existsSync(hostRan(failed)), false, '모델이 심은 diff.external 이 돌지 않는다');
+
+  const none = merging({ recorded: false });
+  assert.equal(approveCli(none).json.refused[0].refused, 'RESOLVER_HANDOFF_REQUIRED');
+  assert.deepEqual(events(none), []);
+
+  // 통과 기록이 있어도 codex 환경이면 같은 보호 점검을 git 없이 먼저 한다.
+  const planted = merging();
+  spawnSync('sh', ['-c', PLANTS[0][1](planted)], { cwd: planted.wt });
+  assert.equal(approveCli(planted).json.refused[0].refused, 'CODEX_GIT_CALLBACK_REFUSED');
+  assert.deepEqual(events(planted), []);
+
+  const ok = merging({ model: () => RESOLVE });
+  assert.equal(run(ok).code, 0);
+  const recorded = approveCli(ok);
+  assert.equal(recorded.code, 0, recorded.text);
+  assert.equal(recorded.json.recorded, true);
+});
+
+test('F: 워크트리 루트가 아닌 경로를 준 resolver run 은 실행 계열과 무관하게 호스트 git 0회로 멈춘다', () => {
+  const w = merging({ model: (x) => `${RESOLVE} && printf '[branch "feat/1-x"]\\n\\tremote = origin\\n' >> ${sh(path.join(x.common, 'config'))}` });
+  assert.equal(run(w).code, 4);
+  const sub = { ...w, wt: path.join(w.wt, 'pkg') };
+  for (const next of [() => run(sub), () => runAs(sub, 'claude'), () => runAs(sub, 'agy')]) {
+    rmSync(w.log, { force: true });
+    const r = next();
+    assert.equal(r.code, 2, r.text);
+    assert.match(r.json.errorCode, /^(RESOLVER_HANDOFF_BLOCKED|CODEX_AUTH_PROTECTION_UNSUPPORTED)$/);
+    assert.deepEqual(events(w), [], '모델·호스트 git 호출 0회');
+  }
+  assert.equal(resolveCli(sub, ['--abort']).code, 1);
+  assert.deepEqual(events(w), []);
 });

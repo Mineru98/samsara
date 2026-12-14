@@ -222,7 +222,7 @@ node <skill>/scripts/issue-merge.mjs resolver ladder     # 단계별 실제 mode
 - claude 는 `opus`·`fable` 별칭을 그대로 넘긴다. CLI 가 별칭을 최신 버전으로 해석한다.
 - agy 는 `gemini-4-neon-high`를 한 번 실행한다. 도구 실행이 거부되거나 모델이 없으면 실패를 보고한다.
 
-Codex resolver 는 Linux·macOS 의 연결 워크트리(git 2.42 이상)에서 인증 파일을 막는 권한 프로필로만 돈다. exit 2 의 `SANDBOX_UNAVAILABLE`·`CODEX_AUTH_PROTECTION_UNSUPPORTED`·`CODEX_AUTH_PROTECTION_UNVERIFIED`·`CODEX_GIT_CALLBACK_REFUSED`면 모델 단계를 올리지 않고 환경 오류를 보고한다. exit 4 면 그 워크트리에서 git 을 돌리지 않고 사람에게 넘긴다. codex 환경의 `resolve` 가 같은 점검으로 exit 1 이면 같다. 범위와 조치는 `references/merge-plan.md` 5절.
+Codex resolver 는 Linux·macOS 의 연결 워크트리(git 2.42 이상)에서 인증 파일을 막는 권한 프로필로만 돈다. exit 2 의 `SANDBOX_UNAVAILABLE`·`CODEX_AUTH_PROTECTION_UNSUPPORTED`·`CODEX_AUTH_PROTECTION_UNVERIFIED`·`CODEX_GIT_CALLBACK_REFUSED`면 모델 단계를 올리지 않고 환경 오류를 보고한다. exit 4 면 그 워크트리에서 git 을 돌리지 않고 사람에게 넘긴다. Journal 에 실패가 남으면 `resolve`·`resolver run` 도 멈춘다. 범위와 조치는 `references/merge-plan.md` 5절.
 
 Claude에서 analyst 또는 critic 역할 정의가 없으면 기존 설치 도구 `migrate-skill-agent.sh --agent <역할> --target home --link --clone`으로 설치한다. 설치에 실패하면 해당 역할은 기본 서브에이전트로 진행하고 보고한다.
 

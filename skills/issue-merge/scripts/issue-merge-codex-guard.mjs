@@ -11,7 +11,8 @@
  *   D. 지문(trustFingerprint·trustChange)과 중첩 저장소 검사(nestedRepo)는 git 없이 파일만 읽는다.
  *      모델 실행 뒤 git 을 부르기 전에 확인한다.
  *   E. 점검(codexGuard)은 git 을 부르기 전에 설정 파일·hook·인덱스를 git 없이 먼저 읽는다. 여기서 막히면 git 호출은
- *      0회다. 실패 표지를 남기지 않으므로, resolver 뒤에 호스트 git 을 돌리는 명령은 매번 이 점검을 처음부터 다시 한다.
+ *      0회다. resolver 뒤에 호스트 git 을 돌리는 명령은 실행 기록(issue-merge-resolver.mjs 의 resolverHandoff)을 확인한 뒤에도
+ *      매번 이 점검을 처음부터 다시 한다.
  *
  * 지원 범위는 Linux·macOS 의 연결 워크트리, git 2.42 이상이다.
  */
