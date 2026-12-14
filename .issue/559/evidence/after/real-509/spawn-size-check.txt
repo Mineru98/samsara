@@ -1,0 +1,8 @@
+skill task_name role model effort plaintext_bytes~ toml_instructions_bytes
+issue-create neji_verifier neji-verifier gpt-6.1-terra high 4672 4196
+issue-start neji_verifier neji-verifier gpt-6.1-terra high 4544 4196
+issue-end neji_verifier neji-verifier gpt-6.1-terra high 4608 4196
+issue-merge neji_verifier neji-verifier gpt-6.1-terra high 4576 4196
+issue-merge shikamaru_merge_analyst shikamaru-merge-analyst gpt-6.2-sol medium 8288 7536
+issue-merge itachi_merge_critic itachi-merge-critic gpt-6.2-sol high 3936 3482
+issue-merge itachi_critic itachi-merge-critic gpt-6.2-sol high 3936 3482
