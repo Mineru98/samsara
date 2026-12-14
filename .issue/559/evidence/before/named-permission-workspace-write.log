@@ -1,0 +1,25 @@
+fixture=~/Documents/Github/samsara-issue-559/.issue/559/named-permission-probe/run.A09WAIhY
+
+--- positive outer child ---
+/home/synthetic/.codex/auth.json readable
+/workspace/control.txt readable
+
+--- baseline workspace-write sandbox ---
+/home/synthetic/.codex/auth.json readable
+/workspace/control.txt readable
+
+--- named profile candidate ---
+/home/synthetic/.codex/auth.json blocked
+/workspace/control.txt readable
+
+--- legacy workspace-write plus default profile ---
+/home/synthetic/.codex/auth.json readable
+/workspace/control.txt readable
+
+--- actual exec with loopback synthetic model and default named profile ---
+{"exit":0,"requests":2,"outputs":[[],[{"type":"custom_tool_call_output","id":"ctco_01a26d4d-3a68-7cc1-af8e-1f116e746160","call_id":"call_fixture","output":[{"type":"input_text","text":"Script completed\nWall time 0.0 seconds\nOutput:\n"},{"type":"input_text","text":"{\"chunk_id\":\"adeab9\",\"wall_time_seconds\":0.00000544,\"exit_code\":0,\"original_token_count\":19,\"output\":\"/home/synthetic/.codex/auth.json blocked\\n/workspace/control.txt readable\\n\"}"}]}]],"stdout":"offline probe complete\n","stderr":"Reading additional input from stdin...\nWARNING: This thread is configured to ask a human for approval. `codex exec` runs non-interactively and immediately rejects approval requests it receives.\n- To review requests yourself, run this turn from the TUI.\n- To change the thread's saved reviewer, pass `--config 'approvals_reviewer=\"auto_review\"'` to `codex exec resume`.\n- To disable approval prompts for this and future turns, pass `--config 'approval_policy=\"never\"'` to `codex exec resume`.\nOpenAI Codex v0.177.3\n--------\nworkdir: /workspace\nmodel: gpt-6.2-sol\nprovider: fixture\napproval: on-request\nsandbox: workspace-write [workdir, /tmp, $TMPDIR]\nreasoning effort: none\nreasoning summaries: none\nsession id: 01a26d4d-3993-7081-98ab-0ebde70bac02\n--------\nuser\nRun the fixture command\nexec\n/usr/bin/sh -c \"/usr/bin/sh -c 'for f in /home/synthetic/.codex/auth.json /workspace/control.txt; do if /usr/bin/grep -q synthetic \"'$f 2>/dev/null; then printf \"$f readable'\"\\\\n\\\"; else printf \\\"\"'$f blocked'\"\\\\n\\\"; fi; done'\" in /workspace\n succeeded in 0ms:\n/home/synthetic/.codex/auth.json blocked\n/workspace/control.txt readable\n\ncodex\noffline probe complete\ntokens used\n4\n"}
+exit=0
+
+--- actual exec with loopback synthetic model and legacy workspace-write ---
+{"exit":0,"requests":2,"outputs":[[],[{"type":"custom_tool_call_output","id":"ctco_01a26d4d-4ee5-7131-9c46-ab6fd8ed8732","call_id":"call_fixture","output":[{"type":"input_text","text":"Script completed\nWall time 0.0 seconds\nOutput:\n"},{"type":"input_text","text":"{\"chunk_id\":\"981ded\",\"wall_time_seconds\":0.000005088,\"exit_code\":0,\"original_token_count\":19,\"output\":\"/home/synthetic/.codex/auth.json readable\\n/workspace/control.txt readable\\n\"}"}]}]],"stdout":"offline probe complete\n","stderr":"Reading additional input from stdin...\nWARNING: This thread is configured to ask a human for approval. `codex exec` runs non-interactively and immediately rejects approval requests it receives.\n- To review requests yourself, run this turn from the TUI.\n- To change the thread's saved reviewer, pass `--config 'approvals_reviewer=\"auto_review\"'` to `codex exec resume`.\n- To disable approval prompts for this and future turns, pass `--config 'approval_policy=\"never\"'` to `codex exec resume`.\nOpenAI Codex v0.177.3\n--------\nworkdir: /workspace\nmodel: gpt-6.2-sol\nprovider: fixture\napproval: on-request\nsandbox: workspace-write [workdir, /tmp, $TMPDIR]\nreasoning effort: none\nreasoning summaries: none\nsession id: 01a26d4d-4e76-76c1-938f-eb7ebe15a930\n--------\nuser\nRun the fixture command\nexec\n/usr/bin/sh -c \"/usr/bin/sh -c 'for f in /home/synthetic/.codex/auth.json /workspace/control.txt; do if /usr/bin/grep -q synthetic \"'$f 2>/dev/null; then printf \"$f readable'\"\\\\n\\\"; else printf \\\"\"'$f blocked'\"\\\\n\\\"; fi; done'\" in /workspace\n succeeded in 0ms:\n/home/synthetic/.codex/auth.json readable\n/workspace/control.txt readable\n\ncodex\noffline probe complete\ntokens used\n4\n"}
+exit=0

@@ -1,0 +1,10 @@
+✔ 실제 codex resolver: 연결 워크트리에서 인증 파일과 git 제어 파일을 막고, 해소 결과는 --continue 로 인덱스에 반영된다 (1267.511624ms)
+✔ 실제 codex resolver: 인증 홈이 샌드박스 쓰기 범위에 있으면 모델을 부르기 전에 멈춘다 (186.81549ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1597.66403
