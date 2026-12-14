@@ -1,5 +1,5 @@
 import '../../../tests/isolate-git-env.mjs';
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, writeFileSync, readFileSync, cpSync, mkdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -11,8 +11,12 @@ const script = join(dirname(fileURLToPath(import.meta.url)), 'review-display.mjs
 const head = 'a'.repeat(40), base = 'b'.repeat(40);
 const evidence = (label, changes = {}) => ({ id: 10, user: { id: 42 }, body: `<!-- samsara-pr-labels:v1 ${JSON.stringify({ head, base, baseRef: 'main', labels: [label], ...changes })} -->` });
 
+const created = [];
+after(() => { for (const path of created) rmSync(path, { recursive: true, force: true }); });
+
 function run(prs, fixtures, trustedAuthorId = 42, scriptPath = script, extra = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'review-display-'));
+  created.push(dir);
   const input = join(dir, 'batch.json'), log = join(dir, 'calls');
   const { expected, claimFile, trustRepo = 'owner/repo', envRepo, linked = false, omitTrust = false, setupTrust = false, ...batchExtra } = extra;
   writeFileSync(input, JSON.stringify({ repo: 'owner/repo', prs, trustedAuthorId, ...batchExtra }));
@@ -22,6 +26,7 @@ function run(prs, fixtures, trustedAuthorId = 42, scriptPath = script, extra = {
   if (linked) {
     spawnSync('git', ['-C', dir, '-c', 'user.name=test', '-c', 'user.email=test@example.invalid', 'commit', '--allow-empty', '-qm', 'initial']);
     cwd = `${dir}-worktree`;
+    created.push(cwd);
     const added = spawnSync('git', ['-C', dir, 'worktree', 'add', '-qb', 'linked', cwd]);
     assert.equal(added.status, 0, String(added.stderr));
   }
