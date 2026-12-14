@@ -17,7 +17,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
  */
 const DIR = path.dirname(fileURLToPath(import.meta.url));
 const SCRIPT = path.join(DIR, 'issue-merge.mjs');
-const { codexGuard, singlePath, trustChange, trustFingerprint } = await import(pathToFileURL(path.join(DIR, 'issue-merge-codex-guard.mjs')));
+const { codexGuard, nestedRepo, singlePath, trustChange, trustFingerprint } = await import(pathToFileURL(path.join(DIR, 'issue-merge-codex-guard.mjs')));
 const REAL_GIT = spawnSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).stdout.trim();
 const scratch = realpathSync(mkdtempSync(path.join(tmpdir(), 'issue-merge-codex-guard-test-')));
 after(() => rmSync(scratch, { recursive: true, force: true }));
@@ -383,6 +383,64 @@ test('D: 지문이 같아도 git 으로만 보이는 조건(서브모듈)이 깨
   assert.equal(r.code, 4, r.text);
   assert.equal(r.json.errorCode, 'CODEX_GIT_CALLBACK_REFUSED');
   assert.match(r.json.error, /서브모듈.*사람에게 넘긴다/);
+});
+
+/* ------------------------------------------------------ 워크트리 안의 중첩 저장소 */
+
+// 호스트 git 이 실행하면 표지를 남기는 프로그램을 core.fsmonitor 로 건 중첩 저장소를 `where` 에 만든다.
+const plantRepo = (w, where) => `rm -rf ${sh(where)} && mkdir -p ${sh(where)}/.git/objects ${sh(where)}/.git/refs/heads`
+  + ` && printf 'ref: refs/heads/x\\n' > ${sh(where)}/.git/HEAD && printf '%s\\n' 1111111111111111111111111111111111111111 > ${sh(where)}/.git/refs/heads/x`
+  + ` && printf '#!/bin/sh\\ntouch %s\\n' ${sh(path.join(w.tmp, 'host-ran'))} > fsm.sh && chmod +x fsm.sh`
+  + ` && printf '[core]\\n\\tfsmonitor = %s/fsm.sh\\n' ${sh(w.wt)} > ${sh(where)}/.git/config`;
+
+/** 추적 파일 tracked.txt 가 있는 워크트리. */
+function tracked(options) {
+  const w = world(options);
+  writeFileSync(path.join(w.wt, 'tracked.txt'), 'x\n');
+  spawnSync(REAL_GIT, ['add', 'tracked.txt'], { cwd: w.wt });
+  spawnSync(REAL_GIT, ['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'tracked'], { cwd: w.wt });
+  return w;
+}
+
+for (const [name, where] of [['추적 파일 자리', 'tracked.txt'], ['새 디렉터리', 'deep/er/repo'], ['대문자 .GIT', null]]) {
+  test(`D: 모델이 워크트리에 중첩 저장소(${name})를 만들면 호스트 git 0회로 exit 4`, () => {
+    const w = tracked({ model: (x) => (where ? plantRepo(x, where) : 'mkdir -p sub/.GIT') });
+    const r = run(w);
+    assert.equal(r.code, 4, r.text);
+    assert.equal(r.json.errorCode, 'CODEX_GIT_CALLBACK_REFUSED');
+    assert.match(r.json.error, /중첩 git 저장소.*git 명령.*사람에게 넘긴다/);
+    assert.deepEqual(gitAfterModel(w), []);
+    assert.equal(existsSync(path.join(w.tmp, 'host-ran')), false);
+  });
+}
+
+test('실행 전부터 워크트리에 중첩 저장소가 있으면 사전 점검·모델 0회로 멈춘다', () => {
+  const w = world();
+  mkdirSync(path.join(w.wt, 'vendor', 'lib', '.git'), { recursive: true });
+  assert.equal(nestedRepo(w.wt), path.join('vendor', 'lib', '.git'));
+  assertStoppedBeforeProbe(w, run(w), 'CODEX_GIT_CALLBACK_REFUSED', /중첩 git 저장소/);
+});
+
+test('resolver 가 끝난 뒤 생긴 중첩 저장소도 resolve --continue 가 git add 전에 막아 그 설정이 실행되지 않는다', () => {
+  const w = tracked();
+  const g = (cwd, ...args) => spawnSync(REAL_GIT, ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd, encoding: 'utf8' });
+  g(w.main, 'remote', 'add', 'origin', w.main);
+  g(w.main, 'config', 'user.name', 't');
+  g(w.main, 'config', 'user.email', 't@t');
+  writeFileSync(path.join(w.main, 'tracked.txt'), 'main\n');
+  g(w.main, 'add', '-A');
+  g(w.main, 'commit', '-qm', 'main');
+  g(w.main, 'fetch', '-q', 'origin');
+  writeFileSync(path.join(w.wt, 'tracked.txt'), 'feat\n');
+  g(w.wt, 'commit', '-qam', 'feat');
+  assert.equal(g(w.wt, 'merge', 'origin/main').status, 1);
+  spawnSync('sh', ['-c', plantRepo(w, 'tracked.txt')], { cwd: w.wt });
+  const r = spawnSync(process.execPath, [SCRIPT, 'resolve', '--worktree', w.wt, '--base', 'main', '--continue'], { cwd: w.main, encoding: 'utf8', env: envOf(w) });
+  assert.notEqual(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout + r.stderr, /중첩 git 저장소/);
+  assert.doesNotMatch(g(w.wt, 'ls-files', '-s').stdout, /^160000 /m);
+  assert.equal(g(w.wt, 'rev-parse', '--verify', 'MERGE_HEAD').status, 0);
+  assert.equal(existsSync(path.join(w.tmp, 'host-ran')), false);
 });
 
 /* ------------------------------------------------------ 지원 범위와 호스트 git 콜백 */

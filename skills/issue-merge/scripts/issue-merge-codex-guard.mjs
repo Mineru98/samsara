@@ -8,7 +8,8 @@
  *   B. 외부 명령 출력은 다듬지 않은 원문이 정확히 하나의 절대 경로일 때만 경로로 쓴다. 그래서 trim 하는
  *      공통 실행 래퍼(issue-exec.mjs)를 쓰지 않고 여기서 직접 실행한다.
  *   C. 조회에 실패하면 기본 경로로 추정하지 않고 멈춘다.
- *   D. 지문(trustFingerprint·trustChange)은 git 없이 파일만 읽는다. 모델 실행 뒤 git 을 부르기 전에 비교한다.
+ *   D. 지문(trustFingerprint·trustChange)과 중첩 저장소 검사(nestedRepo)는 git 없이 파일만 읽는다.
+ *      모델 실행 뒤 git 을 부르기 전에 확인한다.
  *
  * 지원 범위는 Linux·macOS 의 연결 워크트리, git 2.42 이상이다.
  */
@@ -108,6 +109,26 @@ function nearestExisting(file) {
   return realpathSync(dir);
 }
 
+/**
+ * 워크트리 안의 중첩 git 저장소(루트의 `.git` 이 아닌 `.git` 항목)의 상대 경로. 없으면 null. git 을 부르지 않는다.
+ * 모델은 워크트리 어디에나 쓸 수 있다. 추적 파일 자리에 저장소를 만들어 두면 호스트의 `git add -u` 가 그것을 gitlink 로
+ * 기록하고, 이후 git 이 그 저장소의 설정(core.fsmonitor 등)을 실행한다. 읽지 못한 디렉터리가 있으면 예외를 던진다.
+ */
+export function nestedRepo(worktree) {
+  const pending = [''];
+  while (pending.length) {
+    const dir = pending.pop();
+    for (const entry of readdirSync(path.join(worktree, dir), { withFileTypes: true })) {
+      const relative = path.join(dir, entry.name);
+      // 대소문자를 구분하지 않는 파일 시스템에서는 `.GIT` 도 git 디렉터리로 읽힌다.
+      if (entry.name.toLowerCase() === '.git') {
+        if (relative !== '.git') return relative;
+      } else if (entry.isDirectory()) pending.push(relative);
+    }
+  }
+  return null;
+}
+
 function inspect(worktree, env) {
   if (!['linux', 'darwin'].includes(process.platform)) {
     stop(UNSUPPORTED, `${process.platform} 에서는 Codex resolver 의 인증 보호를 확인할 수 없어 실행하지 않는다.`);
@@ -131,6 +152,8 @@ function inspect(worktree, env) {
   if (!lstatSync(dotGit, { throwIfNoEntry: false })?.isFile()) {
     stop(UNSUPPORTED, 'Codex resolver 는 연결 워크트리에서만 돈다. main 체크아웃은 .git 이 모델 쓰기 범위 안에 있어 호스트 git 설정과 hook 을 지킬 수 없다.');
   }
+  const nested = nestedRepo(top);
+  if (nested) stop(CALLBACK, `워크트리 안에 중첩 git 저장소가 있다: ${nested}. 호스트 git 이 그 저장소의 설정을 실행할 수 있어 Codex resolver 를 돌리지 않는다.`);
   const pointer = oneLine(readFileSync(dotGit));
   const target = pointer?.startsWith('gitdir: ') ? pointer.slice('gitdir: '.length) : '';
   if (!target || target !== target.trim()) stop(UNSUPPORTED, '워크트리의 .git 파일이 `gitdir: <경로>` 한 줄이 아니어서 git 디렉터리를 하나로 정할 수 없다.');

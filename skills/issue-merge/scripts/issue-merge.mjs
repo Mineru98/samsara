@@ -40,6 +40,7 @@ import {
 import { createTracker, gitHost, reportStatusFailure, setTrackerStatus, validRelations } from './issue-tracker.mjs';
 import { cmdPhase, triggerIssues } from './issue-merge-phase.mjs';
 import { reportSettingsError, SettingsError } from './issue-settings.mjs';
+import { nestedRepo } from './issue-merge-codex-guard.mjs';
 import { cmdResolver } from './issue-merge-resolver.mjs';
 import { clearMergeConflictEvidence, recordMergeConflictEvidence } from './merge-conflict-evidence.mjs';
 import { ciGate, cmdCi, readNoCi } from './issue-merge-ci.mjs';
@@ -695,6 +696,8 @@ function cmdResolve(args) {
   }
 
   if (args.continue) {
+    const nested = nestedRepoError(wt);
+    if (nested) fail(nested);
     const entries = unmergedEntries(wt);
     const left = [...entries, ...stagedConflicts(wt, entries)]
       .map((e) => {
@@ -777,8 +780,24 @@ function cmdResolve(args) {
 /** --continue 로 merge 를 커밋한 뒤 critic 요구로 고친 내용을 담는 보정 커밋의 메시지. */
 const REVISION_MESSAGE = 'fix(merge): critic 지적에 따라 충돌 해소 보정';
 
+/**
+ * 워크트리 안의 중첩 저장소는 git add -u 가 gitlink 로 기록하고, 이후 git 이 그 저장소의 설정을 실행한다(#573).
+ * resolver 가 끝난 뒤 생긴 것도 막도록, 해소 결과를 읽는 git 을 부르기 전에 git 없이 본다. 있으면 오류 문장.
+ */
+function nestedRepoError(wt) {
+  let nested;
+  try {
+    nested = nestedRepo(wt);
+  } catch (error) {
+    nested = `확인할 수 없음 (${error.code || error.message})`;
+  }
+  return nested ? `워크트리 안에 중첩 git 저장소가 있어 커밋하지 않았다: ${nested}. 이 워크트리에서 git 명령을 돌리지 말고 사람에게 넘긴다.` : null;
+}
+
 /** 추적 중인 파일만 담는다. 의미 충돌 수정·재생성한 생성물은 들어가고, 검사가 남긴 새 파일은 빠진다. */
 function commitResolution(wt) {
+  const nested = nestedRepoError(wt);
+  if (nested) return nested;
   // --continue 로 merge 를 이미 커밋했고 그 뒤 바뀐 추적 파일이 없으면 커밋할 것이 없다. 실패가 아니다.
   // git 출력 문구는 untracked 유무와 언어 설정에 따라 바뀌므로 상태로 판정한다.
   const merging = git(['rev-parse', '-q', '--verify', 'MERGE_HEAD'], { cwd: wt }).code === 0;
