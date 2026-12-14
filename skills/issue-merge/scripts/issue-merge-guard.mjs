@@ -27,6 +27,8 @@ import { beginOperation, transition } from './issue-journal.mjs';
 import { repoIdentity, repositoryId, withLocks, writeFileAtomic, writeTempFile } from './issue-lock.mjs';
 import { revalidateFor, reviewState } from './issue-history.mjs';
 import { ciGate, readNoCi } from './issue-merge-ci.mjs';
+import { codexGuard } from './issue-merge-codex-guard.mjs';
+import { codexExpected, withResolverHandoff } from './issue-merge-resolver.mjs';
 import { staleMergeCode, triggerIssues } from './issue-merge-phase.mjs';
 import { LEGAL_EXIT_CODES, canonicalJsonBytes, canonicalJsonSha256, hasExactKeys, phaseApprovalId } from './issue-phase-contract.mjs';
 import { readFailureReason } from './issue-settings.mjs';
@@ -521,9 +523,15 @@ function conflictPushTarget(args) {
   const wt = path.resolve(args.worktree);
   if (!fs.existsSync(wt)) return { refused: 'PATH_ROOT_INVALID' };
   if (args.critic !== 'proceed') return { refused: 'CRITIC_BLOCK' };
-  const state = conflictPushState(wt);
-  if (!state?.branch) return { refused: 'CONFLICT_PUSH_APPROVAL_REQUIRED' };
-  return { target: { ...state, critic: args.critic } };
+  // 승인도 해소를 이어받는 단계다. 워크트리 lock 을 쥐고, 이 워크트리에서 git diff 를 돌리기 전에 resolve --continue 와 같은 확인을 git 없이 한다(#573).
+  return withResolverHandoff(wt, { operation: 'issue-merge approve conflict-push' }, (history) => {
+    if (!history.ok) return { refused: 'RESOLVER_HANDOFF_REQUIRED', reason: history.reason };
+    const failure = codexExpected(wt) ? codexGuard(wt).failure : null;
+    if (failure) return { refused: failure.errorCode, reason: failure.error };
+    const state = conflictPushState(wt);
+    if (!state?.branch) return { refused: 'CONFLICT_PUSH_APPROVAL_REQUIRED' };
+    return { target: { ...state, critic: args.critic } };
+  });
 }
 
 /* ---------------------------------------------------------------- cleanup */
@@ -604,7 +612,9 @@ function approveUsageError(reason) {
   process.exit(2);
 }
 
-export function cmdApprove(root, args) {
+/** root 는 저장소 루트나 그것을 돌려주는 함수다. conflict-push 는 대상 워크트리의 확인을 통과한 뒤에만 git 으로 루트를 찾는다. */
+export function cmdApprove(rootOrLookup, args) {
+  const root = typeof rootOrLookup === 'function' ? null : rootOrLookup;
   const kind = args.operation;
   if (!APPROVALS[kind]) {
     approveUsageError(`--operation 은 ${Object.keys(APPROVALS).join(' | ')} 중 하나여야 한다: ${kind ?? '(없음)'}`);
@@ -618,15 +628,15 @@ export function cmdApprove(root, args) {
     } catch (error) {
       fail(`--batch-file ${args['batch-file']} 를 읽지 못했다: ${readFailureReason(error)}. MERGE-BATCH 줄을 저장한 파일 경로를 확인한다.`);
     }
-    checked = parseBatch(text).map((item) => ({ pr: item.pr, ...mergeTarget(root, item) }));
+    checked = parseBatch(text).map((item) => ({ pr: item.pr, ...mergeTarget(root ?? rootOrLookup(), item) }));
   } else {
     if (!args.worktree) approveUsageError(`approve --operation ${kind} 에 --worktree <경로> 가 필요하다`);
-    const target = kind === 'conflict-push' ? conflictPushTarget(args) : cleanupTarget(root, args);
+    const target = kind === 'conflict-push' ? conflictPushTarget(args) : cleanupTarget(root ?? rootOrLookup(), args);
     checked = [{ worktree: args.worktree, ...target }];
   }
   const targets = checked.filter((c) => c.target).map((c) => c.target);
   const refused = checked.filter((c) => c.refused).map(({ target, ...rest }) => rest);
-  const recorded = targets.length ? recordApproval(root, kind, targets) : null;
+  const recorded = targets.length ? recordApproval(root ?? rootOrLookup(), kind, targets) : null;
   console.log(JSON.stringify({
     recorded: Boolean(recorded),
     approvalId: recorded?.record.approvalId ?? null,

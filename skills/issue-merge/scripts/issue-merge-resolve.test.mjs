@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test, { after } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { recordResolverPass } from './issue-merge-resolver.mjs';
 
 /*
  * 이슈 #150. resolve 가 충돌 종류·공통 조상·반대편 커밋을 알려 주고,
@@ -38,7 +39,15 @@ function write(dir, file, text) {
   writeFileSync(path.join(dir, file), text);
 }
 
+const resolved = new Set();
+
 function resolve(root, ...args) {
+  // resolver 대역: 워크트리의 첫 --continue 앞에서, 해소를 마치고 정상 완료했다고 기록한다. 이 기록이 없으면 --continue 가 진행하지 않는다.
+  const wt = args[args.indexOf('--worktree') + 1];
+  if (args.includes('--continue') && !resolved.has(wt)) {
+    resolved.add(wt);
+    recordResolverPass(wt, 'claude');
+  }
   const r = spawnSync('node', [SCRIPT, 'resolve', ...args], { cwd: root, encoding: 'utf8' });
   return { code: r.status, json: JSON.parse(r.stdout), stderr: r.stderr };
 }

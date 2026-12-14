@@ -13,6 +13,7 @@ import { findAttribution } from './issue-media.mjs';
 import { ciGate } from './issue-merge-ci.mjs';
 import { canonicalJsonBytes } from './issue-phase-contract.mjs';
 import { transition } from './issue-journal.mjs';
+import { recordResolverPass } from './issue-merge-resolver.mjs';
 import { createReviewRunner, finishFallback } from '../../issue-review/scripts/review-runner.mjs';
 
 /*
@@ -720,6 +721,8 @@ function conflictWorld({ reviewed = false } = {}) {
   const start = w.cli('resolve', '--worktree', w.wt);
   assert.equal(start.json?.clean, false, start.stdout + start.stderr + start.code);
   writeFileSync(path.join(w.wt, 'a.txt'), 'both sides\n');
+  // resolver 대역: 해소를 마치고 정상 완료했다고 기록한다. 이 기록이 없으면 --continue 가 진행하지 않는다.
+  recordResolverPass(w.wt, 'claude');
   const remoteHead = () => w.git(w.repo, 'ls-remote', 'origin', 'refs/heads/feat/7-x').split(/\s/)[0];
   return { ...w, remoteHead };
 }
@@ -825,6 +828,7 @@ test('merge 를 시작한 적 없는 워크트리의 변경은 --continue 가 �
     const head = w.git(w.wt, 'rev-parse', 'HEAD');
     writeFileSync(path.join(w.wt, 'b.txt'), 'unrelated work\n');
     w.git(w.wt, 'add', 'b.txt');
+    recordResolverPass(w.wt, 'claude');
     const r = w.cli('resolve', '--worktree', w.wt, '--continue');
     assert.equal(r.code, 1, r.stdout + r.stderr);
     assert.match(r.stderr, /충돌 해소와 무관하므로 커밋하지 않았다/);
@@ -878,8 +882,12 @@ test('resolve push 승인 뒤 해소 내용이 바뀌거나 critic 이 proceed �
 test('resolve --continue 는 커밋이 실패하면 committed 로 보고하지 않는다', () => {
   const w = conflictWorld();
   try {
-    writeFileSync(path.join(w.commonDir, 'hooks', 'pre-commit'), '#!/bin/sh\necho "hook rejects" >&2\nexit 1\n');
-    chmodSync(path.join(w.commonDir, 'hooks', 'pre-commit'), 0o755);
+    // hook 이 있으면 resolver 가 codex 로 정해지는 환경에서는 커밋 전에 거부된다(#573). 서명 실패로 커밋을 실패시킨다.
+    const signer = path.join(w.commonDir, 'reject-sign');
+    writeFileSync(signer, '#!/bin/sh\necho "signer rejects" >&2\nexit 1\n');
+    chmodSync(signer, 0o755);
+    w.git(w.wt, 'config', 'commit.gpgsign', 'true');
+    w.git(w.wt, 'config', 'gpg.program', signer);
     const r = w.cli('resolve', '--worktree', w.wt, '--continue');
     assert.equal(r.code, 1, r.stdout + r.stderr);
     assert.match(r.stderr, /커밋 실패/);

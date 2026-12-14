@@ -952,6 +952,26 @@ test('저장소 판정이 실패하면 git 이 알린 이유를 오류에 남긴
   }
 });
 
+test('#573 gitCommonDir 을 주면 git 을 부르지 않고 같은 저장소의 같은 lock 을 잡는다', () => {
+  const { main, linked } = repoWithWorktree('common-dir-option');
+  const gitCommonDir = repoIdentity(main);
+  const key = { scope: 'worktree', id: linked };
+  const file = lockPath(key, { cwd: main });
+  const saved = process.env.PATH;
+  process.env.PATH = '';
+  try {
+    assert.throws(() => withLocks([key], () => {}, { cwd: main }), /git 저장소가 아니다/, 'git 을 찾을 수 없으면 cwd 로는 잡지 못한다');
+    withLocks([key], () => {
+      assert.equal(readLock(file).id, fs.realpathSync(linked));
+      process.env.PATH = saved;
+      assert.throws(() => withLocks([key], () => {}, { cwd: main, timeoutMs: 100 }), (error) => error.code === 'LOCK_ORDER_VIOLATION' && error.path === file, 'git 으로 찾은 것과 같은 lock 이다');
+    }, { gitCommonDir });
+    assert.equal(fs.existsSync(file), false);
+  } finally {
+    process.env.PATH = saved;
+  }
+});
+
 for (const transient of [
   "fatal: failed to read /r/.git/worktrees/w1/commondir: Success",
   "fatal: failed to read '/r/.git/worktrees/w1/locked': No such file or directory",

@@ -409,3 +409,20 @@ test('#355 기록 파일 하나가 symlink 거나 읽기 불가면 그 파일에
       && error.message === `JOURNAL_PERMISSION_DENIED: 읽을 권한이 없다: ${dir} — 권한을 되돌린 뒤(chmod u+rwx) 다시 실행한다`, '폴더에 들어갈 수 없으면 폴더 조치');
     fs.chmodSync(dir, 0o700);
   });
+
+test('#573 gitCommonDir 을 주면 git 을 부르지 않고 같은 저장소의 기록을 쓰고 읽는다', (t) => {
+  const main = repo();
+  const gitCommonDir = fs.realpathSync(path.join(main, '.git'));
+  const viaGit = begin(main);
+  const saved = process.env.PATH;
+  process.env.PATH = '';
+  t.after(() => { process.env.PATH = saved; });
+  assert.throws(() => begin(main), /git 저장소가 아니다/, 'git 을 찾을 수 없으면 cwd 로는 기록하지 못한다');
+  const op = beginOperation({ gitCommonDir, operationType: 'conflict-resolver', idempotencyKey: 'k', worktreePath: main });
+  assert.equal(op.gitCommonDir, viaGit.gitCommonDir);
+  assert.equal(op.repositoryId, viaGit.repositoryId);
+  assert.equal(transition(transition(op, 'prepared'), 'running').status, 'running');
+  assert.deepEqual(listOperations(main, { gitCommonDir }).map((item) => item.record.operationId), [viaGit.operationId, op.operationId].sort());
+  process.env.PATH = saved;
+  assert.deepEqual(listOperations(main).map((item) => item.record.operationId), [viaGit.operationId, op.operationId].sort());
+});

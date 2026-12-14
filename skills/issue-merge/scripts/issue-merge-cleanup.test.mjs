@@ -8,6 +8,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import '../../../scripts/test-helpers/disable-herdr.mjs';
+import { recordResolverPass } from './issue-merge-resolver.mjs';
 
 /*
  * 이슈 #185. `cleanup --dry-run` 이 묻지 않고 지워도 되는 워크트리만 `auto: true` 로 판정하는지,
@@ -726,6 +727,8 @@ test('merge.autoProceed 를 읽지 못하면 commit 뒤에도 멈추지 않고 f
   const t = setup();
   try {
     mkdirSync(path.join(t.repo, '.issue', 'settings.json'), { recursive: true });
+    // resolver 대역: 정상 완료했다고 기록한다. 이 기록이 없으면 --continue 가 진행하지 않는다.
+    recordResolverPass(t.wt, 'claude');
     const r = spawnSync('node', [SCRIPT, 'resolve', '--worktree', t.wt, '--continue', '--base', 'main'], {
       cwd: t.repo, env: { ...t.env, GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t', GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t' }, encoding: 'utf8',
     });

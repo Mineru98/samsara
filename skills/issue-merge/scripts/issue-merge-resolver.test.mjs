@@ -33,7 +33,7 @@ function fakeCli(bin, name, catalog) {
 const fs = require('node:fs');
 const args = process.argv.slice(2);
 if (args[0] === 'debug' && args[1] === 'models') { console.log(${JSON.stringify(JSON.stringify(catalog ?? CATALOG))}); process.exit(0); }
-if (args[0] === 'sandbox') process.exit(0);
+if (args[0] === 'sandbox') { fs.writeSync(1, 'SAMSARA_PROTECTED'); process.exit(0); }
 let input = ''; try { input = fs.readFileSync(0, 'utf8'); } catch {}
 fs.appendFileSync(${JSON.stringify(path.join(bin, 'calls.jsonl'))}, JSON.stringify({ name: ${JSON.stringify(name)}, args, input }) + '\\n');
 const o = args.indexOf('-o'); if (o >= 0) fs.writeFileSync(args[o + 1], '{"verdict":"resolved"}');
@@ -70,6 +70,13 @@ function gitRepo(e) {
   return repo;
 }
 
+/** codex resolver 가 지원하는 연결 워크트리(#573). 주 저장소는 `<tmp>/main` 이다. */
+function linkedRepo(e) {
+  const wt = path.join(e.tmp, 'wt');
+  spawnSync('git', ['worktree', 'add', '-q', '-b', 'feat/1-x', wt], { cwd: gitRepo({ tmp: path.join(e.tmp, 'main') }) });
+  return wt;
+}
+
 /** git 도 보이는 PATH 로 돌린다. 실행 계열은 --runner 로 고정하는 테스트에만 쓴다. */
 function resolverWithGit(e, ...args) {
   const r = spawnSync(process.execPath, [SCRIPT, 'resolver', ...args], {
@@ -78,6 +85,7 @@ function resolverWithGit(e, ...args) {
     env: {
       PATH: `${e.bin}${path.delimiter}${process.env.PATH}`,
       HOME: e.home,
+      GIT_CONFIG_NOSYSTEM: '1',
       GIT_CEILING_DIRECTORIES: scratch,
     },
   });
@@ -213,7 +221,7 @@ test('카탈로그에 계열이 없으면 추측 모델로 돌지 않고 실패�
 
 test('run 은 단계의 모델·effort 로 codex exec 를 부르고 지침과 프롬프트를 stdin 으로 넘긴다', () => {
   const e = env();
-  const wt = gitRepo(e);
+  const wt = linkedRepo(e);
   writeFileSync(path.join(e.tmp, 'prompt.md'), '충돌 목록');
   const out = path.join(e.tmp, 'out.json');
   const r = resolverWithGit(e, 'run', '--runner', 'codex', '--step', '3', '--worktree', wt, '--prompt-file', path.join(e.tmp, 'prompt.md'), '--out', out);
@@ -260,22 +268,16 @@ test('--dry-run 은 CLI 를 부르지 않고 실행할 명령만 보여준다', 
   assert.equal(existsSync(path.join(e.bin, 'calls.jsonl')), false);
 });
 
-test('링크된 워크트리면 git 공통 디렉터리를 codex 샌드박스 쓰기 범위에 넣는다', () => {
+test('링크된 워크트리에서 codex 는 -s·--add-dir 없이 권한 프로필로 돈다', () => {
   const e = env();
-  const repo = path.join(e.tmp, 'repo');
-  const wt = path.join(e.tmp, 'repo-wt');
-  const g = (cwd, ...a) => spawnSync('git', a, { cwd, encoding: 'utf8' });
-  g(e.tmp, 'init', '-q', '-b', 'main', repo);
-  g(repo, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'base');
-  g(repo, 'worktree', 'add', '-q', '-b', 'feat/1-x', wt);
+  const wt = linkedRepo(e);
   writeFileSync(path.join(e.tmp, 'p.md'), 'x');
-  const r = spawnSync(process.execPath, [SCRIPT, 'resolver', 'run', '--runner', 'codex', '--step', '1', '--worktree', wt,
-    '--prompt-file', path.join(e.tmp, 'p.md'), '--out', path.join(e.tmp, 'o'), '--dry-run'],
-  { cwd: e.tmp, encoding: 'utf8', env: { PATH: `${e.bin}${path.delimiter}${process.env.PATH}`, HOME: e.home } });
-  const json = JSON.parse(r.stdout);
-  const i = json.command.indexOf('--add-dir');
-  assert.ok(i > 0, r.stdout);
-  assert.equal(realpathSync(json.command[i + 1]), realpathSync(path.join(repo, '.git')));
+  const { json } = resolverWithGit(e, 'run', '--runner', 'codex', '--step', '1', '--worktree', wt,
+    '--prompt-file', path.join(e.tmp, 'p.md'), '--out', path.join(e.tmp, 'o'), '--dry-run');
+  assert.equal(json.blocked, undefined, JSON.stringify(json));
+  assert.ok(json.command.includes('default_permissions="samsara_resolver"') && json.command.includes('--ignore-user-config'));
+  assert.ok(!json.command.includes('-s') && !json.command.includes('--add-dir'), JSON.stringify(json.command));
+  assert.ok(json.command.some((arg) => arg.includes(`${JSON.stringify(path.join(realpathSync(wt), '.git'))}="read"`)));
 });
 
 test('요약은 지침만 가리고 200자 넘는 경로는 그대로 보여준다', () => {
@@ -296,38 +298,12 @@ test('요약은 지침만 가리고 200자 넘는 경로는 그대로 보여준�
 test('워크트리의 HEAD 를 못 읽으면 CLI 를 부르지 않고 멈춘다', () => {
   const e = env();
   writeFileSync(path.join(e.tmp, 'p.md'), 'x');
-  const r = resolverWithGit(e, 'run', '--runner', 'codex', '--step', '1', '--worktree', e.tmp, '--prompt-file', path.join(e.tmp, 'p.md'), '--out', path.join(e.tmp, 'o'));
+  const r = resolverWithGit(e, 'run', '--runner', 'claude', '--step', '1', '--worktree', e.tmp, '--prompt-file', path.join(e.tmp, 'p.md'), '--out', path.join(e.tmp, 'o'));
   assert.equal(r.code, 2);
-  assert.match(r.json.error, /HEAD/);
+  // git 저장소가 아닌 경로는 HEAD 를 읽기 전에, 실행 기록의 위치를 정하지 못해 멈춘다(#573).
+  assert.match(r.json.error, /resolver 실행 기록의 위치를 정하지 못했다/);
   assert.equal(existsSync(path.join(e.bin, 'calls.jsonl')), false);
 });
-
-test('Codex 격리 실행이 불가능하면 모델을 실행하지 않고 원인을 보고한다', { skip: process.platform !== 'linux' }, () => {
-  const e = env();
-  const wt = gitRepo(e);
-  writeFileSync(path.join(e.tmp, 'p.md'), 'x');
-  writeFileSync(path.join(e.bin, 'codex'), `#!${process.execPath}\nconst fs = require('node:fs');\nconst args = process.argv.slice(2);\nif (args[0] === 'debug') { console.log(${JSON.stringify(JSON.stringify(CATALOG))}); process.exit(0); }\nif (args[0] === 'sandbox' && args[1] === '--help') { console.log('Usage: codex sandbox [OPTIONS] [COMMAND]'); process.exit(0); }\nif (args[0] === 'sandbox' && args[1] === '-c') { console.error('bwrap: loopback: Failed RTM_NEWADDR: Operation not permitted'); process.exit(1); }\nfs.writeFileSync(${JSON.stringify(path.join(e.tmp, 'model-called'))}, 'yes');\n`);
-  const r = resolverWithGit(e, 'run', '--runner', 'codex', '--step', '1', '--worktree', wt, '--prompt-file', path.join(e.tmp, 'p.md'), '--out', path.join(e.tmp, 'o'));
-  assert.equal(r.code, 2);
-  assert.equal(r.json.errorCode, 'SANDBOX_UNAVAILABLE');
-  assert.match(r.json.error, /bwrap.*Operation not permitted/);
-  assert.equal(existsSync(path.join(e.tmp, 'model-called')), false);
-});
-
-for (const [variant, help, expected] of [
-  ['modern', 'Usage: codex sandbox [OPTIONS] [COMMAND]... [COMMAND]', ['sandbox', '-c', 'sandbox_mode="workspace-write"', '--', 'true']],
-  ['legacy', 'Commands:\n  linux  Run a command inside the Linux sandbox', ['sandbox', 'linux', '-c', 'sandbox_mode="workspace-write"', '--', 'true']],
-]) {
-  test(`Codex ${variant} 샌드박스에서 실제 명령을 점검한 뒤 모델을 실행한다`, { skip: process.platform !== 'linux' }, () => {
-    const e = env();
-    const wt = gitRepo(e);
-    writeFileSync(path.join(e.tmp, 'p.md'), 'x');
-    writeFileSync(path.join(e.bin, 'codex'), `#!${process.execPath}\nconst fs = require('node:fs');\nconst args = process.argv.slice(2);\nif (args[0] === 'debug') { console.log(${JSON.stringify(JSON.stringify(CATALOG))}); process.exit(0); }\nif (args[0] === 'sandbox' && args[1] === '--help') { console.log(${JSON.stringify(help)}); process.exit(0); }\nif (args[0] === 'sandbox') { if (JSON.stringify(args) !== ${JSON.stringify(JSON.stringify(expected))}) { console.error('invalid sandbox invocation'); process.exit(1); } process.exit(0); }\nfs.writeFileSync(${JSON.stringify(path.join(e.tmp, 'model-called'))}, 'yes');\n`);
-    const r = resolverWithGit(e, 'run', '--runner', 'codex', '--step', '1', '--worktree', wt, '--prompt-file', path.join(e.tmp, 'p.md'), '--out', path.join(e.tmp, 'o'));
-    assert.equal(r.code, 0, JSON.stringify(r.json));
-    assert.equal(existsSync(path.join(e.tmp, 'model-called')), true);
-  });
-}
 
 test('CLI 가 실패하면 exit 3 과 stderr 꼬리를 돌려준다', () => {
   const e = env();
@@ -357,13 +333,30 @@ function conflicted(e, base = 'base\n') {
   return { repo, head: g('rev-parse', 'HEAD').stdout.trim() };
 }
 
+/** 같은 충돌을 codex resolver 가 지원하는 연결 워크트리에 만든다. */
+function conflictedLinked(e) {
+  const main = path.join(e.tmp, 'main');
+  const repo = path.join(e.tmp, 'wt');
+  const g = (cwd, ...a) => spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { cwd, encoding: 'utf8' });
+  spawnSync('git', ['init', '-q', '-b', 'main', main]);
+  writeFileSync(path.join(main, 'a.txt'), 'base\n');
+  g(main, 'add', '-A'); g(main, 'commit', '-qm', 'base');
+  g(main, 'worktree', 'add', '-q', '-b', 'feat/1-x', repo);
+  writeFileSync(path.join(repo, 'a.txt'), 'feat\n');
+  g(repo, 'commit', '-qam', 'feat');
+  writeFileSync(path.join(main, 'a.txt'), 'main\n');
+  g(main, 'commit', '-qam', 'main');
+  g(repo, 'merge', 'main');
+  return { repo, head: g(repo, 'rev-parse', 'HEAD').stdout.trim() };
+}
+
 /** -C 워크트리에서 주어진 셸 명령을 돌리는 가짜 codex. */
 function codexDoing(e, script) {
   writeFileSync(path.join(e.bin, 'codex'), `#!${process.execPath}
 const { execSync } = require('node:child_process');
 const args = process.argv.slice(2);
 if (args[0] === 'debug') { console.log(${JSON.stringify(JSON.stringify(CATALOG))}); process.exit(0); }
-if (args[0] === 'sandbox') process.exit(0);
+if (args[0] === 'sandbox') { require('node:fs').writeSync(1, 'SAMSARA_PROTECTED'); process.exit(0); }
 execSync(${JSON.stringify(script)}, { cwd: args[args.indexOf('-C') + 1], stdio: 'ignore' });
 `);
 }
@@ -372,13 +365,13 @@ function runIn(e, repo) {
   writeFileSync(path.join(e.tmp, 'p.md'), 'x');
   const r = spawnSync(process.execPath, [SCRIPT, 'resolver', 'run', '--runner', 'codex', '--step', '1', '--worktree', repo,
     '--prompt-file', path.join(e.tmp, 'p.md'), '--out', path.join(e.tmp, 'o')],
-  { cwd: e.tmp, encoding: 'utf8', env: { PATH: `${e.bin}${path.delimiter}${process.env.PATH}`, HOME: e.home } });
+  { cwd: e.tmp, encoding: 'utf8', env: { PATH: `${e.bin}${path.delimiter}${process.env.PATH}`, HOME: e.home, GIT_CONFIG_NOSYSTEM: '1' } });
   return { code: r.status, json: JSON.parse(r.stdout) };
 }
 
 test('merge 중에 resolver 가 커밋하면 exit 3 과 되돌릴 sha 를 돌려준다', () => {
   const e = env();
-  const { repo, head } = conflicted(e);
+  const { repo, head } = conflictedLinked(e);
   codexDoing(e, 'echo resolved > a.txt && git add a.txt && git -c user.name=t -c user.email=t@t commit -qm sneaky');
   const r = runIn(e, repo);
   assert.equal(r.code, 3);
@@ -389,7 +382,7 @@ test('merge 중에 resolver 가 커밋하면 exit 3 과 되돌릴 sha 를 돌려
 
 test('resolver 가 merge 상태를 지우면 HEAD 가 그대로여도 실패한다', () => {
   const e = env();
-  const { repo } = conflicted(e);
+  const { repo } = conflictedLinked(e);
   codexDoing(e, 'git merge --abort');
   const r = runIn(e, repo);
   assert.equal(r.code, 3);
@@ -399,7 +392,7 @@ test('resolver 가 merge 상태를 지우면 HEAD 가 그대로여도 실패한�
 
 test('마커만 걷어낸 정상 해소는 가드에 걸리지 않는다', () => {
   const e = env();
-  const { repo } = conflicted(e);
+  const { repo } = conflictedLinked(e);
   codexDoing(e, 'printf "feat\\nmain\\n" > a.txt');
   const r = runIn(e, repo);
   assert.equal(r.code, 0, JSON.stringify(r.json));

@@ -17,7 +17,8 @@
  * 안에 원격 fetch 가 들 수 있어 기다리는 기한이 다른 범위보다 길다.
  *
  * 쓰는 법은 withLocks 하나다. 콜백이 도는 동안만 잡고, 끝나면 놓는다.
- * 사용자 승인 대기나 에이전트 추론을 콜백 안에 넣지 않는다.
+ * 사용자 승인 대기나 에이전트 추론을 콜백 안에 넣지 않는다. 예외는 issue-merge 의 resolver 실행 하나다(#573).
+ * 모델이 도는 동안 그 워크트리의 worktree lock 을 쥐어, 같은 워크트리의 후속 명령이 끝을 확인하기 전에 돌지 못하게 한다.
  *
  *   withLocks([{ scope: 'issue', id: 202 }, { scope: 'shared-settings' }], () => {
  *     ...짧은 공유 상태 변경...
@@ -198,7 +199,8 @@ export function lockPath(key, opts = {}) {
  * keys 를 고정 순서로 모두 잡고 fn 을 실행한 뒤 역순으로 놓는다.
  * fn 이 Promise 를 돌려주면 settle 된 뒤에 놓는다.
  *
- * opts: cwd, home, operation, timeoutMs(기본은 잡는 범위의 기한 중 가장 긴 값, 범위에 없으면 10000), pollMs(기본 50), brief
+ * opts: cwd, home, operation, timeoutMs(기본은 잡는 범위의 기한 중 가장 긴 값, 범위에 없으면 10000), pollMs(기본 50), brief,
+ *       gitCommonDir(repoIdentity 가 돌려주는 값. 주면 git 을 부르지 않고 그 저장소의 lock 을 잡는다)
  */
 export function withLocks(keys, fn, opts = {}) {
   const ordered = orderKeys(keys, opts);
@@ -352,7 +354,7 @@ function compareKeys(a, b) {
 
 function orderKeys(keys, opts) {
   const needsRepo = keys.some((key) => SCOPES[key?.scope] && !SCOPES[key.scope].home);
-  const repoDir = needsRepo ? repoIdentity(opts.cwd) : undefined;
+  const repoDir = needsRepo ? opts.gitCommonDir ?? repoIdentity(opts.cwd) : undefined;
   const unique = new Map();
   for (const key of keys) {
     const resolved = resolveKey(key, opts, repoDir);
