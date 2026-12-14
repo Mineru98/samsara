@@ -465,10 +465,10 @@ test('모델이 워크트리의 .git 파일을 바꾸면 성공으로 보고하�
 });
 
 /** 호출을 기록하고 진짜 git 을 부르는 git. 가짜 모델은 끝날 때 MODEL_DONE 을 남긴다. */
-function loggedGit(e, script) {
+function loggedGit(e, script, prelude = '') {
   const log = path.join(e.tmp, 'git.log');
   const real = spawnSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).stdout.trim();
-  writeFileSync(path.join(e.bin, 'git'), `#!/bin/sh\necho "git $*" >> '${log}'\nexec '${real}' "$@"\n`);
+  writeFileSync(path.join(e.bin, 'git'), `#!/bin/sh\necho "git $*" >> '${log}'\n${prelude}exec '${real}' "$@"\n`);
   chmodSync(path.join(e.bin, 'git'), 0o755);
   codexDoing(e, `${script} && echo MODEL_DONE >> '${log}'`);
   return () => readFileSync(log, 'utf8').split('MODEL_DONE\n')[1].split('\n').filter(Boolean);
@@ -510,7 +510,8 @@ for (const [name, prepare] of [
     const config = path.join(e.tmp, 'main', '.git', 'config');
     prepare(config);
     const { codexGuard } = await import(pathToFileURL(path.join(path.dirname(SCRIPT), 'issue-merge-resolver.mjs')));
-    const guard = codexGuard(wt, { PATH: process.env.PATH, CODEX_HOME: path.join(e.tmp, 'codex') });
+    // 내부 git var 가 보는 process.env(GIT_CONFIG_NOSYSTEM=1)와 같은 환경을 넘긴다.
+    const guard = codexGuard(wt, { ...process.env, CODEX_HOME: path.join(e.tmp, 'codex') });
     assert.equal(guard.failure, undefined, JSON.stringify(guard.failure));
     const real = path.join(realpathSync(path.join(e.tmp, 'main', '.git')), 'config');
     assert.ok(guard.trust.includes(real), `${real} ∉ ${guard.trust}`);
@@ -582,6 +583,116 @@ test('GIT_CONFIG_NOSYSTEM 이면 시스템 설정을, /dev/null 전역 설정은
   assert.equal(guard.failure, undefined, JSON.stringify(guard.failure));
   for (const file of [system, '/dev/null']) assert.ok(!guard.probe[1].includes(file) && !guard.trust.includes(file), file);
 });
+
+/** git var <name> 에 주어진 셸 동작을 하는 git 테스트 더블의 앞부분. 나머지 호출은 진짜 git 으로 넘긴다. */
+const gitVarDouble = (name, action) => `if [ "$1" = var ] && [ "$2" = ${name} ]; then ${action}; fi\n`;
+
+/** process.env 를 잠시 바꿔 codexGuard 를 부른다. 내부 git 호출도 같은 환경을 본다. */
+async function guardWith(e, wt, vars, drop = []) {
+  const { codexGuard } = await import(pathToFileURL(path.join(path.dirname(SCRIPT), 'issue-merge-resolver.mjs')));
+  const saved = { ...process.env };
+  Object.assign(process.env, vars);
+  for (const key of drop) delete process.env[key];
+  try {
+    return codexGuard(wt, { ...process.env, CODEX_HOME: path.join(e.tmp, 'codex') });
+  } finally {
+    for (const key of Object.keys(process.env)) if (!(key in saved)) delete process.env[key];
+    Object.assign(process.env, saved);
+  }
+}
+
+// 시스템·전역 설정 경로를 git var 로 확인하지 못하면 /etc/gitconfig 같은 추정으로 진행하지 않는다.
+for (const [name, extra] of [
+  ['GIT_CONFIG_SYSTEM', {}],
+  ['GIT_CONFIG_SYSTEM', { GIT_CONFIG_NOSYSTEM: '0' }],
+  ['GIT_CONFIG_GLOBAL', {}],
+  ['GIT_CONFIG_GLOBAL', { GIT_CONFIG_NOSYSTEM: '1' }],
+]) {
+  test(`git var ${name} 조회가 실패하면(${JSON.stringify(extra)}) 사전 점검과 모델을 부르지 않고 exit 2 로 멈춘다`, () => {
+    const e = env();
+    const wt = linkedRepo(e);
+    const marker = codexProbe(e, 'process.exit(0);');
+    const log = path.join(e.tmp, 'git.log');
+    const real = spawnSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).stdout.trim();
+    writeFileSync(path.join(e.bin, 'git'), `#!/bin/sh\necho "git $*" >> '${log}'\n${gitVarDouble(name, "echo 'usage: git var' >&2; exit 129")}exec '${real}' "$@"\n`);
+    chmodSync(path.join(e.bin, 'git'), 0o755);
+    const r = spawnSync(process.execPath, [SCRIPT, 'resolver', 'run', '--runner', 'codex', '--step', '1', '--worktree', wt,
+      '--prompt-file', path.join(e.tmp, 'p.md'), '--out', path.join(e.tmp, 'o')], {
+      cwd: e.tmp, encoding: 'utf8',
+      env: { PATH: `${e.bin}${path.delimiter}${process.env.PATH}`, HOME: e.home, GIT_CEILING_DIRECTORIES: scratch, ...extra },
+    });
+    const json = JSON.parse(r.stdout);
+    assert.equal(r.status, 2, r.stdout);
+    assert.equal(json.errorCode, 'CODEX_AUTH_PROTECTION_UNSUPPORTED');
+    assert.match(json.error, new RegExp(`git var ${name}.*2\\.42 이상`));
+    assert.ok(readFileSync(log, 'utf8').includes(`git var ${name}`));
+    assert.equal(existsSync(path.join(e.tmp, 'sandbox-args')), false, '사전 점검 샌드박스가 불렸다');
+    assert.equal(existsSync(marker), false, '모델이 불렸다');
+  });
+}
+
+test('git var GIT_CONFIG_SYSTEM 이 준 경로는 /etc/gitconfig 가 아니어도 없음 상태로 보호·지문에 들어가고, 모델이 만들면 exit 4 로 멈춘다', async () => {
+  const e = env();
+  const wt = linkedRepo(e);
+  const system = path.join(e.tmp, 'prefix', 'etc', 'gitconfig');
+  mkdirSync(path.dirname(system), { recursive: true });
+  const prelude = gitVarDouble('GIT_CONFIG_SYSTEM', `echo '${system}'; exit 0`);
+  const afterModel = loggedGit(e, `printf '[core]\\n\\tfsmonitor = ./fsm\\n' > '${system}'`, prelude);
+  const guard = await guardWith(e, wt, { PATH: `${e.bin}${path.delimiter}${process.env.PATH}` }, ['GIT_CONFIG_NOSYSTEM']);
+  assert.equal(guard.failure, undefined, JSON.stringify(guard.failure));
+  assert.deepEqual(guard.trustState, [['git var GIT_CONFIG_SYSTEM', system]]);
+  assert.ok(guard.trust.includes(system), `${system} ∉ ${guard.trust}`);
+  assert.ok(!guard.trust.includes('/etc/gitconfig'), '추정 경로가 들어갔다');
+  assert.ok(guard.probe[2].includes(path.dirname(system)), `${path.dirname(system)} ∉ ${guard.probe[2]}`);
+  const { trustFingerprint } = await import(pathToFileURL(path.join(path.dirname(SCRIPT), 'issue-merge-resolver.mjs')));
+  assert.equal(JSON.parse(trustFingerprint([system])[0][1])[2], null);
+
+  writeFileSync(path.join(e.tmp, 'p.md'), 'x');
+  const r = spawnSync(process.execPath, [SCRIPT, 'resolver', 'run', '--runner', 'codex', '--step', '1', '--worktree', wt,
+    '--prompt-file', path.join(e.tmp, 'p.md'), '--out', path.join(e.tmp, 'o')], {
+    cwd: e.tmp, encoding: 'utf8',
+    env: { PATH: `${e.bin}${path.delimiter}${process.env.PATH}`, HOME: e.home, GIT_CEILING_DIRECTORIES: scratch },
+  });
+  const json = JSON.parse(r.stdout);
+  assert.equal(r.status, 4, r.stdout);
+  assert.equal(json.errorCode, 'CODEX_AUTH_PROTECTION_UNVERIFIED');
+  assert.ok(json.error.includes(system), json.error);
+  assert.deepEqual(afterModel(), []);
+});
+
+test('GIT_CONFIG_NOSYSTEM 으로 시스템 설정을 끄면 점검 대상에서 빼고 그 상태를 지문에 남긴 채 기존처럼 성공한다', async () => {
+  const e = env();
+  const wt = linkedRepo(e);
+  const guard = await guardWith(e, wt, { GIT_CONFIG_NOSYSTEM: 'true' });
+  assert.equal(guard.failure, undefined, JSON.stringify(guard.failure));
+  assert.deepEqual(guard.trustState, [['git var GIT_CONFIG_SYSTEM', '읽지 않음(GIT_CONFIG_NOSYSTEM)']]);
+  const system = spawnSync('git', ['var', 'GIT_CONFIG_SYSTEM'], { encoding: 'utf8', env: { ...process.env, GIT_CONFIG_NOSYSTEM: '' } }).stdout.trim();
+  assert.ok(system && !guard.trust.includes(system) && !guard.probe.flat().includes(system), system);
+
+  const e2 = env();
+  const { repo } = conflicted(e2);
+  const afterModel = loggedGit(e2, 'printf "feat\\nmain\\n" > a.txt');
+  writeFileSync(path.join(e2.tmp, 'p.md'), 'x');
+  const r = spawnSync(process.execPath, [SCRIPT, 'resolver', 'run', '--runner', 'codex', '--step', '1', '--worktree', repo,
+    '--prompt-file', path.join(e2.tmp, 'p.md'), '--out', path.join(e2.tmp, 'o')], {
+    cwd: e2.tmp, encoding: 'utf8', env: { PATH: `${e2.bin}${path.delimiter}${process.env.PATH}`, HOME: e2.home, GIT_CONFIG_NOSYSTEM: '1' },
+  });
+  const json = JSON.parse(r.stdout);
+  assert.equal(r.status, 0, r.stdout);
+  assert.equal(json.ok, true);
+  assert.ok(afterModel().some((line) => line.includes('rev-parse --verify HEAD')), afterModel().join('\n'));
+});
+
+for (const value of ['~nobody/extra.gitconfig', '%(prefix)/etc/extra.gitconfig']) {
+  test(`위치를 짐작해야 하는 include 경로(${value})는 모델을 부르기 전에 멈춘다`, async () => {
+    const e = env();
+    const wt = linkedRepo(e);
+    spawnSync('git', ['config', '--file', path.join(e.tmp, 'main', '.git', 'config'), 'include.path', value]);
+    const guard = await guardWith(e, wt, {});
+    assert.equal(guard.failure?.errorCode, 'CODEX_AUTH_PROTECTION_UNSUPPORTED', JSON.stringify(guard));
+    assert.ok(guard.failure.error.includes(value), guard.failure.error);
+  });
+}
 
 test('보호 경로가 그대로면 모델 뒤 상태 확인을 거쳐 기존처럼 성공한다', () => {
   const e = env();

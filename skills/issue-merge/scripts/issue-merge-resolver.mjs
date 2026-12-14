@@ -201,6 +201,8 @@ const AUTH_PROBE = "const fs=require('node:fs'),path=require('node:path');const 
   + `fs.unlinkSync(f);exposed('create',dir)}fs.writeSync(1,'${PROBE_OK}')`;
 
 const FALSE_VALUE = /^(false|no|off|0|)$/i;
+/** git 이 환경 변수 불리언을 참으로 읽는 값 중 확실한 것(true·yes·on·0 이 아닌 십진 정수). 나머지는 거짓으로 보고 막는다. */
+const gitTrue = (value = '') => /^(true|yes|on)$/i.test(value) || /^[-+]?\d+$/.test(value) && Number(value) !== 0;
 // 호스트 git(commit 서명, --continue --push)이 워크트리를 cwd 로 부르는 프로그램 설정.
 const PROGRAM_KEY = /^(gpg\.program|gpg\..+\.(program|defaultkeycommand)|core\.sshcommand|core\.askpass)$/;
 const CREDENTIAL_KEY = /^credential\.(.+\.)?helper$/;
@@ -305,18 +307,25 @@ export function codexGuard(worktree, env = process.env) {
   // git config --list 는 항목이 있는 파일만 출처로 돌려준다. 비었거나 주석뿐이거나 아직 없는 설정 파일도
   // 모델이 쓰면 다음 git 호출부터 설정이 되므로, git 이 읽는 고정 경로는 조회 결과와 무관하게 넣는다.
   // 전역·시스템 설정 경로는 git var 로 얻는다(git 2.42+). 시스템 설정 위치는 빌드마다 달라(Homebrew 는
-  // 사용자 소유 prefix) 짐작하지 않는다. 옛 git 이면 /etc/gitconfig 와 환경 변수 값으로 대신한다.
-  const gitVar = (name) => { const r = git(['var', name], { cwd: top }); return r.code === 0 ? r.out.split('\n').filter(Boolean) : null; };
-  const system = !FALSE_VALUE.test(env.GIT_CONFIG_NOSYSTEM ?? '') ? []
-    : gitVar('GIT_CONFIG_SYSTEM') ?? ['/etc/gitconfig', env.GIT_CONFIG_SYSTEM];
+  // 사용자 소유 prefix) 짐작하지 않고, 확인하지 못하면 모델을 부르기 전에 멈춘다. git 은 GIT_CONFIG_NOSYSTEM 이
+  // 참이면 시스템 설정을 읽지 않고 git var GIT_CONFIG_SYSTEM 도 실패한다. 그때만 시스템 설정을 빼고 그 상태를 남긴다.
+  const gitVar = (name) => { const r = git(['var', name], { cwd: top }); const out = r.code === 0 ? r.out.split('\n').filter(Boolean) : []; return out.length ? out : null; };
+  const global = gitVar('GIT_CONFIG_GLOBAL');
+  if (!global) return { failure: unsupported('git 전역 설정 경로를 확인하지 못했다(git var GIT_CONFIG_GLOBAL, git 2.42 이상과 HOME 필요).') };
+  const system = gitVar('GIT_CONFIG_SYSTEM');
+  if (!system && !gitTrue(env.GIT_CONFIG_NOSYSTEM)) {
+    return { failure: unsupported('git 시스템 설정 경로를 확인하지 못했다(git var GIT_CONFIG_SYSTEM, git 2.42 이상 필요). 시스템 설정을 쓰지 않으면 GIT_CONFIG_NOSYSTEM=1 로 끈다.') };
+  }
   const fixedConfig = [path.join(commonDir, 'config'), path.join(gitDir, 'config.worktree'),
     path.join(os.homedir(), '.gitconfig'), path.join(env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'), 'git', 'config'),
-    ...(gitVar('GIT_CONFIG_GLOBAL') ?? [env.GIT_CONFIG_GLOBAL]), ...system]
+    ...global, ...(system ?? [])]
     .filter((file) => file && file !== '/dev/null').map((file) => path.resolve(top, file));
   const configFiles = [...fixedConfig, ...entries.filter(({ origin }) => origin.startsWith('file:')).map(({ origin }) => path.resolve(top, origin.slice(5)))];
   // 아직 없는 include 대상은 모델이 만들 수 있으면 다음 git 호출부터 설정이 된다.
   for (const { origin, key, value } of entries) {
     if (!/^include(if\..+)?\.path$/i.test(key) || !value) continue;
+    // git 은 ~user/·%(prefix)/ 를 다른 사용자 홈·설치 prefix 로 펼친다. 그 위치를 짐작하지 않고 멈춘다.
+    if (/^~[^/]|^%\(prefix\)\//.test(value)) return { failure: unsupported(`include 경로가 가리키는 파일을 확인할 수 없다: ${key}=${value}`) };
     const base = origin.startsWith('file:') ? path.dirname(path.resolve(top, origin.slice(5))) : top;
     configFiles.push(value.startsWith('~/') ? path.join(os.homedir(), value.slice(2)) : path.resolve(base, value));
   }
@@ -332,6 +341,8 @@ export function codexGuard(worktree, env = process.env) {
     // 모델이 바꾸면 다음 호스트 git 이 다른 git 디렉터리·설정·hook·git 실행 파일을 쓰게 되는 경로.
     trust: [...new Set([dotGit, path.join(gitDir, 'commondir'), hooksDir,
       ...configFiles, ...programs, ...(env.PATH || '').split(path.delimiter).map((dir) => path.join(dir, 'git'))])],
+    // 경로가 아닌 판정. 시스템 설정을 뺐으면 그 사실이 지문에 남는다.
+    trustState: [['git var GIT_CONFIG_SYSTEM', system ? system.join('\n') : '읽지 않음(GIT_CONFIG_NOSYSTEM)']],
     args: [
       '-c', `default_permissions="${CODEX_PROFILE}"`,
       '-c', `permissions.${CODEX_PROFILE}.extends=":workspace"`,
@@ -522,7 +533,7 @@ export function cmdResolver(args) {
         if (guard.failure) print(guard.failure, 2);
         const failure = codexProtectionError(worktree, guard);
         if (failure) print(failure, 2);
-        trustBefore = trustFingerprint(guard.trust);
+        trustBefore = [...guard.trustState, ...trustFingerprint(guard.trust)];
       }
       const r = run(command.cmd, command.args, { cwd: command.cwd, input: command.input });
       let agyError = null;
@@ -545,7 +556,7 @@ export function cmdResolver(args) {
       if (guard) {
         let changed;
         try {
-          const now = new Map(trustFingerprint(guard.trust));
+          const now = new Map([...guard.trustState, ...trustFingerprint(guard.trust)]);
           changed = trustBefore.find(([file, sig]) => now.get(file) !== sig)?.[0];
         } catch (error) {
           changed = `확인할 수 없음 (${error.code || error.message})`;
