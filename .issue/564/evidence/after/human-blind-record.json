@@ -1,0 +1,23 @@
+{
+  "sample": "Mineru98/samsara#578",
+  "head": "7728514e5b670cf51fdb7976525c21b489a05508",
+  "base": "f6267a514d75a87ac669d2c541c4503eb4be731b",
+  "mergeBase": "d31f35acd42fac941d362f358b218395c089b6c3",
+  "recordedBeforeSeeing": [
+    "existing reviews (none existed: 0)",
+    "orchestrator:state comment (asked not to open)",
+    "issue-review receipt .issue/559/evidence/review.json (asked not to open)",
+    "pr-review model result (not yet run)"
+  ],
+  "blindnessCaveat": "사용자 자기 보고에 의존한다. 열람 여부를 기계적으로 확인하지 않았다. PR 본문(작성자 설명, issue-review skip 언급 포함)은 표본의 일부라 가리지 않았다.",
+  "risk": "medium",
+  "riskBasis": "기록되지 않음(사용자가 근거 입력 없이 '중요 지적 없음'을 선택)",
+  "importantFindings": [],
+  "additionalCheckNeeded": false,
+  "time": {
+    "start": "2026-12-14T11:12:45Z",
+    "end": "2026-12-14T11:21:10Z",
+    "elapsedSeconds": 505,
+    "method": "시작=사용자가 '지금 시작'에 답한 응답을 세션이 받은 직후 기록, 종료=기록 질문 응답을 받은 직후 기록. 질문을 읽고 답하는 시간이 포함되며 세션 수신 지연(수 초)이 있다. 사용자가 직접 잰 시간은 제공되지 않았다."
+  }
+}
