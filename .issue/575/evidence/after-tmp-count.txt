@@ -1,0 +1,42 @@
+# after-3files
+# commit 3a21357f 3 dirty-files 2026-12-14T15:22:22Z
+# command: node --test skills/herdr-orch/scripts/review-display.test.mjs skills/herdr-orch/scripts/review-trust.test.mjs skills/issue-merge/scripts/issue-merge-scheduler.test.mjs
+# exit=0
+prefix                 before    after  delta
+review-display-*          476      476     +0
+review-trust-*            161      161     +0
+issue-merge-sched-*         3        3     +0
+# (run1 은 커밋 직전 작업 트리 — 1c11c7d4 와 같은 내용)
+
+# after-3files-run2
+# commit 1c11c7d4 0 dirty-files 2026-12-14T15:58:37Z
+# command: node --test skills/herdr-orch/scripts/review-display.test.mjs skills/herdr-orch/scripts/review-trust.test.mjs skills/issue-merge/scripts/issue-merge-scheduler.test.mjs
+# exit=0
+prefix                 before    after  delta
+review-display-*          476      476     +0
+review-trust-*            161      161     +0
+issue-merge-sched-*         3        3     +0
+ℹ pass 90
+ℹ fail 0
+# after-3files-run3
+# commit 1c11c7d4 0 dirty-files 2026-12-14T15:59:32Z
+# command: node --test skills/herdr-orch/scripts/review-display.test.mjs skills/herdr-orch/scripts/review-trust.test.mjs skills/issue-merge/scripts/issue-merge-scheduler.test.mjs
+# exit=0
+prefix                 before    after  delta
+review-display-*          476      476     +0
+review-trust-*            161      161     +0
+issue-merge-sched-*         3        3     +0
+ℹ pass 90
+ℹ fail 0
+
+# after-full
+# commit 1c11c7d4 0 dirty-files 2026-12-14T15:23:24Z
+# command: sh scripts/release-check.sh
+# exit=1
+prefix                 before    after  delta
+review-display-*          476      476     +0
+review-trust-*            161      161     +0
+issue-merge-sched-*         3        3     +0
+# release-check exit=1 은 platform-table(docs/platforms.md 코드 트리 해시) 때문이며 main 3a21357f 에서도 같은 실패. 테스트 자체는 아래 TOTAL 참고
+TOTAL tests=3028 pass=3026 fail=0 skipped=2 todo=0
+RELEASE_CHECK=fail platform-table
