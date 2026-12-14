@@ -78,8 +78,9 @@ switch (cmd) {
 }
 `;
 
-test('claim reports the repository, actual owned batch and caller correlation', () => {
+test('claim reports the repository, actual owned batch and caller correlation', (t) => {
   const w = world();
+  t.after(w.cleanup);
   const result = w.schedule(['--owned', '101', '102', '--claim', '--review-id', 'batch-123'], { GH_REPO: 'other/repo' });
   assert.equal(result.code, 0, result.stderr);
   assert.equal(result.json.repo, 'other/repo');
@@ -88,8 +89,9 @@ test('claim reports the repository, actual owned batch and caller correlation', 
   assert.equal(result.json.correlationId, 'batch-123');
 });
 
-test('display rejects actual scheduler claims from another repo, batch, base or correlation', () => {
+test('display rejects actual scheduler claims from another repo, batch, base or correlation', (t) => {
   const w = world();
+  t.after(w.cleanup);
   w.addIssue(101); w.addIssue(102); w.addIssue(103);
   w.addPr(1, 'feat/101-work'); w.addPr(2, 'feat/102-work', { isDraft: true });
   w.addPr(3, 'fix/102-old', { baseRefName: 'other', isDraft: true });
@@ -97,6 +99,7 @@ test('display rejects actual scheduler claims from another repo, batch, base or 
   const args = ['--owned', '101', '102', '--claim', '--review-id', 'batch-123'];
   const claim = w.schedule(args, { GH_REPO: 'owner/repo' });
   const other = world();
+  t.after(other.cleanup);
   other.addIssue(101); other.addIssue(102); other.addIssue(103);
   other.addPr(1, 'feat/101-work'); other.addPr(2, 'feat/102-work', { isDraft: true }); other.save();
   const wrongRepo = other.schedule(args, { GH_REPO: 'other/repo' });

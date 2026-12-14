@@ -1,15 +1,19 @@
 import '../../../tests/isolate-git-env.mjs';
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 
 const script = join(dirname(fileURLToPath(import.meta.url)), 'review-trust.mjs');
+const created = [];
+after(() => { for (const path of created) rmSync(path, { recursive: true, force: true }); });
+
 function setup() {
   const dir = mkdtempSync(join(tmpdir(), 'review-trust-'));
+  created.push(dir);
   assert.equal(spawnSync('git', ['init', '-q', dir]).status, 0);
   assert.equal(spawnSync('git', ['-C', dir, 'remote', 'add', 'origin', 'https://github.com/owner/repo.git']).status, 0);
   writeFileSync(join(dir, '.gitignore'), '.issue/\n');
@@ -104,6 +108,7 @@ test('a linked worktree writes to the main checkout', () => {
   const { dir, file, run } = setup();
   assert.equal(spawnSync('git', ['-C', dir, '-c', 'user.name=test', '-c', 'user.email=test@example.invalid', 'commit', '--allow-empty', '-qm', 'initial']).status, 0);
   const linked = `${dir}-linked`;
+  created.push(linked);
   assert.equal(spawnSync('git', ['-C', dir, 'worktree', 'add', '-qb', 'linked', linked]).status, 0);
   const result = run(undefined, {}, linked);
   assert.equal(result.status, 0, result.stderr);
