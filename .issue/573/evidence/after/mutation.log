@@ -1,0 +1,19 @@
+# 변이 대조: 구현에 결함 하나를 넣고 issue-merge-codex-guard.test.mjs 와 issue-merge-resolver.codex.test.mjs 를 실행(정상은 107 통과 0 실패).
+# 변이 | 통과 | 실패
+B-trim | 99 통과 | 8 실패
+B-multiline | 98 통과 | 9 실패
+B-norule | 104 통과 | 3 실패
+B-global-loose | 103 통과 | 4 실패
+C-guess-system | 103 통과 | 4 실패
+C-guess-global | 106 통과 | 1 실패
+A-no-configworktree | 104 통과 | 3 실패
+A-no-commonconfig | 103 통과 | 4 실패
+A-absent-skipped | 96 통과 | 11 실패
+D-git-first | 85 통과 | 22 실패
+D-unreadable-pass | 106 통과 | 1 실패
+D-no-postcheck | 88 통과 | 19 실패
+D-no-nested-post | 104 통과 | 3 실패
+nested-pre-off | 106 통과 | 1 실패
+continue-nested-off | 106 통과 | 1 실패
+profile-s | 105 통과 | 2 실패
+no-probe | 101 통과 | 6 실패

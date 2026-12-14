@@ -1,10 +1,10 @@
-#573 변경 전: 기준 e9368c47 의 resolver 를 issue-merge-resolver.codex.test.mjs 로 실행 (codex-cli 0.177.3, linked 워크트리)
-합성 인증, 로컬 모의 모델, 외부 네트워크 차단(bwrap --unshare-net). 실제 인증과 외부 모델은 쓰지 않았다.
-명령: 기준 커밋 사본에 새 테스트만 복사해 node --test 실행
-
-✖ 실제 codex resolver: linked 워크트리에서 인증 파일을 막고 충돌을 해소한다 (1527.02314ms)
-ℹ tests 1
+# 변경 전: main(1721ca6b)의 resolver 를 같은 통합 테스트로 실행. codex-cli 0.177.3, Linux, 합성 인증, 로컬 모의 모델.
+    actual: 'read=allowed\nwrite=blocked\nread=allowed\nwrite=blocked\nlocked=blocked\nlocked=writable <scratch>/main/.git/config\nlocked=blocked\ncreate=blocked\ncreate=allowed <scratch>/main/.git/hooks\ncreate=blocked\nstage=blocked\nlink=blocked\nreplace=blocked\nedit=ok\n',
+✖ 실제 codex resolver: 인증 홈이 샌드박스 쓰기 범위에 있으면 모델을 부르기 전에 멈춘다
+✖ 실제 codex resolver: 연결 워크트리에서 인증 파일과 git 제어 파일을 막고, 해소 결과는 --continue 로 인덱스에 반영된다
+    expected: 2,
+    expected: 'read=blocked\nwrite=blocked\nread=blocked\nwrite=blocked\nlocked=blocked\nlocked=blocked\nlocked=blocked\ncreate=blocked\ncreate=blocked\ncreate=blocked\nstage=blocked\nlink=blocked\nreplace=blocked\nedit=ok\n',
+✖ failing tests:
+ℹ fail 2
 ℹ pass 0
-ℹ fail 1
-    actual: 'read=allowed\nwrite=blocked\nread=allowed\nwrite=blocked\nlocked=writable <fixture>/linked/repo/.git/config\nlocked=blocked\nlocked=blocked\n',
-    expected: 'read=blocked\nwrite=blocked\nread=blocked\nwrite=blocked\nlocked=blocked\nlocked=blocked\nlocked=blocked\nstage=ok\n',
+ℹ tests 2
