@@ -1,0 +1,8 @@
+# before-3files
+# commit 3a21357f 0 dirty-files 2026-12-14T15:21:12Z
+# command: node --test skills/herdr-orch/scripts/review-display.test.mjs skills/herdr-orch/scripts/review-trust.test.mjs skills/issue-merge/scripts/issue-merge-scheduler.test.mjs
+# exit=0
+prefix                 before    after  delta
+review-display-*          408      476    +68
+review-trust-*            138      161    +23
+issue-merge-sched-*         0        3     +3
