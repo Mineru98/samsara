@@ -41,7 +41,7 @@ import { createTracker, gitHost, reportStatusFailure, setTrackerStatus, validRel
 import { cmdPhase, triggerIssues } from './issue-merge-phase.mjs';
 import { reportSettingsError, SettingsError } from './issue-settings.mjs';
 import { codexGuard, nestedRepo, trackedPaths } from './issue-merge-codex-guard.mjs';
-import { cmdResolver, codexExpected, handoffAction, recordResolverPass, resolverHandoff } from './issue-merge-resolver.mjs';
+import { cmdResolver, codexExpected, handoffAction, recordResolverPass, resolverHandoff, withResolverHandoff } from './issue-merge-resolver.mjs';
 import { clearMergeConflictEvidence, recordMergeConflictEvidence } from './merge-conflict-evidence.mjs';
 import { ciGate, cmdCi, readNoCi } from './issue-merge-ci.mjs';
 import { gateAction } from './issue-ontology.mjs';
@@ -671,8 +671,13 @@ function cmdResolve(args) {
   if (!args.worktree) usageError('resolve 에 --worktree <경로> 가 필요하다');
   const wt = path.resolve(args.worktree);
   if (!existsSync(wt)) fail(`워크트리를 찾을 수 없다: ${wt}`);
-  // resolver 가 다녀간 워크트리일 수 있다. 시작·진행 보고·--continue·--abort 모두 첫 git 호출 전에 본다.
-  const refusedByHistory = handoffError(args.continue, resolverHandoff(wt));
+  // resolver 가 다녀간 워크트리일 수 있다. 시작·진행 보고·--continue·--abort 모두 워크트리 lock 을 쥐고 첫 git 호출 전에 기록을 본다.
+  // lock 은 이 명령이 끝날 때까지 쥔다. 그 사이 같은 워크트리에서 resolver 나 다른 resolve 가 돌지 못한다.
+  withResolverHandoff(wt, { operation: 'issue-merge resolve', pushing: Boolean(args.continue && args.push) }, (history, held) => resolveLocked(args, wt, history, held));
+}
+
+function resolveLocked(args, wt, history, held) {
+  const refusedByHistory = handoffError(args.continue, history);
   if (refusedByHistory) fail(refusedByHistory);
   if (codexExpected(wt)) {
     const refused = hostGitError(wt);
@@ -684,7 +689,8 @@ function cmdResolve(args) {
   const branch = currentBranch(wt);
   // detached 면 push 대상이 없다. 해소해도 PR 에 반영되지 않으므로 시작하지 않는다.
   if (!branch) fail(`detached 상태의 워크트리다: ${wt} — 브랜치를 체크아웃한 뒤 다시 실행한다.`);
-  const base = detectBase(root, 'origin', args.base);
+  // 워크트리 lock 을 쥔 채로는 앞 순서인 설정 lock 을 잡을 수 없다. 판별한 base 는 inventory·preflight 가 기록한다.
+  const base = detectBase(root, 'origin', args.base, { persist: false });
 
   if (args.abort) {
     const r = git(['merge', '--abort'], { cwd: wt });
@@ -723,7 +729,7 @@ function cmdResolve(args) {
       process.exit(1);
     }
     if (args.push) {
-      continuePush(root, wt, branch);
+      continuePush(root, wt, branch, held);
       return;
     }
     const error = commitResolution(wt);
@@ -791,9 +797,10 @@ const REVISION_MESSAGE = 'fix(merge): critic 지적에 따라 충돌 해소 보�
  * resolver 실행 기록(Journal)으로 이 워크트리에서 호스트 git 을 이어서 돌려도 되는지 본다(#573). 안 되면 오류 문장. git 을 부르지 않는다.
  * 사후 보호 확인이 통과로 남지 않은 실행이 있었으면 resolve 의 어떤 형태도 진행하지 않는다. 해소를 이어받는 명령(--continue,
  * --continue --push, 보정 커밋)은 최근 실행이 통과로 기록됐고 지금 HEAD·진행 중인 merge 가 그 기록과 같을 때만 진행한다.
- * 실행 계열과 무관하다.
+ * 실행 계열과 무관하다. 워크트리 lock 을 잡지 못했으면(다른 실행 중) 기록을 보지 않고 멈춘다.
  */
 function handoffError(continuing, history) {
+  if (history.busy) return `같은 워크트리의 다른 실행이 끝났는지 확인하지 못해 진행하지 않았다: ${history.reason}. ${handoffAction(history)}`;
   if (history.blocked) return `resolver 의 사후 보호 확인이 통과로 기록되지 않아 진행하지 않았다: ${history.reason}. ${handoffAction(history)}`;
   if (continuing && !history.ok) {
     return `통과로 기록된 resolver 실행을 확인하지 못해 진행하지 않았다: ${history.reason}. 진행 중인 merge 는 resolve --abort 로 되돌리고 resolve 와 resolver run 으로 다시 시작한다.`;
@@ -856,8 +863,11 @@ function commitResolution(wt) {
   return null;
 }
 
-/** critic 이 본 해소 내용 그대로일 때만 커밋하고 push 한다. push 는 force 가 아니라서 원격이 앞서 있으면 거부된다. */
-function continuePush(root, wt, branch) {
+/**
+ * critic 이 본 해소 내용 그대로일 때만 커밋하고 push 한다. push 는 force 가 아니라서 원격이 앞서 있으면 거부된다.
+ * issue·worktree lock 은 cmdResolve 가 첫 git 호출 전에 잡아 held 로 넘긴다. 여기서 다시 잡지 않는다.
+ */
+function continuePush(root, wt, branch, held) {
   const matches = (state) => (t) => {
     if (t.worktree !== state?.worktree) return 'other-worktree';
     if (t.branch !== branch) return 'other-branch';
@@ -867,8 +877,9 @@ function continuePush(root, wt, branch) {
   const approval = findApproval(root, 'conflict-push', matches(conflictPushState(wt)));
   if (!approval.target) hold('CONFLICT_PUSH_APPROVAL_REQUIRED', { committed: false, pushed: false, worktree: wt, branch, rejected: approval.rejected });
   const issue = inferIssue(branch);
+  if (issue !== held.issue) fail(`lock 을 잡을 때 읽은 브랜치의 이슈(${held.issue ?? '없음'})와 지금 브랜치 ${branch} 의 이슈가 달라 push 하지 않았다. 다시 실행한다.`);
   const outcome = guarded(root, {
-    locks: [...(issue ? [{ scope: 'issue', id: issue }] : []), { scope: 'worktree', id: wt }],
+    locks: [],
     journal: { operationType: 'conflict-push', idempotencyKey: `conflict-push:${approval.target.expectedDiffDigest}`, issueId: issue, branch, worktreePath: approval.target.worktree },
   }, () => (matches(conflictPushState(wt))(approval.target) === true ? null : { holdCode: 'CONFLICT_PUSH_APPROVAL_REQUIRED' }), () => {
     const error = commitResolution(wt);

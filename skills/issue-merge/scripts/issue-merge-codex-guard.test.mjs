@@ -1,6 +1,7 @@
 import '../../../tests/isolate-git-env.mjs';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { chmodSync, cpSync, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -13,6 +14,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
  *   B. 외부 명령 출력은 정확히 하나의 절대 경로로 증명될 때만 경로로 쓴다.
  *   C. 조회에 실패하면 기본 경로로 추정하지 않고 멈춘다.
  *   D. 모델 실행 뒤에는 git 을 부르기 전에 git 없이 기준을 확인한다.
+ *   G. resolver 실행과 후속 진입점은 같은 워크트리 lock 을 쥐고 돈다. 끝나지 않은 실행이 하나라도 있으면 진행하지 않는다.
+ *      기록에는 인덱스의 미해결 항목도 묶는다.
  *   E. 사후 확인 실패를 어디에도 남기지 않는다. resolver 뒤에 호스트 git 을 돌리는 진입점은 git 을 부르기 전에 같은 점검을
  *      git 없이 처음부터 다시 하고, 통과하지 못하면 git 호출 0회로 멈춘다.
  * codex 와 git 은 호출을 한 파일에 순서대로 남기는 테스트 더블이다. 실제 인증·모델·샌드박스는 쓰지 않는다.
@@ -20,7 +23,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const DIR = path.dirname(fileURLToPath(import.meta.url));
 const SCRIPT = path.join(DIR, 'issue-merge.mjs');
 const { codexGuard, indexEntries, nestedRepo, parseConfig, singlePath, trustChange, trustFingerprint } = await import(pathToFileURL(path.join(DIR, 'issue-merge-codex-guard.mjs')));
-const { recordResolverPass } = await import(pathToFileURL(path.join(DIR, 'issue-merge-resolver.mjs')));
+const { recordResolverPass, resolverHandoff } = await import(pathToFileURL(path.join(DIR, 'issue-merge-resolver.mjs')));
+const { lockPath, withLocks } = await import(pathToFileURL(path.join(DIR, 'issue-lock.mjs')));
 const { beginOperation, listOperations, transition } = await import(pathToFileURL(path.join(DIR, 'issue-journal.mjs')));
 const REAL_GIT = spawnSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).stdout.trim();
 const scratch = realpathSync(mkdtempSync(path.join(tmpdir(), 'issue-merge-codex-guard-test-')));
@@ -937,7 +941,9 @@ test('E: git 없이 읽을 수 없는 인덱스나 서브모듈이 있으면 git
   const index = path.join(w.gitDir, 'index');
   const raw = readFileSync(index);
   writeFileSync(index, raw.subarray(0, raw.length - 30));
-  assertRefusedWithoutGit(w, resolveCli(w, ['--continue']), /인덱스를 git 없이 읽지 못해/, head);
+  assertRefusedWithoutGit(w, resolveCli(w), /인덱스를 git 없이 읽지 못해/, head);
+  // 해소를 이어받는 명령은 그 전에 기록과 대조할 인덱스를 읽지 못해 멈춘다.
+  assertNotContinued(w, resolveCli(w, ['--continue']), /지금 상태를 확인하지 못했다: 인덱스/, head);
   writeFileSync(index, raw);
   w.g(w.wt, 'update-index', '--add', '--cacheinfo', `160000,${'1'.repeat(40)},sub`);
   assertRefusedWithoutGit(w, resolveCli(w, ['--continue']), /서브모듈/, head);
@@ -965,15 +971,17 @@ function runAs(w, runner, model = RESOLVE) {
 test('F: 정상 완료한 실행은 통과·runner·그때의 HEAD 와 MERGE_HEAD 로 기록되고, 호스트가 커밋할 때마다 기록이 이어진다', () => {
   const w = merging({ recorded: false, model: () => RESOLVE });
   const [head, mergeHead] = [w.g(w.wt, 'rev-parse', 'HEAD').stdout.trim(), w.g(w.wt, 'rev-parse', 'MERGE_HEAD').stdout.trim()];
+  const unmerged = w.g(w.wt, 'ls-files', '-u').stdout.trim().split('\n').map((line) => createHash('sha256').update(line.replace(/^(\d+) ([0-9a-f]+) (\d)\t(.+)$/, '$3 $1 $2 $4')).digest('hex'));
+  assert.equal(unmerged.length, 2);
   assert.equal(run(w).code, 0);
   assert.equal(records(w).length, 1);
   assert.equal(lastRecord(w).status, 'completed');
   assert.equal(lastRecord(w).worktreePath, w.wt);
-  assert.deepEqual(lastRecord(w).observedState, { postCheck: 'passed', runner: 'codex', head, mergeHead });
+  assert.deepEqual(lastRecord(w).observedState, { postCheck: 'passed', runner: 'codex', head, mergeHead, unmerged });
 
   const merged = resolveCli(w, ['--continue']);
   assert.equal(merged.json?.committed, true, merged.text);
-  assert.deepEqual(lastRecord(w).observedState, { postCheck: 'passed', runner: 'codex', head: w.g(w.wt, 'rev-parse', 'HEAD').stdout.trim(), mergeHead: null });
+  assert.deepEqual(lastRecord(w).observedState, { postCheck: 'passed', runner: 'codex', head: w.g(w.wt, 'rev-parse', 'HEAD').stdout.trim(), mergeHead: null, unmerged: [] });
   // 커밋할 것이 없는 --continue 는 기록을 늘리지 않는다.
   const count = records(w).length;
   assert.equal(resolveCli(w, ['--continue']).json?.committed, true);
@@ -1207,4 +1215,174 @@ test('F: 워크트리 루트가 아닌 경로를 준 resolver run 은 실행 계
   }
   assert.equal(resolveCli(sub, ['--abort']).code, 1);
   assert.deepEqual(events(w), []);
+});
+
+/* ------------------------------ 원칙 G: 워크트리 lock, 끝나지 않은 실행, 인덱스의 미해결 항목 */
+
+const resolverKey = (w) => ({ gitCommonDir: w.common, operationType: 'conflict-resolver', idempotencyKey: `conflict-resolver:${w.wt}`, worktreePath: w.wt });
+const worktreeLock = (w) => lockPath({ scope: 'worktree', id: w.wt }, { cwd: w.main });
+
+function cliAsync(w, args, cwd) {
+  return new Promise((resolve) => {
+    const child = spawn(process.execPath, [SCRIPT, ...args], { cwd, env: envOf(w) });
+    let text = '';
+    child.stdout.on('data', (chunk) => { text += chunk; });
+    child.stderr.on('data', (chunk) => { text += chunk; });
+    child.on('close', (code) => resolve({ code, text }));
+  });
+}
+
+for (const status of ['requested', 'running']) {
+  test(`G: 겹친 두 실행 중 먼저 시작한 쪽이 ${status} 로 남아 있으면, 나중 실행이 통과로 끝났어도 모든 진입점이 호스트 git 0회로 멈춘다`, () => {
+    const w = merging({ recorded: false });
+    const head = headRef(w);
+    // 합성 Journal: 먼저 시작한 실행은 끝을 기록하지 못했고, 그 뒤에 시작한 실행은 통과로 끝났다.
+    const { observedState } = recordResolverPass(w.wt, 'codex');
+    const open = beginOperation(resolverKey(w));
+    if (status === 'running') transition(transition(open, 'prepared'), 'running');
+    transition(transition(transition(beginOperation(resolverKey(w)), 'prepared'), 'running'), 'completed', { observedState });
+    assert.deepEqual(records(w).map((record) => record.status), ['completed', status, 'completed']);
+    for (const more of [[], ['--continue'], ['--continue', '--push'], ['--abort']]) {
+      assertBlockedByRecord(w, resolveCli(w, more), new RegExp(`끝을 확인하지 못한 resolver 실행\\(${open.operationId}, ${status}\\)`), head);
+    }
+    const approved = approveCli(w);
+    assert.equal(approved.json.recorded, false);
+    assert.equal(approved.json.refused[0].refused, 'RESOLVER_HANDOFF_REQUIRED');
+    assert.deepEqual(events(w), []);
+    for (const next of [() => run(w), () => runAs(w, 'claude')]) {
+      rmSync(w.log, { force: true });
+      const again = next();
+      assert.equal(again.code, 2, again.text);
+      assert.equal(again.json.errorCode, 'RESOLVER_HANDOFF_BLOCKED');
+      assert.deepEqual(events(w), [], '모델·호스트 git 호출 0회');
+    }
+    assert.equal(records(w).length, 3, '막힌 명령은 기록을 늘리지 않는다');
+    assert.ok(existsSync(path.join(w.gitDir, 'MERGE_HEAD')));
+  });
+}
+
+test('G: 다른 실행이 워크트리 lock 을 쥐고 있으면 모든 진입점이 기록도 보지 않고 호스트 git 0회로 멈추고, 놓인 뒤의 단일 성공은 계속된다', async () => {
+  const w = merging();
+  const head = headRef(w);
+  writeFileSync(path.join(w.bin, 'claude'), `#!/bin/sh\nprintf 'claude run\\n' >> ${sh(w.log)}\n`);
+  chmodSync(path.join(w.bin, 'claude'), 0o755);
+  const runArgs = (runner) => ['resolver', 'run', '--runner', runner, '--step', '1', '--worktree', w.wt, '--prompt-file', w.prompt, '--out', w.out];
+  const resolveArgs = (...more) => ['resolve', '--worktree', w.wt, '--base', 'main', ...more];
+  rmSync(w.log, { force: true });
+  // 이 프로세스가 다른 실행의 자리에서 lock 을 쥔다. 기다리는 기한(10초)은 모두 한꺼번에 흘려보낸다.
+  const held = await withLocks([{ scope: 'worktree', id: w.wt }], () => Promise.all([
+    ...[[], ['--continue'], ['--continue', '--push'], ['--abort']].map((more) => cliAsync(w, resolveArgs(...more), w.main)),
+    cliAsync(w, ['approve', '--operation', 'conflict-push', '--worktree', w.wt, '--critic', 'proceed'], w.main),
+    cliAsync(w, runArgs('codex'), w.tmp),
+    cliAsync(w, runArgs('claude'), w.tmp),
+  ]), { gitCommonDir: w.common, operation: 'test holder' });
+  for (const r of held.slice(0, 4)) {
+    assert.equal(r.code, 1, r.text);
+    assert.match(r.text, /같은 워크트리의 다른 실행이 끝났는지 확인하지 못해 진행하지 않았다.*LOCK_TIMEOUT.*호스트 git 은 돌리지 않았다/);
+  }
+  assert.equal(held[4].code, 3, held[4].text);
+  assert.equal(JSON.parse(held[4].text).refused[0].refused, 'RESOLVER_HANDOFF_REQUIRED');
+  assert.match(JSON.parse(held[4].text).refused[0].reason, /LOCK_TIMEOUT/);
+  for (const r of held.slice(5)) {
+    assert.equal(r.code, 2, r.text);
+    assert.equal(JSON.parse(r.text).errorCode, 'RESOLVER_HANDOFF_BLOCKED');
+    assert.match(JSON.parse(r.text).error, /LOCK_TIMEOUT/);
+  }
+  assert.deepEqual(events(w), [], '모델·호스트 git 호출 0회');
+  assert.equal(headRef(w), head);
+  assert.equal(records(w).length, 1, '막힌 명령은 기록을 늘리지 않는다');
+  assert.ok(existsSync(path.join(w.gitDir, 'MERGE_HEAD')));
+  assert.deepEqual(readdirSync(path.dirname(worktreeLock(w))), [], '기다리던 쪽이 lock 파일을 남기지 않는다');
+
+  writeFileSync(path.join(w.wt, 'tracked.txt'), 'resolved\n');
+  const merged = resolveCli(w, ['--continue']);
+  assert.equal(merged.json?.committed, true, merged.text);
+  assert.equal(existsSync(worktreeLock(w)), false);
+});
+
+test('G: resolver 실행은 모델이 도는 동안 워크트리 lock 을 쥐고 있어 그 사이의 후속 명령이 호스트 git 0회로 멈춘다', () => {
+  // 모델 대역이 도는 중에 같은 워크트리의 --abort 를 부르고 그때의 lock 파일을 남긴다.
+  const w = merging({
+    recorded: false,
+    model: (x) => `cp ${sh(lockPath({ scope: 'worktree', id: x.wt }, { cwd: x.main }))} ${sh(path.join(x.tmp, 'held.json'))} && ${RESOLVE}`
+      + ` && { ${sh(process.execPath)} ${sh(SCRIPT)} resolve --worktree ${sh(x.wt)} --base main --abort > ${sh(path.join(x.tmp, 'inner.txt'))} 2>&1; echo $? > ${sh(path.join(x.tmp, 'inner.code'))}; }`,
+  });
+  const r = run(w);
+  assert.equal(r.code, 0, r.text);
+  const owner = JSON.parse(readFileSync(path.join(w.tmp, 'held.json'), 'utf8'));
+  assert.equal(owner.scope, 'worktree');
+  assert.equal(owner.id, w.wt);
+  assert.equal(owner.operation, 'issue-merge resolver run');
+  assert.equal(readFileSync(path.join(w.tmp, 'inner.code'), 'utf8').trim(), '1');
+  assert.match(readFileSync(path.join(w.tmp, 'inner.txt'), 'utf8'), /같은 워크트리의 다른 실행이 끝났는지 확인하지 못해 진행하지 않았다.*LOCK_TIMEOUT/);
+  assert.equal(events(w).some((line) => line.startsWith('git merge --abort')), false);
+  assert.ok(existsSync(path.join(w.gitDir, 'MERGE_HEAD')), '겹친 --abort 가 merge 를 되돌리지 못했다');
+  assert.equal(existsSync(worktreeLock(w)), false, '실행이 끝나면 lock 을 놓는다');
+  assert.equal(lastRecord(w).status, 'completed');
+  assert.equal(resolveCli(w, ['--continue']).json?.committed, true);
+});
+
+test('G: 기록 뒤에 인덱스에 그때 없던 미해결 항목이 생겼거나 인덱스를 대조할 수 없으면 호스트 git 0회로 멈추고, 미해결 항목이 줄기만 했으면 진행된다', () => {
+  const w = merging({ recorded: false, model: () => RESOLVE });
+  assert.equal(run(w).code, 0);
+  const head = headRef(w);
+  // HEAD 와 MERGE_HEAD 는 그대로 두고 다른 경로를 미해결로 만든다.
+  const blob = w.g(w.wt, 'rev-parse', 'HEAD:pkg/a.txt').stdout.trim();
+  const saved = readFileSync(path.join(w.gitDir, 'index'));
+  assert.equal(spawnSync(REAL_GIT, ['update-index', '--index-info'], { cwd: w.wt, input: `0 ${'0'.repeat(40)}\tpkg/a.txt\n100644 ${blob} 2\tpkg/a.txt\n100644 ${blob} 3\tpkg/a.txt\n` }).status, 0);
+  for (const more of [['--continue'], ['--continue', '--push']]) {
+    assertNotContinued(w, resolveCli(w, more), /인덱스의 미해결 항목이 그때 없던 것으로 바뀌었다/, head);
+  }
+  const approved = approveCli(w);
+  assert.equal(approved.json.refused[0].refused, 'RESOLVER_HANDOFF_REQUIRED');
+  assert.deepEqual(events(w), []);
+  // 인덱스를 git 없이 읽을 수 없으면 대조하지 못한다.
+  writeFileSync(path.join(w.gitDir, 'index'), saved.subarray(0, saved.length - 30));
+  assertNotContinued(w, resolveCli(w, ['--continue']), /지금 상태를 확인하지 못했다: 인덱스/, head);
+  writeFileSync(path.join(w.gitDir, 'index'), saved);
+  // 한쪽 결정처럼 미해결 항목을 지우기만 한 인덱스는 같은 merge 의 다음 상태다.
+  w.g(w.wt, 'add', 'tracked.txt');
+  assert.equal(w.g(w.wt, 'ls-files', '-u').stdout, '');
+  assert.equal(resolveCli(w, ['--continue']).json?.committed, true);
+});
+
+test('G: 미해결 경로가 Journal 이 가리는 글자를 담고 있어도 기록과 대조되고, 일부만 정한 인덱스도 같은 merge 의 다음 상태다', () => {
+  const w = merging({ recorded: false });
+  const blob = w.g(w.wt, 'rev-parse', 'HEAD:pkg/a.txt').stdout.trim();
+  const secret = 'notes/token configuration-guide.md';
+  assert.equal(spawnSync(REAL_GIT, ['update-index', '--index-info'], { cwd: w.wt, input: `100644 ${blob} 2\t${secret}\n100644 ${blob} 3\t${secret}\n` }).status, 0);
+  const { observedState } = recordResolverPass(w.wt, 'claude');
+  assert.equal(observedState.unmerged.length, 4);
+  assert.equal(JSON.stringify(lastRecord(w)).includes('REDACTED'), false);
+  assert.equal(resolverHandoff(w.wt).ok, true);
+  w.g(w.wt, 'rm', '-q', '--cached', secret);
+  assert.equal(w.g(w.wt, 'ls-files', '-u').stdout.trim().split('\n').length, 2);
+  assert.equal(resolverHandoff(w.wt).ok, true);
+});
+
+test('G: --base 없이 부른 resolve 는 워크트리 lock 을 쥔 채 설정 lock 을 잡으려 하지 않는다', () => {
+  const w = merging();
+  // 설정 파일이 무시 대상이어야 판별한 base 를 기록하려 든다.
+  mkdirSync(path.join(w.common, 'info'), { recursive: true });
+  writeFileSync(path.join(w.common, 'info', 'exclude'), '.issue/\n');
+  const r = spawnSync(process.execPath, [SCRIPT, 'resolve', '--worktree', w.wt], { cwd: w.main, encoding: 'utf8', env: envOf(w) });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.equal(JSON.parse(r.stdout).alreadyInProgress, true);
+  assert.equal(r.stderr, '');
+});
+
+test('G: 인덱스 상태를 적지 않은 통과 기록으로는 이어받지 않고, 인덱스를 git 없이 읽을 수 없는 워크트리에서는 모델을 부르지 않는다', () => {
+  const w = merging({ recorded: false });
+  const head = headRef(w);
+  const old = transition(transition(beginOperation(resolverKey(w)), 'prepared'), 'running');
+  transition(old, 'completed', { observedState: { postCheck: 'passed', runner: 'claude', head: w.g(w.wt, 'rev-parse', 'HEAD').stdout.trim(), mergeHead: w.g(w.wt, 'rev-parse', 'MERGE_HEAD').stdout.trim() } });
+  assertNotContinued(w, resolveCli(w, ['--continue']), /기록에 인덱스 상태가 없어 지금 상태와 대조할 수 없다/, head);
+
+  assert.equal(w.g(w.wt, 'update-index', '--split-index').status, 0);
+  rmSync(w.log, { force: true });
+  const r = runAs(w, 'claude');
+  assert.equal(r.code, 2, r.text);
+  assert.match(r.json.error, /split·sparse index/);
+  assert.equal(calls(w, 'claude run'), 0, '모델 호출 0회');
+  assert.equal(records(w).length, 1, '기록을 열지 않는다');
 });

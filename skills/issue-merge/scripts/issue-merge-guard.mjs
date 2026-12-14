@@ -28,7 +28,7 @@ import { repoIdentity, repositoryId, withLocks, writeFileAtomic, writeTempFile }
 import { revalidateFor, reviewState } from './issue-history.mjs';
 import { ciGate, readNoCi } from './issue-merge-ci.mjs';
 import { codexGuard } from './issue-merge-codex-guard.mjs';
-import { codexExpected, resolverHandoff } from './issue-merge-resolver.mjs';
+import { codexExpected, withResolverHandoff } from './issue-merge-resolver.mjs';
 import { staleMergeCode, triggerIssues } from './issue-merge-phase.mjs';
 import { LEGAL_EXIT_CODES, canonicalJsonBytes, canonicalJsonSha256, hasExactKeys, phaseApprovalId } from './issue-phase-contract.mjs';
 import { readFailureReason } from './issue-settings.mjs';
@@ -523,14 +523,15 @@ function conflictPushTarget(args) {
   const wt = path.resolve(args.worktree);
   if (!fs.existsSync(wt)) return { refused: 'PATH_ROOT_INVALID' };
   if (args.critic !== 'proceed') return { refused: 'CRITIC_BLOCK' };
-  // 승인도 해소를 이어받는 단계다. 이 워크트리에서 git diff 를 돌리기 전에 resolve --continue 와 같은 확인을 git 없이 한다(#573).
-  const history = resolverHandoff(wt);
-  if (!history.ok) return { refused: 'RESOLVER_HANDOFF_REQUIRED', reason: history.reason };
-  const failure = codexExpected(wt) ? codexGuard(wt).failure : null;
-  if (failure) return { refused: failure.errorCode, reason: failure.error };
-  const state = conflictPushState(wt);
-  if (!state?.branch) return { refused: 'CONFLICT_PUSH_APPROVAL_REQUIRED' };
-  return { target: { ...state, critic: args.critic } };
+  // 승인도 해소를 이어받는 단계다. 워크트리 lock 을 쥐고, 이 워크트리에서 git diff 를 돌리기 전에 resolve --continue 와 같은 확인을 git 없이 한다(#573).
+  return withResolverHandoff(wt, { operation: 'issue-merge approve conflict-push' }, (history) => {
+    if (!history.ok) return { refused: 'RESOLVER_HANDOFF_REQUIRED', reason: history.reason };
+    const failure = codexExpected(wt) ? codexGuard(wt).failure : null;
+    if (failure) return { refused: failure.errorCode, reason: failure.error };
+    const state = conflictPushState(wt);
+    if (!state?.branch) return { refused: 'CONFLICT_PUSH_APPROVAL_REQUIRED' };
+    return { target: { ...state, critic: args.critic } };
+  });
 }
 
 /* ---------------------------------------------------------------- cleanup */

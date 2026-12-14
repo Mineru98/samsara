@@ -204,7 +204,7 @@ function fileEntries(file, env, depth = 0) {
 }
 
 /**
- * 인덱스 파일을 git 없이 읽은 `{ mode, path }` 목록. 파일이 없으면 빈 목록이다. 항목이 다른 파일에 있거나(split index)
+ * 인덱스 파일을 git 없이 읽은 `{ mode, path, stage, oid }` 목록(stage 1~3 은 미해결 항목). 파일이 없으면 빈 목록이다. 항목이 다른 파일에 있거나(split index)
  * 디렉터리로 접혀 있거나(sparse index) 형식·체크섬이 맞지 않으면 예외를 던진다.
  */
 export function indexEntries(file, hashLen = 20) {
@@ -237,7 +237,7 @@ export function indexEntries(file, hashLen = 20) {
     previous = version === 4 ? Buffer.concat([previous.subarray(0, previous.length - strip), raw.subarray(at, nul)]) : raw.subarray(at, nul);
     // 버전 2·3 은 항목 길이를 8의 배수로 맞추는 NUL 1~8개가 붙는다.
     at = version === 4 ? nul + 1 : start + ((nul - start + 8) & ~7);
-    entries.push({ mode, path: utf8.decode(previous) });
+    entries.push({ mode, path: utf8.decode(previous), stage: (flags >> 12) & 3, oid: raw.toString('hex', start + 40, start + 40 + hashLen) });
   }
   while (at < end) {
     const name = raw.toString('latin1', at, at + 4);
