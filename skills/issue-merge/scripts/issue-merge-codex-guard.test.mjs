@@ -393,18 +393,22 @@ const plantRepo = (w, where) => `rm -rf ${sh(where)} && mkdir -p ${sh(where)}/.g
   + ` && printf '#!/bin/sh\\ntouch %s\\n' ${sh(path.join(w.tmp, 'host-ran'))} > fsm.sh && chmod +x fsm.sh`
   + ` && printf '[core]\\n\\tfsmonitor = %s/fsm.sh\\n' ${sh(w.wt)} > ${sh(where)}/.git/config`;
 
-/** 추적 파일 tracked.txt 가 있는 워크트리. */
+/** 추적 파일 tracked.txt, pkg/a.txt, deep/er/b.txt 가 있는 워크트리. */
 function tracked(options) {
   const w = world(options);
   writeFileSync(path.join(w.wt, 'tracked.txt'), 'x\n');
-  spawnSync(REAL_GIT, ['add', 'tracked.txt'], { cwd: w.wt });
+  for (const file of ['pkg/a.txt', 'deep/er/b.txt']) {
+    mkdirSync(path.dirname(path.join(w.wt, file)), { recursive: true });
+    writeFileSync(path.join(w.wt, file), 'x\n');
+  }
+  spawnSync(REAL_GIT, ['add', '-A'], { cwd: w.wt });
   spawnSync(REAL_GIT, ['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'tracked'], { cwd: w.wt });
   return w;
 }
 
-for (const [name, where] of [['추적 파일 자리', 'tracked.txt'], ['새 디렉터리', 'deep/er/repo'], ['대문자 .GIT', null]]) {
-  test(`D: 모델이 워크트리에 중첩 저장소(${name})를 만들면 호스트 git 0회로 exit 4`, () => {
-    const w = tracked({ model: (x) => (where ? plantRepo(x, where) : 'mkdir -p sub/.GIT') });
+for (const [name, where] of [['추적 파일 자리', 'tracked.txt'], ['추적 디렉터리', 'pkg'], ['추적 디렉터리의 상위', 'deep']]) {
+  test(`D: 모델이 ${name}에 중첩 저장소를 만들면 호스트 git 0회로 exit 4`, () => {
+    const w = tracked({ model: (x) => plantRepo(x, where).replace(/^rm -rf \S+ && /, where === 'tracked.txt' ? '$&' : '') });
     const r = run(w);
     assert.equal(r.code, 4, r.text);
     assert.equal(r.json.errorCode, 'CODEX_GIT_CALLBACK_REFUSED');
@@ -414,11 +418,28 @@ for (const [name, where] of [['추적 파일 자리', 'tracked.txt'], ['새 디�
   });
 }
 
-test('실행 전부터 워크트리에 중첩 저장소가 있으면 사전 점검·모델 0회로 멈춘다', () => {
-  const w = world();
-  mkdirSync(path.join(w.wt, 'vendor', 'lib', '.git'), { recursive: true });
-  assert.equal(nestedRepo(w.wt), path.join('vendor', 'lib', '.git'));
+test('추적 경로 자리의 중첩 저장소는 실행 전에 막고, 추적과 무관한 저장소(node_modules 등)는 막지 않는다', () => {
+  const w = tracked();
+  mkdirSync(path.join(w.wt, 'node_modules', 'lib', '.git'), { recursive: true });
+  mkdirSync(path.join(w.wt, 'pkg', 'untracked', '.git'), { recursive: true });
+  const paths = ['tracked.txt', 'pkg/a.txt', 'deep/er/b.txt'];
+  assert.equal(nestedRepo(w.wt, paths), null);
+  const ok = run(w);
+  assert.equal(ok.code, 0, ok.text);
+  mkdirSync(path.join(w.wt, 'deep', '.GIT'.toLowerCase()));
+  assert.equal(nestedRepo(w.wt, paths), path.join('deep', '.git'));
+  rmSync(w.log);
   assertStoppedBeforeProbe(w, run(w), 'CODEX_GIT_CALLBACK_REFUSED', /중첩 git 저장소/);
+});
+
+test('중첩 저장소 확인이 실패하면(읽을 수 없는 추적 디렉터리) 없다고 보지 않는다', { skip: process.getuid?.() === 0 && 'root 는 권한 0 디렉터리도 읽는다' }, () => {
+  const w = tracked();
+  chmodSync(path.join(w.wt, 'pkg'), 0o000);
+  try {
+    assert.throws(() => nestedRepo(w.wt, ['pkg/a.txt']), { code: 'EACCES' });
+  } finally {
+    chmodSync(path.join(w.wt, 'pkg'), 0o755);
+  }
 });
 
 test('resolver 가 끝난 뒤 생긴 중첩 저장소도 resolve --continue 가 git add 전에 막아 그 설정이 실행되지 않는다', () => {
@@ -469,6 +490,8 @@ for (const [name, setup, error, errorCode = 'CODEX_GIT_CALLBACK_REFUSED'] of [
   ['core.hooksPath', config('core.hooksPath', '.husky'), /core\.hookspath/i],
   ['실행되는 hook', (w) => { mkdirSync(path.join(w.common, 'hooks'), { recursive: true }); writeFileSync(path.join(w.common, 'hooks', 'pre-commit'), '#!/bin/sh\n'); return {}; }, /hooks\/pre-commit/],
   ['clean filter', config('filter.x.clean', './clean.sh'), /filter\.x\.clean/],
+  ['설정으로 건 hook', config('hook.lint.command', './lint.sh'), /hook\.lint\.command/],
+  ['gc.recentObjectsHook', config('gc.recentObjectsHook', './recent'), /gc\.recentobjectshook/i],
   ['fsmonitor', config('core.fsmonitor', './fsmon'), /core\.fsmonitor/],
   ['external diff', config('diff.external', './d'), /diff\.external/],
   ['textconv', config('diff.x.textconv', './t'), /diff\.x\.textconv/],

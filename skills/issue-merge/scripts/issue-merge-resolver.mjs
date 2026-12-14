@@ -372,11 +372,11 @@ export function cmdResolver(args) {
         // 모델이 워크트리에 만든 저장소는 호스트의 git add -u 가 gitlink 로 기록해 그 설정이 실행된다.
         let nested;
         try {
-          nested = nestedRepo(worktree);
+          nested = nestedRepo(worktree, guard.tracked);
         } catch (error) {
           nested = `확인할 수 없음 (${error.code || error.message})`;
         }
-        if (nested) stopped('CODEX_GIT_CALLBACK_REFUSED', `모델 실행 뒤 워크트리에 중첩 git 저장소가 생겼다: ${nested}.`);
+        if (nested) stopped('CODEX_GIT_CALLBACK_REFUSED', `모델 실행 뒤 추적 경로 자리에 중첩 git 저장소가 생겼다: ${nested}.`);
         const again = codexGuard(worktree);
         if (again.failure) stopped(again.failure.errorCode, `모델 실행 뒤 호스트 git 보호 조건이 깨졌다: ${again.failure.error}`);
         if (JSON.stringify([again.trust, again.state]) !== JSON.stringify([guard.trust, guard.state])) {

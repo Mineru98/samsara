@@ -22,7 +22,8 @@ import process from 'node:process';
 import { redact } from './issue-redact.mjs';
 
 const PROFILE = 'samsara_resolver';
-const AUTH_FILES = ['auth.json', '.credentials.json'];
+// config.toml 에는 provider 토큰이나 MCP 환경 변수가 들어갈 수 있다. 모델 명령이 읽을 이유가 없다.
+const AUTH_FILES = ['auth.json', '.credentials.json', 'config.toml'];
 const UNSUPPORTED = 'CODEX_AUTH_PROTECTION_UNSUPPORTED';
 const UNVERIFIED = 'CODEX_AUTH_PROTECTION_UNVERIFIED';
 const CALLBACK = 'CODEX_GIT_CALLBACK_REFUSED';
@@ -91,7 +92,8 @@ function programFile(key, value) {
 function gitCallback(entries) {
   for (const { key, value } of entries) {
     const k = key.toLowerCase();
-    if (k === 'core.hookspath' || k === 'diff.external' || k === 'core.alternaterefscommand'
+    // hook.<이름>.command 는 hooks 디렉터리 없이 설정만으로 hook 을 건다.
+    if (k === 'core.hookspath' || k.startsWith('hook.') || k === 'gc.recentobjectshook' || k === 'diff.external' || k === 'core.alternaterefscommand'
       || /^diff\..+\.(textconv|command)$/.test(k) || /^merge\..+\.driver$/.test(k) || /^remote\..+\.(receivepack|uploadpack)$/.test(k)) return key;
     if (k === 'core.fsmonitor' && !FALSE_VALUE.test(value)) return key;
     if (/^filter\..+\.(clean|smudge|process)$/.test(k) && !LFS_FILTER.test(value)) return key;
@@ -109,21 +111,31 @@ function nearestExisting(file) {
   return realpathSync(dir);
 }
 
+/** 인덱스의 추적 경로. 출력은 다듬지 않고 NUL 로만 나눈다. 읽지 못하거나 UTF-8 이 아니면 예외를 던진다. */
+export function trackedPaths(worktree, env = process.env) {
+  const r = spawnSync('git', ['ls-files', '-z'], { cwd: worktree, env, maxBuffer: 256 * 1024 * 1024 });
+  if (r.status !== 0) throw new Error(`인덱스를 읽지 못했다: ${redact(String(r.error?.code ?? r.stderr ?? '').trim().slice(-500))}`);
+  return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(r.stdout).split('\0').filter(Boolean);
+}
+
 /**
- * 워크트리 안의 중첩 git 저장소(루트의 `.git` 이 아닌 `.git` 항목)의 상대 경로. 없으면 null. git 을 부르지 않는다.
- * 모델은 워크트리 어디에나 쓸 수 있다. 추적 파일 자리에 저장소를 만들어 두면 호스트의 `git add -u` 가 그것을 gitlink 로
- * 기록하고, 이후 git 이 그 저장소의 설정(core.fsmonitor 등)을 실행한다. 읽지 못한 디렉터리가 있으면 예외를 던진다.
+ * 추적 경로나 그 상위 디렉터리 자리에 놓인 중첩 git 저장소(`<경로>/.git`)의 상대 경로. 없으면 null. git 을 부르지 않는다.
+ * 모델은 워크트리 어디에나 쓸 수 있다. 추적 파일이나 추적 디렉터리 자리에 저장소를 만들어 두면 호스트의 `git add -u` 가
+ * 그것을 gitlink 로 기록하고, 이후 git 이 그 저장소의 설정(core.fsmonitor 등)을 실행한다. 추적 경로와 무관한 곳의
+ * 저장소(무시된 node_modules 등)는 `git add -u` 가 건드리지 않으므로 보지 않는다. 이름 비교가 아니라 lstat 로 봐서
+ * 파일 시스템이 `.git` 과 같게 여는 이름(대소문자 등)도 잡는다. 확인하지 못하면 예외를 던진다.
  */
-export function nestedRepo(worktree) {
-  const pending = [''];
-  while (pending.length) {
-    const dir = pending.pop();
-    for (const entry of readdirSync(path.join(worktree, dir), { withFileTypes: true })) {
-      const relative = path.join(dir, entry.name);
-      // 대소문자를 구분하지 않는 파일 시스템에서는 `.GIT` 도 git 디렉터리로 읽힌다.
-      if (entry.name.toLowerCase() === '.git') {
-        if (relative !== '.git') return relative;
-      } else if (entry.isDirectory()) pending.push(relative);
+export function nestedRepo(worktree, tracked) {
+  const seen = new Set();
+  for (const file of tracked) {
+    for (let at = file; at && at !== '.' && !seen.has(at); at = path.dirname(at)) {
+      seen.add(at);
+      try {
+        if (lstatSync(path.join(worktree, at, '.git'), { throwIfNoEntry: false })) return path.join(at, '.git');
+      } catch (error) {
+        // 추적 경로가 파일이면 그 아래는 있을 수 없다.
+        if (error.code !== 'ENOTDIR') throw error;
+      }
     }
   }
   return null;
@@ -152,8 +164,6 @@ function inspect(worktree, env) {
   if (!lstatSync(dotGit, { throwIfNoEntry: false })?.isFile()) {
     stop(UNSUPPORTED, 'Codex resolver 는 연결 워크트리에서만 돈다. main 체크아웃은 .git 이 모델 쓰기 범위 안에 있어 호스트 git 설정과 hook 을 지킬 수 없다.');
   }
-  const nested = nestedRepo(top);
-  if (nested) stop(CALLBACK, `워크트리 안에 중첩 git 저장소가 있다: ${nested}. 호스트 git 이 그 저장소의 설정을 실행할 수 있어 Codex resolver 를 돌리지 않는다.`);
   const pointer = oneLine(readFileSync(dotGit));
   const target = pointer?.startsWith('gitdir: ') ? pointer.slice('gitdir: '.length) : '';
   if (!target || target !== target.trim()) stop(UNSUPPORTED, '워크트리의 .git 파일이 `gitdir: <경로>` 한 줄이 아니어서 git 디렉터리를 하나로 정할 수 없다.');
@@ -224,6 +234,9 @@ function inspect(worktree, env) {
   if (index.stdout.toString('latin1').split('\0').some((entry) => entry.startsWith('160000 '))) {
     stop(CALLBACK, '서브모듈이 있는 워크트리다. 서브모듈의 .git 은 모델이 바꿀 수 있어 호스트 git 이 그 설정을 실행할 수 있다.');
   }
+  const tracked = trackedPaths(top, env);
+  const nested = nestedRepo(top, tracked);
+  if (nested) stop(CALLBACK, `추적 경로 자리에 중첩 git 저장소가 있다: ${nested}. 호스트 git 이 그 저장소의 설정을 실행할 수 있어 Codex resolver 를 돌리지 않는다.`);
 
   const originFile = (origin) => (origin.startsWith('file:') ? path.resolve(top, origin.slice('file:'.length)) : null);
   const extraConfig = entries.map(({ origin }) => originFile(origin)).filter(Boolean);
@@ -239,14 +252,16 @@ function inspect(worktree, env) {
 
   const codexHome = 'CODEX_HOME' in env ? env.CODEX_HOME : env.HOME ? path.join(env.HOME, '.codex') : '';
   if (!isCleanPath(codexHome)) stop(UNSUPPORTED, 'CODEX_HOME 이 정규화된 절대 경로가 아니어서 인증 파일 위치를 정할 수 없다.');
-  const authFiles = AUTH_FILES.map((name) => path.join(codexHome, name)).filter((file) => lstatSync(file, { throwIfNoEntry: false })).map((file) => realpathSync(file));
+  // CODEX_HOME 을 다른 곳으로 둬도 기본 위치의 인증 파일은 남아 있을 수 있다.
+  const authHomes = [...new Set([codexHome, ...(env.HOME ? [path.join(env.HOME, '.codex')] : [])])];
+  const authFiles = authHomes.flatMap((home) => AUTH_FILES.map((name) => path.join(home, name))).filter((file) => lstatSync(file, { throwIfNoEntry: false })).map((file) => realpathSync(file)).filter((file, i, all) => all.indexOf(file) === i);
   if (authFiles.some((file) => statSync(file).nlink > 1)) stop(UNVERIFIED, '인증 파일에 하드 링크가 있어 다른 경로로 읽힐 수 있다.');
 
   // 고정 목록이 먼저다. 설정에서 얻은 include 대상·프로그램은 그 뒤에 더할 뿐 고정 목록을 줄이지 못한다.
   const files = [...new Set([dotGit, path.join(gitDir, 'commondir'), path.join(gitDir, 'config.worktree'), path.join(commonDir, 'config'),
     ...globals, ...(system ? [system] : []), ...extraConfig, ...programs])];
   const write = new Set(authFiles);
-  const create = new Set([codexHome, ...authFiles.map((file) => path.dirname(file)), gitDir, commonDir, hooksDir, ...pathDirs].map(nearestExisting));
+  const create = new Set([...authHomes, ...authFiles.map((file) => path.dirname(file)), gitDir, commonDir, hooksDir, ...pathDirs].map(nearestExisting));
   for (const file of files) {
     if (file === '/dev/null') continue;
     const found = statSync(file, { throwIfNoEntry: false });
@@ -263,6 +278,8 @@ function inspect(worktree, env) {
     state: { global: globals, system: system ?? 'disabled(GIT_CONFIG_NOSYSTEM)' },
     args: ['-c', `default_permissions="${PROFILE}"`, '-c', `permissions.${PROFILE}.extends=":workspace"`, '-c', `permissions.${PROFILE}.filesystem={${table}}`],
     probe: { read: authFiles, write: [...write], create: [...create] },
+    // 모델 실행 뒤 git 없이 중첩 저장소를 확인할 기준. 모델은 인덱스를 쓰지 못한다.
+    tracked,
   };
 }
 

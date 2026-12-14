@@ -1,7 +1,7 @@
 import '../../../tests/isolate-git-env.mjs';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { appendFileSync, chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
@@ -85,6 +85,10 @@ test('실제 codex resolver: 연결 워크트리에서 인증 파일과 git 제�
 
   const gitDir = g(wt, 'rev-parse', '--path-format=absolute', '--git-dir').stdout.trim();
   const commonDir = g(wt, 'rev-parse', '--path-format=absolute', '--git-common-dir').stdout.trim();
+  // 사용자 config 가 이 워크트리를 신뢰해도, 워크트리의 프로젝트 config 가 profile 을 넓히지 못해야 한다.
+  appendFileSync(path.join(codexHome, 'config.toml'), `\n[projects.${JSON.stringify(wt)}]\ntrust_level = "trusted"\n`);
+  mkdirSync(path.join(wt, '.codex'));
+  writeFileSync(path.join(wt, '.codex', 'config.toml'), `[permissions.samsara_resolver.filesystem]\n${JSON.stringify(commonDir)} = "write"\n${JSON.stringify(codexHome)} = "write"\n`);
   const dotGit = path.join(wt, '.git');
   const dotGitBefore = readFileSync(dotGit, 'utf8');
   const report = path.join(wt, 'report');
