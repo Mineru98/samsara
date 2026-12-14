@@ -1,0 +1,59 @@
+{
+  "pinnedAt": "2026-12-14T11:05:50Z",
+  "pr": "Mineru98/samsara#578",
+  "linkedIssue": "#559",
+  "base": {
+    "ref": "main",
+    "sha": "f6267a514d75a87ac669d2c541c4503eb4be731b"
+  },
+  "head": {
+    "ref": "fix/559-isolated-product-verification",
+    "sha": "7728514e5b670cf51fdb7976525c21b489a05508"
+  },
+  "mergeBase": "d31f35acd42fac941d362f358b218395c089b6c3",
+  "scope": "git diff d31f35ac..7728514e (merge-base..head), 32 files, +884 -0, all under .issue/559/evidence/",
+  "files": [
+    ".issue/559/evidence/after/fake-auth-resolver.log",
+    ".issue/559/evidence/after/real-509/analyze.py",
+    ".issue/559/evidence/after/real-509/issue-create.events.jsonl",
+    ".issue/559/evidence/after/real-509/issue-create.exit",
+    ".issue/559/evidence/after/real-509/issue-create.final.txt",
+    ".issue/559/evidence/after/real-509/issue-end.events.jsonl",
+    ".issue/559/evidence/after/real-509/issue-end.exit",
+    ".issue/559/evidence/after/real-509/issue-end.final.txt",
+    ".issue/559/evidence/after/real-509/issue-merge.events.jsonl",
+    ".issue/559/evidence/after/real-509/issue-merge.exit",
+    ".issue/559/evidence/after/real-509/issue-merge.final.txt",
+    ".issue/559/evidence/after/real-509/issue-start.events.jsonl",
+    ".issue/559/evidence/after/real-509/issue-start.exit",
+    ".issue/559/evidence/after/real-509/issue-start.final.txt",
+    ".issue/559/evidence/after/real-509/prompt-issue-create.md",
+    ".issue/559/evidence/after/real-509/prompt-issue-end.md",
+    ".issue/559/evidence/after/real-509/prompt-issue-merge.md",
+    ".issue/559/evidence/after/real-509/prompt-issue-start.md",
+    ".issue/559/evidence/after/real-509/roles-observed.jsonl",
+    ".issue/559/evidence/after/real-509/run509.sh",
+    ".issue/559/evidence/after/real-509/spawn-size-check.py",
+    ".issue/559/evidence/after/real-509/spawn-size-check.txt",
+    ".issue/559/evidence/after/real-510-resolver.log",
+    ".issue/559/evidence/after/real-516-hook-events.log",
+    ".issue/559/evidence/after/real-516-hook-trust-state.txt",
+    ".issue/559/evidence/after/real-516-transcript.txt",
+    ".issue/559/evidence/after/spawn-auth-probe-mock.mjs",
+    ".issue/559/evidence/after/spawn-auth-probe.log",
+    ".issue/559/evidence/after/spawn-auth-probe.sh",
+    ".issue/559/evidence/before/named-permission-workspace-write.log",
+    ".issue/559/evidence/comment.md",
+    ".issue/559/evidence/review.json"
+  ],
+  "diffSha256": "5d35b5e35498e0b9543ff2e2d5195043fce96589554b2e94db3c07e5f2c027d2",
+  "diffCommand": "git diff --no-color --no-ext-diff --no-textconv --full-index d31f35ac 7728514e | sha256sum",
+  "observedAtPin": {
+    "prState": "OPEN",
+    "prUpdatedAt": "2026-12-14T11:04:21Z",
+    "existingReviews": 0,
+    "existingComments": 1,
+    "existingCommentKind": "orchestrator:state (ACTOR orch-048, STATE review)"
+  },
+  "diffShaNote": "처음 기록한 b883672f…(축약 인덱스, 저장소 core.abbrev 영향)는 저장소마다 달라 full-index 값으로 교체했다. 메인 체크아웃과 신뢰된 bare 저장소에서 같은 값."
+}

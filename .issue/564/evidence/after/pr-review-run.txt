@@ -1,0 +1,16 @@
+# pr-review 실제 실행 기록 (#564, 표본 PR #578)
+실행 시각(UTC): 2026-12-14T11:21Z 무렵 (블라인드 기록 종료 11:21:10Z 직후)
+직전 재확인: gh pr view 578 → head 7728514e5b670cf51fdb7976525c21b489a05508, base f6267a514d75a87ac669d2c541c4503eb4be731b, OPEN (고정값과 같음)
+신뢰된 bare 저장소: 빈 디렉터리에 git init --bare, base SHA 와 refs/pull/578/head 만 fetch, HEAD=7728514e 로 고정
+  diff(full-index) SHA-256: bare 저장소와 메인 체크아웃 모두 5d35b5e35498e0b9543ff2e2d5195043fce96589554b2e94db3c07e5f2c027d2
+명령: node skills/pr-review/scripts/pr-review.mjs review 578 Mineru98/samsara <bare 저장소> <새 실행 디렉터리>  (stdin=/dev/null, main d31f35ac 의 스크립트)
+종료 코드: 0
+표준 출력: {"state":"hold","reason":"no_reviewable_files"}
+표준 오류: (비어 있음)
+실행 디렉터리 생성 파일: snapshot.json 하나(비공개 보관, 게시하지 않음). snapshot completeness=complete, files=32.
+model-prompt.txt / transmission.json / report.json: 생성되지 않음
+공유 예약(~/.cache/samsara/pr-review): 실행 뒤 남은 예약 없음
+
+모델 전송: 하지 않음. 승인 화면(수신처·최종 프롬프트·SHA-256)에 도달하기 전에 보류됐다.
+사유: 변경 32개 파일이 모두 .issue/559/evidence/** 다. pr-review.mjs:178 issuePath 가 .issue/** 를 전송 제외로 분류하고,
+      :260 에서 전송 가능 파일이 0개면 no_reviewable_files 로 보류한다. 따라서 사용자에게 승인을 요청할 프롬프트와 SHA-256 이 존재하지 않았다.
