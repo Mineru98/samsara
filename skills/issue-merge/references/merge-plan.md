@@ -258,6 +258,20 @@ agy에서 검사가 필요하면 위 명령에 `--checks-file <plan-dir>/checks.
 agy에 넘기기 전에 호출자는 인덱스에서 공통 조상 내용을 읽어 프롬프트에 제공한다. 이미 편집한 충돌 파일은 덮어쓰지 않는다.
 
 `run`은 해당 모델로 `codex exec`, `claude -p` 또는 `agy -p`를 워크트리에서 부른다.
+
+Codex resolver 의 권한과 지원 범위(#573). 확인하지 못한 것은 통과가 아니다.
+
+- **지원 범위**: Linux·macOS, 연결 워크트리의 루트, git 2.42 이상. Windows 와 main 체크아웃(`.git` 이 모델 쓰기 범위 안)은 `CODEX_AUTH_PROTECTION_UNSUPPORTED` 로 멈춘다.
+- **권한**: named permission profile `samsara_resolver`(`:workspace` 확장)를 `-c` 로 넘기고 `--ignore-user-config` 로 실행한다. `-s`·`--add-dir` 는 쓰지 않는다. `-s workspace-write` 를 함께 주면 profile 의 deny 가 무효가 된다. 사용자 `config.toml` 의 MCP 서버·model provider·proxy 설정은 적용되지 않는다.
+- **인증 파일**: `CODEX_HOME`(없으면 `~/.codex`)의 `auth.json`·`.credentials.json` 은 모델 명령이 읽지도 쓰지도 못한다. 심볼릭 링크면 실제 대상을 막는다. 하드 링크가 있으면 `CODEX_AUTH_PROTECTION_UNVERIFIED` 로 멈춘다.
+- **모델의 쓰기 범위**: 워크트리 파일뿐이다. 워크트리의 `.git` 파일, git 디렉터리, 공통 git 디렉터리는 쓰지 못한다. 인덱스의 미해결 항목은 호스트의 `resolve --continue` 가 `git add -u` 로 지운다.
+- **보호 대상은 고정 목록**이다. 설정 조회 결과로 정하지 않으므로 비었거나 주석뿐이거나 아직 없는 파일도 들어간다: 워크트리의 `.git` 파일, git 디렉터리의 `commondir`·`config.worktree`, 공통 git 디렉터리의 `config`·`hooks`, 전역 설정(`GIT_CONFIG_GLOBAL`, 없으면 `$XDG_CONFIG_HOME/git/config` 와 `~/.gitconfig`), 시스템 설정, PATH 각 디렉터리의 `git`. 여기에 설정이 읽힌 파일, include 대상, 설정·환경 변수에 적힌 절대 경로 프로그램을 더한다.
+- **경로는 추정하지 않는다**: git 디렉터리와 공통 디렉터리는 `.git` 파일·`commondir` 를 따라 정하고 `git rev-parse` 출력과 같은 곳일 때만 진행한다. 전역 설정 경로는 `git var GIT_CONFIG_GLOBAL` 출력이 위 규칙과 바이트 단위로 같아야 하고, 시스템 설정 경로는 `git var GIT_CONFIG_SYSTEM` 출력이 절대 경로 하나여야 한다. 출력이 여러 줄이거나 앞뒤 공백·제어 문자가 있거나 조회가 실패하면 기본 경로로 대신하지 않고 `CODEX_AUTH_PROTECTION_UNSUPPORTED` 로 멈춘다. 경로 안쪽의 공백은 그대로 쓴다. `GIT_CONFIG_NOSYSTEM` 이 참이면 시스템 설정을 대상에서 빼고 그 상태를 기록한다. `~user/`·`%(prefix)/` include, `GIT_DIR`·`GIT_WORK_TREE`·`GIT_COMMON_DIR`·`GIT_INDEX_FILE`·`GIT_OBJECT_DIRECTORY`·`GIT_ALTERNATE_OBJECT_DIRECTORIES`·`GIT_EXEC_PATH`, 빈 `GIT_CONFIG_GLOBAL`(끄려면 `/dev/null`), 상대 경로 `CODEX_HOME` 도 같은 코드로 멈춘다.
+- **호스트 git 콜백**: 모델이 고친 워크트리에서 호스트 git 이 외부 프로그램을 부를 수 있는 구성은 `CODEX_GIT_CALLBACK_REFUSED` 로 거부한다: `core.hooksPath`, 공통 git 디렉터리의 `.sample` 아닌 hook, 끄지 않은 `core.fsmonitor`, `filter.*.clean|smudge|process`(git-lfs 표준 값 제외), `diff.external`·`GIT_EXTERNAL_DIFF`, `diff.*.textconv|command`, `merge.*.driver`, `remote.*.receivepack|uploadpack`, `core.alternateRefsCommand`, 인자 없는 절대 경로가 아닌 `gpg.program`·`gpg.*.program`·`gpg.*.defaultKeyCommand`·`core.sshCommand`·`core.askPass`·`core.gitProxy` 와 `GIT_SSH`·`GIT_SSH_COMMAND`·`GIT_ASKPASS`·`SSH_ASKPASS`·`GIT_PROXY_COMMAND`, 내장 helper·인자 없는 절대 경로·`!<절대 경로>/gh|glab auth git-credential` 이 아닌 `credential.helper`, 인덱스의 서브모듈, PATH 의 빈 항목·상대 경로.
+- **사전 점검**: 모델 호출 전에 같은 profile 의 `codex sandbox`(빈 `CODEX_HOME`)에서 인증 파일 읽기·쓰기, 보호 파일 쓰기, 보호 파일을 워크트리로 하드 링크하기, 보호 디렉터리(인증 홈, git 디렉터리, hooks, 아직 없는 보호 파일의 상위, PATH 의 각 디렉터리)에 파일 만들기가 모두 막히는지 확인한다. 하나라도 열리면 `CODEX_AUTH_PROTECTION_UNVERIFIED`, 샌드박스를 띄우지 못하거나 확인 표지가 없으면 `SANDBOX_UNAVAILABLE` 이다.
+- **사후 확인(exit 4)**: 모델 호출 직전에 보호 대상의 지문(내용 해시·권한·소유자·실제 경로, 없으면 "없음")을 git 없이 기록한다. 모델 실행 뒤에는 git 을 부르기 전에 같은 지문을 git 없이 비교하고, 다르거나 읽지 못하면 git 을 한 번도 부르지 않고 exit 4 와 `CODEX_AUTH_PROTECTION_UNVERIFIED` 로 멈춘다. 지문이 같을 때만 위 조건을 git 으로 다시 보고 HEAD·merge 상태를 읽는다. 다시 본 조건이 깨졌어도 exit 4 다. 다른 세션이 실행 중에 공통 `config` 를 바꿔도(`git push -u` 등) exit 4 가 된다.
+- exit 4 면 되돌리기·다음 단계로 가지 않는다. 그 워크트리에서 git 명령(`--continue`·`--abort`·`reset` 포함)을 돌리지 않고 `error` 와 함께 사람에게 넘긴다. 위 `errorCode` 로 멈추면 다른 runner 로 자동 전환하지 않는다.
+
 resolver의 마지막 출력(JSON)은 `--out` 파일에 남는다. exit 3이면 해소 실패로 센다.
 
 | 출력 | 뜻 | 되돌리기 |
@@ -267,7 +281,7 @@ resolver의 마지막 출력(JSON)은 `--out` 파일에 남는다. exit 3이면 
 | `headChanged: true` | resolver 가 커밋해 HEAD 를 옮겼다 | merge 가 이미 끝나 `--abort` 가 듣지 않는다. `error` 에 적힌 `git reset --hard <headBefore>` 로 되돌린다 |
 | `mergeLost: true` | resolver 가 merge 상태를 지웠다 (`merge --abort`, `reset --merge` 등) | 위와 같다 |
 
-남은 사다리 단계가 있으면 되돌린 뒤 `resolve`로 다시 깔고 다음 단계로 올린다. agy는 한 단계이므로 재시도하지 않고 보류한다. exit 2 는 실행 전 문제다. `errorCode: SANDBOX_UNAVAILABLE`이면 모델을 호출하지 않았으므로 사다리를 올리지 않고 오류를 보고한다. Linux에서 `bwrap: loopback: Failed RTM_NEWADDR: Operation not permitted`가 나오면 커널 감사 로그에서 같은 bwrap PID의 거부 기록을 확인한다. #434 재현에서는 AppArmor의 `unprivileged_userns` 프로필이 bwrap의 `CAP_NET_ADMIN`을 거부해 loopback 주소 설정이 실패했다. 사전 점검에서 같은 오류를 보고하면 호스트 관리자에게 격리 환경을 점검해 달라고 요청하거나 설치된 Claude runner로 다시 시도한다. 격리를 끄는 우회는 하지 않는다.
+남은 사다리 단계가 있으면 되돌린 뒤 `resolve`로 다시 깔고 다음 단계로 올린다. agy는 한 단계이므로 재시도하지 않고 보류한다. exit 2 는 실행 전 문제다. `errorCode`가 `SANDBOX_UNAVAILABLE`·`CODEX_AUTH_PROTECTION_UNSUPPORTED`·`CODEX_AUTH_PROTECTION_UNVERIFIED`·`CODEX_GIT_CALLBACK_REFUSED`이면 모델을 호출하지 않았으므로 사다리를 올리지 않고 오류를 보고한다. Linux에서 `bwrap: loopback: Failed RTM_NEWADDR: Operation not permitted`가 나오면 커널 감사 로그에서 같은 bwrap PID의 거부 기록을 확인한다. #434 재현에서는 AppArmor의 `unprivileged_userns` 프로필이 bwrap의 `CAP_NET_ADMIN`을 거부해 loopback 주소 설정이 실패했다. 사전 점검에서 같은 오류를 보고하면 호스트 관리자에게 격리 환경을 점검해 달라고 요청한다. 설치된 Claude runner 로 바꿔 다시 시도할지는 사용자에게 묻는다. 격리를 끄는 우회는 하지 않는다.
 
 프롬프트 파일에 넣을 것:
 

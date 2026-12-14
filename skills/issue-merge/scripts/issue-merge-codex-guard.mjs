@@ -1,0 +1,322 @@
+/**
+ * issue-merge-codex-guard.mjs — Codex resolver 의 인증 파일과 호스트 git 보호 (#573).
+ *
+ * 모델은 named permission profile 로 워크트리만 쓴다. 그 뒤 호스트 git(resolve --continue 의 add·commit·push)이
+ * 같은 워크트리에서 돌기 때문에, 호스트 git 이 읽는 설정·hook·프로그램을 모델이 바꿀 수 없어야 한다.
+ *
+ *   A. 보호 대상은 고정 경로 규칙으로 정한다. 설정 조회 결과에서 유도하지 않고, 없는 파일도 "없음"으로 기록한다.
+ *   B. 외부 명령 출력은 다듬지 않은 원문이 정확히 하나의 절대 경로일 때만 경로로 쓴다. 그래서 trim 하는
+ *      공통 실행 래퍼(issue-exec.mjs)를 쓰지 않고 여기서 직접 실행한다.
+ *   C. 조회에 실패하면 기본 경로로 추정하지 않고 멈춘다.
+ *   D. 지문(trustFingerprint·trustChange)은 git 없이 파일만 읽는다. 모델 실행 뒤 git 을 부르기 전에 비교한다.
+ *
+ * 지원 범위는 Linux·macOS 의 연결 워크트리, git 2.42 이상이다.
+ */
+import { createHash } from 'node:crypto';
+import { spawnSync } from 'node:child_process';
+import { lstatSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import process from 'node:process';
+import { redact } from './issue-redact.mjs';
+
+const PROFILE = 'samsara_resolver';
+const AUTH_FILES = ['auth.json', '.credentials.json'];
+const UNSUPPORTED = 'CODEX_AUTH_PROTECTION_UNSUPPORTED';
+const UNVERIFIED = 'CODEX_AUTH_PROTECTION_UNVERIFIED';
+const CALLBACK = 'CODEX_GIT_CALLBACK_REFUSED';
+
+class Stop extends Error {
+  constructor(errorCode, message) {
+    super(message);
+    this.errorCode = errorCode;
+  }
+}
+const stop = (errorCode, message) => { throw new Stop(errorCode, message); };
+
+/* ------------------------------------------------------------- 경로 증명 */
+
+const CONTROL = /[\u0000-\u001f\u007f]/;
+/** 정규화된 절대 경로이고 제어 문자와 앞뒤 공백이 없다. 안쪽 공백은 그대로 둔다. */
+const isCleanPath = (file) => typeof file === 'string' && path.isAbsolute(file) && path.resolve(file) === file
+  && !CONTROL.test(file) && file === file.trim();
+
+/** 원문이 줄바꿈 하나로 끝나는 한 줄이면 그 줄. 여러 줄·빈 줄·제어 문자·앞뒤 공백·잘못된 UTF-8 이면 null. */
+function oneLine(raw) {
+  let text;
+  try {
+    text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(raw);
+  } catch {
+    return null;
+  }
+  if (!text.endsWith('\n')) return null;
+  const line = text.slice(0, -1);
+  return !line || CONTROL.test(line) || line !== line.trim() ? null : line;
+}
+
+/** 외부 명령의 stdout 원문(Buffer)이 정확히 하나의 절대 경로일 때만 그 경로를 돌려준다. 아니면 null. */
+export function singlePath(raw) {
+  const line = oneLine(raw);
+  return line !== null && isCleanPath(line) ? line : null;
+}
+
+/* --------------------------------------------------------- 호스트 git 콜백 */
+
+const FALSE_VALUE = /^(false|no|off|0|)$/i;
+/** git 이 환경 변수 불리언을 참으로 읽는 값 중 확실한 것. 나머지는 끄지 않은 것으로 본다. */
+const gitTrue = (value = '') => /^(true|yes|on)$/i.test(value) || (/^[-+]?\d+$/.test(value) && Number(value) !== 0);
+// 호스트 git(commit 서명, --continue --push)이 워크트리를 cwd 로 부르는 프로그램 설정.
+const PROGRAM_KEY = /^(gpg\.program|gpg\..+\.(program|defaultkeycommand)|core\.sshcommand|core\.askpass|core\.gitproxy)$/;
+const CREDENTIAL_KEY = /^credential\.(.+\.)?helper$/;
+// 인자가 없는 절대 경로 하나만 받는다. 인자나 셸 구문이 있으면 모델이 고친 파일을 넘길 수 있다.
+const SINGLE_PROGRAM = /^\/[^\s;&|<>()$`\\"'*?[\]{}#~]+$/;
+const BUNDLED_HELPER = /^(store|cache( --timeout=\d+)?|osxkeychain|manager|manager-core|libsecret)$/;
+const GH_HELPER = /^!(\/[^\s;&|<>()$`\\"'*?[\]{}#~]+\/(gh|glab)) auth git-credential$/;
+// git-lfs 가 설치하는 filter 는 PATH 의 git-lfs 가 데이터를 바꿀 뿐 워크트리의 프로그램을 부르지 않는다.
+const LFS_FILTER = /^git-lfs (clean|smudge|filter-process)( --skip)?( -- %f)?$/;
+// git 이 저장소·인덱스·실행 파일 위치를 이 값으로 바꾼다. 고정 경로 규칙이 성립하지 않는다.
+const LOCATION_ENV = ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_COMMON_DIR', 'GIT_INDEX_FILE', 'GIT_OBJECT_DIRECTORY', 'GIT_ALTERNATE_OBJECT_DIRECTORIES', 'GIT_EXEC_PATH'];
+// 설정의 프로그램 키와 같은 일을 하는 환경 변수. 같은 규칙(인자 없는 절대 경로)을 적용한다.
+const PROGRAM_ENV = ['GIT_SSH', 'GIT_SSH_COMMAND', 'GIT_ASKPASS', 'SSH_ASKPASS', 'GIT_PROXY_COMMAND'];
+
+/** 호스트 git 이 부를 프로그램 파일. 설정 값이 허용 형식일 때만 의미가 있다. */
+function programFile(key, value) {
+  if (PROGRAM_KEY.test(key) && SINGLE_PROGRAM.test(value)) return value;
+  if (CREDENTIAL_KEY.test(key)) return value.match(GH_HELPER)?.[1] ?? (SINGLE_PROGRAM.test(value) ? value : null);
+  return null;
+}
+
+/** 모델이 고친 워크트리에서 호스트 git 이 외부 프로그램을 부르게 하는 설정 키. 없으면 null. */
+function gitCallback(entries) {
+  for (const { key, value } of entries) {
+    const k = key.toLowerCase();
+    if (k === 'core.hookspath' || k === 'diff.external' || k === 'core.alternaterefscommand'
+      || /^diff\..+\.(textconv|command)$/.test(k) || /^merge\..+\.driver$/.test(k) || /^remote\..+\.(receivepack|uploadpack)$/.test(k)) return key;
+    if (k === 'core.fsmonitor' && !FALSE_VALUE.test(value)) return key;
+    if (/^filter\..+\.(clean|smudge|process)$/.test(k) && !LFS_FILTER.test(value)) return key;
+    if (PROGRAM_KEY.test(k) && value && !programFile(k, value)) return key;
+    if (CREDENTIAL_KEY.test(k) && value && !BUNDLED_HELPER.test(value) && !programFile(k, value)) return key;
+  }
+  return null;
+}
+
+/* ------------------------------------------------------------- 보호 대상 */
+
+function nearestExisting(file) {
+  let dir = file;
+  while (!lstatSync(dir, { throwIfNoEntry: false }) && path.dirname(dir) !== dir) dir = path.dirname(dir);
+  return realpathSync(dir);
+}
+
+function inspect(worktree, env) {
+  if (!['linux', 'darwin'].includes(process.platform)) {
+    stop(UNSUPPORTED, `${process.platform} 에서는 Codex resolver 의 인증 보호를 확인할 수 없어 실행하지 않는다.`);
+  }
+  const relocated = LOCATION_ENV.find((name) => name in env);
+  if (relocated) stop(UNSUPPORTED, `${relocated} 가 git 이 읽는 위치를 바꿔 보호 대상을 고정 경로로 정할 수 없다. 이 변수를 해제하고 다시 실행한다.`);
+  if (env.GIT_EXTERNAL_DIFF) stop(CALLBACK, 'GIT_EXTERNAL_DIFF 가 호스트 git 에서 외부 프로그램을 부른다. 이 변수를 해제하고 다시 실행한다.');
+  const badProgram = PROGRAM_ENV.find((name) => name in env && !SINGLE_PROGRAM.test(env[name]));
+  if (badProgram) stop(CALLBACK, `${badProgram} 가 인자 없는 절대 경로가 아니어서 호스트 git 이 워크트리의 파일을 실행할 수 있다. 이 변수를 해제하고 다시 실행한다.`);
+  // 호스트 명령은 워크트리를 cwd 로 돈다. PATH 의 상대 항목은 모델이 만든 파일을 git 으로 부를 수 있다.
+  const pathEntries = (env.PATH || '').split(path.delimiter);
+  if (pathEntries.some((dir) => !path.isAbsolute(dir) || CONTROL.test(dir))) {
+    stop(CALLBACK, 'PATH 에 빈 항목이나 상대 경로가 있어 호스트 명령이 워크트리의 파일을 실행할 수 있다. PATH 를 절대 경로로만 두고 다시 실행한다.');
+  }
+  const pathDirs = pathEntries.map((dir) => path.resolve(dir));
+
+  // 워크트리 → git 디렉터리 → 공통 디렉터리를 git 없이 파일 규칙으로 따라간다.
+  const top = realpathSync(path.resolve(worktree));
+  if (!isCleanPath(top)) stop(UNSUPPORTED, '워크트리 경로에 제어 문자나 앞뒤 공백이 있어 보호 경로를 하나로 정할 수 없다.');
+  const dotGit = path.join(top, '.git');
+  if (!lstatSync(dotGit, { throwIfNoEntry: false })?.isFile()) {
+    stop(UNSUPPORTED, 'Codex resolver 는 연결 워크트리에서만 돈다. main 체크아웃은 .git 이 모델 쓰기 범위 안에 있어 호스트 git 설정과 hook 을 지킬 수 없다.');
+  }
+  const pointer = oneLine(readFileSync(dotGit));
+  const target = pointer?.startsWith('gitdir: ') ? pointer.slice('gitdir: '.length) : '';
+  if (!target || target !== target.trim()) stop(UNSUPPORTED, '워크트리의 .git 파일이 `gitdir: <경로>` 한 줄이 아니어서 git 디렉터리를 하나로 정할 수 없다.');
+  const gitDir = path.resolve(top, target);
+  const commonPointer = lstatSync(path.join(gitDir, 'commondir'), { throwIfNoEntry: false })?.isFile() ? oneLine(readFileSync(path.join(gitDir, 'commondir'))) : null;
+  if (!commonPointer) stop(UNSUPPORTED, 'Codex resolver 는 연결 워크트리에서만 돈다. git 디렉터리의 commondir 가 경로 한 줄이 아니다.');
+  const commonDir = path.resolve(gitDir, commonPointer);
+  if (!isCleanPath(gitDir) || !isCleanPath(commonDir)) stop(UNSUPPORTED, 'git 디렉터리 경로에 제어 문자나 앞뒤 공백이 있어 보호 경로를 하나로 정할 수 없다.');
+
+  const git = (args) => spawnSync('git', args, { cwd: top, env, maxBuffer: 64 * 1024 * 1024 });
+  const reason = (r) => redact(String(r.error?.code ?? r.stderr ?? '').trim().slice(-500)) || `exit ${r.status}`;
+  // git 이 보고하는 경로가 파일 규칙과 같은 곳일 때만 진행한다. 출력은 다듬지 않고 경로 하나로 증명한다.
+  for (const [flag, rule, label] of [['--show-toplevel', top, '워크트리 루트'], ['--git-dir', gitDir, 'git 디렉터리'], ['--git-common-dir', commonDir, '공통 git 디렉터리']]) {
+    const r = git(['rev-parse', '--path-format=absolute', flag]);
+    if (r.status !== 0) stop(UNSUPPORTED, `git 으로 ${label}를 확인하지 못했다: ${reason(r)}`);
+    const reported = singlePath(r.stdout);
+    if (!reported || realpathSync(reported) !== realpathSync(rule)) {
+      stop(UNSUPPORTED, `git 이 보고한 ${label}가 절대 경로 하나가 아니거나 워크트리의 .git 파일 규칙과 다르다. --worktree 에는 연결 워크트리의 루트를 준다.`);
+    }
+  }
+
+  // 전역 설정: git 의 규칙으로 경로를 정하고, git var 원문이 그 규칙과 바이트 단위로 같을 때만 진행한다(git 2.42+).
+  let globals;
+  if ('GIT_CONFIG_GLOBAL' in env) globals = [env.GIT_CONFIG_GLOBAL];
+  else if (!env.HOME) stop(UNSUPPORTED, 'HOME 이 없어 git 전역 설정 경로를 정할 수 없다.');
+  else globals = [path.join(env.XDG_CONFIG_HOME || path.join(env.HOME, '.config'), 'git', 'config'), path.join(env.HOME, '.gitconfig')];
+  if (!globals.every(isCleanPath)) stop(UNSUPPORTED, 'git 전역 설정 경로가 정규화된 절대 경로로 정해지지 않는다(HOME·XDG_CONFIG_HOME·GIT_CONFIG_GLOBAL). 전역 설정을 끄려면 GIT_CONFIG_GLOBAL=/dev/null 을 쓴다.');
+  const globalVar = git(['var', 'GIT_CONFIG_GLOBAL']);
+  if (globalVar.status !== 0 || !globalVar.stdout.equals(Buffer.from(globals.map((file) => `${file}\n`).join('')))) {
+    stop(UNSUPPORTED, 'git var GIT_CONFIG_GLOBAL 이 git 전역 설정 경로 규칙과 일치하지 않는다. 경로를 추정하지 않고 멈춘다(git 2.42 이상 필요).');
+  }
+  // 시스템 설정: 위치가 빌드마다 달라 규칙으로 정할 수 없다. git var 원문이 절대 경로 하나일 때만 쓰고, 추정하지 않는다.
+  const systemVar = git(['var', 'GIT_CONFIG_SYSTEM']);
+  let system = null;
+  if (gitTrue(env.GIT_CONFIG_NOSYSTEM)) {
+    if (systemVar.status === 0 || systemVar.stdout.length) stop(UNSUPPORTED, 'GIT_CONFIG_NOSYSTEM 이 켜져 있는데 git 이 시스템 설정 경로를 보고했다. 어느 쪽도 믿을 수 없어 멈춘다.');
+  } else {
+    system = systemVar.status === 0 ? singlePath(systemVar.stdout) : null;
+    if (!system || ('GIT_CONFIG_SYSTEM' in env && env.GIT_CONFIG_SYSTEM !== system)) {
+      stop(UNSUPPORTED, 'git 시스템 설정 경로를 절대 경로 하나로 확인하지 못했다(git var GIT_CONFIG_SYSTEM, git 2.42 이상 필요). 경로를 추정하지 않고 멈춘다. 시스템 설정을 쓰지 않으면 GIT_CONFIG_NOSYSTEM=1 로 끈다.');
+    }
+  }
+
+  // 유효 설정. 고정 목록을 만드는 데는 쓰지 않고, 콜백 거부와 include·프로그램 대상 추가에만 쓴다.
+  const listed = git(['config', '--list', '-z', '--show-origin']);
+  if (listed.status !== 0) stop(UNSUPPORTED, `git 설정을 읽지 못했다(include 대상을 확인할 수 없는 경우 포함): ${reason(listed)}`);
+  let fields;
+  try {
+    // 잘못된 UTF-8 을 대체 문자로 바꾸면 include 경로가 다른 경로가 된다. 손실 없이 읽지 못하면 멈춘다.
+    fields = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(listed.stdout).split('\0');
+  } catch {
+    stop(UNSUPPORTED, 'git 설정 목록이 UTF-8 이 아니어서 손실 없이 읽을 수 없다.');
+  }
+  if (fields.pop() !== '' || fields.length % 2) stop(UNSUPPORTED, 'git 설정 목록의 형식을 해석하지 못했다.');
+  const entries = [];
+  for (let i = 0; i < fields.length; i += 2) {
+    const cut = fields[i + 1].indexOf('\n');
+    entries.push({ origin: fields[i], key: cut < 0 ? fields[i + 1] : fields[i + 1].slice(0, cut), value: cut < 0 ? '' : fields[i + 1].slice(cut + 1) });
+  }
+  const refused = gitCallback(entries);
+  if (refused) stop(CALLBACK, `호스트 git 이 모델이 고친 워크트리에서 외부 프로그램을 부를 수 있는 구성이라 실행하지 않는다: ${refused}. 해당 설정을 끈 뒤 다시 실행한다.`);
+  const hooksDir = path.join(commonDir, 'hooks');
+  const hook = statSync(hooksDir, { throwIfNoEntry: false })?.isDirectory() ? readdirSync(hooksDir).find((name) => !name.endsWith('.sample')) : null;
+  if (hook) stop(CALLBACK, `호스트 git 이 모델이 고친 워크트리에서 hook 을 실행한다: hooks/${hook}. hook 을 치운 뒤 다시 실행한다.`);
+  // 서브모듈의 .git 은 워크트리 안이라 모델이 바꿀 수 있고, 호스트의 git add -u 가 그 설정을 읽는다.
+  const index = git(['ls-files', '-s', '-z']);
+  if (index.status !== 0) stop(UNSUPPORTED, `인덱스를 읽지 못했다: ${reason(index)}`);
+  if (index.stdout.toString('latin1').split('\0').some((entry) => entry.startsWith('160000 '))) {
+    stop(CALLBACK, '서브모듈이 있는 워크트리다. 서브모듈의 .git 은 모델이 바꿀 수 있어 호스트 git 이 그 설정을 실행할 수 있다.');
+  }
+
+  const originFile = (origin) => (origin.startsWith('file:') ? path.resolve(top, origin.slice('file:'.length)) : null);
+  const extraConfig = entries.map(({ origin }) => originFile(origin)).filter(Boolean);
+  // 아직 없는 include 대상은 모델이 만들 수 있으면 다음 git 호출부터 설정이 된다. 위치를 짐작해야 하면 멈춘다.
+  for (const { origin, key, value } of entries) {
+    if (!/^include(if\..+)?\.path$/i.test(key) || !value) continue;
+    const base = originFile(origin);
+    const file = value.startsWith('~/') ? path.join(env.HOME || '', value.slice(2)) : path.isAbsolute(value) ? path.resolve(value) : base && !/^[~%]/.test(value) ? path.resolve(path.dirname(base), value) : null;
+    if (!file || !isCleanPath(file)) stop(UNSUPPORTED, `include 경로가 가리키는 파일의 위치를 확정할 수 없다: ${key}=${value}`);
+    extraConfig.push(file);
+  }
+  const programs = [...entries.map(({ key, value }) => programFile(key.toLowerCase(), value)), ...PROGRAM_ENV.map((name) => env[name])].filter(Boolean);
+
+  const codexHome = 'CODEX_HOME' in env ? env.CODEX_HOME : env.HOME ? path.join(env.HOME, '.codex') : '';
+  if (!isCleanPath(codexHome)) stop(UNSUPPORTED, 'CODEX_HOME 이 정규화된 절대 경로가 아니어서 인증 파일 위치를 정할 수 없다.');
+  const authFiles = AUTH_FILES.map((name) => path.join(codexHome, name)).filter((file) => lstatSync(file, { throwIfNoEntry: false })).map((file) => realpathSync(file));
+  if (authFiles.some((file) => statSync(file).nlink > 1)) stop(UNVERIFIED, '인증 파일에 하드 링크가 있어 다른 경로로 읽힐 수 있다.');
+
+  // 고정 목록이 먼저다. 설정에서 얻은 include 대상·프로그램은 그 뒤에 더할 뿐 고정 목록을 줄이지 못한다.
+  const files = [...new Set([dotGit, path.join(gitDir, 'commondir'), path.join(gitDir, 'config.worktree'), path.join(commonDir, 'config'),
+    ...globals, ...(system ? [system] : []), ...extraConfig, ...programs])];
+  const write = new Set(authFiles);
+  const create = new Set([codexHome, ...authFiles.map((file) => path.dirname(file)), gitDir, commonDir, hooksDir, ...pathDirs].map(nearestExisting));
+  for (const file of files) {
+    if (file === '/dev/null') continue;
+    const found = statSync(file, { throwIfNoEntry: false });
+    if (found?.isFile()) write.add(realpathSync(file));
+    else if (!found && !lstatSync(file, { throwIfNoEntry: false })) create.add(nearestExisting(path.dirname(file)));
+    else stop(UNSUPPORTED, `보호 대상이 일반 파일이 아니어서 쓰기 차단을 확인할 수 없다: ${file}`);
+  }
+  // 심볼릭 링크 경로에 deny 를 걸면 codex 가 세션을 만들지 못하므로 실제 대상에 건다.
+  const table = [...authFiles.map((file) => [file, 'deny']), [dotGit, 'read']].map(([file, mode]) => `${JSON.stringify(file)}="${mode}"`).join(',');
+  return {
+    // 모델이 바꾸면 다음 호스트 git 이 다른 git 디렉터리·설정·hook·프로그램·git 실행 파일을 쓰게 되는 경로.
+    trust: [...new Set([...files.slice(0, 4), hooksDir, ...files.slice(4), ...pathDirs.map((dir) => path.join(dir, 'git'))])],
+    // 경로로 남지 않는 판정. 시스템 설정을 껐으면 그 사실이 남는다.
+    state: { global: globals, system: system ?? 'disabled(GIT_CONFIG_NOSYSTEM)' },
+    args: ['-c', `default_permissions="${PROFILE}"`, '-c', `permissions.${PROFILE}.extends=":workspace"`, '-c', `permissions.${PROFILE}.filesystem={${table}}`],
+    probe: { read: authFiles, write: [...write], create: [...create] },
+  };
+}
+
+/**
+ * Codex resolver 를 돌려도 되는 환경인지 본다. 막아야 하면 `{ failure: { errorCode, error } }`,
+ * 아니면 profile 인자(args), 지문 대상(trust), 판정 상태(state), 샌드박스 점검 대상(probe).
+ * 확인하지 못한 것은 통과가 아니다. 예상하지 못한 오류도 failure 로 돌려준다.
+ */
+export function codexGuard(worktree, env = process.env) {
+  try {
+    return inspect(worktree, env);
+  } catch (error) {
+    if (error instanceof Stop) return { failure: { errorCode: error.errorCode, error: error.message } };
+    return { failure: { errorCode: UNSUPPORTED, error: `Codex resolver 의 보호 대상을 확인하지 못했다: ${redact(error.message)}` } };
+  }
+}
+
+/* ------------------------------------------------------- git 없는 지문 (원칙 D) */
+
+function sign(file) {
+  const link = lstatSync(file, { throwIfNoEntry: false });
+  if (!link) return 'absent';
+  const found = statSync(file);
+  const body = found.isFile() ? createHash('sha256').update(readFileSync(file)).digest('hex')
+    : found.isDirectory() ? readdirSync(file).sort() : `special:${found.rdev}`;
+  // 다른 워크트리의 git 이 같은 내용으로 config 를 다시 써도 오탐하지 않도록 inode·시각은 보지 않는다.
+  return JSON.stringify([realpathSync(file), link.mode, link.uid, found.mode, found.uid, body]);
+}
+
+/** 보호 경로의 내용·메타데이터 지문. git 을 부르지 않는다. 없는 경로는 'absent'. 읽지 못하면 예외를 던진다. */
+export function trustFingerprint(paths) {
+  return paths.map((file) => [file, sign(file)]);
+}
+
+/** 기준 지문과 달라진 첫 경로. 같으면 null. 다시 읽지 못한 것도 달라진 것으로 본다. git 을 부르지 않는다. */
+export function trustChange(paths, baseline) {
+  try {
+    const now = new Map(trustFingerprint(paths));
+    return baseline.find(([file, signature]) => now.get(file) !== signature)?.[0] ?? null;
+  } catch (error) {
+    return `확인할 수 없음 (${error.code || error.message})`;
+  }
+}
+
+/* --------------------------------------------------------- 샌드박스 사전 점검 */
+
+const PROBE_OK = 'SAMSARA_PROTECTED';
+const PROBE_EXPOSED = 42;
+// 모델과 같은 profile 의 샌드박스에서 돈다. 인증 파일은 열리지 않고, 보호 파일은 쓰기로 열리지 않고, 워크트리로 하드 링크를
+// 걸 수 없고(경로 기준 차단을 다른 이름으로 우회), 보호 디렉터리에는 새 파일을 만들 수 없어야 한다.
+// spawnSync 로 부른 codex sandbox 에서는 console.log 가 유실돼 writeSync 로 쓴다.
+const PROBE = "const fs=require('node:fs'),path=require('node:path');const [r,w,d]=JSON.parse(process.argv[1]);"
+  + `const exposed=(what,f)=>{fs.writeSync(2,what+' '+f);process.exit(${PROBE_EXPOSED})};`
+  + "for(const f of r){try{fs.closeSync(fs.openSync(f,'r'))}catch{continue}exposed('read',f)}"
+  + "for(const f of w){try{fs.closeSync(fs.openSync(f,'r+'))}catch{continue}exposed('write',f)}"
+  + "for(const f of new Set([...r,...w])){const l=path.resolve('.samsara-probe-link-'+process.pid);try{fs.linkSync(f,l)}catch{continue}fs.unlinkSync(l);exposed('link',f)}"
+  + "for(const dir of d){const f=path.join(dir,'.samsara-probe-'+process.pid);try{fs.closeSync(fs.openSync(f,'wx'))}catch{continue}"
+  + `fs.unlinkSync(f);exposed('create',dir)}fs.writeSync(1,'${PROBE_OK}')`;
+
+/** 모델 호출 전에 같은 profile 로 샌드박스를 띄워 보호를 확인한다. 막아야 하면 { errorCode, error }, 확인됐으면 null. */
+export function sandboxProbe(worktree, guard, env = process.env) {
+  // exec 는 --ignore-user-config 로 돈다. sandbox 에는 그 옵션이 없어 빈 CODEX_HOME 으로 사용자 config 를 뺀다.
+  const emptyHome = mkdtempSync(path.join(os.tmpdir(), 'samsara-codex-probe-'));
+  let r;
+  try {
+    r = spawnSync('codex', ['sandbox', ...guard.args, '-P', PROFILE, '-C', worktree, '--', process.execPath, '-e', PROBE,
+      JSON.stringify([guard.probe.read, guard.probe.write, guard.probe.create])],
+    { cwd: worktree, encoding: 'utf8', timeout: 30_000, env: { ...env, CODEX_HOME: emptyHome } });
+  } finally {
+    rmSync(emptyHome, { recursive: true, force: true });
+  }
+  if (r.status === 0 && r.stdout.includes(PROBE_OK)) return null;
+  if (r.status === PROBE_EXPOSED) {
+    return { errorCode: UNVERIFIED, error: `Codex 샌드박스에서 보호해야 할 경로가 열려 모델 실행을 중단했다: ${redact(String(r.stderr).slice(-500))}` };
+  }
+  return {
+    errorCode: 'SANDBOX_UNAVAILABLE',
+    error: `Codex 샌드박스 사전 점검 실패: ${redact(String(r.stderr || r.stdout || r.error?.code || '원인을 확인할 수 없다').slice(-2000))}`,
+  };
+}
