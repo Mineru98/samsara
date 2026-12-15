@@ -1,0 +1,10 @@
+✔ merge 는 검사한 head 를 --match-head-commit 으로 gh 에 넘긴다 (335.500199ms)
+✔ gh 응답이 커밋 100개로 채워졌으면 전체 PR 커밋 범위를 검사한다 (266.433526ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 656.912756
