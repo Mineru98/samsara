@@ -452,7 +452,7 @@ export function guarded(root, { locks, journal, timeoutMs, prepare }, revalidate
 
 /* ---------------------------------------------------------------- approve */
 
-const BATCH_LINE = /^MERGE-BATCH pr=#(\d+) head=([0-9a-f]{7,40}) preflight=([a-z]+) ci=([a-z]+) critic=([a-z]+)$/;
+const BATCH_LINE = /^MERGE-BATCH pr=#(\d+) head=([0-9a-f]{7,64}) preflight=([a-z]+) ci=([a-z]+) critic=([a-z]+)$/;
 
 /** issue-merge 6단계의 MERGE-BATCH 줄. 사용자가 본 표와 같은 값이 승인 근거다. */
 function parseBatch(text) {

@@ -955,7 +955,7 @@ function prCommitMessages(root, pr) {
   if (pr.commits.length < GH_PR_VIEW_COMMIT_LIMIT) {
     return pr.commits.map(({ messageHeadline, messageBody }) => `${messageHeadline}\n\n${messageBody}`);
   }
-  const commitOid = /^[a-f0-9]{40}$/i;
+  const commitOid = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/i;
   if (!commitOid.test(pr.baseRefOid) || !commitOid.test(pr.headRefOid)) {
     fail('PR의 전체 커밋 메시지를 확인할 수 없어 merge하지 않는다.');
   }
@@ -1015,7 +1015,7 @@ function autoCloseTriggers(method, pr, commitMessages, mergeQueue) {
   return [...found, ...pr.closingIssuesReferences.map((ref) => ({ source: 'linked', issue: ref.number }))];
 }
 
-const COMMIT_OID = /^[0-9a-f]{40}$/;
+const COMMIT_OID = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
 const OBSERVE_DELAY_MS = 1000;
 
 /**
@@ -1156,8 +1156,8 @@ function cmdMerge(args) {
     if (triggers.length) return { holdCode: 'AUTO_CLOSE_TRIGGER_REMAINS', facts: { triggerSources: triggers } };
     // 열린 PR 의 baseRefOid 는 base 끝을 따라가지 않는다. 원격 ref 로 최신 base 를 읽어 다시 합쳐 본다. 못 읽으면 검증하지 못한 것이다.
     const remote = git(['ls-remote', 'origin', `refs/heads/${approval.target.baseBranch}`], { cwd: root });
-    const remoteBase = remote.code === 0 && /^[0-9a-f]{40}\b/.test(remote.out) ? remote.out.slice(0, 40) : null;
-    if (!remoteBase) return { holdCode: 'STALE_BASE', facts: { remoteBase: null, reason: redact(remote.err) || '원격 base ref 를 읽지 못함' } };
+    const remoteBase = remote.code === 0 ? remote.out.split(/\s+/, 1)[0] : null;
+    if (!COMMIT_OID.test(remoteBase)) return { holdCode: 'STALE_BASE', facts: { remoteBase: null, reason: redact(remote.err) || '원격 base ref 를 읽지 못함' } };
     const current = { ...live, baseRefOid: remoteBase };
     const { code, facts } = mergeVerdict(root, approval.target, current);
     review = facts.review ?? null;
@@ -1426,7 +1426,7 @@ function autoProceed() {
 function branchOnlyCommitUrl(root, branch, texts) {
   const shas = new Set();
   for (const url of texts.flatMap((t) => (t ?? '').match(/https?:\/\/[^\s)<>"']+/g) ?? [])) {
-    for (const part of url.split(/[/?#&=.]/)) if (/^[0-9a-f]{7,40}$/.test(part)) shas.add(part);
+    for (const part of url.split(/[/?#&=.]/)) if (/^[0-9a-f]{7,64}$/.test(part)) shas.add(part);
   }
   const commits = [...shas]
     .map((sha) => git(['rev-parse', '--verify', '--quiet', `${sha}^{commit}`], { cwd: root }))

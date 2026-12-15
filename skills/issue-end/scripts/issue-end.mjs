@@ -579,13 +579,15 @@ const localEffect = (type, effectRequest) => ({
   type,
 });
 
+const HEAD_SHA = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
+
 function phaseContext(request) {
   const input = request.input;
   validatePrLookup(input, ['branch', 'dirty', 'expectedHeadSha', 'headSha', 'isLinkedWorktree', 'issue']);
   requireString(input.branch, 'input.branch');
   requireBoolean(input.dirty, 'input.dirty');
-  requireString(input.expectedHeadSha, 'input.expectedHeadSha', /^[0-9a-f]{40}$/);
-  requireString(input.headSha, 'input.headSha', /^[0-9a-f]{40}$/);
+  requireString(input.expectedHeadSha, 'input.expectedHeadSha', HEAD_SHA);
+  requireString(input.headSha, 'input.headSha', HEAD_SHA);
   requireBoolean(input.isLinkedWorktree, 'input.isLinkedWorktree');
   if (!Number.isSafeInteger(input.issue) || input.issue < 1) throw new Error('input.issue 가 잘못됐다');
   const observedFacts = [
@@ -680,7 +682,7 @@ function phasePublishEvidence(request) {
   requireBoolean(input.branchPushApproved, 'input.branchPushApproved');
   requireBoolean(input.branchPushed, 'input.branchPushed');
   requireBoolean(input.evidencePublished, 'input.evidencePublished');
-  requireString(input.headSha, 'input.headSha', /^[0-9a-f]{40}$/);
+  requireString(input.headSha, 'input.headSha', HEAD_SHA);
   requireBoolean(input.required, 'input.required');
   if (!input.required || input.evidencePublished) {
     return completed(request, { suppressed: true });
@@ -761,7 +763,7 @@ function validatePrLookup({ openPrError, ...requiredInput }, phaseKeys) {
   const { openPr } = requiredInput;
   requireNullableRecord(openPr, 'input.openPr', ['headSha', 'number', 'url']);
   if (openPr === null) return;
-  requireString(openPr.headSha, 'input.openPr.headSha', /^[0-9a-f]{40}$/);
+  requireString(openPr.headSha, 'input.openPr.headSha', HEAD_SHA);
   if (!Number.isSafeInteger(openPr.number) || openPr.number < 1) {
     throw new Error('input.openPr.number 가 잘못됐다');
   }
@@ -774,8 +776,8 @@ function phasePr(request) {
     'branchPushed', 'expectedHeadSha', 'headSha', 'prCreateApproved', 'reviewApproved', 'statusReview',
   ]);
   requireBoolean(input.branchPushed, 'input.branchPushed');
-  requireString(input.expectedHeadSha, 'input.expectedHeadSha', /^[0-9a-f]{40}$/);
-  requireString(input.headSha, 'input.headSha', /^[0-9a-f]{40}$/);
+  requireString(input.expectedHeadSha, 'input.expectedHeadSha', HEAD_SHA);
+  requireString(input.headSha, 'input.headSha', HEAD_SHA);
   requireBoolean(input.prCreateApproved, 'input.prCreateApproved');
   requireBoolean(input.reviewApproved, 'input.reviewApproved');
   requireBoolean(input.statusReview, 'input.statusReview');

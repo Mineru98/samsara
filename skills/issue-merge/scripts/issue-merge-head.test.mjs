@@ -26,7 +26,7 @@ esac
 exit 0
 `;
 
-function setup() {
+function setup(initArgs = []) {
   const tmp = mkdtempSync(path.join(tmpdir(), 'issue-merge-head-'));
   const bin = path.join(tmp, 'bin');
   const root = path.join(tmp, 'repo');
@@ -35,7 +35,7 @@ function setup() {
   chmodSync(path.join(bin, 'gh'), 0o755);
   mkdirSync(path.join(root, '.issue', '7', 'evidence'), { recursive: true });
   writeFileSync(path.join(root, '.issue', '7', 'evidence', 'comment.md'), '# report\n');
-  spawnSync('git', ['init', '-q', '-b', 'main', root]);
+  spawnSync('git', ['init', ...initArgs, '-q', '-b', 'main', root]);
   const commit = (m) => {
     spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', m], { cwd: root });
     return spawnSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).stdout.trim();
@@ -47,7 +47,7 @@ function setup() {
   spawnSync('git', ['add', '-f', '.issue/7/evidence/review.json'], { cwd: root });
   INSPECTED = commit('inspected');
   // #216: merge 는 실행 직전에 원격 base ref 를 읽는다. 원격 main 은 PR 의 base 다.
-  spawnSync('git', ['init', '-q', '--bare', path.join(tmp, 'origin.git')]);
+  spawnSync('git', ['init', ...initArgs, '-q', '--bare', path.join(tmp, 'origin.git')]);
   spawnSync('git', ['remote', 'add', 'origin', path.join(tmp, 'origin.git')], { cwd: root });
   spawnSync('git', ['push', '-q', 'origin', `${BASE}:refs/heads/main`], { cwd: root });
   return { tmp, bin, root, log: path.join(tmp, 'gh.log'), cleanup: () => rmSync(tmp, { recursive: true, force: true }) };
@@ -59,7 +59,7 @@ function env(ctx, pr, mergeFail = '') {
     PATH: `${ctx.bin}${path.delimiter}${process.env.PATH}`,
     FAKE_GH_LOG: ctx.log,
     FAKE_PR: JSON.stringify({ state: 'OPEN', headRefName: 'fix/7-x', baseRefName: 'main', closingIssuesReferences: [], ...pr }),
-    FAKE_PR_MERGED: JSON.stringify({ headRefName: 'fix/7-x', baseRefName: 'main', closingIssuesReferences: [], ...pr, state: 'MERGED', mergeCommit: { oid: 'c'.repeat(40) } }),
+    FAKE_PR_MERGED: JSON.stringify({ headRefName: 'fix/7-x', baseRefName: 'main', closingIssuesReferences: [], ...pr, state: 'MERGED', mergeCommit: { oid: ctx.mergeCommit ?? 'c'.repeat(40) } }),
     FAKE_MERGE_FAIL: mergeFail,
   };
 }
@@ -99,6 +99,18 @@ test('merge 는 검사한 head 를 --match-head-commit 으로 gh 에 넘긴다',
   } finally {
     ctx.cleanup();
   }
+});
+
+test('SHA-256 저장소에서 원격 base, 승인한 head, merge commit 을 64자리로 보존한다', (t) => {
+  const ctx = setup(['--object-format=sha256']);
+  t.after(ctx.cleanup);
+  ctx.mergeCommit = 'c'.repeat(64);
+  assert.equal(INSPECTED.length, 64);
+  const r = merge(ctx);
+  assert.equal(r.code, 0, r.stderr);
+  assert.equal(r.json.verifiedBase, BASE);
+  assert.equal(r.json.mergeCommit, ctx.mergeCommit);
+  assert.deepEqual(r.merges, [`gh pr merge 42 --squash --match-head-commit ${INSPECTED}`]);
 });
 
 test('PR head 가 검사한 head 와 다르면 gh merge 를 부르지 않고 head-changed 로 실패한다', () => {
