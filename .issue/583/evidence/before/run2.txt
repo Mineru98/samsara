@@ -1,0 +1,55 @@
+✖ merge 는 검사한 head 를 --match-head-commit 으로 gh 에 넘긴다 (85.132001ms)
+✖ gh 응답이 커밋 100개로 채워졌으면 전체 PR 커밋 범위를 검사한다 (109.088645ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 0
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 246.521519
+
+✖ failing tests:
+
+test at skills/issue-merge/scripts/issue-merge-head.test.mjs:92:1
+✖ merge 는 검사한 head 를 --match-head-commit 으로 gh 에 넘긴다 (85.132001ms)
+  AssertionError [ERR_ASSERTION]: ✗ MERGE-BATCH 줄 형식이 아니다: MERGE-BATCH pr=#42 head=30df4354a12d5e84b5437fe1817efbe07cc1b794dc7f38ff739fbf46b10e9edb preflight=clean ci=success critic=proceed
+
+
+  1 !== 0
+
+      at approve (file://skills/issue-merge/scripts/issue-merge-head.test.mjs:75:10)
+      at merge (file://skills/issue-merge/scripts/issue-merge-head.test.mjs:80:3)
+      at TestContext.<anonymous> (file://skills/issue-merge/scripts/issue-merge-head.test.mjs:95:15)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:387:17) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 1,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at skills/issue-merge/scripts/issue-merge-head.test.mjs:170:1
+✖ gh 응답이 커밋 100개로 채워졌으면 전체 PR 커밋 범위를 검사한다 (109.088645ms)
+  AssertionError [ERR_ASSERTION]: ✗ MERGE-BATCH 줄 형식이 아니다: MERGE-BATCH pr=#42 head=30df4354a12d5e84b5437fe1817efbe07cc1b794dc7f38ff739fbf46b10e9edb preflight=clean ci=success critic=proceed
+
+
+  1 !== 0
+
+      at approve (file://skills/issue-merge/scripts/issue-merge-head.test.mjs:75:10)
+      at merge (file://skills/issue-merge/scripts/issue-merge-head.test.mjs:80:3)
+      at TestContext.<anonymous> (file://skills/issue-merge/scripts/issue-merge-head.test.mjs:184:20)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: 1,
+    expected: 0,
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
