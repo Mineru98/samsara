@@ -45,7 +45,7 @@ Windows 에 남은 원인:
 | 환경 | 결과 | 확인한 내용 |
 | --- | --- | --- |
 | Linux aarch64 · Claude Code 2.1.336 | 확인 | 격리 `HOME` 에서 마켓플레이스 등록, `claude plugin install` 로 v0.4.3 설치(스킬 10, 에이전트 4, hook 1). `marketplace update`, `plugin update`, `uninstall`, `marketplace remove` 는 이미 최신인 상태에서 모두 exit 0 |
-| Linux aarch64 · Codex CLI 0.174.0 | 확인 | 격리 `HOME` 에서 `marketplace add`, `plugin add` 로 v0.4.3 설치. `marketplace upgrade`, `plugin add`, `plugin remove`, `marketplace remove` 모두 exit 0. 0.4.6에서 Codex의 착수 게이트 강제는 보장하지 않음. [#516](https://github.com/Mineru98/samsara/issues/516) 참조 |
+| Linux aarch64 · Codex CLI 0.174.0 | 확인 | 격리 `HOME` 에서 `marketplace add`, `plugin add` 로 v0.4.3 설치. `marketplace upgrade`, `plugin add`, `plugin remove`, `marketplace remove` 모두 exit 0. 착수 게이트 hook 동작은 아래 "Codex 착수 게이트 확인" 절 참조. [#516](https://github.com/Mineru98/samsara/issues/516) |
 | Ubuntu 22.04 · 24.04 컨테이너(aarch64, root) | 확인 | README 의 설치 블록을 그대로 추출해 실행했고 모두 exit 0. 필수 도구: git(22.04 는 PPA 로 2.56.1, 24.04 는 2.43.0), NodeSource Node.js 22.23.5, gh 2.106.1. AI CLI: Claude Code 2.1.337, Codex CLI 0.174.0. 두 호스트의 플러그인 설치(v0.4.3). 기능별: gh-attach 확장, ocr 1.14.9, herdr 0.9.5, Playwright 와 Chromium, `webp`. 설치 뒤 점검 스크립트는 아무것도 출력하지 않았고 `doctor --offline` 은 "조치가 필요한 문제 없음". Claude Code·Codex 의 업데이트·제거 명령도 exit 0 |
 | Debian 12 컨테이너(aarch64) | 일부 | 패키지 버전만 확인. apt 의 git 은 2.39.5, nodejs 는 18.20.4. backports 에도 새 git 이 없었음 |
 
@@ -61,7 +61,22 @@ Windows 에 남은 원인:
 
 Codex CLI 0.175.0의 격리 환경에서 로컬 마켓플레이스로 samsara 0.4.6을 설치했습니다. `hooks/list`에 `PreToolUse` 2개와 `SessionStart` 1개가 등록됐습니다. 세 항목 모두 `enabled: true`였지만 `trustStatus: untrusted`였습니다.
 
-설치 후에는 대화형 세션에서 `/hooks`를 열어 신뢰 상태를 확인하세요. 이번 검증에서는 신뢰 화면을 확인하지 못했고 승인을 우회하지 않았습니다. **실제 hook 호출은 신뢰 승인 미확보로 미검증입니다.** 합성 테스트 40개는 통과했지만, 실제 호스트의 gate 전후 편집과 `main`·`ready` 상태의 명령·읽기 동작을 보장하지 않습니다.
+설치 후에는 대화형 세션에서 `/hooks`를 열어 신뢰 상태를 확인하세요. 이번 검증에서는 신뢰 화면을 확인하지 못했고 승인을 우회하지 않았습니다. **실제 hook 호출은 신뢰 승인 미확보로 미검증입니다.** 합성 테스트 40개는 통과했지만, 실제 호스트의 gate 전후 편집과 `main`·`ready` 상태의 명령·읽기 동작은 이 시점에 확인하지 못했습니다.
+
+### 0.4.7 실측 (#559)
+
+Linux aarch64, Codex CLI 0.177.3의 격리된 `HOME`·`CODEX_HOME` 에 현재 HEAD 의 samsara 를 설치하고, 대화형 세션에서 사용자가 직접 폴더와 hook 3개(`SessionStart` 1, `PreToolUse` 2)를 신뢰했습니다. 합성 저장소에서 확인한 결과는 다음과 같습니다.
+
+| 상황 | 시도 | 결과 |
+| --- | --- | --- |
+| `.issue/` 없음, gate 전 | `apply_patch` 편집 | 허용(관리 대상이 아니라 위임) |
+| `.issue/` 있음, gate 전 | `apply_patch` 편집 | 거부 |
+| gate 전 | 읽기 명령 | 허용 |
+| gate 전 | 셸로 파일 쓰기 | 거부 |
+| 합성 ready 기록 뒤 | 편집·상태 확인·읽기 | 허용 |
+| `main` 브랜치 | 브랜치·로그 확인, 읽기 | 허용 |
+
+합성 ready 는 실제 이슈 승인이 아닙니다. macOS·Windows 와 다른 Codex 버전은 확인하지 않았습니다. 출처는 [#559](https://github.com/Mineru98/samsara/issues/559) 입니다.
 
 ## PowerShell 경로 확인 (v0.4.2)
 
