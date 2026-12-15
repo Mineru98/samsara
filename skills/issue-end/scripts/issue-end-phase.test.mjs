@@ -64,14 +64,14 @@ switch (argv.slice(0, 2).join(' ')) {
 
 const git = (cwd, ...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd, encoding: 'utf8' }).trim();
 
-function world(t, prs = []) {
+function world(t, prs = [], initArgs = []) {
   const tmp = realpathSync(mkdtempSync(path.join(tmpdir(), 'issue-end-phase-')));
   t.after(() => rmSync(tmp, { recursive: true, force: true }));
   const repo = path.join(tmp, 'repo');
   const bin = path.join(tmp, 'bin');
   const home = path.join(tmp, 'home');
   for (const d of [repo, bin, home]) mkdirSync(d);
-  git(repo, 'init', '-q', '-b', 'main');
+  git(repo, 'init', ...initArgs, '-q', '-b', 'main');
   git(repo, 'commit', '-q', '--allow-empty', '-m', 'base');
   git(repo, 'checkout', '-q', '-b', 'fix/7-pr-once');
   mkdirSync(path.join(repo, '.issue', '7', 'evidence'), { recursive: true });
@@ -269,6 +269,14 @@ for (const [label, configure] of [
     assert.ok(!w.calls().some((argv) => argv.some((arg) => arg.endsWith('/pulls'))));
   });
 }
+
+test('SHA-256 저장소의 열린 PR 을 64자리 head 그대로 채택한다', (t) => {
+  const w = world(t, [{ number: 41, state: 'OPEN' }], ['--object-format=sha256']);
+  assert.equal(w.head.length, 64);
+  const done = w.phasePr(prInput(w, w.context(), { statusReview: true }));
+  assert.equal(done.handback.disposition, 'complete');
+  assert.equal(done.data.adoptedPr.headSha, w.head);
+});
 
 test('T56 열린 PR 이 있으면 pr-create 를 제안하지 않고 그 PR 을 채택한다', (t) => {
   const w = world(t, [{ number: 41, state: 'OPEN' }]);
