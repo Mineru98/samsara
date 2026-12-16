@@ -125,7 +125,7 @@ sudo apt-get update && sudo apt-get install -y gh
 </details>
 
 <details>
-<summary>macOS (실행해 확인하지 않음)</summary>
+<summary>macOS</summary>
 
 ```bash
 brew install git node gh
@@ -134,7 +134,7 @@ brew install git node gh
 </details>
 
 <details>
-<summary>Windows (실행해 확인하지 않음)</summary>
+<summary>Windows</summary>
 
 ```powershell
 winget install --id Git.Git -e --source winget
@@ -147,7 +147,7 @@ winget install --id GitHub.cli --source winget
 <details>
 <summary>Debian 12 와 그 밖의 배포판</summary>
 
-Debian 12 기본 저장소의 git 은 2.39.5 라 필수 버전에 못 미칩니다. 2.41 이상을 얻는 방법은 아직 확인하지 못했습니다. Fedora·Arch·Alpine·openSUSE 의 `gh` 설치 명령은 [설치 매트릭스](skills/gh-setup/references/install-matrix.md)에 있습니다(실행해 확인하지 않음).
+Debian 12 기본 저장소의 git 은 2.39.5 라 필수 버전에 못 미칩니다. 2.41 이상을 얻는 방법은 아직 확인하지 못했습니다. Fedora·Arch·Alpine·openSUSE 의 `gh` 설치 명령은 [설치 매트릭스](skills/gh-setup/references/install-matrix.md)에 있습니다.
 
 </details>
 
@@ -268,7 +268,7 @@ sudo apt-get install -y webp    # Ubuntu. cwebp 를 설치합니다
 ```
 
 ```bash
-brew install webp               # macOS (실행해 확인하지 않음)
+brew install webp               # macOS
 ```
 
 프로젝트에 `sharp` 만 설치해서는 webp 가 만들어지지 않습니다. 지금 캡처 스크립트는 프로젝트의 `sharp` 를 찾지 못합니다.
