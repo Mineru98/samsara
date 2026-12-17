@@ -75,10 +75,11 @@ function powershellLiteral(command) {
   for (let i = 0; i < command.length; i++) {
     const c = command[i], next = command[i + 1] ?? '';
     if (c === '`' || c === '$' || /[\u2013-\u2015\u2018-\u201F]/.test(c)) return false;
-    if (quote === "'") { if (c === "'") quote = ''; continue; }
+    const boundary = value => value === '' || ' \t|'.includes(value);
+    if (quote === "'") { if (c === "'") { if (!boundary(next)) return false; quote = ''; } continue; }
     if (c === '\\' && (quote === '"' ? '"\\'.includes(next) : !/[A-Za-z0-9_.-]/.test(next))) return false;
-    if (quote === '"') { if (c === '"') quote = ''; continue; }
-    if (c === "'" || c === '"') quote = c;
+    if (quote === '"') { if (c === '"') { if (!boundary(next)) return false; quote = ''; } continue; }
+    if (c === "'" || c === '"') { if (!boundary(command[i - 1] ?? '')) return false; quote = c; }
     else if (c === '@') return false;
   }
   return !quote;

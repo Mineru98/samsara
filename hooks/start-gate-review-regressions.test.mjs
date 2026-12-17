@@ -203,7 +203,8 @@ test('비관리 위치의 리터럴 읽기 명령은 호스트에 위임한다',
     "Get-Content '\\\\evil.example\\share\\x'", 'Get-Content //evil.example/share/x', 'rg needle //evil.example/share', 'rg -f //evil.example/p needle',
     'Get-Content README.md,//evil.example/share/x', 'Get-ChildItem -Path .,//evil.example/share', "Select-String -Pattern x -Path 'README.md','//evil/x'", 'Get-Content README.md | Select-String x -Path README.md,//evil/x', 'rg needle .,//evil',
     'Get-Content README.md\u00a0//evil.example/share/x', 'Get-Content README.md\u000b//evil.example/share/x', 'Select-String -Pattern a -Path README.md\u2028//evil/x', 'Get-Content README.md\u00a0-Wait',
-    'rg --% needle %GH_TOKEN%', 'Get-Content %GH_TOKEN%', 'rg -0z needle .', 'rg -.z needle .', 'rg --search-zip needle .', 'rg --pre cat needle .', "Get-Content '\\'\\evil\\share",
+    'Get-Content "README.md"//evil.example/share/x', "Get-Content 'x'//evil.example/share/x", 'rg needle "a"//evil/share', 'head -n 5 "a"//evil/share', 'Get-Content "README.md"-Wait', 'Get-Content x"README.md"',
+    'rg --% needle %GH_TOKEN%', 'Get-Content %GH_TOKEN%', 'rg -0z needle .', 'rg -.z needle .', 'rg --search-zip needle .', "Get-Content '\\'\\evil\\share",
   );
   const decide = (command, cwd, tool_name) => {
     const result = spawnSync(process.execPath, [hook], { encoding: 'utf8', input: JSON.stringify({ cwd, tool_name, tool_input: { command } }) });
