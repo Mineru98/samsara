@@ -51,6 +51,11 @@ const powershellReads = {
 };
 const powershellAliases = { gc: 'get-content', cat: 'get-content', gci: 'get-childitem', dir: 'get-childitem', ls: 'get-childitem', sls: 'select-string' };
 const selectObject = { flags: ['-unique'], values: { '-first': count, '-last': count, '-skip': count, '-skiplast': count, '-index': value => /^\d+(,\d+)*$/.test(value) }, positional: false };
+const ripgrep = {
+  flags: ['--files', '--hidden', '--no-ignore', '--line-number', '--ignore-case', '--smart-case', '--fixed-strings', '--files-with-matches', '--count', '--word-regexp', '--invert-match', '--no-heading', '--heading', '--'],
+  values: Object.fromEntries(['-g', '-t', '-T', '-e', '-m', '-A', '-B', '-C', '--glob', '--type', '--type-not', '--regexp', '--max-count', '--after-context', '--before-context', '--context'].map(option => [option, literal])),
+  match: arg => /^-[inSFwlcvuHhLx.]+$/.test(arg) || /^--(?:glob|type|type-not|regexp|max-count|after-context|before-context|context)=/.test(arg),
+};
 const lineTool = { values: { '-n': count, '-c': count }, match: arg => /^-(?:\d+|n\d+|c\d+|q)$/.test(arg) || /^--(?:lines|bytes)=\d+$/.test(arg) };
 
 function optionsAllowed(spec, args, caseless) {
@@ -65,7 +70,7 @@ function optionsAllowed(spec, args, caseless) {
 }
 
 function powershellLiteral(command) {
-  if (/[\u0000-\u0008\u000B-\u001F\u007F\u0085]|[^\S \t]/.test(command)) return false;
+  if (/[\u0000-\u0008\u000B-\u001F\u007F\u0085%]|[^\S \t]|\\['"]|['"]\\/.test(command)) return false;
   let quote = '';
   for (let i = 0; i < command.length; i++) {
     const c = command[i], next = command[i + 1] ?? '';
@@ -92,7 +97,7 @@ function readCommand(words, cwd, filter) {
   if (command === 'head' || command === 'tail') return optionsAllowed(lineTool, args, false);
   if (command === 'wc') return args.every(arg => !arg.startsWith('-') || /^-[lwcmL]+$/.test(arg) || ['--lines', '--words', '--bytes', '--chars'].includes(arg));
   if (filter) return false;
-  if (command === 'rg') return !args.some(arg => /^--(?:pre|pre-glob|search-zip|hostname-bin)(?:=|$)/.test(arg) || /^-[A-Za-z]*z/.test(arg));
+  if (command === 'rg') return optionsAllowed(ripgrep, args, false);
   if (command === 'sed') return args.length >= 3 && args[0] === '-n' && /^\d+(?:,\d+)?p$/.test(args[1]) && args.slice(2).every(arg => !arg.startsWith('-'));
   if (command === 'grep') return supportedSegment(words, cwd);
   switch (command) {
