@@ -1,0 +1,96 @@
+delegate Bash                 outside         Get-Content -Raw README.md
+delegate run_terminal_command outside         Get-Content -Raw README.md
+delegate Bash                 unmanaged-main  Get-Content -Raw README.md
+delegate run_terminal_command unmanaged-main  Get-Content -Raw README.md
+deny     Bash                 managed         Get-Content -Raw README.md
+deny     run_terminal_command managed         Get-Content -Raw README.md
+delegate Bash                 outside         Get-Content -Path README.md -TotalCount 50
+delegate run_terminal_command outside         Get-Content -Path README.md -TotalCount 50
+delegate Bash                 unmanaged-main  Get-Content -Path README.md -TotalCount 50
+delegate run_terminal_command unmanaged-main  Get-Content -Path README.md -TotalCount 50
+deny     Bash                 managed         Get-Content -Path README.md -TotalCount 50
+deny     run_terminal_command managed         Get-Content -Path README.md -TotalCount 50
+delegate Bash                 outside         Get-Content README.md | Select-Object -First 20
+delegate run_terminal_command outside         Get-Content README.md | Select-Object -First 20
+delegate Bash                 unmanaged-main  Get-Content README.md | Select-Object -First 20
+delegate run_terminal_command unmanaged-main  Get-Content README.md | Select-Object -First 20
+deny     Bash                 managed         Get-Content README.md | Select-Object -First 20
+deny     run_terminal_command managed         Get-Content README.md | Select-Object -First 20
+delegate Bash                 outside         Get-ChildItem -Force
+delegate run_terminal_command outside         Get-ChildItem -Force
+delegate Bash                 unmanaged-main  Get-ChildItem -Force
+delegate run_terminal_command unmanaged-main  Get-ChildItem -Force
+deny     Bash                 managed         Get-ChildItem -Force
+deny     run_terminal_command managed         Get-ChildItem -Force
+delegate Bash                 outside         Select-String -Path README.md -Pattern needle
+delegate run_terminal_command outside         Select-String -Path README.md -Pattern needle
+delegate Bash                 unmanaged-main  Select-String -Path README.md -Pattern needle
+delegate run_terminal_command unmanaged-main  Select-String -Path README.md -Pattern needle
+deny     Bash                 managed         Select-String -Path README.md -Pattern needle
+deny     run_terminal_command managed         Select-String -Path README.md -Pattern needle
+delegate Bash                 outside         rg -n "needle" .
+delegate run_terminal_command outside         rg -n "needle" .
+delegate Bash                 unmanaged-main  rg -n "needle" .
+delegate run_terminal_command unmanaged-main  rg -n "needle" .
+deny     Bash                 managed         rg -n "needle" .
+deny     run_terminal_command managed         rg -n "needle" .
+delegate Bash                 outside         sed -n 1,5p README.md
+delegate run_terminal_command outside         sed -n 1,5p README.md
+delegate Bash                 unmanaged-main  sed -n 1,5p README.md
+delegate run_terminal_command unmanaged-main  sed -n 1,5p README.md
+deny     Bash                 managed         sed -n 1,5p README.md
+deny     run_terminal_command managed         sed -n 1,5p README.md
+delegate Bash                 outside         head -n 5 README.md
+delegate run_terminal_command outside         head -n 5 README.md
+delegate Bash                 unmanaged-main  head -n 5 README.md
+delegate run_terminal_command unmanaged-main  head -n 5 README.md
+deny     Bash                 managed         head -n 5 README.md
+deny     run_terminal_command managed         head -n 5 README.md
+delegate Bash                 outside         wc -l README.md
+delegate run_terminal_command outside         wc -l README.md
+delegate Bash                 unmanaged-main  wc -l README.md
+delegate run_terminal_command unmanaged-main  wc -l README.md
+deny     Bash                 managed         wc -l README.md
+deny     run_terminal_command managed         wc -l README.md
+deny     Bash                 outside         sed -i s/a/b/ README.md
+deny     run_terminal_command outside         sed -i s/a/b/ README.md
+deny     Bash                 unmanaged-main  sed -i s/a/b/ README.md
+deny     run_terminal_command unmanaged-main  sed -i s/a/b/ README.md
+deny     Bash                 managed         sed -i s/a/b/ README.md
+deny     run_terminal_command managed         sed -i s/a/b/ README.md
+deny     Bash                 outside         rg --pre cat needle .
+deny     run_terminal_command outside         rg --pre cat needle .
+deny     Bash                 unmanaged-main  rg --pre cat needle .
+deny     run_terminal_command unmanaged-main  rg --pre cat needle .
+deny     Bash                 managed         rg --pre cat needle .
+deny     run_terminal_command managed         rg --pre cat needle .
+deny     Bash                 outside         Get-Content README.md | Set-Content out.md
+deny     run_terminal_command outside         Get-Content README.md | Set-Content out.md
+deny     Bash                 unmanaged-main  Get-Content README.md | Set-Content out.md
+deny     run_terminal_command unmanaged-main  Get-Content README.md | Set-Content out.md
+deny     Bash                 managed         Get-Content README.md | Set-Content out.md
+deny     run_terminal_command managed         Get-Content README.md | Set-Content out.md
+deny     Bash                 outside         Get-Content \$env:GH_TOKEN
+deny     run_terminal_command outside         Get-Content \$env:GH_TOKEN
+deny     Bash                 unmanaged-main  Get-Content \$env:GH_TOKEN
+deny     run_terminal_command unmanaged-main  Get-Content \$env:GH_TOKEN
+deny     Bash                 managed         Get-Content \$env:GH_TOKEN
+deny     run_terminal_command managed         Get-Content \$env:GH_TOKEN
+deny     Bash                 outside         Get-Content env:GH_TOKEN
+deny     run_terminal_command outside         Get-Content env:GH_TOKEN
+deny     Bash                 unmanaged-main  Get-Content env:GH_TOKEN
+deny     run_terminal_command unmanaged-main  Get-Content env:GH_TOKEN
+deny     Bash                 managed         Get-Content env:GH_TOKEN
+deny     run_terminal_command managed         Get-Content env:GH_TOKEN
+deny     Bash                 outside         Get-Content //evil.example/share/x
+deny     run_terminal_command outside         Get-Content //evil.example/share/x
+deny     Bash                 unmanaged-main  Get-Content //evil.example/share/x
+deny     run_terminal_command unmanaged-main  Get-Content //evil.example/share/x
+deny     Bash                 managed         Get-Content //evil.example/share/x
+deny     run_terminal_command managed         Get-Content //evil.example/share/x
+deny     Bash                 outside         rg --% needle %GH_TOKEN%
+deny     run_terminal_command outside         rg --% needle %GH_TOKEN%
+deny     Bash                 unmanaged-main  rg --% needle %GH_TOKEN%
+deny     run_terminal_command unmanaged-main  rg --% needle %GH_TOKEN%
+deny     Bash                 managed         rg --% needle %GH_TOKEN%
+deny     run_terminal_command managed         rg --% needle %GH_TOKEN%
