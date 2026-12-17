@@ -181,7 +181,7 @@ test('비관리 위치의 리터럴 읽기 명령은 호스트에 위임한다',
     'Get-Content README.md | Select-Object -First 20', 'Get-Content README.md | Select-String needle',
     'Get-Content C:\\Users\\user\\README.md', 'Get-Content "C:\\Users\\a b\\README.md"',
     'Get-ChildItem -Force', 'Get-ChildItem -Recurse -Filter "*.md"', 'Select-String -Path README.md -Pattern needle',
-    'rg -n "needle" .', 'rg --files', 'rg -n needle . | head -n 20', 'sed -n 1,5p README.md', 'head -n 5 README.md', 'tail -20 README.md', 'wc -l README.md',
+    'rg -n "needle" .', 'rg --files', 'rg -n needle . | head -n 20', 'sed -n 1,5p README.md', 'head -n 5 README.md', 'tail -20 README.md', 'wc -l README.md', 'rg -n "// TODO" .', 'Get-Content C:README.md',
   );
   const other = [
     'env', 'printenv', 'printenv GH_TOKEN', 'printenv HERDR_ENV GH_TOKEN', 'printenv -0 HERDR_ENV',
@@ -199,6 +199,8 @@ test('비관리 위치의 리터럴 읽기 명령은 호스트에 위임한다',
     'Get-Content README.md | Select-Object -First 5 | Remove-Item', 'Get-Content README.md; Remove-Item README.md',
     'Get-Content (Remove-Item x)', 'Get-Content \\$env:GH_TOKEN', "Get-Content '$env:GH_TOKEN'", 'Get-Content @args',
     'rg "a\\" ; Remove-Item x"', 'Get-Content \u2018README.md\u2019', 'Get-Content README.md \u2013Raw', 'Get-Content README.md`; Remove-Item x',
+    'Get-Content env:GH_TOKEN', 'Get-Content -Path Env:\\GH_TOKEN', 'Get-Content Microsoft.PowerShell.Core\\Environment::GH_TOKEN', 'gci env:', 'gci Variable:',
+    "Get-Content '\\\\evil.example\\share\\x'", 'Get-Content //evil.example/share/x', 'rg needle //evil.example/share', 'rg -f //evil.example/p needle',
   );
   const decide = (command, cwd, tool_name) => {
     const result = spawnSync(process.execPath, [hook], { encoding: 'utf8', input: JSON.stringify({ cwd, tool_name, tool_input: { command } }) });

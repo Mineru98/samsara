@@ -78,16 +78,21 @@ function powershellLiteral(command) {
   return !quote;
 }
 
+const remotePath = text => /(?:^|=)[\\/]{2}[^\s\\/]/.test(text);
+const providerPath = text => text.includes(':') && !/^[A-Za-z]:[^:]*$/.test(text);
+
 function readCommand(words, cwd, filter) {
   const [command = '', ...args] = words.map(word => word.text);
+  if (args.some(remotePath)) return false;
   const cmdlet = powershellAliases[command.toLowerCase()] ?? command.toLowerCase();
+  if ((powershellReads[cmdlet] || ['select-object', 'select'].includes(cmdlet)) && args.some(providerPath)) return false;
   if (filter && ['select-object', 'select'].includes(cmdlet)) return optionsAllowed(selectObject, args, true);
   if (powershellReads[cmdlet] && (!filter || cmdlet === 'select-string')) return optionsAllowed(powershellReads[cmdlet], args, true);
   if (command === 'head' || command === 'tail') return optionsAllowed(lineTool, args, false);
   if (command === 'wc') return args.every(arg => !arg.startsWith('-') || /^-[lwcmL]+$/.test(arg) || ['--lines', '--words', '--bytes', '--chars'].includes(arg));
   if (filter) return false;
   if (command === 'rg') return !args.some(arg => /^--(?:pre|pre-glob|search-zip|hostname-bin)(?:=|$)/.test(arg) || /^-[A-Za-z]*z/.test(arg));
-  if (command === 'sed') return args.length >= 3 && args[0] === '-n' && /^(?:\d+|\$)(?:,(?:\d+|\$))?p$/.test(args[1]) && args.slice(2).every(arg => !arg.startsWith('-'));
+  if (command === 'sed') return args.length >= 3 && args[0] === '-n' && /^\d+(?:,\d+)?p$/.test(args[1]) && args.slice(2).every(arg => !arg.startsWith('-'));
   if (command === 'grep') return supportedSegment(words, cwd);
   switch (command) {
     case 'printenv': return args.length > 0 && args.every(arg => diagnosticVariables.has(arg));
