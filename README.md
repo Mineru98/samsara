@@ -7,7 +7,7 @@
 
 > **"소프트웨어에 영원한 죽음(Closed)이란 없다. 단지 다음 생(Issue)으로 전생할 뿐이다."**
 
-`samsara` 는 GitHub 이슈를 중심으로 코드 변경을 진행하는 하네스 플러그인입니다. Claude Code 와 Codex CLI 에서 씁니다. 코드를 바꾸기 전에 이슈를 만들고, 그 이슈에 계획·증거·리뷰·통합 기록을 잇습니다. 이 세계에서는 이슈를 **인(印)** 이라 부릅니다. 세계관은 [설화](docs/lore.md)에 따로 두었습니다.
+`samsara` 는 GitHub 이슈를 중심으로 코드 변경을 진행하는 하네스 플러그인이며 Claude Code 와 Codex CLI 에서 씁니다. 코드를 바꾸기 전에 이슈를 만들고, 그 이슈에 계획·증거·리뷰·통합 기록을 잇습니다. 이 세계에서는 이슈를 **인(印)** 이라 부릅니다. 세계관은 [설화](docs/lore.md)에 따로 두었습니다.
 
 [무엇을 해 주나](#무엇을-해-주나) · [빠른 시작](#빠른-시작) · [설치](#설치) · [스킬 사용법](#스킬-사용법) · [묻지 않고 하는 일](#묻지-않고-하는-일) · [설정](#설정) · [문제 해결](#문제-해결)
 
@@ -68,7 +68,7 @@ Codex CLI 에서는 `/` 대신 `$` 를 붙입니다(`$issue-create`). private �
 
 ## 설치
 
-1~4단계는 필수입니다. 5단계는 쓰는 기능만 설치합니다.
+1~4단계는 필수이고 5단계는 쓰는 기능만 설치합니다.
 
 Ubuntu 22.04·24.04(aarch64) 컨테이너에서 Linux 설치 명령을 그대로 실행해 확인했습니다. GitHub 로그인과 macOS·Windows 명령은 실행하지 않았습니다. 확인 범위는 [플랫폼 확인 결과](docs/platforms.md)에 있습니다.
 
@@ -211,7 +211,7 @@ Bash 실행 전 훅은 `.issue/` 폴더가 있는 저장소에서 `gh issue crea
 
 Codex 는 플러그인 hook 을 신뢰하기 전까지 실행하지 않습니다. 설치한 뒤 세션에서 `/hooks` 로 검토하고 신뢰합니다. 착수 게이트는 0.4.7에서 Linux aarch64의 Codex 0.177.3 으로 실측했습니다. hook 3개를 직접 신뢰한 뒤 `.issue/` 가 있는 저장소에서 gate 전 편집과 셸 쓰기가 거부됐고, 읽기 명령과 ready 기록 뒤의 편집은 허용됐습니다. `.issue/` 가 없는 저장소는 관리 대상이 아니라 편집을 허용합니다. macOS·Windows 와 다른 Codex 버전은 확인하지 않았습니다. [#516](https://github.com/Mineru98/samsara/issues/516)과 [#559](https://github.com/Mineru98/samsara/issues/559)를 참고하세요.
 
-Antigravity CLI(agy)는 아래 환경에서 역할별 모델 지정과 비대화 권한 규칙을 확인했습니다. 설치 방법과 주의할 점은 [설치 상세](docs/installation.md#antigravity-cliagy)에 있습니다.
+Antigravity CLI(agy)는 아래 환경에서 역할별 모델 지정과 비대화 권한 규칙을 확인했습니다. 설치 방법과 주의할 점은 [설치 상세](docs/installation.md#antigravity-cliagy)에서 다룹니다.
 
 | 환경 | 결과 | 확인한 내용 |
 | --- | --- | --- |
@@ -283,7 +283,7 @@ curl -fsSL https://herdr.dev/install.sh | sh    # ~/.local/bin 에 설치됩니�
 python3 --version                               # 없으면 sudo apt-get install -y python3
 ```
 
-`herdr-orch` 와 `issue-watch` 는 기본으로 `cc`(Claude Code)와 `cx`(Codex)라는 셸 함수를 부릅니다. 이 함수는 플러그인에 들어 있지 않습니다. 임시 방법은 아래 함수를 `~/.bashrc` 나 `~/.zshrc` 에 넣는 것입니다.
+`herdr-orch` 와 `issue-watch` 는 기본으로 `cc`(Claude Code)와 `cx`(Codex)라는 셸 함수를 부르는데 이 함수는 플러그인에 들어 있지 않습니다. 임시 방법은 아래 함수를 `~/.bashrc` 나 `~/.zshrc` 에 넣는 것입니다.
 
 ```bash
 cc() { local a args=(); for a in "$@"; do case $a in --mode=*) ;; *) args+=("$a") ;; esac; done; command claude "${args[@]}"; }
@@ -305,7 +305,7 @@ cx() { local a args=(); for a in "$@"; do case $a in --mode=*) ;; *) args+=("$a"
 
 </details>
 
-Jira 나 Confluence 를 쓰는 방법은 [설정 상세](docs/configuration.md#외부-연동)에 있습니다.
+Jira 나 Confluence 를 쓰는 방법은 [설정 상세](docs/configuration.md#외부-연동)에서 다룹니다.
 
 ### 설치 확인
 
@@ -350,7 +350,7 @@ node "<플러그인 경로>/skills/issue-start/scripts/issue-start.mjs" doctor -
 | `herdr-orch` | herdr 안에서 이슈마다 tab 을 열어 병렬로 진행하고 PR 을 모아 통합합니다 | "12, 13, 15 이슈를 herdr tab 으로 병렬 진행해 줘" |
 | `issue-watch` | 버전 라벨 배치를 별도 tab 에서 감시합니다. 진척이 없으면 오케스트레이터를 깨우거나 교체 세션을 띄웁니다. 보통 `herdr-orch` 가 띄웁니다 | "배치 watchdog 띄워 줘" |
 
-알아 둘 점은 다음과 같습니다.
+스킬을 부를 때 알아 둘 점입니다.
 
 * `issue.createMode: direct` 설정과 저장소 성숙도 게이트는 에이전트가 알아서 `issue-create` 를 부를 때만 적용됩니다. `/issue-create` 를 직접 부르면 둘 다 건너뜁니다.
 * 성숙도 게이트는 커밋 수, GitHub 원격, 이슈·PR 이력, 빌드 설정, 소스 파일 수를 봅니다. 커밋이 2개 이하이거나 충족한 신호가 1개 이하면 이슈 없이 진행하고, 2~3개면 한 번 묻습니다.
@@ -423,7 +423,7 @@ node "$CLI" sync "$PLAN"
 
 ## 묻지 않고 하는 일
 
-설치하기 전에 알아 두면 좋습니다. 아래 동작은 사용자에게 따로 묻지 않습니다.
+아래 동작은 사용자에게 따로 묻지 않으니 설치하기 전에 알아 두면 좋습니다.
 
 | 시점 | 하는 일 |
 | --- | --- |
@@ -438,7 +438,7 @@ node "$CLI" sync "$PLAN"
 
 증거를 기준 브랜치나 `evidence/issue-<번호>` 브랜치로 push 하기 전에 secret 검사를 하며, 의심되는 값이 있으면 그 push 를 보류합니다. **작업 브랜치 push 와 Confluence 게시는 이 검사보다 먼저 일어납니다.** 보류가 났다면 값이 이미 원격에 올라갔을 수 있으니 폐기하고 새로 발급합니다.
 
-원격 작업 브랜치는 PR 이 merge 됐고, 원격 HEAD 가 merge 된 head 와 같고, 증거 URL 이 그 브랜치를 가리키지 않는 등 안전 조건을 모두 만족할 때만 지웁니다.
+원격 작업 브랜치는 안전 조건을 모두 만족할 때만 지웁니다. PR 이 merge 됐고 원격 HEAD 가 merge 된 head 와 같고 증거 URL 이 그 브랜치를 가리키지 않는 것 등이 그 조건입니다.
 
 `issue-merge` 의 push 와 정리를 매번 묻게 하려면 `~/.issue/settings.json` 에 `"merge": { "autoProceed": false }` 를 둡니다. `herdr-orch` 로 돌리면 늘어난 질문 중 워크트리 정리는 오케스트레이터가 조건을 확인하고 대신 답합니다. 충돌 해소 push 승인은 사용자에게 넘어오고, 보정 커밋 push 는 대신 승인합니다. 모든 승인을 직접 하려면 `herdr-orch` 를 쓰지 말고 스킬을 하나씩 부릅니다.
 
@@ -446,14 +446,14 @@ node "$CLI" sync "$PLAN"
 
 ## 설정
 
-설정 파일은 두 곳에 둡니다. 키 구조는 같습니다.
+설정 파일은 두 곳에 두며 키 구조는 같습니다.
 
 | 파일 | 범위 |
 | --- | --- |
 | `~/.issue/settings.json` | 이 컴퓨터의 사용자 설정 |
 | `<주 체크아웃>/.issue/settings.json` | 저장소 설정(git 무시 대상). bare 저장소는 `<git-common-dir>/samsara/settings.json` |
 
-자주 쓰는 키입니다.
+자주 쓰는 키만 추렸습니다.
 
 | 키 | 기본값 | 뜻 |
 | --- | --- | --- |
@@ -474,7 +474,7 @@ node "$CLI" sync "$PLAN"
 }
 ```
 
-우선순위, 값 검사, 외부 연동은 [설정 상세](docs/configuration.md)에 있습니다.
+우선순위, 값 검사, 외부 연동은 [설정 상세](docs/configuration.md)에서 설명합니다.
 
 ---
 
