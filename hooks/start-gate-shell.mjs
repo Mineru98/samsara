@@ -78,7 +78,7 @@ function powershellLiteral(command) {
   return !quote;
 }
 
-const remotePath = text => /(?:^|=)[\\/]{2}[^\s\\/]/.test(text);
+const remotePath = text => /(?:^|[=,])[\\/]{2}[^\s\\/]/.test(text);
 const providerPath = text => text.includes(':') && !/^[A-Za-z]:[^:]*$/.test(text);
 
 function readCommand(words, cwd, filter) {
