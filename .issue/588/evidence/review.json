@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "issue": 588,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "33af0c8bdd9fbf963ced0472514c89cf20f460ce",
+  "reviewedSha": "b8c5ccb80fed9dca4ee64c5d53f6ae4290559703",
+  "coverage": {
+    "total_files": 3,
+    "reviewed_files": 3,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "hooks/start-gate-shell.mjs",
+      "start_line": 88,
+      "end_line": 95,
+      "category": "bug",
+      "severity": "low",
+      "content": "remotePath와 providerPath를 경로 인자뿐 아니라 검색 패턴 인자(rg의 첫 위치 인자와 -e 값, Select-String -Pattern 값)에도 적용합니다. 그래서 정상적인 리터럴 읽기도 비관리 위치에서 deny됩니다. 재현(Git 밖 cwd, Bash): `rg -n \"//TODO\" .` => deny, `Select-String -Pattern \"https://x\" -Path README.md` => deny(`:`가 들어 있어서 providerPath에 걸림). `Select-String -Pattern \"TODO: fix\" ...`도 같은 이유로 거부됩니다. 우회로 이어지지는 않는 과잉 거부이고, 이슈 완료 기준인 읽기 위임 범위를 좁힙니다. 패턴 위치의 값을 경로 검사에서 빼거나, 한계로 문서화하는 방안을 검토할 만합니다."
+    },
+    {
+      "path": "hooks/start-gate-review-regressions.test.mjs",
+      "start_line": 195,
+      "end_line": 227,
+      "category": "test",
+      "severity": "low",
+      "content": "거부 목록(other)은 '비관리 main' cwd에서만 단언합니다(225행). 위임 판정이 새로 열린 나머지 두 위치, 즉 비관리 이슈 브랜치와 Git 밖에서는 `rg --pre=cat`, `Get-Content env:GH_TOKEN`, UNC 경로 같은 거부 케이스가 검증되지 않습니다. 또한 filter 위치의 Select-String은 -Path/-LiteralPath 값을 literal로 받습니다(start-gate-shell.mjs 50행). 이 값에 PowerShell delay-bind 스크립트 블록을 넣는 `Get-ChildItem | Select-String -Pattern x -Path {Remove-Item README.md}`는 현재 tokenize가 `{`/`}`를 연산자로 처리하기 때문에 deny됩니다(직접 재현해 확인). 그런데 이 동작을 지키는 회귀 테스트가 없습니다. PowerShell이 delay-bind 블록을 실행한다는 점은 공식 문서(about_Script_Blocks의 delay-bind 절)에 근거한 추론입니다. other 단언을 세 위치로 넓히고 중괄호 케이스를 추가할 것을 권합니다."
+    },
+    {
+      "path": "hooks/start-gate-shell.mjs",
+      "start_line": 72,
+      "end_line": 89,
+      "category": "maintainability",
+      "severity": "low",
+      "content": "powershellLiteral, remotePath, providerPath는 bash와 PowerShell 양쪽의 파싱 차이를 막는 보안 경계입니다. 그런데 조밀한 정규식과 분기만 있고 주석이 하나도 없습니다. 예를 들어 첫 정규식이 막는 문자군(제어문자, %, 특수 공백, 따옴표에 붙은 백슬래시), 따옴표 경계를 공백·탭·|로 제한한 이유(PowerShell의 \"\"/'' 이스케이프와 bash 연결의 차이), 백슬래시 다음 문자 허용 규칙의 의도가 코드만 봐서는 드러나지 않습니다. 이 부분은 규칙 그룹의 'Complex business logic should have clear explanatory comments' 항목에 해당합니다. 또 `boundary` 화살표 함수를 루프 반복마다 다시 만들고 있으니(78행) 루프 밖으로 옮길 수 있습니다."
+    }
+  ]
+}
