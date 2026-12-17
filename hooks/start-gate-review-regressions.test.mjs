@@ -176,6 +176,13 @@ test('비관리 위치의 리터럴 읽기 명령은 호스트에 위임한다',
   const managed = init('managed-issue', 'feat/42-test');
   mkdirSync(path.join(managed, '.issue'));
   const reads = ['printenv HERDR_ENV', 'printenv PATH SHELL', 'find docs -maxdepth 3', 'gh repo view', 'herdr --help', 'grep -n needle README.md | head'];
+  reads.push(
+    'Get-Content -Raw README.md', 'Get-Content -Path README.md -TotalCount 50', 'gc README.md -Tail 5', 'get-content -encoding utf8 README.md',
+    'Get-Content README.md | Select-Object -First 20', 'Get-Content README.md | Select-String needle',
+    'Get-Content C:\\Users\\user\\README.md', 'Get-Content "C:\\Users\\a b\\README.md"',
+    'Get-ChildItem -Force', 'Get-ChildItem -Recurse -Filter "*.md"', 'Select-String -Path README.md -Pattern needle',
+    'rg -n "needle" .', 'rg --files', 'rg -n needle . | head -n 20', 'sed -n 1,5p README.md', 'head -n 5 README.md', 'tail -20 README.md', 'wc -l README.md',
+  );
   const other = [
     'env', 'printenv', 'printenv GH_TOKEN', 'printenv HERDR_ENV GH_TOKEN', 'printenv -0 HERDR_ENV',
     'env -i', 'env -- printenv HERDR_ENV', 'printenv "$(printf HERDR_ENV)"',
@@ -185,6 +192,14 @@ test('비관리 위치의 리터럴 읽기 명령은 호스트에 위임한다',
     'grep -n needle README.md | head | head', 'env && printenv HERDR_ENV',
     'env \r', 'env # comment\\\nprintenv HERDR_ENV',
   ];
+  other.push(
+    'sed -i s/a/b/ README.md', 'sed -n 1p README.md -i', 'sed -n w/tmp/x README.md', 'rg --pre cat needle .', 'rg --pre=cat needle .', 'rg -nz needle .',
+    'tail -f README.md', 'wc --files0-from=list', 'Get-Content README.md -Wait', 'Select-Object -First 5',
+    'Get-Content README.md | Set-Content out.md', 'Get-Content README.md | Out-File out.md', 'Get-Content README.md | Select-Object Name',
+    'Get-Content README.md | Select-Object -First 5 | Remove-Item', 'Get-Content README.md; Remove-Item README.md',
+    'Get-Content (Remove-Item x)', 'Get-Content \\$env:GH_TOKEN', "Get-Content '$env:GH_TOKEN'", 'Get-Content @args',
+    'rg "a\\" ; Remove-Item x"', 'Get-Content \u2018README.md\u2019', 'Get-Content README.md \u2013Raw', 'Get-Content README.md`; Remove-Item x',
+  );
   const decide = (command, cwd, tool_name) => {
     const result = spawnSync(process.execPath, [hook], { encoding: 'utf8', input: JSON.stringify({ cwd, tool_name, tool_input: { command } }) });
     assert.equal(result.status, 0, result.stderr);
