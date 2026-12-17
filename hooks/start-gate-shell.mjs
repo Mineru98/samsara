@@ -65,6 +65,7 @@ function optionsAllowed(spec, args, caseless) {
 }
 
 function powershellLiteral(command) {
+  if (/[\u0000-\u0008\u000B-\u001F\u007F\u0085]|[^\S \t]/.test(command)) return false;
   let quote = '';
   for (let i = 0; i < command.length; i++) {
     const c = command[i], next = command[i + 1] ?? '';

@@ -202,6 +202,7 @@ test('비관리 위치의 리터럴 읽기 명령은 호스트에 위임한다',
     'Get-Content env:GH_TOKEN', 'Get-Content -Path Env:\\GH_TOKEN', 'Get-Content Microsoft.PowerShell.Core\\Environment::GH_TOKEN', 'gci env:', 'gci Variable:',
     "Get-Content '\\\\evil.example\\share\\x'", 'Get-Content //evil.example/share/x', 'rg needle //evil.example/share', 'rg -f //evil.example/p needle',
     'Get-Content README.md,//evil.example/share/x', 'Get-ChildItem -Path .,//evil.example/share', "Select-String -Pattern x -Path 'README.md','//evil/x'", 'Get-Content README.md | Select-String x -Path README.md,//evil/x', 'rg needle .,//evil',
+    'Get-Content README.md\u00a0//evil.example/share/x', 'Get-Content README.md\u000b//evil.example/share/x', 'Select-String -Pattern a -Path README.md\u2028//evil/x', 'Get-Content README.md\u00a0-Wait',
   );
   const decide = (command, cwd, tool_name) => {
     const result = spawnSync(process.execPath, [hook], { encoding: 'utf8', input: JSON.stringify({ cwd, tool_name, tool_input: { command } }) });
