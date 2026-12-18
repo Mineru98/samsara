@@ -1,0 +1,32 @@
+$ watch-tab.sh --issues-only orch-issues-test 591   (1회차)
+STARTED w1QK:t2 w1QK:p2
+exit=0
+$ watch-tab.sh --issues-only orch-issues-test 592   (2회차)
+EXISTS w1QK:t2
+exit=0
+$ herdr tab list
+  w1QK:t1 1
+  w1QK:t2 watchdog issues
+
+$ tail -4 .issue/watchdog-issues/status.txt
+  origin/main ec2e0c76 · CI: 실행 기록 없음
+
+[워크트리]
+  /home/mineru/Documents/Github/samsara@ec2e0c7 refs/heads/main
+$ head -14 .issue/watchdog-issues/status.txt
+=== 2026-12-18 23:33:09 · 단건 감시 (추적 이슈만, 릴리즈·교체 없음)
+진척 없음 0분 34초 · 상태 서명 bc39071bc75f
+조회 오류: 없음
+
+[오케스트레이터]
+  orch-issues-test — 없음 (herdr 목록에 없음)
+
+[에이전트] workspace w1QK
+  없음
+
+[추적 이슈] --issues + issues.txt
+  #591 열림
+
+[미해결 이슈] 추적 이슈
+$ cat .issue/watchdog-issues/watchdog.log
+2026-12-18 23:32:36 단건 감시 — 교체 오케스트레이터를 띄우지 않음 (사유: 오케스트레이터 없음)

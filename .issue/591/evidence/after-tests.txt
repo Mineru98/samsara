@@ -1,0 +1,25 @@
+$ node --test skills/herdr-orch/scripts/watch-tab.test.mjs
+✔ starts one watchdog tab with the batch arguments and exits the shell after it (73.102949ms)
+✔ reuses an open watchdog tab for the same version instead of opening another (31.77627ms)
+✔ a watchdog tab for another version does not block a new batch (70.769568ms)
+✔ closes the new tab when the watchdog cannot be started, so a later call is not stuck on EXISTS (83.315894ms)
+✔ closes the new tab when the create response has no pane id (54.753821ms)
+✔ #591 --issues-only opens one single-issue watchdog tab with its own state dir (71.487979ms)
+✔ #591 --issues-only reuses the open single-issue tab and keeps the caller pane name (30.293576ms)
+✔ #591 --issues-only needs an orchestrator name and an issue list (46.885936ms)
+✔ missing arguments print usage and exit 2 (13.182812ms)
+ℹ tests 9
+ℹ pass 9
+ℹ fail 0
+
+$ node --test skills/issue-watch/scripts/watchdog.test.mjs
+✔ #591 --issues-only: 추적 이슈만 보고 릴리즈 없이 끝내며, 오케스트레이터가 없어도 교체하지 않는다 (4291.451757ms)
+✔ #591 --issues-only 는 --version 없이 시작하지만 --issues 는 필요하다 (39.996023ms)
+✔ 11 PR의 REST 호출 상한, 잔여량 유예, 실패 뒤 재조회와 완료를 회차별로 검증한다 (17591.689221ms)
+ℹ tests 31
+ℹ pass 31
+ℹ fail 0
+
+$ grep -n "시작 명령" skills/issue-create/references/next-actions.md
+129:착수했으면 `issue-watch` 가 이 이슈를 놓치지 않게 감시를 붙인다. 이 구간은 herdr tab 착수일 때만 오므로 항상 herdr 안이다. **감시 시작 명령을 사용자에게 안내하지 않는다.** 필요하면 여기서 직접 띄운다(#591).
+159:                             재시도 명령이나 수동 시작 명령을 안내하지 않는다
