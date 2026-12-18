@@ -65,10 +65,24 @@ herdr pane run "$P" "bash <이 스킬 폴더>/scripts/watchdog.sh --repo $PWD --
 
 필수 인자가 빠지거나 숫자 자리에 숫자가 아니면 한국어 사용법을 내고 exit 2 로 끝난다.
 
+## 단건 감시 `--issues-only` [검증: stub 테스트]
+
+버전 배치가 아니라 `issue-create` 의 "바로 착수" 처럼 이슈 하나를 herdr tab 으로 띄울 때 쓴다(#591). 배치용 watchdog 을 그대로 띄우면 릴리즈가 나올 때까지 계속 깨우고, 오케스트레이터가 사라지면 배치를 merge·릴리즈까지 진행하는 교체 세션을 띄우기 때문이다.
+
+| 항목 | 버전 배치 | `--issues-only` |
+| --- | --- | --- |
+| 필수 인자 | `--version` | `--issues` (`--version` 불필요) |
+| 감시 이슈 | `version:X.Y.Z` 라벨 이슈 + 추적 이슈 | 추적 이슈(`--issues` + `issues.txt`)만 |
+| 릴리즈 | 조회하고 완료 조건에 넣는다 | 조회하지 않는다 |
+| 완료 | 이슈 전부 닫힘 + 열린 PR 0 + 워크트리 0 + 릴리즈 | 추적 이슈 전부 닫힘 (오류 없는 조회 2회 연속) |
+| 교체 오케스트레이터 | 깨우기 실패·오케스트레이터 없음이면 띄운다 | 띄우지 않고 로그만 남긴다 |
+
+`watch-tab.sh --issues-only <orch> <이슈 목록>` 이 workspace 당 하나의 `watchdog issues` tab 을 열고 state-dir 을 `<repo>/.issue/watchdog-issues` 로 둔다. 이미 있으면 `EXISTS` 로 끝나고 호출한 pane 이름을 바꾸지 않는다. 새 번호는 그 폴더의 `issues.txt` 에 더한다.
+
 ## 추적 목록 파일 [검증]
 
 `<state-dir>/issues.txt` 는 watchdog 이 매 회차 다시 읽는다. 이슈 번호를 한 줄에 하나씩(`#` 은 있어도 된다) 더하면 다음 회차부터 `--issues` 와 똑같이 감시한다.
-버전 라벨이 다르거나 기동 뒤에 등록돼 처음 목록에 없는 이슈를 재기동 없이 더할 때 쓴다. `issue-create` 의 "바로 착수" 가 herdr tab 을 띄울 때 여기에 번호를 더한다.
+버전 라벨이 다르거나 기동 뒤에 등록돼 처음 목록에 없는 이슈를 재기동 없이 더할 때 쓴다. `issue-create` 의 "바로 착수" 가 herdr tab 을 띄울 때, 배치 watch 가 돌고 있으면 여기에 번호를 더하고 아니면 아래 `단건 감시` 를 띄운다.
 
 ```bash
 echo 860 >> .issue/watchdog/issues.txt   # 기본 state-dir 기준

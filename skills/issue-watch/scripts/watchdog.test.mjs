@@ -536,6 +536,44 @@ test('정체 처리: 깨우기 실패가 기준 횟수에 닿으면 교체 스�
   }
 });
 
+test('#591 --issues-only: 추적 이슈만 보고 릴리즈 없이 끝내며, 오케스트레이터가 없어도 교체하지 않는다', () => {
+  const only = (ctx, extra = []) => ['--issues-only', '--repo', ctx.repo, '--orch', 'orch-issues', '--workspace', 'w9', '--interval', '1', ...extra];
+  const done = setup({ ...DONE_BATCH, 'release.txt': '', 'prs.txt': OPEN_BATCH['prs.txt'], 'issues-label.txt': '850:OPEN\n' });
+  const missing = setup({ ...OPEN_BATCH, 'agents.json': agentsJson(null), 'issue-850-state': 'OPEN\n' });
+  try {
+    const r = run(done, only(done, ['--issues', '850', '--rounds', '5']));
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(read(path.join(done.fix, 'round')).trim(), '2', '열린 PR 이 남아 있고 릴리즈가 없어도 추적 이슈가 닫히면 끝난다');
+    assert.match(read(path.join(done.state, 'DONE')), /^DONE .* 추적 이슈 전부 닫힘$/m);
+    const s = read(path.join(done.state, 'status.txt'));
+    assert.match(s, /^=== .* · 단건 감시 \(추적 이슈만, 릴리즈·교체 없음\)$/m);
+    assert.doesNotMatch(s, /\[릴리즈\]/);
+    const reqs = read(path.join(done.fix, 'requests.log'));
+    assert.doesNotMatch(reqs, / issues$/m, '버전 라벨 이슈 목록을 읽지 않는다');
+    assert.doesNotMatch(reqs, /releases\//, '릴리즈를 조회하지 않는다');
+    assert.match(read(path.join(done.fix, 'prompts.log')), /^orch-issues\t\[watchdog\] 완료 검증: 추적 이슈 전부 닫힘/);
+
+    run(missing, only(missing, ['--issues', '850', '--stall', '0', '--wake-cooldown', '0', '--spawn-after', '1', '--rounds', '2']));
+    assert.match(read(path.join(missing.state, 'watchdog.log')), /단건 감시 — 교체 오케스트레이터를 띄우지 않음 \(사유: 오케스트레이터 없음\)/);
+    assert.doesNotMatch(read(path.join(missing.fix, 'calls.log')), /tab create|agent-launch/);
+    assert.equal(existsSync(path.join(missing.state, 'DONE')), false);
+  } finally {
+    for (const ctx of [done, missing]) rmSync(ctx.root, { recursive: true, force: true });
+  }
+});
+
+test('#591 --issues-only 는 --version 없이 시작하지만 --issues 는 필요하다', () => {
+  const ctx = setup(DONE_BATCH);
+  try {
+    const r = run(ctx, ['--issues-only', '--repo', ctx.repo, '--orch', 'orch-issues', '--workspace', 'w9']);
+    assert.equal(r.status, 2);
+    assert.match(r.stderr, /필수 인자가 빠졌다: --issues\(--issues-only\)/);
+    assert.doesNotMatch(r.stderr, /빠졌다: .*--version/);
+  } finally {
+    rmSync(ctx.root, { recursive: true, force: true });
+  }
+});
+
 for (const [name, body] of [['{}', '{}'], ['null', 'null'], ['agents 가 객체', '{"result":{"agents":{}}}'], ['상태 없는 오케스트레이터', '{"result":{"agents":[{"name":"orch-1","workspace_id":"w9"}]}}']]) {
   test(`herdr agent list 가 예상 밖 JSON(${name})이면 Traceback 없이 herdr 조회 오류로 센다`, () => {
     const ctx = setup({ ...OPEN_BATCH, 'agents.json': body });
