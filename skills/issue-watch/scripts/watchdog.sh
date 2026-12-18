@@ -207,17 +207,23 @@ ci_ko() {
 # ── 1) herdr 에이전트 상태 ───────────────────────────────────────────
 # 오케스트레이터는 herdr 전체에서 이름으로 찾는다. 이름은 살아 있는 agent 사이에서 하나라 다른 workspace 에 있어도 같은 세션이다.
 check_agents() {
-  local raw out
+  local raw out trees
   herdr_ok=1 orch_status="" orch_pane="" orch_ws=""
-  # 첫 줄은 오케스트레이터(없으면 빈 줄), 나머지는 이 workspace 의 에이전트다. 모양이 다른 응답은 조회 오류다.
-  if ! raw=$(q herdr agent list) || ! out=$(WS="$WORKSPACE" O="$ORCH" python3 -c '
+  # 첫 줄은 오케스트레이터(없으면 빈 줄), 나머지는 이 workspace 의 에이전트와, 다른 workspace 에서 이 저장소의 워크트리를 cwd 로 도는
+  # 에이전트다(이슈 tab 은 워크트리 workspace 에 생긴다, #590). 모양이 다른 응답은 조회 오류다.
+  trees=$(git worktree list --porcelain 2>/dev/null | sed -n 's/^worktree //p' | grep -vxF "$REPO_DIR")
+  if ! raw=$(q herdr agent list) || ! out=$(WS="$WORKSPACE" O="$ORCH" TREES="$trees" python3 -c '
 import os, sys, json
 try:
   agents = json.load(sys.stdin)["result"]["agents"]
   if not isinstance(agents, list): sys.exit(1)
+  trees = [t for t in os.environ["TREES"].split("\n") if t]
+  def ours(a):
+    cwd = a.get("cwd") or ""
+    return a.get("workspace_id") == os.environ["WS"] or any(cwd == t or cwd.startswith(t + "/") for t in trees)
   orch = next((a for a in agents if a.get("name") == os.environ["O"]), None)
   lines = [" ".join(str(x) for x in (orch["agent_status"], orch["pane_id"], orch.get("workspace_id") or "-")) if orch else ""]
-  lines += [str(a.get("name") or a["pane_id"]) + ":" + str(a["agent_status"]) for a in agents if a.get("workspace_id") == os.environ["WS"]]
+  lines += [str(a.get("name") or a["pane_id"]) + ":" + str(a["agent_status"]) for a in agents if ours(a)]
 except Exception: sys.exit(1)
 print("\n".join(lines))
 ' <<<"$raw"); then

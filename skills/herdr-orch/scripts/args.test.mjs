@@ -40,7 +40,7 @@ function run(t, script, args, { agent, env = {} } = {}) {
 
 const USAGE = {
   'merge-launch.sh': '사용법: [ORCH=codex] merge-launch.sh <rung 1..> <issue numbers...>',
-  'start-tab.sh': '사용법: [ORCH=codex] [LAUNCH="<cmd>"] start-tab.sh <agent-name> <tab-label> <prompt>',
+  'start-tab.sh': '사용법: [ORCH=codex] [LAUNCH="<cmd>"] [WORKTREE=<path>] start-tab.sh <agent-name> <tab-label> <prompt>',
   'start-finish.sh': '사용법: start-finish.sh <agent-name> <main-checkout>',
   'end-tab.sh': '사용법: end-tab.sh <agent-name>',
   'handle.sh': '사용법: handle.sh <agent-name>...',
