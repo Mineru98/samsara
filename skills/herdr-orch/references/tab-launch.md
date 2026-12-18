@@ -28,7 +28,7 @@ WORKTREE=<경로> scripts/start-tab.sh issue-<N> "#<N> start: <짧은 제목>" "
 - `start-tab.sh` 는 `WORKTREE` 가 있으면 `herdr worktree open --no-focus` 로 그 workspace 를 열고(이미 열려 있으면 같은 workspace) 그 안에 워크트리를 cwd 로 tab 을 만든다. 보던 화면의 포커스는 바뀌지 않는다.
 - tab 안의 `/issue-start` 는 5단계에서 이 워크트리를 그대로 재사용한다. slug 가 달라도 새로 만들지 않는다.
 - `fetch`·`worktree` 가 0 이 아니면 워크트리를 만들지 않은 것이다(착수 게이트, 배치 미정, `RECOVERY_HOLD` 등). 마지막 오류 줄을 사용자 보고에 적고 `WORKTREE=` 없이 `start-tab.sh` 를 실행한다. tab 은 예전처럼 이 workspace 에 생기고, tab 안의 `/issue-start` 가 같은 사유를 사용자에게 묻는다.
-- `start-tab.sh` 가 `워크트리 workspace 를 열지 못해` 로 exit 1 이면 tab 은 만들지 않았다. 원인을 보고하고 `WORKTREE=` 없이 한 번 다시 실행한다. tab 생성 실패는 이번에 연 workspace 만 닫고, 원래 열려 있던 workspace 는 둔 채 메시지에 적는다.
+- `start-tab.sh` 가 `워크트리 workspace 를 열지 못해` 로 exit 1 이면 tab 은 만들지 않았다. 원인을 보고하고 `WORKTREE=` 없이 한 번 다시 실행한다. tab 생성 실패는 이번에 연 workspace 만 닫는다. 앞의 `worktree` 가 이미 연 workspace 는 남기고, 메시지에 그 id 와 `herdr workspace close <id>` 를 적는다. 남은 workspace 는 사용자에게 알리고 닫을지 묻는다.
 - 워크트리는 오케스트레이터가 이번 작업에서 만든 폴더다. 폴더 신뢰 화면(`TRUST_PROMPT`)이 뜨면 SKILL.md 의 규칙대로 묻지 않고 신뢰한다.
 - workspace 에는 herdr 가 열 때 만든 셸 tab 이 남는다. 그래서 이슈 tab 을 닫아도 workspace 는 닫히지 않는다(herdr 0.9.5 는 마지막 tab 을 닫으면 workspace 도 닫는다). workspace 는 자동으로 닫지 않고, 워크트리 정리 때 `herdr workspace close <id>` 안내만 한다.
 - 감시 tab·watchdog·merge tab 은 지금처럼 오케스트레이터 workspace 에 둔다. watchdog 은 이 저장소의 워크트리를 cwd 로 도는 agent 도 `[에이전트]` 에 센다.

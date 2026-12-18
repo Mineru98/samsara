@@ -79,7 +79,7 @@ fi
 # after a failed tab creation, close the workspace only if this run opened it; one that was already open stays
 undo_ws() {
   [ -n "${WORKTREE:-}" ] || return 0
-  if [ -z "$OPENED" ]; then printf ' (workspace %s 은 원래 열려 있어 그대로 두었다)' "$WS"
+  if [ -z "$OPENED" ]; then printf ' (워크트리 workspace %s 은 이번 실행 전부터 열려 있어 남겨 두었다. 필요하면 직접 닫는다: herdr workspace close %s)' "$WS" "$WS"
   elif herdr workspace close "$WS" >/dev/null 2>&1; then printf ' (새로 연 workspace 를 닫았다)'
   else printf ' (새로 연 workspace %s 을 닫지 못했다)' "$WS"; fi
 }

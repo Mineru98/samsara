@@ -148,7 +148,7 @@ test('tab 생성이 실패하면 이번에 연 workspace 만 닫고, 원래 열�
   const open = run(t, [], 'issue-902', { env: { WORKTREE: '/work/repo-issue-902' }, marks: ['create-fails', 'already-open'] });
   assert.equal(open.status, 1);
   assert.deepEqual(lines(open.calls, 'herdr workspace close'), []);
-  assert.match(open.stderr, /\(workspace wWT 은 원래 열려 있어 그대로 두었다\)/);
+  assert.match(open.stderr, /\(워크트리 workspace wWT 은 이번 실행 전부터 열려 있어 남겨 두었다\. 필요하면 직접 닫는다: herdr workspace close wWT\)/);
 });
 
 test('merge tab 은 같은 이슈의 merge agent 와만 겹친다', (t) => {
