@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "issue": 590,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "508205e32b775853ef2fcb31250bdeb9c18b8d42",
+  "reviewedSha": "03b8c420efe03a94d69b6e3b4fcfd01cb921bdd2",
+  "coverage": {
+    "total_files": 10,
+    "reviewed_files": 10,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "skills/herdr-orch/scripts/start-tab.sh",
+      "start_line": 72,
+      "end_line": 86,
+      "category": "maintainability",
+      "severity": "low",
+      "content": "(03b8c420 재리뷰로 medium 에서 low 로 낮춤) 문서화된 순서에서는 `issue-start.mjs worktree` 가 먼저 workspace 를 열기 때문에, start-tab.sh 의 already_open 경로가 실제로 타는 경로다. 03b8c420 은 이 경로의 메시지를 'workspace <id> 은 이번 실행 전부터 열려 있어 남겨 두었다' 와 닫기 명령 `herdr workspace close <id>` 로 바꿨고, tab-launch.md 에도 남은 workspace 를 사용자에게 알리고 닫을지 묻는 절차를 적었다. 이제 메시지가 사실과 맞고 원인과 조치가 함께 보고되므로, 기준 (5)의 '남지 않거나 원인이 보고된다' 중 뒤쪽을 만족한다. 자동으로 닫지 않는 선택도 '자동 닫기 없음' 규칙과 다른 세션 보호라는 근거가 있어 타당하다. 남은 점은 두 가지다. (a) 77행은 출력이 정확히 'False' 일 때만 OPENED=1 로 둔다. 응답에 already_open 필드가 없거나 다른 모양이면 이번 실행이 새로 연 workspace 도 '이번 실행 전부터 열려 있었다'고 보고하고 남긴다. (b) 테스트 stub 은 앞의 worktree 단계가 workspace 를 먼저 여는 실제 흐름을 재현하지 않는다(already-open 은 수동 표식). 둘 다 동작을 막지는 않는 견고성과 커버리지 문제다."
+    },
+    {
+      "path": "skills/herdr-orch/scripts/start-tab.sh",
+      "start_line": 86,
+      "end_line": 90,
+      "category": "bug",
+      "severity": "low",
+      "content": "undo_ws 는 tab create 와 응답 파싱이 실패할 때만 불린다. tab 을 만든 뒤 `herdr pane rename`·`herdr pane run` 이 실패하면 set -e 로 아무 메시지 없이 종료한다. 이때 WORKTREE 로 새로 연 workspace 와 tab 이 그대로 남고 원인도 보고되지 않는다. tab 이 남는 것은 기존 동작이지만, workspace 가 함께 남는 것은 이번 변경으로 생긴 실패 경로다."
+    },
+    {
+      "path": "skills/issue-watch/scripts/watchdog.sh",
+      "start_line": 214,
+      "end_line": 226,
+      "category": "bug",
+      "severity": "medium",
+      "content": "[에이전트] 범위를 '이 저장소의 모든 링크된 워크트리를 cwd 로 둔 agent'로 넓혔다. 그래서 배치와 무관한 워크트리(다른 배치나 사용자가 직접 연 세션, 지난 이슈의 남은 워크트리)에서 idle·done·blocked 인 agent 도 들어온다. 647행의 '하위 에이전트 확인 필요' 판정은 이런 agent 가 하나만 있어도 오케스트레이터를 반복해서 깨운다. 694행의 진척 서명에도 agents 가 들어가서, 무관한 agent 의 상태가 바뀌면 '진척 없음' 감지가 초기화된다. 배치 이슈 번호(브랜치나 agent 이름 issue-<N>)로 거르는 편이 의도에 맞다."
+    },
+    {
+      "path": "skills/issue-watch/scripts/watchdog.sh",
+      "start_line": 485,
+      "end_line": 485,
+      "category": "maintainability",
+      "severity": "low",
+      "content": "이제 다른 workspace 의 워크트리 agent 도 [에이전트]에 들어가는데, 제목은 여전히 '[에이전트] workspace $WORKSPACE' 이고 항목마다 workspace 표시도 없다. 상태 파일을 읽는 사람이나 오케스트레이터가 모든 agent 를 현재 workspace 에 있는 것으로 오해할 수 있다."
+    }
+  ]
+}

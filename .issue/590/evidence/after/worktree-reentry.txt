@@ -1,0 +1,12 @@
+$ cd /home/mineru/Documents/Github/samsara-issue-590 && issue-start.mjs worktree 590 --slug other-slug --dry-run --no-status
+! 이슈 #590 의 워크트리 안에서 실행했다. 새로 만들지 않고 이 워크트리(feat/590-herdr-tab-worktree-workspace)를 재사용한다.
+PROVIDER=worktrunk
+GATE_RECORDED=false
+  브랜치 : feat/590-herdr-tab-worktree-workspace (기존 재사용)
+  워크트리: /home/mineru/Documents/Github/samsara-issue-590 (이미 /home/mineru/Documents/Github/samsara-issue-590 에 연결됨)
+
+(dry-run) 아무것도 생성하지 않았다.
+WORKTREE_PATH=/home/mineru/Documents/Github/samsara-issue-590
+WORKTREE_DISPLAY=/home/mineru/Documents/Github/samsara-issue-590
+BRANCH=feat/590-herdr-tab-worktree-workspace
+exit=0
