@@ -1,0 +1,80 @@
+{
+  "schemaVersion": 1,
+  "issue": 591,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "ec2e0c76976cc31e7b27ce27305f5785eaaa839b",
+  "reviewedSha": "75c879e3c0e9546c2e671f6962125ad4a681a17c",
+  "coverage": {
+    "total_files": 4,
+    "reviewed_files": 4,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "skills/issue-watch/scripts/watchdog.sh",
+      "start_line": 536,
+      "end_line": 549,
+      "category": "bug",
+      "severity": "medium",
+      "content": "--issues-only 완료 직전 경쟁 구간: 마지막 회차의 check_issues 가 issues.txt 를 읽은 뒤 check_dependencies·check_prs·check_repo(git fetch)·check_queue(각각 최대 T=25초)를 거쳐 check_completion 에서 바로 exit 0 한다. 그 사이 issue-create 가 .issue/watchdog-issues/issues.txt 에 새 번호를 더하고 watch-tab.sh --issues-only 를 부르면, 탭이 아직 남아 있어 EXISTS 가 나오고 호출자는 감시가 붙었다고 보고하지만 watchdog 은 그 번호를 보지 않고 끝난다. exit 직전에 issues.txt 를 다시 읽어 추적 집합이 늘었으면 done_streak 를 0으로 돌리는 처리가 필요하다."
+    },
+    {
+      "path": "skills/issue-watch/scripts/watchdog.sh",
+      "start_line": 688,
+      "end_line": 697,
+      "category": "bug",
+      "severity": "low",
+      "content": "--issues-only 에서도 상태 서명(sig)에 저장소 전체의 $prs·$merged·$wts·$main_head·$queue 가 들어간다. check_completion(539행) 주석에 적힌 대로 이 값들은 다른 작업의 것일 수 있는데, 그런 변화가 생기면 idle_for 가 0으로 돌아가 추적 이슈가 실제로 정체돼도 '진척 없음' 판정이 미뤄진다. 반대로 PR 목록·merge 대기열·git fetch 조회 오류가 err 에 쌓이면 무관한 조회 실패만으로 정체 판정과 완료(err 가 비어 있어야 함)가 막힌다. 단건 모드에서는 서명·오류를 추적 이슈와 herdr 쪽으로 좁히는 편이 의도에 맞다."
+    },
+    {
+      "path": "skills/issue-watch/scripts/watchdog.sh",
+      "start_line": 539,
+      "end_line": 539,
+      "category": "bug",
+      "severity": "low",
+      "content": "완료 조건 `${#init_states[@]} -gt 0 && -z open_issues` 는 MISSING(404·410 이거나 번호가 PR)인 추적 번호도 '닫힘'으로 센다. --issues-only 는 버전 라벨이라는 보조 신호가 없어서, 번호를 잘못 넣었거나 PR 번호만 있으면 2회차 만에 '추적 이슈 전부 닫힘' DONE 으로 끝난다. 모든 추적 번호가 MISSING 이면 완료가 아니라 오류로 다루거나, 최소한 status·DONE 문구에서 구분하는 것을 권한다."
+    },
+    {
+      "path": "skills/issue-watch/scripts/watchdog.sh",
+      "start_line": 247,
+      "end_line": 260,
+      "category": "performance",
+      "severity": "low",
+      "content": "단건 state-dir(.issue/watchdog-issues)의 issues.txt 는 감시가 끝나도 비워지지 않고, issue-create 가 계속 덧붙이기만 한다(next-actions.md). 회차마다 추적 번호 하나당 REST 호출(issue_json)을 한 번 하므로, 여러 세션에 걸쳐 닫힌 번호가 쌓이면 30초 주기 호출 수가 계속 늘어 REST 한도(시간당 5000회)를 압박한다. 같은 이유로 예전에 추적하던 이슈가 다시 열리면 새 단건 감시가 끝나지 않는다. DONE 을 쓸 때 issues.txt 를 정리(회전)하는 방안을 검토하길 권한다."
+    },
+    {
+      "path": "skills/herdr-orch/scripts/watch-tab.sh",
+      "start_line": 45,
+      "end_line": 49,
+      "category": "bug",
+      "severity": "low",
+      "content": "단건 탭은 workspace 마다 하나씩 생기지만, watchdog.sh check_agents(218행)는 오케스트레이터를 workspace 와 관계없이 이름만으로 찾는다(next(a for a in agents if name==O)). 문서대로 고정 이름 orch-issues 를 쓰면, 두 workspace 에서 단건 감시가 동시에 돌 때 rename 으로 같은 이름의 pane 이 둘 생기고, 한쪽 watchdog 이 다른 workspace 의 pane 을 깨우거나 상태를 잘못 읽을 수 있다. workspace 를 포함한 이름을 쓰거나 orch 를 찾을 때 orch_ws 로 거르는 처리가 필요하다."
+    },
+    {
+      "path": "skills/herdr-orch/scripts/watch-tab.sh",
+      "start_line": 47,
+      "end_line": 48,
+      "category": "maintainability",
+      "severity": "low",
+      "content": "--issues-only 가 EXISTS 로 끝나면 인자로 받은 이슈 목록을 버린다. 새 번호가 감시에 잡히는지는 호출자가 미리 issues.txt 에 덧붙였는지에 전적으로 달려 있다(next-actions.md 의 순서). 스크립트가 state-dir 을 이미 알고 있으므로(52행) EXISTS·STARTED 모두에서 직접 issues.txt 에 덧붙이면 API 가 스스로 일관성을 지킨다. 지금은 인자를 넘겨도 기존 탭에서는 아무 효과가 없어 오해하기 쉽다."
+    },
+    {
+      "path": "skills/issue-watch/scripts/watchdog.test.mjs",
+      "start_line": 539,
+      "end_line": 563,
+      "category": "test",
+      "severity": "low",
+      "content": "--issues-only 테스트는 첫 완료와 교체 억제만 확인한다. 핵심 경계가 빠져 있다. (1) 추적 이슈 하나가 ERR(조회 실패)일 때 완료하지 않는지, (2) 실행 중 issues.txt 에 OPEN 번호가 추가되면 done_streak 가 초기화돼 끝나지 않는지, (3) --issues-only 와 함께 잘못된 --version 을 주면 거부되는지(81행 &&/|| 분기)."
+    },
+    {
+      "path": "skills/herdr-orch/scripts/watch-tab.test.mjs",
+      "start_line": 84,
+      "end_line": 110,
+      "category": "test",
+      "severity": "low",
+      "content": "--issues-only 에서 rename 을 EXISTS 판정 뒤로 옮긴 것(49행)은 테스트된다. 하지만 tab create 가 실패했을 때 이미 rename 된 상태로 남는 경로와, 배치 탭과 단건 탭이 함께 있을 때 각 모드가 자기 라벨만 고르는지(배치 호출이 'watchdog issues' 를 EXISTS 로 오인하지 않는지)는 검증하지 않는다."
+    }
+  ]
+}
