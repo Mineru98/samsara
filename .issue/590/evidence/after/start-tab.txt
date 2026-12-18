@@ -1,0 +1,25 @@
+### mode=ok
+$ HERDR_WORKSPACE_ID=wORCH WORKTREE=/home/mineru/Documents/Github/samsara-issue-590 start-tab.sh issue-590 '#590 start' 'hello'
+issue-590 wWT:tNEW wWT:pNEW working
+exit=0
+--- herdr calls (worktree/tab) ---
+herdr worktree open --cwd <main-repo> --path /home/mineru/Documents/Github/samsara-issue-590 --no-focus
+herdr tab create --workspace wWT --cwd /home/mineru/Documents/Github/samsara-issue-590 --label #590 start --no-focus
+
+### mode=open-fails
+$ HERDR_WORKSPACE_ID=wORCH WORKTREE=/home/mineru/Documents/Github/samsara-issue-590 start-tab.sh issue-590 '#590 start' 'hello'
+{"error":{"code":"not_a_worktree"}}
+✗ 워크트리 workspace 를 열지 못해 tab 을 만들지 않았다: /home/mineru/Documents/Github/samsara-issue-590
+exit=1
+--- herdr calls (worktree/tab) ---
+herdr worktree open --cwd <main-repo> --path /home/mineru/Documents/Github/samsara-issue-590 --no-focus
+
+### mode=create-fails
+$ HERDR_WORKSPACE_ID=wORCH WORKTREE=/home/mineru/Documents/Github/samsara-issue-590 start-tab.sh issue-590 '#590 start' 'hello'
+✗ herdr tab 을 만들지 못했다 (새로 연 workspace 를 닫았다): #590 start
+exit=1
+--- herdr calls (worktree/tab) ---
+herdr worktree open --cwd <main-repo> --path /home/mineru/Documents/Github/samsara-issue-590 --no-focus
+herdr tab create --workspace wWT --cwd /home/mineru/Documents/Github/samsara-issue-590 --label #590 start --no-focus
+herdr workspace close wWT
+

@@ -1,0 +1,5 @@
+$ HERDR_WORKSPACE_ID=wORCH WORKTREE=/home/mineru/Documents/Github/samsara-issue-590 start-tab.sh issue-590 '#590 start' 'hello'
+issue-590 wORCH:tNEW wORCH:pNEW working
+exit=0
+--- herdr calls (worktree/tab) ---
+herdr tab create --workspace wORCH --cwd <main-repo> --label #590 start --no-focus

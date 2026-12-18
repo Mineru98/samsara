@@ -1,0 +1,11 @@
+$ cd /home/mineru/Documents/Github/samsara-issue-590 && issue-start.mjs worktree 590 --slug other-slug --dry-run --no-status
+PROVIDER=worktrunk
+GATE_RECORDED=false
+  브랜치 : feat/590-other-slug (신규, origin/main 기준)
+  워크트리: /home/mineru/Documents/Github/samsara-issue-590-issue-590
+
+(dry-run) 아무것도 생성하지 않았다.
+WORKTREE_PATH=/home/mineru/Documents/Github/samsara-issue-590-issue-590
+WORKTREE_DISPLAY=/home/mineru/Documents/Github/samsara-issue-590-issue-590
+BRANCH=feat/590-other-slug
+exit=0

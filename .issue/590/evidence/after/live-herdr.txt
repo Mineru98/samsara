@@ -1,0 +1,9 @@
+focused before: ['w1QA']
+worktree open → workspace w1QQ already_open=False
+tab create → tab w1QQ:t2 pane w1QQ:p2
+pane pwd: /tmp/claude-1000/-home-mineru-Documents-Github-samsara/0e64212c-4107-4c16-ac3a-03b52c3d90ca/scratchpad/hx/repo-issue-9
+tab in orchestrator ws(w1P5)? False
+tabs in w1QQ: ['1', 'issue-9 start']
+focused after: ['w1QA']
+after closing issue tab, workspace w1QQ alive: yes
+cleanup: closed my test workspace w1QQ
