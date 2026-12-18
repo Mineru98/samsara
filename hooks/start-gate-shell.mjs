@@ -42,15 +42,65 @@ function supportedSegment(words, cwd) {
   return gitCommands.has(args[i]);
 }
 
-function isUnmanagedRead(segments, cwd) {
-  if (segments.some(({ words, redirection }) => redirection || words.some(word => word.dynamic))) return false;
-  if (segments.length === 2 && segments[0].following === '|') {
-    const [left, right] = segments;
-    return left.words[0]?.text === 'grep' && supportedSegment(left.words, cwd)
-      && right.words.length === 1 && right.words[0].text === 'head';
+const count = value => /^\d+$/.test(value);
+const literal = () => true;
+const powershellReads = {
+  'get-content': { flags: ['-raw', '-force'], values: { '-path': literal, '-literalpath': literal, '-totalcount': count, '-head': count, '-first': count, '-tail': count, '-last': count, '-readcount': count, '-encoding': value => /^[a-z0-9-]+$/i.test(value) } },
+  'get-childitem': { flags: ['-recurse', '-force', '-file', '-directory', '-name', '-hidden'], values: { '-path': literal, '-literalpath': literal, '-filter': literal, '-include': literal, '-exclude': literal, '-depth': count } },
+  'select-string': { flags: ['-simplematch', '-casesensitive', '-list', '-notmatch', '-quiet', '-allmatches', '-raw'], values: { '-path': literal, '-literalpath': literal, '-pattern': literal, '-context': value => /^\d+(,\d+)?$/.test(value), '-encoding': value => /^[a-z0-9-]+$/i.test(value) } },
+};
+const powershellAliases = { gc: 'get-content', cat: 'get-content', gci: 'get-childitem', dir: 'get-childitem', ls: 'get-childitem', sls: 'select-string' };
+const selectObject = { flags: ['-unique'], values: { '-first': count, '-last': count, '-skip': count, '-skiplast': count, '-index': value => /^\d+(,\d+)*$/.test(value) }, positional: false };
+const ripgrep = {
+  flags: ['--files', '--hidden', '--no-ignore', '--line-number', '--ignore-case', '--smart-case', '--fixed-strings', '--files-with-matches', '--count', '--word-regexp', '--invert-match', '--no-heading', '--heading', '--'],
+  values: Object.fromEntries(['-g', '-t', '-T', '-e', '-m', '-A', '-B', '-C', '--glob', '--type', '--type-not', '--regexp', '--max-count', '--after-context', '--before-context', '--context'].map(option => [option, literal])),
+  match: arg => /^-[inSFwlcvuHhLx.]+$/.test(arg) || /^--(?:glob|type|type-not|regexp|max-count|after-context|before-context|context)=/.test(arg),
+};
+const lineTool = { values: { '-n': count, '-c': count }, match: arg => /^-(?:\d+|n\d+|c\d+|q)$/.test(arg) || /^--(?:lines|bytes)=\d+$/.test(arg) };
+
+function optionsAllowed(spec, args, caseless) {
+  for (let i = 0; i < args.length; i++) {
+    const arg = caseless ? args[i].toLowerCase() : args[i];
+    if (!arg.startsWith('-')) { if (spec.positional === false) return false; continue; }
+    if (spec.flags?.includes(arg) || spec.match?.(arg)) continue;
+    const check = spec.values?.[arg];
+    if (!check || i + 1 >= args.length || !check(args[++i])) return false;
   }
-  if (segments.length !== 1) return false;
-  const [command, ...args] = segments[0].words.map(word => word.text);
+  return true;
+}
+
+function powershellLiteral(command) {
+  if (/[\u0000-\u0008\u000B-\u001F\u007F\u0085%]|[^\S \t]|\\['"]|['"]\\/.test(command)) return false;
+  let quote = '';
+  for (let i = 0; i < command.length; i++) {
+    const c = command[i], next = command[i + 1] ?? '';
+    if (c === '`' || c === '$' || /[\u2013-\u2015\u2018-\u201F]/.test(c)) return false;
+    const boundary = value => value === '' || ' \t|'.includes(value);
+    if (quote === "'") { if (c === "'") { if (!boundary(next)) return false; quote = ''; } continue; }
+    if (c === '\\' && (quote === '"' ? '"\\'.includes(next) : !/[A-Za-z0-9_.-]/.test(next))) return false;
+    if (quote === '"') { if (c === '"') { if (!boundary(next)) return false; quote = ''; } continue; }
+    if (c === "'" || c === '"') { if (!boundary(command[i - 1] ?? '')) return false; quote = c; }
+    else if (c === '@') return false;
+  }
+  return !quote;
+}
+
+const remotePath = text => /(?:^|[=,])[\\/]{2}[^\s\\/]/.test(text);
+const providerPath = text => text.includes(':') && !/^[A-Za-z]:[^:]*$/.test(text);
+
+function readCommand(words, cwd, filter) {
+  const [command = '', ...args] = words.map(word => word.text);
+  if (args.some(remotePath)) return false;
+  const cmdlet = powershellAliases[command.toLowerCase()] ?? command.toLowerCase();
+  if ((powershellReads[cmdlet] || ['select-object', 'select'].includes(cmdlet)) && args.some(providerPath)) return false;
+  if (filter && ['select-object', 'select'].includes(cmdlet)) return optionsAllowed(selectObject, args, true);
+  if (powershellReads[cmdlet] && (!filter || cmdlet === 'select-string')) return optionsAllowed(powershellReads[cmdlet], args, true);
+  if (command === 'head' || command === 'tail') return optionsAllowed(lineTool, args, false);
+  if (command === 'wc') return args.every(arg => !arg.startsWith('-') || /^-[lwcmL]+$/.test(arg) || ['--lines', '--words', '--bytes', '--chars'].includes(arg));
+  if (filter) return false;
+  if (command === 'rg') return optionsAllowed(ripgrep, args, false);
+  if (command === 'sed') return args.length >= 3 && args[0] === '-n' && /^\d+(?:,\d+)?p$/.test(args[1]) && args.slice(2).every(arg => !arg.startsWith('-'));
+  if (command === 'grep') return supportedSegment(words, cwd);
   switch (command) {
     case 'printenv': return args.length > 0 && args.every(arg => diagnosticVariables.has(arg));
     case 'find': return args.length === 3 && Boolean(args[0]) && !args[0].startsWith('-') && args[1] === '-maxdepth' && /^\d+$/.test(args[2]);
@@ -58,6 +108,15 @@ function isUnmanagedRead(segments, cwd) {
     case 'herdr': return args.length === 1 && args[0] === '--help';
     default: return false;
   }
+}
+
+function isUnmanagedRead(segments, cwd, command) {
+  if (segments.some(({ words, redirection }) => redirection || !words.length || words.some(word => word.dynamic))) return false;
+  if (segments.length > 2 || (segments.length === 2 && segments[0].following !== '|') || segments.at(-1).following !== null) return false;
+  if (!powershellLiteral(command)) return false;
+  const [first, filter] = segments;
+  if (!filter && supportedSegment(first.words, cwd)) return false;
+  return readCommand(first.words, cwd, false) && (!filter || readCommand(filter.words, cwd, true));
 }
 
 function reinterpretedWords(words) {
@@ -505,7 +564,7 @@ export function shellActions(command, cwd, { deadline = Date.now() + 3500, workt
   const unsafeSyntax = reinterpretedSyntax(normalized);
   const allWords = tokenize(normalized).filter(token => !token.op);
   const reinterpreted = unsafeQuoted(command) || unsafeSyntax || reinterpretedWords(allWords);
-  if (!reinterpreted && command === expanded.output && !command.includes('\r') && isUnmanagedRead(segments, cwd)) {
+  if (!reinterpreted && command === expanded.output && !command.includes('\r') && isUnmanagedRead(segments, cwd, command)) {
     return [{ kind: 'unmanaged-read', cwd }];
   }
   const unsafe = reinterpreted || tokens.some(token => token.op && !['&&', ';', '\n'].includes(token.op))
