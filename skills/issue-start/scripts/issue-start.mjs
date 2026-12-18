@@ -442,6 +442,19 @@ function repositoryRelative(root, target) {
   return outside ? null : rel.split(path.sep).join('/');
 }
 
+/**
+ * 이 이슈의 링크된 워크트리 안에서 부르면(herdr-orch 가 tab 보다 먼저 만든 워크트리, #590) 새로 만들지 않고
+ * 주 체크아웃 기준·현재 브랜치로 그 워크트리를 재사용한다. --branch·--path 를 주면 지금처럼 그 값을 따른다.
+ */
+function reentryTarget(number, root, opts) {
+  if (opts.branch || opts.path || !isLinkedWorktree(root)) return { root, opts };
+  const branch = currentBranch(root);
+  const main = mainCheckout(root);
+  if (!branch || Number(inferIssue(branch)) !== number || !main) return { root, opts };
+  console.error(`! 이슈 #${number} 의 워크트리 안에서 실행했다. 새로 만들지 않고 이 워크트리(${branch})를 재사용한다.`);
+  return { root: main, opts: { ...opts, branch } };
+}
+
 function cmdWorktree(number, root, opts) {
   const persist = !opts.dryRun;
   const { remote, base, branch, layout, worktreePath: wtPath } = planWorktree(number, root, opts);
@@ -1416,8 +1429,9 @@ function main() {
     }
     case 'gate': cmdGate(number, root, opts); break;
     case 'worktree': {
-      const worktree = cmdWorktree(number, root, opts);
-      if (!opts.dryRun) openHerdrWorktree(root, worktree);
+      const target = reentryTarget(number, root, opts);
+      const worktree = cmdWorktree(number, target.root, target.opts);
+      if (!opts.dryRun) openHerdrWorktree(target.root, worktree);
       if (!opts.noStatus && !opts.dryRun) {
         setTrackerStatus(createTracker(root, { repo: opts.repo }), number, 'in-process', { quiet: true });
       }

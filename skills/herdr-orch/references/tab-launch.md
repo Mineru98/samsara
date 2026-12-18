@@ -17,8 +17,21 @@ scripts/watch-tab.sh <X.Y.Z> orch-<XYZ> <처음 배치 이슈 N,M,...>   # → S
 수동으로 착수할 때도 작업 저장소 루트에서 `start-tab.sh` 에 원래 프롬프트 전체를 넘긴다(`scripts/` 는 이 스킬 폴더 기준). 예를 들어 이슈 착수는 다음과 같다.
 
 ```bash
-scripts/start-tab.sh issue-<N> "#<N> start: <짧은 제목>" "/issue-start #<N>"
+node ../issue-start/scripts/issue-start.mjs fetch <N>
+node ../issue-start/scripts/issue-start.mjs worktree <N> --slug <영문-slug> --no-status   # → WORKTREE_PATH=<경로>
+WORKTREE=<경로> scripts/start-tab.sh issue-<N> "#<N> start: <짧은 제목>" "/issue-start #<N>"
 ```
+
+이슈 tab 은 워크트리를 먼저 만들고 그 워크트리 workspace 에 연다(#590).
+
+- slug 는 이슈 제목을 영문 kebab-case 로 줄여 정한다(`issue-start` 의 `--slug` 와 같은 규칙). `--no-status` 는 진행 상태 라벨을 tab 안의 `/issue-start` 가 옮기게 둔다.
+- `start-tab.sh` 는 `WORKTREE` 가 있으면 `herdr worktree open --no-focus` 로 그 workspace 를 열고(이미 열려 있으면 같은 workspace) 그 안에 워크트리를 cwd 로 tab 을 만든다. 보던 화면의 포커스는 바뀌지 않는다.
+- tab 안의 `/issue-start` 는 5단계에서 이 워크트리를 그대로 재사용한다. slug 가 달라도 새로 만들지 않는다.
+- `fetch`·`worktree` 가 0 이 아니면 워크트리를 만들지 않은 것이다(착수 게이트, 배치 미정, `RECOVERY_HOLD` 등). 마지막 오류 줄을 사용자 보고에 적고 `WORKTREE=` 없이 `start-tab.sh` 를 실행한다. tab 은 예전처럼 이 workspace 에 생기고, tab 안의 `/issue-start` 가 같은 사유를 사용자에게 묻는다.
+- `start-tab.sh` 가 `워크트리 workspace 를 열지 못해` 로 exit 1 이면 tab 은 만들지 않았다. 원인을 보고하고 `WORKTREE=` 없이 한 번 다시 실행한다. tab 생성 실패는 이번에 연 workspace 만 닫는다. 앞의 `worktree` 가 이미 연 workspace 는 남기고, 메시지에 그 id 와 `herdr workspace close <id>` 를 적는다. 남은 workspace 는 사용자에게 알리고 닫을지 묻는다.
+- 워크트리는 오케스트레이터가 이번 작업에서 만든 폴더다. 폴더 신뢰 화면(`TRUST_PROMPT`)이 뜨면 SKILL.md 의 규칙대로 묻지 않고 신뢰한다.
+- workspace 에는 herdr 가 열 때 만든 셸 tab 이 남는다. 그래서 이슈 tab 을 닫아도 workspace 는 닫히지 않는다(herdr 0.9.5 는 마지막 tab 을 닫으면 workspace 도 닫는다). workspace 는 자동으로 닫지 않고, 워크트리 정리 때 `herdr workspace close <id>` 안내만 한다.
+- 감시 tab·watchdog·merge tab 은 지금처럼 오케스트레이터 workspace 에 둔다. watchdog 은 이 저장소의 워크트리를 cwd 로 도는 agent 도 `[에이전트]` 에 센다.
 
 출력의 마지막 칸과 exit 로 결과를 가린다. `working` 이면 다시 보내지 않는다. 재기동이 필요하면 화면과 상태를 확인하고 실패한 tab 만 `herdr tab close <tab_id>` 로 닫은 뒤, 처음과 같은 환경(`ORCH`·`LAUNCH`)과 인자로 `start-tab.sh` 를 다시 실행한다. 기존 pane 에 첫 프롬프트나 제출용 Enter 를 직접 보내지 않는다. 그래야 재시도에도 중복 기동 방지, 긴 입력 분리, 차단 상태와 붙여넣기 표시 검사가 적용된다.
 

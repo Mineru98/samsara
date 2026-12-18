@@ -235,6 +235,26 @@ test('T04 같은 이슈를 다시 요청하면 기존 워크트리를 재사용�
   assert.equal(f.worktreeCount(), count);
 });
 
+test('T04b 이 이슈의 워크트리 안에서 다시 부르면 slug 가 달라도 그 워크트리를 재사용한다 (#590)', (t) => {
+  const f = fixture(t);
+  const first = f.run('worktree', '7', '--slug', 'demo', '--no-status');
+  assert.equal(first.code, 0, first.err);
+  const wt = keys(first.out).WORKTREE_PATH;
+  const count = f.worktreeCount();
+
+  const inside = sh(wt, process.execPath, [SCRIPT, 'worktree', '7', '--slug', 'other', '--no-status'], f.env);
+  assert.equal(inside.code, 0, inside.err);
+  assert.match(inside.err, /이슈 #7 의 워크트리 안에서 실행했다\. 새로 만들지 않고 이 워크트리\(fix\/7-demo\)를 재사용한다/);
+  assert.deepEqual(keys(inside.out), keys(first.out));
+  assert.match(inside.out, /✓ 이미 워크트리가 있다/);
+  assert.equal(f.worktreeCount(), count);
+  assert.equal(existsSync(`${wt}-issue-7`), false, '워크트리 안에 기준을 둔 중첩 경로를 만들지 않는다');
+
+  // 다른 이슈 번호면 재사용하지 않는다. 이 워크트리의 브랜치는 #7 소유라 #8 착수로 쓰지 않는다.
+  const otherIssue = sh(wt, process.execPath, [SCRIPT, 'worktree', '8', '--slug', 'x', '--no-status', '--dry-run'], f.env);
+  assert.doesNotMatch(otherIssue.err, /워크트리 안에서 실행했다/);
+});
+
 test('T11 로컬 브랜치가 있으면 그 브랜치를 그대로 체크아웃한다', (t) => {
   const f = fixture(t);
   f.g('branch', BRANCH, 'main');

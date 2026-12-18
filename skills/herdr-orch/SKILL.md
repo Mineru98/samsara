@@ -8,7 +8,7 @@ description: herdr 안에서 이슈마다 tab 을 열어 `cc --mode=dev --model=
 이 pane(오케스트레이터)은 직접 코드를 고치지 않는다. 이슈마다 tab 을 열어 작업을 맡기고,
 감시·질문 대리·종료·통합 판단만 한다. 사용자는 이 pane 하고만 대화한다.
 
-오케스트레이터가 Codex(`cx`)면 이 문서 대신 `references/codex.md` 를 따른다. 아래 `scripts/` 는 이 스킬 폴더 기준 경로이고, 명령은 모두 작업 저장소 루트에서 실행한다. `start-tab.sh`·`watch-tab.sh` 는 `$PWD` 를 tab 과 감시의 작업 폴더로 쓴다.
+오케스트레이터가 Codex(`cx`)면 이 문서 대신 `references/codex.md` 를 따른다. 아래 `scripts/` 는 이 스킬 폴더 기준 경로이고, 명령은 모두 작업 저장소 루트에서 실행한다. `start-tab.sh`·`watch-tab.sh` 는 `$PWD` 를 tab 과 감시의 작업 폴더로 쓴다. 이슈 tab 만 예외로, 먼저 만든 워크트리를 `WORKTREE=` 로 넘겨 그 워크트리 workspace 에 워크트리를 작업 폴더로 연다(#590).
 
 상태 표시: `[검증]` 은 이 저장소에서 실측으로 확인한 동작, `[미검증]` 은 아직 확인 전.
 
@@ -38,8 +38,12 @@ herdr status                  # server running, endpoint_compatible: yes
 
 ## 1. 이슈 tab 열기 [검증]
 
+tab 보다 워크트리를 먼저 만들고, tab 은 그 워크트리 workspace 에 연다(#590). 명령 세부와 실패 시 대체는 `references/tab-launch.md` 의 `첫 프롬프트 기동·재시도`.
+
 ```bash
-scripts/start-tab.sh issue-<N> "#<N> start: <짧은 제목>" "/issue-start #<N>"   # → <agent> <tab> <pane> <status>
+node ../issue-start/scripts/issue-start.mjs fetch <N>
+node ../issue-start/scripts/issue-start.mjs worktree <N> --slug <영문-slug> --no-status   # → WORKTREE_PATH=<경로>
+WORKTREE=<경로> scripts/start-tab.sh issue-<N> "#<N> start: <짧은 제목>" "/issue-start #<N>"   # → <agent> <tab> <pane> <status>
 ```
 
 

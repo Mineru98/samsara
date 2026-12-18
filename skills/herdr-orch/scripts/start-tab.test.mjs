@@ -13,7 +13,9 @@ const HERDR_STUB = `#!/usr/bin/env bash
 echo "herdr $*" >> "$STUB_FIX/calls.log"
 case "$1 $2" in
   "agent list") [ -e "$STUB_FIX/list-fails" ] && exit 1; cat "$STUB_FIX/agents.json";;
-  "tab create") echo '{"result":{"tab":{"tab_id":"w9:tNEW"},"root_pane":{"pane_id":"w9:pNEW"}}}';;
+  "worktree open") [ -e "$STUB_FIX/open-fails" ] && exit 1; already=false; [ -e "$STUB_FIX/already-open" ] && already=true
+    echo "{\\"result\\":{\\"already_open\\":$already,\\"workspace\\":{\\"workspace_id\\":\\"wWT\\"}}}";;
+  "tab create") [ -e "$STUB_FIX/create-fails" ] && exit 1; echo '{"result":{"tab":{"tab_id":"w9:tNEW"},"root_pane":{"pane_id":"w9:pNEW"}}}';;
   "pane get") scroll=0; [ -e "$STUB_FIX/scrolled" ] && [ -e "$STUB_FIX/attempted" ] && scroll=4
     kind=claude; [ -f "$STUB_FIX/codex-screen" ] && kind=codex
     printf '{"result":{"pane":{"agent":"%s","agent_status":"idle","scroll":{"offset_from_bottom":%d}}}}\\n' "$kind" "$scroll";;
@@ -63,7 +65,7 @@ case "$1 $2" in
 esac
 `;
 
-function run(t, agents, name, { listFails = false, worktree = null, prompt = '/issue-start', marks = [], setup = () => {} } = {}) {
+function run(t, agents, name, { listFails = false, worktree = null, prompt = '/issue-start', marks = [], setup = () => {}, env = {} } = {}) {
   const root = mkdtempSync(path.join(tmpdir(), 'start-tab-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const bin = path.join(root, 'bin');
@@ -82,7 +84,7 @@ function run(t, agents, name, { listFails = false, worktree = null, prompt = '/i
   const r = spawnSync('bash', [SCRIPT, name, `${name} label`, prompt], {
     cwd: repo,
     encoding: 'utf8',
-    env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, STUB_FIX: root, HERDR_WORKSPACE_ID: 'w9', START_TIMEOUT_MS: '100' },
+    env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, STUB_FIX: root, HERDR_WORKSPACE_ID: 'w9', START_TIMEOUT_MS: '100', ...env },
   });
   const calls = existsSync(path.join(root, 'calls.log')) ? readFileSync(path.join(root, 'calls.log'), 'utf8') : '';
   const read = (file) => (existsSync(file) ? readFileSync(file, 'utf8') : null);
@@ -106,6 +108,47 @@ test('겹치는 agent 가 없으면 지금처럼 tab 을 만들고 착수한다'
   assert.equal(r.status, 0, r.stderr);
   assert.equal(r.stdout.trim(), 'issue-902 w9:tNEW w9:pNEW working');
   assert.equal(r.tabCreates, 1);
+});
+
+/**
+ * #590. WORKTREE 를 주면 그 워크트리의 workspace 를 열고 tab 을 거기에 워크트리 cwd 로 만든다(--no-focus 유지).
+ * 없으면 지금처럼 오케스트레이터 workspace 에 현재 폴더로 만든다.
+ */
+const lines = (calls, prefix) => calls.split('\n').filter((line) => line.startsWith(prefix));
+
+test('WORKTREE 가 없으면 tab 은 오케스트레이터 workspace 에 현재 폴더로 생긴다', (t) => {
+  const r = run(t, [], 'issue-902');
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(lines(r.calls, 'herdr worktree open'), []);
+  assert.match(lines(r.calls, 'herdr tab create')[0], /^herdr tab create --workspace w9 --cwd \S+\/repo --label issue-902 label --no-focus$/);
+});
+
+test('WORKTREE 를 주면 워크트리 workspace 를 포커스 없이 열고 그 workspace 에 워크트리 cwd 로 tab 을 만든다', (t) => {
+  const wt = '/work/repo-issue-902';
+  const r = run(t, [], 'issue-902', { env: { WORKTREE: wt } });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.stdout.trim(), 'issue-902 w9:tNEW w9:pNEW working');
+  assert.match(lines(r.calls, 'herdr worktree open')[0], /^herdr worktree open --cwd \S+\/repo --path \/work\/repo-issue-902 --no-focus$/);
+  assert.deepEqual(lines(r.calls, 'herdr tab create'), [`herdr tab create --workspace wWT --cwd ${wt} --label issue-902 label --no-focus`]);
+  assert.deepEqual(lines(r.calls, 'herdr workspace close'), [], '성공하면 workspace 를 닫지 않는다');
+});
+
+test('워크트리 workspace 를 열지 못하면 tab 을 만들지 않고 원인을 알린다', (t) => {
+  const r = run(t, [], 'issue-902', { env: { WORKTREE: '/work/repo-issue-902' }, marks: ['open-fails'] });
+  assert.equal(r.status, 1);
+  assert.equal(r.tabCreates, 0);
+  assert.match(r.stderr, /워크트리 workspace 를 열지 못해 tab 을 만들지 않았다: \/work\/repo-issue-902/);
+});
+
+test('tab 생성이 실패하면 이번에 연 workspace 만 닫고, 원래 열려 있던 workspace 는 둔다', (t) => {
+  const fresh = run(t, [], 'issue-902', { env: { WORKTREE: '/work/repo-issue-902' }, marks: ['create-fails'] });
+  assert.equal(fresh.status, 1);
+  assert.deepEqual(lines(fresh.calls, 'herdr workspace close'), ['herdr workspace close wWT']);
+  assert.match(fresh.stderr, /herdr tab 을 만들지 못했다 \(새로 연 workspace 를 닫았다\)/);
+  const open = run(t, [], 'issue-902', { env: { WORKTREE: '/work/repo-issue-902' }, marks: ['create-fails', 'already-open'] });
+  assert.equal(open.status, 1);
+  assert.deepEqual(lines(open.calls, 'herdr workspace close'), []);
+  assert.match(open.stderr, /\(워크트리 workspace wWT 은 이번 실행 전부터 열려 있어 남겨 두었다\. 필요하면 직접 닫는다: herdr workspace close wWT\)/);
 });
 
 test('merge tab 은 같은 이슈의 merge agent 와만 겹친다', (t) => {
@@ -659,7 +702,9 @@ test('tab-launch.md 는 첫 프롬프트의 기동·재시도에 start-tab.sh �
     assert.ok(section, heading);
     assert.doesNotMatch(section, /\btab create\b|\bpane (?:run|send-text) \S|\bagent prompt \S|\bagent send-keys \S+ enter\b/);
     if (heading === '첫 프롬프트 기동·재시도') {
-      assert.match(section, /^scripts\/start-tab\.sh issue-<N> "#<N> start: <짧은 제목>" "\/issue-start #<N>"$/m);
+      assert.match(section, /^WORKTREE=<경로> scripts\/start-tab\.sh issue-<N> "#<N> start: <짧은 제목>" "\/issue-start #<N>"$/m);
+      // #590: 이슈 tab 은 워크트리를 먼저 만들고 그 workspace 에 연다
+      assert.match(section, /^node \.\.\/issue-start\/scripts\/issue-start\.mjs worktree <N> --slug <영문-slug> --no-status/m);
     }
     if (heading === '출력 상태·exit 표') {
       assert.match(section, /^\| `working` \| 0 \|[^\n]*재전송[^\n]*Enter[^\n]*보내지/m);
@@ -671,6 +716,8 @@ test('tab-launch.md 는 첫 프롬프트의 기동·재시도에 start-tab.sh �
 test('issue-create 의 herdr 착수 명령(next-actions.md)도 이미 붙은 agent 가 있으면 tab 을 만들지 않는다', async (t) => {
   const doc = readFileSync(fileURLToPath(new URL('../../issue-create/references/next-actions.md', import.meta.url)), 'utf8');
   assert.match(doc, /^S=<skill>\/\.\.\/herdr-orch\/scripts\/start-tab\.sh$/m, 'issue-create 는 start-tab.sh 로 착수한다');
+  assert.match(doc, /^node "\$I" worktree <번호> --slug <영문-slug> --no-status/m, '#590: 워크트리를 먼저 만든다');
+  assert.match(doc, /^export WORKTREE=<경로>$/m, '#590: tab 은 그 워크트리 workspace 에 연다');
   assert.match(doc, /^"\$S" issue-<번호> "#<번호> start: <짧은 제목>" "\/issue-start #<번호>"$/m);
   const { startTab, tabCreates } = liveRepo(t);
   assert.equal((await startTab(['issue-901', '#901 start: 제목', '/issue-start #901'])).status, 0);

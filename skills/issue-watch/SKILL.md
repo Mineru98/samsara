@@ -88,13 +88,13 @@ herdr pane run "$P" "bash <이 스킬 폴더>/scripts/watchdog.sh --repo $PWD --
 echo 860 >> .issue/watchdog/issues.txt   # 기본 state-dir 기준
 ```
 
-같은 워크스페이스에 뜬 tab(`issue-<번호>`)은 따로 등록하지 않아도 `[에이전트]` 에 나타난다.
+같은 워크스페이스나 이 저장소의 워크트리 workspace 에 뜬 tab(`issue-<번호>`)은 따로 등록하지 않아도 `[에이전트]` 에 나타난다.
 
 ## 점검 항목 [검증]
 
 GitHub 조회는 전부 REST(`gh api repos/{owner}/{repo}/...`)로 읽는다. GraphQL 한도가 소진돼도 조회가 이어지고, 조회 실패로 끝난 배치를 완료로 확정하지 못하거나 거짓 경보를 내는 일이 없다(#519). `gh issue`·`gh pr`·`gh run`·`gh release` 는 부르지 않는다.
 
-1. herdr 에이전트 상태 — `[에이전트]` 는 지정 workspace 의 에이전트만 보여 준다. 오케스트레이터는 herdr 전체에서 이름으로 찾는다. 다른 workspace 에 살아 있으면 `· 다른 workspace <id>` 를 붙이고 없음으로 보지 않는다.
+1. herdr 에이전트 상태 — `[에이전트]` 는 지정 workspace 의 에이전트와, 다른 workspace 에서 이 저장소의 워크트리(또는 그 하위 폴더)를 cwd 로 도는 에이전트를 보여 준다(이슈 tab 은 워크트리 workspace 에 생긴다, #590). 오케스트레이터는 herdr 전체에서 이름으로 찾는다. 다른 workspace 에 살아 있으면 `· 다른 workspace <id>` 를 붙이고 없음으로 보지 않는다.
 2. 배치 이슈 — 버전 라벨 이슈(`issues?labels=` 응답에 섞인 PR 은 거른다) + `--issues` 목록 + `<state-dir>/issues.txt`. 열린 상태를 확인한 이슈만 미해결로 센다. 추적 이슈의 상태 조회에 실패하면 그 번호를 따로 표시하고 이번 회차를 완료로 세지 않는다. GitHub 에 없는 번호는 `없음(not found)` 으로 표시만 하고 미해결·완료 판정에서 뺀다.
 3. 선행 이슈 게이트 — `issue-merge deps` 와 같은 규칙이다. `## 선행 이슈` 섹션의 목록 줄(`- #852`, `- [ ] [#852](…)`)과 GitHub Blocked by 가 선행이다. 관계는 이슈 응답의 요약(`parent_issue_url`·`sub_issues_summary`·`issue_dependencies_summary`)이 가리킬 때만 `issues/<번호>/parent`·`sub_issues`·`dependencies/blocked_by`·`dependencies/blocking` 으로 따로 읽는다. 선행이 모두 닫혔거나 `status:close` 라벨이고 sub-issue·조상 사유가 없으면 착수 가능, 아니면 선행 대기(`#900 ← #901`, 조상 사유는 `PARENT_BLOCKED` 처럼 코드로 적는다). 배치 밖 선행·조상은 상태·본문·관계를 읽어 넣고 다시 판정한다(최대 8회). 관계 필드가 없는 GHES 는 본문 선행만 본다. 본문·관계·선행을 읽지 못한 이슈는 `판정 못 함` 으로 따로 적는다. 미해결 이슈 자체에 `status:close` 라벨이 있으면 deps 가 끝난 것으로 판정해 `끝남(닫는 중)` 으로 적고, 닫히기 전까지는 미해결로 남긴다.
 4. 열린 PR · 체크 · merge 상태, 최근 merge 15개, 기준 브랜치 CI 최근 3개. PR 목록·상세·체크에는 페이지를 포함해 회차당 최대 13회, 최근 merge 목록에는 1회를 쓴다. REST 잔여량이 100 이하이면 추가 PR 조회를 유예한다. 열린 목록은 매 회차 다시 읽되 최대 12페이지(1,200개)까지 지원한다. 12페이지에 다음 페이지가 있으면 `목록 지원 범위 초과`로 보류한다. 일부 목록으로 판정하지 않는다. 전체 순회를 시작할 때 120초 이상 지난 상세·체크 결과를 갱신 대상으로 정한다. 예산이 다하면 다음 회차에 남은 PR과 체크 페이지를 이어 읽는다. PR 번호·head/base 브랜치와 전체 SHA·초안 여부·갱신 시각 중 하나라도 달라지면 해당 PR의 결과와 중간 집계를 버린다. 실패한 PR이나 마지막 페이지까지 확인하지 못한 PR은 `확인 못 함`으로 남기고 그 회차의 진척·완료 판정을 보류한다.

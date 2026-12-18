@@ -322,6 +322,29 @@ test('필수 인자가 빠지면 한국어 사용법을 내고 exit 2', () => {
   }
 });
 
+test('워크트리 workspace 에서 이 저장소의 워크트리를 cwd 로 도는 이슈 agent 도 에이전트로 센다 (#590)', () => {
+  const ctx = setup({});
+  try {
+    const wt = path.join(ctx.root, 'repo-issue-850');
+    git(ctx.repo, 'worktree', 'add', '-q', '-b', 'feat/850-x', wt);
+    const agents = [
+      { workspace_id: 'w9', name: 'orch-1', pane_id: 'p1', agent_status: 'idle' },
+      { workspace_id: 'w2', name: 'issue-850', pane_id: 'w2:p2', agent_status: 'blocked', cwd: wt },
+      { workspace_id: 'w3', name: 'nested', pane_id: 'w3:p1', agent_status: 'idle', cwd: path.join(wt, 'sub') },
+      { workspace_id: 'w1', name: 'other-ws', pane_id: 'p9', agent_status: 'idle', cwd: `${wt}-other` },
+    ];
+    writeFileSync(path.join(ctx.fix, 'agents.json'), JSON.stringify({ result: { agents } }));
+    const r = run(ctx, base(ctx, ['--issues', '850', '--rounds', '1']));
+    assert.equal(r.status, 0, r.stderr);
+    const s = read(path.join(ctx.state, 'status.txt'));
+    assert.match(s, /issue-850 — 질문 대기\(blocked\)/);
+    assert.match(s, /nested — /);
+    assert.doesNotMatch(s, /other-ws/, '이름만 비슷한 다른 경로는 세지 않는다');
+  } finally {
+    rmSync(ctx.root, { recursive: true, force: true });
+  }
+});
+
 test('1회 점검: status.txt 가 한국어 섹션으로 나오고 조회 실패를 오류로 표시한다', () => {
   const ctx = setup(OPEN_BATCH);
   try {

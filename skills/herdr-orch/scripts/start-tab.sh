@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Open a herdr tab for one task, start cc (or cx), name the agent, send a prompt.
-# usage: [ORCH=codex] [LAUNCH="<cmd>"] start-tab.sh <agent-name> <tab-label> <prompt>
+# usage: [ORCH=codex] [LAUNCH="<cmd>"] [WORKTREE=<path>] start-tab.sh <agent-name> <tab-label> <prompt>
+#   WORKTREE: open that worktree's workspace (herdr worktree open --no-focus) and create the tab there with the worktree as cwd (#590);
+#     unset, the tab goes to $HERDR_WORKSPACE_ID with $PWD as cwd
 #   LAUNCH defaults to "cc --mode=dev --model=opus"
 #   (ORCH=codex: "cx --mode=dev --model gpt-6.1-terra -c model_reasoning_effort=high"); merge tabs pass merge-launch.sh output.
 # prints: <agent-name> <tab_id> <pane_id> <status>
@@ -21,6 +23,8 @@
 #   exit 4  LAUNCH_IN_PROGRESS   another launcher holds this agent name's lock right now; nothing created
 #   exit 4  LAUNCH_LOCK_FAILED   could not take the agent lock or write the launch record; nothing created
 #   exit 1  ✗ <cause> on stderr   the long prompt file could not be written (no tab was created), or herdr tab create failed or its reply had no tab/pane id; a tab it created is closed again
+#                                 with WORKTREE: the workspace could not be opened (no tab was created), or after a failed tab creation the workspace is closed
+#                                 only if this run opened it; the message says which
 #   The check and the tab creation run under issue-start agent-launch <agent-name> (one lock per agent name, #257),
 #   so herdr-orch and issue-create launching the same issue at once start it only once.
 #   The script never answers these screens itself; see SKILL.md step 1.
@@ -30,7 +34,7 @@
 #   Claude Code folds input over 800 chars into [Pasted text #N] and runs it as plain text, not as the command (#530).
 #   START_TIMEOUT_MS: how long to wait for working after the prompt (default 15000).
 set -euo pipefail
-usage() { [ $# -eq 0 ] || printf '✗ %s\n\n' "$1" >&2; printf '%s\n' "사용법: [ORCH=codex] [LAUNCH=\"<cmd>\"] start-tab.sh <agent-name> <tab-label> <prompt>" "  작업 하나에 herdr tab 을 열고 cc(또는 cx)를 띄워 첫 프롬프트를 보낸다." >&2; exit 2; }
+usage() { [ $# -eq 0 ] || printf '✗ %s\n\n' "$1" >&2; printf '%s\n' "사용법: [ORCH=codex] [LAUNCH=\"<cmd>\"] [WORKTREE=<path>] start-tab.sh <agent-name> <tab-label> <prompt>" "  작업 하나에 herdr tab 을 열고 cc(또는 cx)를 띄워 첫 프롬프트를 보낸다." >&2; exit 2; }
 . "$(dirname "$0")/issue-redact.sh"
 [ $# -ge 1 ] || usage
 case $1 in -h|--help) usage;; esac
@@ -65,9 +69,23 @@ SEND=$PROMPT
 if [ "${PROMPT:0:1}" = / ] && [ ${#PROMPT} -gt 700 ]; then
   SEND=$(python3 -I "$(dirname "$0")/long-prompt.py" "$PROMPT" "$NAME")
 fi
-R=$(herdr tab create --workspace "$HERDR_WORKSPACE_ID" --cwd "$PWD" --label "$LABEL" --no-focus) || fail "herdr tab 을 만들지 못했다: $LABEL"
-T=$(echo "$R" | j 'd["result"]["tab"]["tab_id"]') || fail "herdr tab create 응답에서 tab 을 읽지 못했다: $LABEL"
-P=$(echo "$R" | j 'd["result"]["root_pane"]["pane_id"]') || { if herdr tab close "$T" >/dev/null 2>&1; then c="만든 tab 을 닫았다"; else c="만든 tab $T 을 닫지 못했다"; fi; fail "herdr tab create 응답에서 pane 을 읽지 못했다 ($c): $LABEL"; }
+WS=$HERDR_WORKSPACE_ID CWD=$PWD OPENED=
+if [ -n "${WORKTREE:-}" ]; then
+  W=$(herdr worktree open --cwd "$PWD" --path "$WORKTREE" --no-focus) || fail "워크트리 workspace 를 열지 못해 tab 을 만들지 않았다: $WORKTREE"
+  WS=$(echo "$W" | j 'd["result"]["workspace"]["workspace_id"]') || fail "herdr worktree open 응답에서 workspace 를 읽지 못해 tab 을 만들지 않았다: $WORKTREE"
+  CWD=$WORKTREE
+  if [ "$(echo "$W" | j 'd["result"].get("already_open")' || true)" = False ]; then OPENED=1; fi
+fi
+# after a failed tab creation, close the workspace only if this run opened it; one that was already open stays
+undo_ws() {
+  [ -n "${WORKTREE:-}" ] || return 0
+  if [ -z "$OPENED" ]; then printf ' (워크트리 workspace %s 은 이번 실행 전부터 열려 있어 남겨 두었다. 필요하면 직접 닫는다: herdr workspace close %s)' "$WS" "$WS"
+  elif herdr workspace close "$WS" >/dev/null 2>&1; then printf ' (새로 연 workspace 를 닫았다)'
+  else printf ' (새로 연 workspace %s 을 닫지 못했다)' "$WS"; fi
+}
+R=$(herdr tab create --workspace "$WS" --cwd "$CWD" --label "$LABEL" --no-focus) || fail "herdr tab 을 만들지 못했다$(undo_ws): $LABEL"
+T=$(echo "$R" | j 'd["result"]["tab"]["tab_id"]') || fail "herdr tab create 응답에서 tab 을 읽지 못했다$(undo_ws): $LABEL"
+P=$(echo "$R" | j 'd["result"]["root_pane"]["pane_id"]') || { if herdr tab close "$T" >/dev/null 2>&1; then c="만든 tab 을 닫았다"; else c="만든 tab $T 을 닫지 못했다"; fi; fail "herdr tab create 응답에서 pane 을 읽지 못했다 ($c)$(undo_ws): $LABEL"; }
 herdr pane rename "$P" "$LABEL" >/dev/null
 if [ "${ORCH:-}" = codex ]; then DEF="cx --mode=dev --model gpt-6.1-terra -c model_reasoning_effort=high"; else DEF="cc --mode=dev --model=opus"; fi
 herdr pane run "$P" "${LAUNCH:-$DEF}" >/dev/null
