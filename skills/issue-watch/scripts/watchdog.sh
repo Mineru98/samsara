@@ -5,6 +5,8 @@
 # 할 일이 남았는데 진척이 없으면 오케스트레이터를 깨우거나 교체 세션을 띄운다.
 # 선행 게이트는 issue-merge deps, merge 대기열은 issue-start queue 가 판정하고(#257), 교체 생성은
 # issue-start agent-launch 가 오케스트레이터 이름의 lock 아래에서 한 번만 실행한다.
+# --issues-only 는 배치가 아닌 단건 착수(issue-create 바로 착수)용이다. 추적 이슈만 보고, 릴리즈를 기다리지 않고,
+# 교체 오케스트레이터를 띄우지 않는다(#591).
 set -uo pipefail
 SELF=$(cd "$(dirname "$0")" && pwd)/$(basename "$0")
 ARGV=("$@")
@@ -15,6 +17,7 @@ MERGE=$SKILLS/issue-merge/scripts/issue-merge.mjs
 usage() {
   cat >&2 <<'EOF'
 사용법: watchdog.sh --repo <저장소 경로> --version <X.Y.Z> --orch <오케스트레이터 에이전트 이름> [옵션]
+        watchdog.sh --issues-only --repo <저장소 경로> --orch <이름> --issues <850,852> [옵션]
 
 필수
   --repo <경로>            감시할 저장소 (워크트리를 만든 메인 체크아웃)
@@ -36,6 +39,10 @@ usage() {
   --spawn-prompt <문구>    교체 오케스트레이터 첫 프롬프트 (기본 문구 대신)
   --spawn-cmd <명령>       교체 tab 에서 띄울 명령 (기본 "cc --mode=dev --model=opus")
   --rounds <회>            이 횟수만큼 점검하고 끝낸다. 0 이면 끝없이 (기본 0)
+
+단건 감시
+  --issues-only            버전 배치 대신 --issues 와 issues.txt 의 이슈만 본다. --version 이 필요 없고 --issues 가 필요하다.
+                           릴리즈를 기다리지 않고, 추적 이슈가 모두 닫히면 끝나며, 교체 오케스트레이터를 띄우지 않는다
 EOF
   exit 2
 }
@@ -44,7 +51,7 @@ EOF
 . "$(dirname "$0")/issue-redact.sh"
 REPO="" VERSION="" ORCH="" WORKSPACE="${HERDR_WORKSPACE_ID:-}" ISSUES_RAW=""
 INTERVAL=30 STALL_SEC=300 WAKE_COOLDOWN=300 SPAWN_AFTER=3 T=25 ROUNDS=0
-BASE=main STATE_DIR="" PLAN="" SPAWN_PROMPT="" SPAWN_CMD="cc --mode=dev --model=opus"
+BASE=main STATE_DIR="" PLAN="" SPAWN_PROMPT="" SPAWN_CMD="cc --mode=dev --model=opus" ISSUES_ONLY=""
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -58,6 +65,7 @@ while [ $# -gt 0 ]; do
         --spawn-prompt) SPAWN_PROMPT=$2;; --spawn-cmd) SPAWN_CMD=$2;; --rounds) ROUNDS=$2;;
       esac
       shift 2;;
+    --issues-only) ISSUES_ONLY=1; shift;;
     -h|--help) usage;;
     *) printf '✗ 알 수 없는 인자: %s\n\n' "$(shown "$1")" >&2; usage;;
   esac
@@ -65,11 +73,12 @@ done
 
 missing=()
 [ -n "$REPO" ] || missing+=(--repo)
-[ -n "$VERSION" ] || missing+=(--version)
+if [ -n "$ISSUES_ONLY" ]; then [ -n "$ISSUES_RAW" ] || missing+=("--issues(--issues-only)")
+else [ -n "$VERSION" ] || missing+=(--version); fi
 [ -n "$ORCH" ] || missing+=(--orch)
 [ -n "$WORKSPACE" ] || missing+=("--workspace(또는 HERDR_WORKSPACE_ID)")
 if [ ${#missing[@]} -gt 0 ]; then printf '✗ 필수 인자가 빠졌다: %s\n\n' "${missing[*]}" >&2; usage; fi
-[[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { printf '✗ --version 은 X.Y.Z 형식이다: %s\n\n' "$(shown "$VERSION")" >&2; usage; }
+[ -n "$ISSUES_ONLY" ] && [ -z "$VERSION" ] || [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { printf '✗ --version 은 X.Y.Z 형식이다: %s\n\n' "$(shown "$VERSION")" >&2; usage; }
 for spec in "--interval=1=$INTERVAL" "--stall=0=$STALL_SEC" "--wake-cooldown=0=$WAKE_COOLDOWN" "--spawn-after=1=$SPAWN_AFTER" "--timeout=1=$T" "--rounds=0=$ROUNDS"; do
   opt=${spec%%=*} min=${spec#*=} min=${min%%=*} v=${spec#*=*=}
   [[ "$v" =~ ^[0-9]{1,9}$ ]] && [ "$v" -ge "$min" ] || { printf '✗ %s 는 %s 이상의 정수다: %s\n\n' "$opt" "$min" "$(shown "$v")" >&2; usage; }
@@ -88,6 +97,7 @@ REPO_DIR=$(git rev-parse --show-toplevel 2>/dev/null) || { echo "git 저장소�
 cd "$REPO_DIR" || exit 2
 
 LABEL="version:$VERSION"
+[ -z "$ISSUES_ONLY" ] || LABEL="추적 이슈"
 D=${STATE_DIR:-$REPO_DIR/.issue/watchdog}
 mkdir -p "$D" || exit 1
 D=$(cd "$D" && pwd)
@@ -224,8 +234,8 @@ check_issues() {
   # REST 목록에는 PR 이 섞이고 state 가 소문자다. PR 은 거르고 state 는 대문자로 맞춘다.
   # 응답의 이슈(본문·라벨·관계 요약 포함)는 이번 회차 캐시에 두어 선행 이슈 게이트가 다시 읽지 않게 한다.
   rm -rf "$ISSUE_DIR"; mkdir -p "$ISSUE_DIR"
-  issue_list_failed=""
-  lab=$(rest 'repos/{owner}/{repo}/issues' -f labels="$LABEL" -f state=all -F per_page=100 --paginate \
+  issue_list_failed="" lab=""
+  [ -n "$ISSUES_ONLY" ] || lab=$(rest 'repos/{owner}/{repo}/issues' -f labels="$LABEL" -f state=all -F per_page=100 --paginate \
     | pyjson '
 for page in d:
   for it in page:
@@ -419,7 +429,8 @@ check_repo() {
     | grep -vF "$REPO_DIR@")
   timeout "$T" git fetch -q origin "$BASE" 2>/dev/null || err+=("origin/$BASE 가져오기")
   main_head=$(git rev-parse --short "origin/$BASE" 2>/dev/null)
-  rel_empty="아직 없음"
+  rel_empty="아직 없음" rel=""
+  [ -n "$ISSUES_ONLY" ] && return
   rel=$(rest "repos/{owner}/{repo}/releases/tags/v$VERSION" | pyjson 'print(d[0]["tag_name"], d[0]["html_url"])') || {
     rel=""
     if ! grep -q 'HTTP 404' "$FACTS.gherr"; then rel_empty="조회 실패"; pause_stall "릴리즈 v$VERSION"; fi
@@ -453,7 +464,8 @@ write_status() {
   for item in ${init_states[@]+"${init_states[@]}"}; do init_line+="${init_line:+ · }#${item%%:*} $(issue_state_ko "${item##*:}")"; done
   while read -r sha s c; do [ -n "$sha" ] && ci_line+="${ci_line:+ · }$sha $(ci_ko "$s" "$c")"; done <<<"$ci"
   {
-    echo "=== $(date '+%F %T') · $LABEL 배치 감시"
+    if [ -n "$ISSUES_ONLY" ]; then echo "=== $(date '+%F %T') · 단건 감시 (추적 이슈만, 릴리즈·교체 없음)"
+    else echo "=== $(date '+%F %T') · $LABEL 배치 감시"; fi
     if [ "$stall_paused" = 1 ]; then echo "정체 판정 보류 · 상태 서명 $sig"
     else echo "진척 없음 $(duration_ko "$idle_for") · 상태 서명 $sig"; fi
     if [ ${#err[@]} -eq 0 ]; then echo "조회 오류: 없음"; else
@@ -475,7 +487,7 @@ write_status() {
     echo "[추적 이슈] --issues + issues.txt"
     echo "  ${init_line:-지정 안 함}"
     echo
-    echo "[미해결 이슈] $LABEL + 추적 이슈"
+    if [ -n "$ISSUES_ONLY" ]; then echo "[미해결 이슈] 추적 이슈"; else echo "[미해결 이슈] $LABEL + 추적 이슈"; fi
     if [ -n "$issue_list_failed" ]; then echo "  알 수 없음 ($LABEL 이슈 목록 조회 실패)"
     elif [ -n "$open_issues" ]; then echo "  #${open_issues// / #}"; else echo "  없음"; fi
     [ -z "$unknown_issues" ] || echo "  확인 못 함: #${unknown_issues// / #} (조회 실패 — 미해결로 세지 않음)"
@@ -511,15 +523,32 @@ write_status() {
     echo
     echo "[워크트리]"
     if [ -n "$wts" ]; then indent "  " "$wts"; else echo "  없음"; fi
-    echo
-    echo "[릴리즈]"
-    echo "  v$VERSION — ${rel:-$rel_empty}"
+    if [ -z "$ISSUES_ONLY" ]; then
+      echo
+      echo "[릴리즈]"
+      echo "  v$VERSION — ${rel:-$rel_empty}"
+    fi
   } > "$STATE.tmp" && mv "$STATE.tmp" "$STATE"
   cat "$STATE"
 }
 
 # ── 7) 완료 — 오류 없는 조회로 2회 연속 확인될 때만 ───────────────────
 check_completion() {
+  if [ -n "$ISSUES_ONLY" ]; then
+    # 단건 감시는 추적 이슈가 모두 닫혔는지만 본다. 저장소 전체의 PR·워크트리는 다른 작업의 것일 수 있다
+    if [ ${#err[@]} -eq 0 ] && [ ${#init_states[@]} -gt 0 ] && [ -z "$open_issues" ]; then
+      done_streak=$((done_streak + 1))
+      if [ "$done_streak" -ge 2 ]; then
+        log "완료 검증: 오류 없는 조회 2회 연속 — 추적 이슈 전부 닫힘"
+        echo "DONE $(date '+%F %T') 추적 이슈 전부 닫힘" > "$D/DONE"
+        herdr agent prompt "$ORCH" "[watchdog] 완료 검증: 추적 이슈 전부 닫힘. 단건 감시를 끝낸다." >/dev/null 2>&1 || true
+        exit 0
+      fi
+    else
+      done_streak=0
+    fi
+    return
+  fi
   if [ ${#err[@]} -eq 0 ] && [ -z "$open_issues" ] && [ -z "$prs" ] && [ -z "$wts" ] && [ -n "$rel" ]; then
     done_streak=$((done_streak + 1))
     if [ "$done_streak" -ge 2 ]; then
@@ -601,7 +630,8 @@ spawn_now() {
 
 handle_stall() {
   local pending="" reason="" msg pr_count
-  { [ -n "$open_issues$prs$wts" ] || [ -z "$rel" ]; } && pending=1
+  if [ -n "$ISSUES_ONLY" ]; then [ -n "$open_issues" ] && pending=1
+  else { [ -n "$open_issues$prs$wts" ] || [ -z "$rel" ]; } && pending=1; fi
   [ -n "$pending" ] && [ $((now - last_wake)) -ge "$WAKE_COOLDOWN" ] || return 0
 
   if [ -z "$orch_status" ] && [ "$herdr_ok" = 1 ]; then reason="오케스트레이터 없음"
@@ -632,7 +662,10 @@ handle_stall() {
   else
     failed_wakes=$SPAWN_AFTER
   fi
-  [ "$failed_wakes" -ge "$SPAWN_AFTER" ] && spawn_replacement "$reason"
+  if [ "$failed_wakes" -ge "$SPAWN_AFTER" ]; then
+    if [ -n "$ISSUES_ONLY" ]; then failed_wakes=0; log "단건 감시 — 교체 오케스트레이터를 띄우지 않음 (사유: $reason)"
+    else spawn_replacement "$reason"; fi
+  fi
   return 0
 }
 

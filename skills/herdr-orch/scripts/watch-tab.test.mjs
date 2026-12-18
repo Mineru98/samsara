@@ -81,6 +81,34 @@ test('closes the new tab when the create response has no pane id', () => {
   assert.match(r.calls, /herdr tab close w9:tNEW/);
 });
 
+test('#591 --issues-only opens one single-issue watchdog tab with its own state dir', () => {
+  const r = run([{ tab_id: 'w9:t7', label: 'watchdog 0.4.9', workspace_id: 'w9' }], ['--issues-only', 'orch-issues', '591']);
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.stdout.trim(), 'STARTED w9:tNEW w9:pNEW', 'a version batch tab is not reused for single-issue watch');
+  assert.match(r.calls, /herdr agent rename w9:pORCH orch-issues/);
+  assert.match(r.calls, /herdr tab create --workspace w9 --cwd \S+ --label watchdog issues --no-focus/);
+  assert.deepEqual(argv(r.cmd), [
+    WATCHDOG, '--issues-only', '--repo', r.root, '--orch', 'orch-issues', '--workspace', 'w9',
+    '--state-dir', path.join(r.root, '.issue', 'watchdog-issues'), '--issues', '591',
+  ]);
+});
+
+test('#591 --issues-only reuses the open single-issue tab and keeps the caller pane name', () => {
+  const r = run([{ tab_id: 'w9:t8', label: 'watchdog issues', workspace_id: 'w9' }], ['--issues-only', 'orch-issues', '592']);
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.stdout.trim(), 'EXISTS w9:t8');
+  assert.doesNotMatch(r.calls, /agent rename|tab create|pane run/);
+});
+
+test('#591 --issues-only needs an orchestrator name and an issue list', () => {
+  for (const args of [['--issues-only'], ['--issues-only', 'orch-issues'], ['--issues-only', 'orch-issues', 'x'], ['--issues-only', 'o', '1', '2']]) {
+    const r = run([], args);
+    assert.equal(r.status, 2, args.join(' '));
+    assert.match(r.stderr, /사용법: watch-tab\.sh/);
+    assert.doesNotMatch(r.calls, /tab create/);
+  }
+});
+
 test('missing arguments print usage and exit 2', () => {
   const r = run([], ['0.3.13']);
   assert.equal(r.status, 2);

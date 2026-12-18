@@ -126,26 +126,44 @@ LAUNCH_LOCK_FAILED (exit 4)            실패와 같이 묻는다
 - 여기서 종료               번호만 남기고 끝냅니다
 ```
 
-착수했으면 `issue-watch` 가 이 이슈를 놓치지 않게 추적 목록에 더한다. 같은 워크스페이스의 `issue-<번호>` tab 은 watch 가 따로 등록 없이 `[에이전트]` 에 보여 준다.
+착수했으면 `issue-watch` 가 이 이슈를 놓치지 않게 감시를 붙인다. 이 구간은 herdr tab 착수일 때만 오므로 항상 herdr 안이다. **감시 시작 명령을 사용자에게 안내하지 않는다.** 필요하면 여기서 직접 띄운다(#591).
+
+먼저 버전 배치 watch 가 돌고 있는지 본다.
 
 ```bash
-mkdir -p .issue/watchdog && echo <번호> >> .issue/watchdog/issues.txt
-find .issue/watchdog/status.txt -mmin -2 2>/dev/null | grep -q . && echo WATCH=running || echo WATCH=none
+find .issue/watchdog/status.txt -mmin -2 2>/dev/null | grep -q . && echo WATCH=batch || echo WATCH=none
 ```
 
-- `issues.txt` 는 실행 중인 watch 가 매 회차 다시 읽는다. 버전 라벨이 달라도 다음 점검 주기부터 감시 대상이 된다. watch 를 `--state-dir` 로 띄웠으면 그 폴더의 `issues.txt` 에 더한다.
-- `WATCH=running` 은 기본 주기(30초) watch 가 2분 안에 `status.txt` 를 갱신했다는 뜻이다. 다음 주기 뒤 `status.txt` 에 `#<번호>` 와 `issue-<번호>` 가 보이는지 한 번 확인한다.
-- `WATCH=none` 이면 watch 를 여기서 띄우지 않는다. 마무리 보고에 시작 명령을 한 줄 안내한다.
+- `WATCH=batch` 는 기본 주기(30초) 배치 watch 가 2분 안에 `status.txt` 를 갱신했다는 뜻이다. 그 추적 목록에 더하고 끝낸다. 실행 중인 watch 가 매 회차 `issues.txt` 를 다시 읽으므로 버전 라벨이 달라도 다음 주기부터 감시 대상이 된다. 다음 주기 뒤 `status.txt` 에 `#<번호>` 와 `issue-<번호>` 가 보이는지 한 번 확인한다.
+
+```bash
+echo <번호> >> .issue/watchdog/issues.txt
+```
+
+- `WATCH=none` 이면 단건 감시 tab 을 띄운다. 번호를 단건 추적 목록에 먼저 더한 뒤 `watch-tab.sh --issues-only` 를 부른다. 메인 체크아웃(저장소 루트)에서 실행한다.
+
+```bash
+mkdir -p .issue/watchdog-issues && echo <번호> >> .issue/watchdog-issues/issues.txt
+<skill>/../herdr-orch/scripts/watch-tab.sh --issues-only orch-issues <번호>
+```
+
+단건 감시(`watchdog.sh --issues-only`)는 버전 배치 watch 와 다르다. 버전이 필요 없고, 추적 이슈(`--issues` + `.issue/watchdog-issues/issues.txt`)만 보며, 릴리즈를 기다리지 않고, 추적 이슈가 모두 닫히면 끝난다. 오케스트레이터(`orch-issues`, 이 세션 pane)가 사라져도 교체 세션을 띄우지 않는다. 그래서 배치를 merge·릴리즈까지 몰고 가는 herdr-orch 교체가 생기지 않는다.
+
+출력 첫 줄로 가른다.
 
 ```text
-감시      bash <skill>/../issue-watch/scripts/watchdog.sh --repo <저장소 루트> --version <X.Y.Z> --orch <오케스트레이터 이름> --issues <번호>
+STARTED <tab_id> <pane_id>   새 단건 감시 tab 을 열었다. 이 세션 pane 이 orch-issues 이름을 받았다
+EXISTS <tab_id>              같은 워크스페이스에 단건 감시 tab 이 이미 있다. 새로 열지 않는다.
+                             번호는 위에서 issues.txt 에 더했으므로 다음 회차부터 함께 본다
+exit ≠ 0                     띄우지 못했다. 사유(출력 줄)를 마무리 보고에 적고 흐름은 계속한다.
+                             재시도 명령이나 수동 시작 명령을 안내하지 않는다
 ```
 
 마무리 보고에 tab 정보를 남긴다.
 
 ```text
 착수      herdr tab <tab_id> · pane <pane_id> · 에이전트 issue-<번호> · working
-감시      issue-watch 추적 목록에 #<번호> 추가 (실행 중 | 시작 명령 안내)
+감시      배치 watch 에 #<번호> 추가 | 단건 감시 tab <tab_id> 새로 띄움 | 단건 감시 tab <tab_id> 에 #<번호> 추가 | 띄우지 못함: <사유>
 ```
 
 ### 같은 세션 착수
