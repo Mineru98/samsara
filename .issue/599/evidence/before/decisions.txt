@@ -1,0 +1,48 @@
+# before — 변경 전 hook 코드(7176b11b, 메인 체크아웃 3eab4a2b 와 hooks·의존 파일 동일) v26.15.0
+
+## Bash
+| 명령 | 비관리 main | 비관리 이슈 브랜치 | Git 밖 | 관리 이슈 브랜치(gate 없음) |
+| --- | --- | --- | --- | --- |
+| `bash scripts/x.sh` | deny | deny | deny | deny |
+| `sh scripts/x.sh` | deny | deny | deny | deny |
+| `zsh x.sh` | deny | deny | deny | deny |
+| `dash x.sh` | deny | deny | deny | deny |
+| `source x.sh` | deny | deny | deny | deny |
+| `. x.sh` | deny | deny | deny | deny |
+| `bash -c "echo hi"` | deny | deny | deny | deny |
+| `sh -c "echo hi"` | deny | deny | deny | deny |
+| `./scripts/x.sh` | delegate | delegate | delegate | deny |
+| `node scripts/x.mjs` | delegate | delegate | delegate | deny |
+| `make build` | delegate | delegate | delegate | deny |
+| `bash -c "git commit -m x"` | deny | deny | deny | deny |
+| `bash -c "cd <관리 저장소> && touch a"` | deny | deny | deny | deny |
+| `eval "echo hi"` | deny | deny | deny | deny |
+| `$cmd x.sh` | deny | deny | deny | deny |
+| `bash <관리 저장소>/x.sh` | deny | deny | deny | deny |
+| `bash -c -e "cd <관리 저장소> && git commit -m x"` | deny | deny | deny | deny |
+| `bash //dev/stdin` | deny | deny | deny | deny |
+| `zsh -c '=git -C <관리 저장소> commit -m x'` | deny | deny | deny | deny |
+
+## run_terminal_command
+| 명령 | 비관리 main | 비관리 이슈 브랜치 | Git 밖 | 관리 이슈 브랜치(gate 없음) |
+| --- | --- | --- | --- | --- |
+| `bash scripts/x.sh` | deny | deny | deny | deny |
+| `sh scripts/x.sh` | deny | deny | deny | deny |
+| `zsh x.sh` | deny | deny | deny | deny |
+| `dash x.sh` | deny | deny | deny | deny |
+| `source x.sh` | deny | deny | deny | deny |
+| `. x.sh` | deny | deny | deny | deny |
+| `bash -c "echo hi"` | deny | deny | deny | deny |
+| `sh -c "echo hi"` | deny | deny | deny | deny |
+| `./scripts/x.sh` | delegate | delegate | delegate | deny |
+| `node scripts/x.mjs` | delegate | delegate | delegate | deny |
+| `make build` | delegate | delegate | delegate | deny |
+| `bash -c "git commit -m x"` | deny | deny | deny | deny |
+| `bash -c "cd <관리 저장소> && touch a"` | deny | deny | deny | deny |
+| `eval "echo hi"` | deny | deny | deny | deny |
+| `$cmd x.sh` | deny | deny | deny | deny |
+| `bash <관리 저장소>/x.sh` | deny | deny | deny | deny |
+| `bash -c -e "cd <관리 저장소> && git commit -m x"` | deny | deny | deny | deny |
+| `bash //dev/stdin` | deny | deny | deny | deny |
+| `zsh -c '=git -C <관리 저장소> commit -m x'` | deny | deny | deny | deny |
+
