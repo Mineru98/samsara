@@ -327,3 +327,53 @@ test('비관리 위치의 일반 실행은 위임하고 관리 저장소 대상 
     });
   }
 });
+
+test('비관리 위치의 셸 스크립트 실행은 위임하고 재해석·관리 저장소 대상은 거부한다 (#599)', async t => {
+  const outside = mkdtempSync(path.join(tmpdir(), 'start-gate-unmanaged-shell-'));
+  t.after(() => rmSync(outside, { recursive: true, force: true }));
+  const init = (name, branch) => {
+    const cwd = path.join(outside, name);
+    for (const args of [['init', '-q', '-b', branch, cwd], ['-C', cwd, 'remote', 'add', 'origin', 'https://github.com/o/r.git']]) {
+      const result = spawnSync('git', args, { encoding: 'utf8' });
+      assert.equal(result.status, 0, result.stderr);
+    }
+    return cwd;
+  };
+  const main = init('unmanaged-main', 'main');
+  const issue = init('unmanaged-issue', 'feat/42-test');
+  const managed = init('managed-issue', 'feat/42-test');
+  mkdirSync(path.join(managed, '.issue'));
+  const quoted = `'${managed.replaceAll("'", "'\\''")}'`;
+  const scripts = [
+    'bash x.sh', 'sh x.sh', 'zsh x.sh', 'dash x.sh', 'bash scripts/x.sh arg', '/bin/sh ./x.sh', 'source x.sh', '. x.sh',
+    'bash -c "echo hi"', "sh -c 'node build.mjs'", 'bash -c "echo hi > out.txt"', 'cd .. && bash x.sh',
+  ];
+  const kept = [
+    'bash -c "git commit -m x"', `bash -c "cd ${quoted} && touch a"`, `bash -c "echo x > ${quoted}/file"`, "bash -c 'echo $(git status)'",
+    `bash -c "bash -c 'git commit -m x'"`, 'bash -c "wt switch -c feat/43-test"', 'bash -c "make -C /tmp build"', 'bash -c "$CMD"',
+    'eval "echo hi"', '$cmd x.sh', "bash $'x.sh'", `bash ${quoted}/x.sh`, `source ${quoted}/x.sh`, 'bash x.sh --git-dir=/tmp',
+    "bash -lc 'git commit -m x'", `bash -c -e "cd ${quoted} && git commit -m x"`, `bash -c -- "cd ${quoted} && git commit -m x"`,
+    `sh -c -e "cd ${quoted} && git switch -c feat/43-test"`, 'bash -c +x "echo hi"', 'echo "git commit -m x" | bash /dev/stdin', 'bash /proc/self/fd/0',
+    // `cd` 로 옮긴 위치 기준의 상대 경로와 정규화 전 표준 입력 경로도 본다.
+    `cd ${quoted}/.. && bash -c "touch managed-issue/a"`, `cd ${quoted}/.. && sh -c "echo x > managed-issue/a"`, 'bash //dev/stdin', 'sh /./proc/self/fd/0',
+    `zsh -c '=git -C ${managed} commit -m x'`, 'zsh -c "echo hi"',
+  ];
+  const decide = (command, cwd, tool_name) => {
+    const result = spawnSync(process.execPath, [hook], { encoding: 'utf8', input: JSON.stringify({ cwd, tool_name, tool_input: { command } }) });
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout === '' ? 'delegate' : JSON.parse(result.stdout).hookSpecificOutput.permissionDecision;
+  };
+  for (const tool of ['Bash', 'run_terminal_command']) {
+    for (const [label, cwd] of [['비관리 main', main], ['비관리 이슈 브랜치', issue], ['Git 밖', outside]]) {
+      await t.test(`${tool} ${label} 셸 스크립트 실행 위임`, () => {
+        assert.deepEqual(scripts.map(command => [command, decide(command, cwd, tool)]), scripts.map(command => [command, 'delegate']));
+      });
+      await t.test(`${tool} ${label} 재해석·관리 저장소 대상 거부`, () => {
+        assert.deepEqual(kept.map(command => [command, decide(command, cwd, tool)]), kept.map(command => [command, 'deny']));
+      });
+    }
+    await t.test(`${tool} gate 없는 관리 이슈 브랜치 셸 스크립트 실행 거부`, () => {
+      assert.deepEqual(scripts.map(command => [command, decide(command, managed, tool)]), scripts.map(command => [command, 'deny']));
+    });
+  }
+});
