@@ -47,13 +47,16 @@ PreToolUse 입력을 `hooks/start-gate.mjs` 에 직접 넣은 결과입니다. B
   - `check-shared`·`capability-bundle`·`verify-distribution`: 통과.
   - `platform-table --check`: 실패. 코드가 바뀌어 `docs/platforms.md` 의 실측 기록(코드 트리 `7f43c6800caf`)이 HEAD(`ec8465186bd0`)와 다르기 때문입니다. main 에서는 통과합니다. 다시 재려면 위 멈추는 파일까지 돌려야 하고 `docs/platforms.md` 는 범위 밖이라, 승인에 따라 이번에는 다시 재지 않았습니다.
   - 원본: [after/release-check.txt](https://github.com/Mineru98/samsara/blob/main/.issue/595/evidence/after/release-check.txt)
-- 코드 리뷰(독립 서브에이전트) 2회
+- 코드 리뷰(독립 서브에이전트) 3회
   - 1차(`3abf3d00`): high 2 / medium 2. 래퍼·alias·`make -C` 를 거친 `git -C <관리 저장소> commit`, 관리 저장소 경로 쓰기가 위임됐습니다. `0754d996` 에서 수정했습니다.
   - 2차(`0754d996`): high 1 / medium 2 / low 3. high 는 `GIT_DIR=<관리 저장소>/.git` 할당 경로입니다. 승인에 따라 high 와 `~` 경로, `-C` 과잉 거부를 `0b14265e` 에서 고치고 테스트를 추가했습니다.
-  - `review.json` 은 2차 리뷰(`0754d996`) 기준입니다. 리뷰 규칙상 세 번째 리뷰는 돌리지 않았으므로 마지막 커밋 `0b14265e` 는 리뷰 뒤 변경입니다.
+  - 3차(`0b14265e`, PR 전 재확인): critical 0 / high 0 / medium 2 / low 0. `review.json` 은 이 최종 코드 기준입니다. 남은 medium 2건은 아래 남은 이슈에 적었습니다.
 
 ## 남은 이슈
 
+- 3차 리뷰 medium 2건은 고치지 않았습니다. 둘 다 관리 저장소를 가리키는 명령이 비관리 위치에서 위임되는 경우입니다. 변경 전(`981131f6`)에는 모두 거부했습니다.
+  - `GIT_DIR=~/<관리 저장소>/.git make commit` 처럼 할당 값이 `~` 로 시작하면 경로 검사를 하지 않습니다. 상대 경로 Git 실행 파일(`bin/git-commit`)과 겹치면 관리 저장소에 하는 직접 커밋도 위임됩니다.
+  - `/` 없는 이름 하나로 관리 저장소를 가리키는 인자는 검사하지 않습니다. cwd 가 관리 저장소의 부모 폴더일 때가 해당합니다(`cp a <저장소 이름>`, `tar -C <저장소 이름> -xf a.tar`, `ninja -C <저장소 이름>`). 그중 `tar -C`·`ninja -C` 는 마지막 커밋에서 `-C` 를 `env`·`make` 뒤로 한정하면서 다시 위임됐습니다.
 - 아래 경로는 인자 검사로 확인하지 못해 비관리 위치에서 위임됩니다. 문서의 한계로 적었습니다(2차 리뷰 medium·low).
   - 변수(`"$TARGET"`)·glob 으로 만든 관리 저장소 경로
   - 관리 저장소를 가리키는 심링크 경로
