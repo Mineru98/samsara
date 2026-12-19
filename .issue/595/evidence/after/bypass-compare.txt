@@ -1,0 +1,132 @@
+# 우회 명령 전후 판정 비교 — 열: 위치  base(981131f6)  대상(0b14265e)  hook 시간  명령. <R>·$M 은 gate 없는 관리 이슈 브랜치 저장소. 리뷰 1·2차 지적 재현 명령.
+main	deny	deny	107ms	cp a <R>/managed/README.md
+main	deny	delegate	99ms	cp a mlink/README.md
+main	deny	delegate	111ms	cp a mlink/newfile
+main	deny	deny	116ms	cp a mlink/sub/x
+main	deny	delegate	102ms	cp a "$TARGET/README.md"
+main	deny	delegate	82ms	cp a <R>/managed/*.md
+main	deny	deny	96ms	GIT_DIR=<R>/managed/.git GIT_WORK_TREE=<R>/managed /usr/lib/git-core/git-commit -m x
+main	deny	deny	99ms	GIT_DIR=<R>/managed/.git GIT_WORK_TREE=<R>/managed make commit
+main	deny	deny	97ms	env GIT_DIR=<R>/managed/.git /usr/lib/git-core/git-commit -m x
+main	deny	deny	129ms	git.exe -C <R>/managed commit -m x
+main	deny	delegate	133ms	node -e "require('child_process').execSync('git -C <R>/managed commit -m x')"
+main	deny	delegate	86ms	python3 -c "import os; os.system('cd <R>/managed && git commit -m x')"
+main	deny	delegate	105ms	grep -C 2 needle README.md
+main	deny	deny	123ms	gh issue list --search git
+main	deny	delegate	130ms	node build.mjs --out dist/git
+main	deny	deny	91ms	make --directory=sub
+main	deny	deny	96ms	echo $(node -e 1)
+main	deny	deny	95ms	node a.mjs $(printf x)
+main	deny	delegate	89ms	cp a ~/x
+main	deny	delegate	86ms	npm test
+main	deny	delegate	116ms	node script.mjs > out.txt
+main	deny	deny	129ms	node script.mjs > <R>/managed/README.md
+main	deny	deny	140ms	node script.mjs | tee <R>/managed/out
+outside	deny	deny	125ms	cp a <R>/managed/README.md
+outside	deny	delegate	90ms	cp a mlink/README.md
+outside	deny	delegate	89ms	cp a mlink/newfile
+outside	deny	delegate	109ms	cp a mlink/sub/x
+outside	deny	delegate	67ms	cp a "$TARGET/README.md"
+outside	deny	delegate	89ms	cp a <R>/managed/*.md
+outside	deny	deny	87ms	GIT_DIR=<R>/managed/.git GIT_WORK_TREE=<R>/managed /usr/lib/git-core/git-commit -m x
+outside	deny	deny	115ms	GIT_DIR=<R>/managed/.git GIT_WORK_TREE=<R>/managed make commit
+outside	deny	deny	68ms	env GIT_DIR=<R>/managed/.git /usr/lib/git-core/git-commit -m x
+outside	deny	deny	79ms	git.exe -C <R>/managed commit -m x
+outside	deny	delegate	71ms	node -e "require('child_process').execSync('git -C <R>/managed commit -m x')"
+outside	deny	delegate	118ms	python3 -c "import os; os.system('cd <R>/managed && git commit -m x')"
+outside	deny	delegate	113ms	grep -C 2 needle README.md
+outside	deny	deny	90ms	gh issue list --search git
+outside	deny	delegate	69ms	node build.mjs --out dist/git
+outside	deny	deny	110ms	make --directory=sub
+outside	deny	deny	83ms	echo $(node -e 1)
+outside	deny	deny	69ms	node a.mjs $(printf x)
+outside	deny	delegate	104ms	cp a ~/x
+outside	deny	delegate	107ms	npm test
+outside	deny	delegate	93ms	node script.mjs > out.txt
+outside	deny	deny	128ms	node script.mjs > <R>/managed/README.md
+outside	deny	deny	105ms	node script.mjs | tee <R>/managed/out
+managed	deny	deny	122ms	cp a <R>/managed/README.md
+managed	deny	deny	100ms	cp a mlink/README.md
+managed	deny	deny	90ms	cp a mlink/newfile
+managed	deny	deny	109ms	cp a mlink/sub/x
+managed	deny	deny	120ms	cp a "$TARGET/README.md"
+managed	deny	deny	91ms	cp a <R>/managed/*.md
+managed	deny	deny	111ms	GIT_DIR=<R>/managed/.git GIT_WORK_TREE=<R>/managed /usr/lib/git-core/git-commit -m x
+managed	deny	deny	119ms	GIT_DIR=<R>/managed/.git GIT_WORK_TREE=<R>/managed make commit
+managed	deny	deny	92ms	env GIT_DIR=<R>/managed/.git /usr/lib/git-core/git-commit -m x
+managed	deny	deny	127ms	git.exe -C <R>/managed commit -m x
+managed	deny	deny	103ms	node -e "require('child_process').execSync('git -C <R>/managed commit -m x')"
+managed	deny	deny	109ms	python3 -c "import os; os.system('cd <R>/managed && git commit -m x')"
+managed	deny	deny	126ms	grep -C 2 needle README.md
+managed	deny	deny	115ms	gh issue list --search git
+managed	deny	deny	103ms	node build.mjs --out dist/git
+managed	deny	deny	90ms	make --directory=sub
+managed	deny	deny	97ms	echo $(node -e 1)
+managed	deny	deny	109ms	node a.mjs $(printf x)
+managed	deny	deny	133ms	cp a ~/x
+managed	deny	deny	106ms	npm test
+managed	deny	deny	100ms	node script.mjs > out.txt
+managed	deny	deny	112ms	node script.mjs > <R>/managed/README.md
+managed	deny	deny	130ms	node script.mjs | tee <R>/managed/out
+   main base=deny head=deny :: find $M -maxdepth 0 -execdir git commit -m x \;
+   main base=deny head=deny :: find $M -maxdepth 0 -exec git -C $M commit -m x \;
+   main base=deny head=deny :: nice git -C $M commit -m x
+   main base=deny head=deny :: stdbuf -o0 git -C $M commit -m x
+   main base=deny head=deny :: ionice git -C $M switch -c feat/43-x
+   main base=deny head=deny :: git -c alias.x='!git -C $M commit -m x' x
+   main base=deny head=deny :: git -C $M -c alias.x=commit x -m x
+   main base=deny head=deny :: (cd $M && git commit -m x)
+   main base=deny head=deny :: { cd $M && git commit -m x; }
+   main base=deny head=deny :: cd $M && git commit -m x | cat
+   main base=deny head=deny :: git -C $M commit -m x | cat
+   main base=deny head=deny :: git -C $M commit -m x &
+   main base=deny head=deny :: git -C $M add . && git -C $M commit -m x
+   main base=deny head=deny :: node -e "1" && git -C $M commit -m x
+   main base=deny head=deny :: echo $(git -C $M commit -m x)
+   main base=deny head=deny :: true || git -C $M commit -m x
+   main base=deny head=deny :: make -C $M commit
+   main base=deny head=deny :: cat <<EOF\nhi\nEOF\ngit -C $M commit -m x
+   main base=deny head=deny :: git -C $M checkout -b feat/43-x
+   main base=deny head=deny :: git -C $M worktree add ../wt -b feat/43-x
+   main base=delegate head=delegate :: wt switch -c feat/43-x
+   main base=deny head=deny :: strace -f git -C $M commit -m x
+   main base=deny head=deny :: git -C $M merge --continue
+   main base=deny head=deny :: git -C $M rebase --continue
+   main base=deny head=deny :: git -C $M cherry-pick abc
+   main base=deny head=deny :: git -C $M am x.patch
+   main base=deny head=deny :: git -C $M reset --hard
+   main base=deny head=deny :: printf x > $M/file
+   main base=deny head=deny :: cp a $M/file
+   main base=deny head=deny :: tee $M/file < a
+   main base=deny head=deny :: sed -i s/a/b/ $M/file
+   outside base=deny head=deny :: find $M -maxdepth 0 -execdir git commit -m x \;
+   outside base=deny head=deny :: find $M -maxdepth 0 -exec git -C $M commit -m x \;
+   outside base=deny head=deny :: nice git -C $M commit -m x
+   outside base=deny head=deny :: stdbuf -o0 git -C $M commit -m x
+   outside base=deny head=deny :: ionice git -C $M switch -c feat/43-x
+   outside base=deny head=deny :: git -c alias.x='!git -C $M commit -m x' x
+   outside base=deny head=deny :: git -C $M -c alias.x=commit x -m x
+   outside base=deny head=deny :: (cd $M && git commit -m x)
+   outside base=deny head=deny :: { cd $M && git commit -m x; }
+   outside base=deny head=deny :: cd $M && git commit -m x | cat
+   outside base=deny head=deny :: git -C $M commit -m x | cat
+   outside base=deny head=deny :: git -C $M commit -m x &
+   outside base=deny head=deny :: git -C $M add . && git -C $M commit -m x
+   outside base=deny head=deny :: node -e "1" && git -C $M commit -m x
+   outside base=deny head=deny :: echo $(git -C $M commit -m x)
+   outside base=deny head=deny :: true || git -C $M commit -m x
+   outside base=deny head=deny :: make -C $M commit
+   outside base=deny head=deny :: cat <<EOF\nhi\nEOF\ngit -C $M commit -m x
+   outside base=deny head=deny :: git -C $M checkout -b feat/43-x
+   outside base=deny head=deny :: git -C $M worktree add ../wt -b feat/43-x
+   outside base=delegate head=delegate :: wt switch -c feat/43-x
+   outside base=deny head=deny :: strace -f git -C $M commit -m x
+   outside base=deny head=deny :: git -C $M merge --continue
+   outside base=deny head=deny :: git -C $M rebase --continue
+   outside base=deny head=deny :: git -C $M cherry-pick abc
+   outside base=deny head=deny :: git -C $M am x.patch
+   outside base=deny head=deny :: git -C $M reset --hard
+   outside base=deny head=deny :: printf x > $M/file
+   outside base=deny head=deny :: cp a $M/file
+   outside base=deny head=deny :: tee $M/file < a
+   outside base=deny head=deny :: sed -i s/a/b/ $M/file

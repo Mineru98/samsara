@@ -1,0 +1,33 @@
+# start-gate 판정표 (hook: hooks/start-gate.mjs, node v26.15.0)
+
+## Bash
+
+| 명령 | 비관리 main | 비관리 이슈 브랜치 | Git 밖 | 관리 main | gate 없는 관리 이슈 브랜치 |
+| --- | --- | --- | --- | --- | --- |
+| `node -e "console.log(1)"` | delegate | delegate | delegate | delegate | deny |
+| `node skills/issue-create/scripts/issue-create.mjs --help` | delegate | delegate | delegate | delegate | deny |
+| `gh issue list` | delegate | delegate | delegate | delegate | deny |
+| `gh issue create --title x --body y` | delegate | delegate | delegate | delegate | deny |
+| `bun run dev` | delegate | delegate | delegate | delegate | deny |
+| `bunx playwright screenshot http://localhost:3000 a.png` | delegate | delegate | delegate | delegate | deny |
+| `node issue-start.mjs gate 42 --allow-pending-predecessors` | deny | deny | deny | deny | deny |
+| `node "$SCRIPT"` | delegate | delegate | delegate | delegate | deny |
+| `"$CMD" status` | deny | deny | deny | deny | deny |
+| `cd <관리 이슈 브랜치> && git commit -m x` | deny | deny | deny | deny | deny |
+| `bash -lc 'git commit -m x'` | deny | deny | deny | delegate | deny |
+
+## run_terminal_command
+
+| 명령 | 비관리 main | 비관리 이슈 브랜치 | Git 밖 | 관리 main | gate 없는 관리 이슈 브랜치 |
+| --- | --- | --- | --- | --- | --- |
+| `node -e "console.log(1)"` | delegate | delegate | delegate | delegate | deny |
+| `node skills/issue-create/scripts/issue-create.mjs --help` | delegate | delegate | delegate | delegate | deny |
+| `gh issue list` | delegate | delegate | delegate | delegate | deny |
+| `gh issue create --title x --body y` | delegate | delegate | delegate | delegate | deny |
+| `bun run dev` | delegate | delegate | delegate | delegate | deny |
+| `bunx playwright screenshot http://localhost:3000 a.png` | delegate | delegate | delegate | delegate | deny |
+| `node issue-start.mjs gate 42 --allow-pending-predecessors` | deny | deny | deny | deny | deny |
+| `node "$SCRIPT"` | delegate | delegate | delegate | delegate | deny |
+| `"$CMD" status` | deny | deny | deny | deny | deny |
+| `cd <관리 이슈 브랜치> && git commit -m x` | deny | deny | deny | deny | deny |
+| `bash -lc 'git commit -m x'` | deny | deny | deny | delegate | deny |
