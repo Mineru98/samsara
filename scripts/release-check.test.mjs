@@ -14,6 +14,7 @@ function fixture(t) {
   mkdirSync(join(dir, 'scripts'));
   copyFileSync(runner, join(dir, 'scripts/release-check.sh'));
   copyFileSync(resolve('scripts/release-check-runner.mjs'), join(dir, 'scripts/release-check-runner.mjs'));
+  copyFileSync(resolve('scripts/release-check-progress.mjs'), join(dir, 'scripts/release-check-progress.mjs'));
   writeFileSync(join(dir, 'sample.test.mjs'), "import { test } from 'node:test'; test.todo('later');\n");
   writeFileSync(join(dir, 'scripts/check-shared.sh'), 'exit 0\n');
   for (const name of ['build-phase-capability-bundle', 'platform-table', 'verify-distribution']) writeFileSync(join(dir, `scripts/${name}.mjs`), '');
@@ -21,10 +22,10 @@ function fixture(t) {
   assert.equal(spawnSync('git', ['add', '.'], { cwd: dir }).status, 0);
   return dir;
 }
-function run(dir, args = [], cwd = dir, overrides = {}) {
+function run(dir, args = [], cwd = dir, overrides = {}, options = {}) {
   const env = { ...process.env, TMPDIR: tempRoot, ...overrides };
   delete env.NODE_TEST_CONTEXT;
-  return spawnSync('sh', [join(dir, 'scripts/release-check.sh'), ...args], { cwd, encoding: 'utf8', env });
+  return spawnSync('sh', [join(dir, 'scripts/release-check.sh'), ...args], { cwd, encoding: 'utf8', env, ...options });
 }
 
 test('default test discovery runs actual tests without executing the release helper', t => {
@@ -104,6 +105,39 @@ for (const [name, stop, expectedExit, localDiagnostic] of [
     assert.equal(result.status, 1);
   });
 }
+
+for (const [name, body] of [
+  // 러너가 끊지 못해도 남은 프로세스가 스스로 끝나도록 60초로 묶는다.
+  ['async', 'await new Promise(resolve => setTimeout(resolve, 60000));'],
+  ['sync', 'const end = Date.now() + 60000; while (Date.now() < end);'],
+]) {
+  test(`a test file over the time limit fails with the file and the stuck ${name} test name`, { timeout: 30000 }, t => {
+    const dir = fixture(t);
+    const tmp = join(dir, 'tmp'); mkdirSync(tmp);
+    writeFileSync(join(dir, 'sample.test.mjs'), `import test from 'node:test';
+import { spawnSync } from 'node:child_process';
+test('finished first', () => { spawnSync(process.execPath, ['-e', '0']); });
+test('stuck here', async () => { ${body} });
+test('never reached', () => {});
+`);
+    const started = Date.now();
+    const result = run(dir, [], dir, { TMPDIR: tmp, SAMSARA_RELEASE_CHECK_FILE_TIMEOUT_MS: '3000' }, { timeout: 20000 });
+    assert.ok(Date.now() - started < 20000, 'release-check did not stop at the time limit');
+    assert.match(result.stdout, /^# release-check-runner: timeout=3000ms file=sample\.test\.mjs test=stuck here$/m);
+    assert.match(result.stdout, /^sample\.test\.mjs [^\n]*exit=124 reason=missing-tap-summary$/m);
+    assert.match(result.stdout, /^RELEASE_CHECK=fail sample\.test\.mjs$/m);
+    assert.equal(result.status, 1);
+    assert.deepEqual(readdirSync(tmp), []);
+  });
+}
+
+test('an invalid time limit stops the file run instead of waiting without one', t => {
+  const dir = fixture(t);
+  const result = run(dir, [], dir, { SAMSARA_RELEASE_CHECK_FILE_TIMEOUT_MS: 'soon' });
+  assert.match(result.stdout, /^# release-check-runner: SAMSARA_RELEASE_CHECK_FILE_TIMEOUT_MS /m);
+  assert.match(result.stdout, /^sample\.test\.mjs [^\n]*exit=2 reason=missing-tap-summary$/m);
+  assert.equal(result.status, 1);
+});
 
 test('relative TAP output follows symlinks and preserves directory names', { skip: process.platform === 'win32' && 'POSIX symlinks only' }, t => {
   const dir = fixture(t);

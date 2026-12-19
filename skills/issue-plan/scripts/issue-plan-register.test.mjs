@@ -4,11 +4,13 @@ import { spawn, spawnSync } from 'node:child_process';
 import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import test from 'node:test';
+import test, { beforeEach } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { predecessorNumbers, successorNumbers } from './issue-common.mjs';
 
 const script = fileURLToPath(new URL('./issue-plan.mjs', import.meta.url));
+// 테스트가 거의 다 spawnSync 라 이벤트 루프가 돌 틈이 없다. 그러면 결과 보고가 파일이 끝날 때까지 밀려 멈춘 것처럼 보인다(#596).
+beforeEach(() => new Promise(resolve => setImmediate(resolve)));
 
 test('등록 전 status는 다섯 항목을 미완료로 보고한다', (t) => {
   const root = mkdtempSync(path.join(tmpdir(), 'issue-plan-register-'));

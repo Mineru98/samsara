@@ -2,6 +2,8 @@
 # 릴리즈 전 검사 (#341). 전체 회귀와 네 검사를 모두 돌리고, 하나라도 실패하면 exit 1.
 #   sh scripts/release-check.sh [<tap 디렉터리>]
 # tap 디렉터리를 주면 테스트 파일별 TAP 원문을 남긴다. 주지 않으면 임시 폴더에 쓰고 지운다.
+# 테스트 파일 하나가 SAMSARA_RELEASE_CHECK_FILE_TIMEOUT_MS(기본 30분)를 넘기면 끊고 실패로 집계한다.
+# 이때 러너가 파일과 마지막으로 시작한 테스트 이름을 남긴다(#596).
 usage='사용법: sh scripts/release-check.sh [<tap 디렉터리>]'
 case ${1:-} in
   -h|--help) echo "$usage"; exit 0 ;;
