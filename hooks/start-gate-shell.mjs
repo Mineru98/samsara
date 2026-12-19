@@ -131,13 +131,15 @@ function reinterpretedWords(words) {
 }
 
 // 리터럴 스크립트 경로를 넘긴 셸 실행은 `./x.sh` 와 같게 본다. `-c` 문자열은 다시 검사하도록 돌려준다(#599).
+// 옵션처럼 보이는 단어(`bash -c -e …`)와 표준 입력을 읽는 경로(`/dev/stdin`)는 실제 실행 내용을 확정할 수 없다.
 function shellScript(words) {
   const [command, target, inline] = words;
+  const option = word => /^[-+]/.test(word.text);
   if (!command || command.dynamic || !target || target.dynamic) return null;
   const interpreter = interpreters.has(name(command.text));
   if (!interpreter && !['source', '.'].includes(command.text)) return null;
-  if (interpreter && target.text === '-c') return inline && !inline.dynamic ? { inline: inline.text } : null;
-  return target.text.startsWith('-') ? null : { inline: null };
+  if (interpreter && target.text === '-c') return inline && !inline.dynamic && !option(inline) ? { inline: inline.text } : null;
+  return option(target) || /^\/(?:dev|proc)\//.test(target.text) ? null : { inline: null };
 }
 
 function reinterpretedSyntax(input) {

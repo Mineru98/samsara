@@ -352,7 +352,8 @@ test('비관리 위치의 셸 스크립트 실행은 위임하고 재해석·관
     'bash -c "git commit -m x"', `bash -c "cd ${quoted} && touch a"`, `bash -c "echo x > ${quoted}/file"`, "bash -c 'echo $(git status)'",
     `bash -c "bash -c 'git commit -m x'"`, 'bash -c "wt switch -c feat/43-test"', 'bash -c "make -C /tmp build"', 'bash -c "$CMD"',
     'eval "echo hi"', '$cmd x.sh', "bash $'x.sh'", `bash ${quoted}/x.sh`, `source ${quoted}/x.sh`, 'bash x.sh --git-dir=/tmp',
-    "bash -lc 'git commit -m x'",
+    "bash -lc 'git commit -m x'", `bash -c -e "cd ${quoted} && git commit -m x"`, `bash -c -- "cd ${quoted} && git commit -m x"`,
+    `sh -c -e "cd ${quoted} && git switch -c feat/43-test"`, 'bash -c +x "echo hi"', 'echo "git commit -m x" | bash /dev/stdin', 'bash /proc/self/fd/0',
   ];
   const decide = (command, cwd, tool_name) => {
     const result = spawnSync(process.execPath, [hook], { encoding: 'utf8', input: JSON.stringify({ cwd, tool_name, tool_input: { command } }) });
