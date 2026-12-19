@@ -153,8 +153,11 @@ test('셸 조회와 불확정 Git 대상의 공개 hook 판정', async t => {
   const unmanaged = path.join(root, 'unmanaged');
   assert.equal(spawnSync('git', ['init', '-q', '-b', 'main', unmanaged]).status, 0);
   for (const cwd of [root, unmanaged]) {
-    for (const command of ['python3 script.py', 'node script.mjs', 'find . -delete', 'find . -name README.md -delete', 'find . -exec touch marker \\;', 'find . -exec touch marker +', 'find . -name README.md > output', 'grep -v needle README.md > output', 'git --git-dir "$TARGET/.git" --work-tree "$TARGET" reset --hard', 'git -C "$TARGET" clean -fd']) {
-      await t.test(`비관리 cwd의 불확정 쓰기 ${path.basename(cwd)} ${command}`, () => assert.equal(decide(command, cwd), 'deny'));
+    for (const command of ['git --git-dir "$TARGET/.git" --work-tree "$TARGET" reset --hard', 'git -C "$TARGET" clean -fd']) {
+      await t.test(`비관리 cwd의 동적 Git 대상 쓰기 ${path.basename(cwd)} ${command}`, () => assert.equal(decide(command, cwd), 'deny'));
+    }
+    for (const command of ['python3 script.py', 'node script.mjs', 'find . -delete', 'find . -name README.md -delete', 'find . -exec touch marker \\;', 'find . -exec touch marker +', 'find . -name README.md > output', 'grep -v needle README.md > output']) {
+      await t.test(`비관리 cwd의 일반 실행 ${path.basename(cwd)} ${command}`, () => assert.equal(decide(command, cwd), 'delegate'));
     }
     for (const command of ['grep -i needle README.md', 'grep -r needle src', 'grep -v needle README.md', 'grep --invert-match needle README.md', 'find .', 'find . -name README.md', "find . -iname '*.md'", 'git status', 'git branch --list', 'git branch normal']) {
       await t.test(`비관리 cwd의 명확한 명령 ${path.basename(cwd)} ${command}`, () => assert.equal(decide(command, cwd), 'delegate'));
@@ -222,13 +225,20 @@ test('비관리 위치의 리터럴 읽기 명령은 호스트에 위임한다',
         assert.deepEqual(reads.map(command => [command, decide(command, cwd, tool)]), reads.map(command => [command, expected]));
       });
     }
-    await t.test(`${tool} 비관리 main에서 읽기 목록 밖의 명령 거부`, () => {
-      assert.deepEqual(other.map(command => [command, decide(command, main, tool)]), other.map(command => [command, 'deny']));
+    // 읽기 목록 밖의 명령도 비관리 위치에서는 위임한다. 명령 치환처럼 재해석되는 명령만 거부한다(#595).
+    const reinterpreted = new Set(['printenv "$(printf HERDR_ENV)"', 'Get-Content README.md`; Remove-Item x']);
+    for (const [label, cwd] of [['비관리 main', main], ['비관리 이슈 브랜치', issue], ['Git 밖', outside]]) {
+      await t.test(`${tool} ${label}에서 읽기 목록 밖의 명령`, () => {
+        assert.deepEqual(other.map(command => [command, decide(command, cwd, tool)]), other.map(command => [command, reinterpreted.has(command) ? 'deny' : 'delegate']));
+      });
+    }
+    await t.test(`${tool} gate 없는 관리 이슈 브랜치에서 읽기 목록 밖의 명령 거부`, () => {
+      assert.deepEqual(other.map(command => [command, decide(command, managed, tool)]), other.map(command => [command, 'deny']));
     });
   }
 });
 
-test('비관리 위치의 환경 조회는 합성 자격 증명을 노출하지 않는다', async t => {
+test('비관리 위치의 환경 조회는 위임하고 hook 출력에 합성 자격 증명을 남기지 않는다', async t => {
   const outside = mkdtempSync(path.join(tmpdir(), 'start-gate-env-read-'));
   t.after(() => rmSync(outside, { recursive: true, force: true }));
   const cwd = path.join(outside, 'unmanaged-main');
@@ -239,23 +249,81 @@ test('비관리 위치의 환경 조회는 합성 자격 증명을 노출하지 
     PATH: process.env.PATH, HOME: process.env.HOME, SHELL: '/bin/bash', HERDR_ENV: '1', HERDR_WORKSPACE_ID: 'w-571',
     GH_TOKEN: secret, GITHUB_TOKEN: secret, ANTHROPIC_API_KEY: secret, AWS_SECRET_ACCESS_KEY: secret,
   };
+  // 비관리 위치에서는 모두 호스트에 위임한다(#595). 허용 목록 조회만 셸로 실행해 출력에 자격 증명이 없는지 본다.
   const lookups = {
-    'printenv HERDR_ENV HERDR_WORKSPACE_ID': 'delegate', 'printenv SHELL': 'delegate',
-    env: 'deny', printenv: 'deny', 'printenv GH_TOKEN': 'deny', 'printenv GITHUB_TOKEN': 'deny', 'printenv HERDR_ENV ANTHROPIC_API_KEY': 'deny',
+    'printenv HERDR_ENV HERDR_WORKSPACE_ID': /^1\nw-571\n$/, 'printenv SHELL': /^\/bin\/bash\n$/,
+    env: null, printenv: null, 'printenv GH_TOKEN': null, 'printenv GITHUB_TOKEN': null, 'printenv HERDR_ENV ANTHROPIC_API_KEY': null,
   };
   for (const tool of ['Bash', 'run_terminal_command']) {
     await t.test(tool, () => {
-      for (const [command, expected] of Object.entries(lookups)) {
+      for (const [command, output] of Object.entries(lookups)) {
         const hookRun = spawnSync(process.execPath, [hook], { encoding: 'utf8', env, input: JSON.stringify({ cwd, tool_name: tool, tool_input: { command } }) });
         assert.equal(hookRun.status, 0, hookRun.stderr);
         assert.ok(!(hookRun.stdout + hookRun.stderr).includes(secret), command);
-        assert.equal(hookRun.stdout === '' ? 'delegate' : JSON.parse(hookRun.stdout).hookSpecificOutput.permissionDecision, expected, command);
-        if (expected !== 'delegate') continue;
+        assert.equal(hookRun.stdout, '', command);
+        if (!output) continue;
         const shellRun = spawnSync('/bin/sh', ['-c', command], { cwd, encoding: 'utf8', env });
         assert.equal(shellRun.status, 0, shellRun.stderr);
         assert.ok(!shellRun.stdout.includes(secret), command);
-        assert.match(shellRun.stdout, command === 'printenv SHELL' ? /^\/bin\/bash\n$/ : /^1\nw-571\n$/);
+        assert.match(shellRun.stdout, output);
       }
+    });
+  }
+});
+
+test('비관리 위치의 일반 실행은 위임하고 관리 저장소 대상 판정은 유지한다 (#595)', async t => {
+  const outside = mkdtempSync(path.join(tmpdir(), 'start-gate-unmanaged-exec-'));
+  t.after(() => rmSync(outside, { recursive: true, force: true }));
+  const init = (name, branch) => {
+    const cwd = path.join(outside, name);
+    for (const args of [['init', '-q', '-b', branch, cwd], ['-C', cwd, 'remote', 'add', 'origin', 'https://github.com/o/r.git']]) {
+      const result = spawnSync('git', args, { encoding: 'utf8' });
+      assert.equal(result.status, 0, result.stderr);
+    }
+    return cwd;
+  };
+  const main = init('unmanaged-main', 'main');
+  const issue = init('unmanaged-issue', 'feat/42-test');
+  const managed = init('managed-issue', 'feat/42-test');
+  mkdirSync(path.join(managed, '.issue'));
+  const quoted = `'${managed.replaceAll("'", "'\\''")}'`;
+  const general = [
+    'node -e "console.log(1)"', 'node skills/issue-create/scripts/issue-create.mjs --help', 'gh issue list',
+    'gh issue create --title x --body y', 'bun run dev', 'bunx playwright screenshot http://localhost:3000 shot.png',
+    `gh issue create --title x --body-file=${outside}/body.md`, `node ${outside}/script.mjs`,
+  ];
+  const kept = [
+    'node issue-start.mjs gate 42 --allow-pending-predecessors', '"$CMD" status', "bash -lc 'git commit -m x'",
+    `cd ${quoted} && git commit -m x`, `git --git-dir ${quoted}/.git commit -m x`, `cd ${quoted} && git switch -c feat/43-test`,
+    // 래퍼·alias·위치 옵션을 거친 Git 과 관리 저장소 경로 인자는 비관리 위치에서도 기존 판정을 따른다.
+    `nice git -C ${quoted} commit -m x`, `stdbuf -oL git -C ${quoted} switch -c feat/43-test`, `find ${quoted} -exec git -C ${quoted} commit -m x \\;`,
+    `make -C ${quoted} commit`, `git -c alias.x='!git -C ${managed} commit -m x' x`,
+    `cp a ${quoted}/file`, `tee ${quoted}/file`, `sed -i s/a/b/ ${quoted}/file`, `node ${quoted}/script.mjs`,
+    `GIT_DIR=${quoted}/.git GIT_WORK_TREE=${quoted} /usr/lib/git-core/git-commit -m x`, `env GIT_DIR=${quoted}/.git make commit`,
+    'cp a ~/managed-595/file', 'tee ~/managed-595/file',
+  ];
+  // HOME 은 파일 머리에서 testHome 으로 바꿨다. ~ 경로가 관리 저장소를 가리키는 경우를 본다.
+  const homeManaged = path.join(testHome, 'managed-595');
+  assert.equal(spawnSync('git', ['init', '-q', '-b', 'feat/42-test', homeManaged]).status, 0);
+  mkdirSync(path.join(homeManaged, '.issue'));
+  t.after(() => rmSync(homeManaged, { recursive: true, force: true }));
+  general.push('grep -C 2 needle README.md', 'curl -C - -O https://example.invalid/a', 'node build.mjs --out dist/git', 'cp a ~/elsewhere/file');
+  const decide = (command, cwd, tool_name) => {
+    const result = spawnSync(process.execPath, [hook], { encoding: 'utf8', input: JSON.stringify({ cwd, tool_name, tool_input: { command } }) });
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout === '' ? 'delegate' : JSON.parse(result.stdout).hookSpecificOutput.permissionDecision;
+  };
+  for (const tool of ['Bash', 'run_terminal_command']) {
+    for (const [label, cwd] of [['비관리 main', main], ['비관리 이슈 브랜치', issue], ['Git 밖', outside]]) {
+      await t.test(`${tool} ${label} 일반 실행 위임`, () => {
+        assert.deepEqual(general.map(command => [command, decide(command, cwd, tool)]), general.map(command => [command, 'delegate']));
+      });
+      await t.test(`${tool} ${label} 우회·동적·관리 저장소 대상 거부`, () => {
+        assert.deepEqual(kept.map(command => [command, decide(command, cwd, tool)]), kept.map(command => [command, 'deny']));
+      });
+    }
+    await t.test(`${tool} gate 없는 관리 이슈 브랜치 일반 실행 거부`, () => {
+      assert.deepEqual(general.map(command => [command, decide(command, managed, tool)]), general.map(command => [command, 'deny']));
     });
   }
 });

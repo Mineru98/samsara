@@ -1,5 +1,6 @@
 import { constants, closeSync, fstatSync, lstatSync, openSync, readFileSync, realpathSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
+import { homedir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseIssueRef, parseGateRecord, sameTarget } from '../skills/issue-start/scripts/issue-gate-contract.mjs';
@@ -164,12 +165,26 @@ function editTarget(target, cwd, switched = null) {
   return false;
 }
 
+// 셸 인자가 관리 저장소 안의 경로를 가리키는지 본다. 확인하지 못하면 가리킨다고 본다.
+function managedPath(text, cwd) {
+  const value = (text.startsWith('-') && text.includes('=')) || /^[A-Za-z_][A-Za-z0-9_]*=/.test(text) ? text.slice(text.indexOf('=') + 1) : text;
+  if (!value.includes('/') && !value.includes(path.sep) && !value.startsWith('~')) return false;
+  const expanded = value === '~' || value.startsWith('~/') ? path.join(homedir(), value.slice(1)) : value;
+  // `.git` 안쪽은 작업 트리가 아니라 비관리로 보이므로 그 바깥 작업 트리로 판정한다.
+  const resolved = path.resolve(cwd, expanded).split(path.sep);
+  const gitIndex = resolved.indexOf('.git');
+  const target = gitIndex > 0 ? resolved.slice(0, gitIndex).join(path.sep) || path.sep : resolved.join(path.sep);
+  try { return Boolean(context(target)?.managed); } catch { return true; }
+}
+
 function shellAction(action) {
   if (action.kind === 'override') return deny('우회 확인을 보장할 수 없습니다. 사용자가 직접 터미널에서 실행하세요.');
   if (['unresolved', 'patch-ambiguous'].includes(action.kind)) return deny(uncertainMessage);
   let repo;
   try { repo = context(action.cwd); } catch { return deny(uncertainMessage); }
   if (['ambiguous', 'managed-ambiguous', 'unresolved-managed'].includes(action.kind)) {
+    // 비관리 위치의 일반 실행은 위임한다. 재해석 명령과 커밋·생성 후보는 대상 저장소를 확정할 수 없어 기존 판정을 유지한다(#595).
+    if (!repo?.managed && !action.strict && !action.candidate) return false;
     if (!repo) return action.kind !== 'managed-ambiguous' ? deny(uncertainMessage) : false;
     if (!repo.managed) {
       if (action.kind !== 'managed-ambiguous') return deny(uncertainMessage);
@@ -191,7 +206,7 @@ function check(input) {
   const args = input.tool_input ?? input.toolInput ?? {};
   if (['Bash', 'run_terminal_command'].includes(tool)) {
     if (typeof input.cwd !== 'string' || typeof args.command !== 'string') { deny(uncertainMessage); return; }
-    for (const action of shellActions(args.command, input.cwd, { deadline, worktree: cwd => context(cwd)?.root })) {
+    for (const action of shellActions(args.command, input.cwd, { deadline, worktree: cwd => context(cwd)?.root, managedPath })) {
       if (action.kind === 'target' ? editTarget(action.target, action.cwd, action.switched) : shellAction(action)) return;
     }
   } else if (tool === 'apply_patch') {
