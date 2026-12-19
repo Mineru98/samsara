@@ -512,7 +512,7 @@ function discoverCandidates(words, cwd, deadline) {
   return [];
 }
 
-export function shellActions(command, cwd, { deadline = Date.now() + 3500, worktree = () => null } = {}) {
+export function shellActions(command, cwd, { deadline = Date.now() + 3500, worktree = () => null, managedPath = () => false } = {}) {
   if (typeof command !== 'string') return [];
   const override = '--allow-pending-predecessors';
   if (command.includes(override)) return [{ kind: 'override' }];
@@ -569,7 +569,7 @@ export function shellActions(command, cwd, { deadline = Date.now() + 3500, workt
   }
   const unsafe = reinterpreted || tokens.some(token => token.op && !['&&', ';', '\n'].includes(token.op))
     || segments.some(segment => !supportedSegment(segment.words, cwd) || reinterpretedWords(segment.words));
-  const actions = unsafeSyntax ? [] : expanded.nested.flatMap(text => shellActions(text, cwd, { deadline, worktree }).map(action => {
+  const actions = unsafeSyntax ? [] : expanded.nested.flatMap(text => shellActions(text, cwd, { deadline, worktree, managedPath }).map(action => {
     if (action.kind === 'commit' || action.kind === 'create') return { kind: 'ambiguous', cwd: action.cwd, candidate: action.kind };
     return action;
   }));
@@ -578,9 +578,12 @@ export function shellActions(command, cwd, { deadline = Date.now() + 3500, workt
     actions.push({ kind: 'ambiguous', cwd });
   }
   let current = cwd, uncertain = false, stateChanged = false;
+  // Git 호출·위치 옵션이나 관리 저장소 경로가 보이면 비관리 위치 완화(#595)를 적용하지 않는다.
+  let strict = reinterpreted || allWords.some(word => ['git', 'wt'].includes(name(word.text)) || /^(?:-C|--(?:chdir|git-dir|work-tree|directory)(?:=|$))/.test(word.text));
   const inspected = new Set(), switched = new Map();
   for (const [index, segment] of segments.entries()) {
     if (unsafe && !inspected.has(current)) { actions.push({ kind: 'managed-ambiguous', cwd: current }); inspected.add(current); }
+    if (!strict && segment.words.some(word => !word.dynamic && managedPath(word.text, current))) strict = true;
     const result = classify(segment.words, current, deadline);
     const root = switched.size || result.switched ? worktree(current) : null;
     const ref = switched.get(root);
@@ -614,5 +617,5 @@ export function shellActions(command, cwd, { deadline = Date.now() + 3500, workt
     }
     if (result.changes) stateChanged = true;
   }
-  return reinterpreted ? actions.map(action => ({ ...action, strict: true })) : actions;
+  return strict ? actions.map(action => ({ ...action, strict: true })) : actions;
 }

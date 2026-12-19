@@ -1,5 +1,6 @@
 import { constants, closeSync, fstatSync, lstatSync, openSync, readFileSync, realpathSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
+import { homedir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseIssueRef, parseGateRecord, sameTarget } from '../skills/issue-start/scripts/issue-gate-contract.mjs';
@@ -164,6 +165,14 @@ function editTarget(target, cwd, switched = null) {
   return false;
 }
 
+// 셸 인자가 관리 저장소 안의 경로를 가리키는지 본다. 확인하지 못하면 가리킨다고 본다.
+function managedPath(text, cwd) {
+  const value = text.startsWith('-') && text.includes('=') ? text.slice(text.indexOf('=') + 1) : text;
+  if (!value.includes('/') && !value.includes(path.sep) && !value.startsWith('~')) return false;
+  const expanded = value === '~' || value.startsWith('~/') ? path.join(homedir(), value.slice(1)) : value;
+  try { return Boolean(context(path.resolve(cwd, expanded))?.managed); } catch { return true; }
+}
+
 function shellAction(action) {
   if (action.kind === 'override') return deny('우회 확인을 보장할 수 없습니다. 사용자가 직접 터미널에서 실행하세요.');
   if (['unresolved', 'patch-ambiguous'].includes(action.kind)) return deny(uncertainMessage);
@@ -193,7 +202,7 @@ function check(input) {
   const args = input.tool_input ?? input.toolInput ?? {};
   if (['Bash', 'run_terminal_command'].includes(tool)) {
     if (typeof input.cwd !== 'string' || typeof args.command !== 'string') { deny(uncertainMessage); return; }
-    for (const action of shellActions(args.command, input.cwd, { deadline, worktree: cwd => context(cwd)?.root })) {
+    for (const action of shellActions(args.command, input.cwd, { deadline, worktree: cwd => context(cwd)?.root, managedPath })) {
       if (action.kind === 'target' ? editTarget(action.target, action.cwd, action.switched) : shellAction(action)) return;
     }
   } else if (tool === 'apply_patch') {

@@ -238,7 +238,7 @@ test('비관리 위치의 리터럴 읽기 명령은 호스트에 위임한다',
   }
 });
 
-test('비관리 위치의 환경 조회는 합성 자격 증명을 노출하지 않는다', async t => {
+test('비관리 위치의 환경 조회는 위임하고 hook 출력에 합성 자격 증명을 남기지 않는다', async t => {
   const outside = mkdtempSync(path.join(tmpdir(), 'start-gate-env-read-'));
   t.after(() => rmSync(outside, { recursive: true, force: true }));
   const cwd = path.join(outside, 'unmanaged-main');
@@ -290,10 +290,15 @@ test('비관리 위치의 일반 실행은 위임하고 관리 저장소 대상 
   const general = [
     'node -e "console.log(1)"', 'node skills/issue-create/scripts/issue-create.mjs --help', 'gh issue list',
     'gh issue create --title x --body y', 'bun run dev', 'bunx playwright screenshot http://localhost:3000 shot.png',
+    `gh issue create --title x --body-file=${outside}/body.md`, `node ${outside}/script.mjs`,
   ];
   const kept = [
     'node issue-start.mjs gate 42 --allow-pending-predecessors', '"$CMD" status', "bash -lc 'git commit -m x'",
     `cd ${quoted} && git commit -m x`, `git --git-dir ${quoted}/.git commit -m x`, `cd ${quoted} && git switch -c feat/43-test`,
+    // 래퍼·alias·위치 옵션을 거친 Git 과 관리 저장소 경로 인자는 비관리 위치에서도 기존 판정을 따른다.
+    `nice git -C ${quoted} commit -m x`, `stdbuf -oL git -C ${quoted} switch -c feat/43-test`, `find ${quoted} -exec git -C ${quoted} commit -m x \\;`,
+    `make -C ${quoted} commit`, `git -c alias.x='!git -C ${managed} commit -m x' x`,
+    `cp a ${quoted}/file`, `tee ${quoted}/file`, `sed -i s/a/b/ ${quoted}/file`, `node ${quoted}/script.mjs`,
   ];
   const decide = (command, cwd, tool_name) => {
     const result = spawnSync(process.execPath, [hook], { encoding: 'utf8', input: JSON.stringify({ cwd, tool_name, tool_input: { command } }) });
