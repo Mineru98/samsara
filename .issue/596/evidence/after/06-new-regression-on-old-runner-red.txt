@@ -1,0 +1,78 @@
+✖ a test file over the time limit fails with the file and the stuck async test name (20042.507073ms)
+✖ a test file over the time limit fails with the file and the stuck sync test name (20038.20857ms)
+✖ an invalid time limit stops the file run instead of waiting without one (198.144933ms)
+ℹ tests 3
+ℹ suites 0
+ℹ pass 0
+ℹ fail 3
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 40330.446257
+
+✖ failing tests:
+
+test at scripts/release-check.test.mjs:114:3
+✖ a test file over the time limit fails with the file and the stuck async test name (20042.507073ms)
+  AssertionError [ERR_ASSERTION]: release-check did not stop at the time limit
+      at TestContext.<anonymous> (file:///tmp/tmp.xWK3wQMg64/scripts/release-check.test.mjs:125:12)
+      at Test.runInAsyncScope (node:internal/test_runner/test:897:14)
+      at Test.run (node:internal/test_runner/test:1447:25)
+      at Test.start (node:internal/test_runner/test:1307:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:358:17) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at scripts/release-check.test.mjs:114:3
+✖ a test file over the time limit fails with the file and the stuck sync test name (20038.20857ms)
+  AssertionError [ERR_ASSERTION]: release-check did not stop at the time limit
+      at TestContext.<anonymous> (file:///tmp/tmp.xWK3wQMg64/scripts/release-check.test.mjs:125:12)
+      at Test.runInAsyncScope (node:internal/test_runner/test:897:14)
+      at Test.run (node:internal/test_runner/test:1447:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:1019:18)
+      at Test.postRun (node:internal/test_runner/test:1587:19)
+      at Test.run (node:internal/test_runner/test:1512:12)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at scripts/release-check.test.mjs:134:1
+✖ an invalid time limit stops the file run instead of waiting without one (198.144933ms)
+  AssertionError [ERR_ASSERTION]: The input did not match the regular expression /^# release-check-runner: SAMSARA_RELEASE_CHECK_FILE_TIMEOUT_MS /m. Input:
+  
+  '# commit HEAD 2026-12-19T09:13:15Z Linux aarch64 node v26.15.0 git 2.43.0 wt=available pwsh=missing\n' +
+    'sample.test.mjs tests=1 pass=0 fail=0 skipped=0 todo=1 exit=0\n' +
+    'TOTAL tests=1 pass=0 fail=0 skipped=0 todo=1\n' +
+    'check-shared exit=0\n' +
+    'capability-bundle exit=0\n' +
+    'platform-table exit=0\n' +
+    'verify-distribution exit=0\n' +
+    'skip: macOS·Windows 실행(T40) 이 기계는 Linux 다. 해당 OS 에서 이 스크립트를 따로 돌린다\n' +
+    'skip: pwsh 없음. PowerShell 경로 테스트는 위 skip 으로 집계됐다\n' +
+    'RELEASE_CHECK=pass\n'
+  
+      at TestContext.<anonymous> (file:///tmp/tmp.xWK3wQMg64/scripts/release-check.test.mjs:137:10)
+      at Test.runInAsyncScope (node:internal/test_runner/test:897:14)
+      at Test.run (node:internal/test_runner/test:1447:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:1019:18)
+      at Test.postRun (node:internal/test_runner/test:1587:19)
+      at Test.run (node:internal/test_runner/test:1512:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1019:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '# commit HEAD 2026-12-19T09:13:15Z Linux aarch64 node v26.15.0 git 2.43.0 wt=available pwsh=missing\nsample.test.mjs tests=1 pass=0 fail=0 skipped=0 todo=1 exit=0\nTOTAL tests=1 pass=0 fail=0 skipped=0 todo=1\ncheck-shared exit=0\ncapability-bundle exit=0\nplatform-table exit=0\nverify-distribution exit=0\nskip: macOS·Windows 실행(T40) 이 기계는 Linux 다. 해당 OS 에서 이 스크립트를 따로 돌린다\nskip: pwsh 없음. PowerShell 경로 테스트는 위 skip 으로 집계됐다\nRELEASE_CHECK=pass\n',
+    expected: /^# release-check-runner: SAMSARA_RELEASE_CHECK_FILE_TIMEOUT_MS /m,
+    operator: 'match',
+    diff: 'simple'
+  }
+exit=1

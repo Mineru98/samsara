@@ -1,0 +1,13 @@
+# commit 7dee138572dfe0d6a0655418dfa2e07628ecb521 2026-12-19T09:12:41Z Linux aarch64 node v26.15.0 git 2.43.0 wt=available pwsh=missing
+# release-check-runner: timeout=5000ms file=hang.test.mjs test=멈추는 테스트
+hang.test.mjs tests= pass= fail= skipped= todo= exit=124 reason=missing-tap-summary
+TOTAL tests=0 pass=0 fail=0 skipped=0 todo=0
+regression failed: hang.test.mjs
+check-shared exit=0
+capability-bundle exit=0
+platform-table exit=0
+verify-distribution exit=0
+skip: macOS·Windows 실행(T40) 이 기계는 Linux 다. 해당 OS 에서 이 스크립트를 따로 돌린다
+skip: pwsh 없음. PowerShell 경로 테스트는 위 skip 으로 집계됐다
+RELEASE_CHECK=fail hang.test.mjs
+exit=1 elapsed=5s (외부 timeout 30s)

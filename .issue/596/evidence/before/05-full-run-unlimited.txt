@@ -1,0 +1,8 @@
+# commit d23b449c (수정 전) node v26.15.0 Linux aarch64
+# command: node --test --test-reporter=tap skills/issue-plan/scripts/issue-plan-register.test.mjs (시간 제한 없음)
+# tests 115
+# pass 115
+# fail 0
+# cancelled 0
+# duration_ms 926863.305106
+exit=0 elapsed=927s
