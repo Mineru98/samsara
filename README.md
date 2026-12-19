@@ -209,7 +209,7 @@ codex plugin add samsara@samsara
 
 Bash 실행 전 훅은 `.issue/` 폴더가 있는 저장소에서 `gh issue create` 직접 호출을 차단하고 `issue-create.mjs create`를 안내합니다. `issue.createMode=direct`이거나 훅 입력·설정을 읽을 수 없으면 명령을 허용합니다.
 
-Codex 는 플러그인 hook 을 신뢰하기 전까지 실행하지 않습니다. 설치한 뒤 세션에서 `/hooks` 로 검토하고 신뢰합니다. 착수 게이트는 0.4.7에서 Linux aarch64의 Codex 0.177.3 으로 실측했습니다. hook 3개를 직접 신뢰한 뒤 `.issue/` 가 있는 저장소에서 gate 전 편집과 셸 쓰기가 거부됐고, 읽기 명령과 ready 기록 뒤의 편집은 허용됐습니다. `.issue/` 가 없는 저장소는 관리 대상이 아니라 편집을 허용합니다. macOS·Windows 와 다른 Codex 버전은 확인하지 않았습니다. [#516](https://github.com/Mineru98/samsara/issues/516)과 [#559](https://github.com/Mineru98/samsara/issues/559)를 참고하세요.
+Codex 는 플러그인 hook 을 신뢰하기 전까지 실행하지 않습니다. 설치한 뒤 세션에서 `/hooks` 로 검토하고 신뢰합니다. 착수 게이트는 0.4.7에서 Linux aarch64의 Codex 0.177.3 으로 실측했습니다. hook 3개를 직접 신뢰한 뒤 `.issue/` 가 있는 저장소에서 gate 전 편집과 셸 쓰기가 거부됐고, 읽기 명령과 ready 기록 뒤의 편집은 허용됐습니다. `.issue/` 가 없는 저장소는 관리 대상이 아니라 편집과 일반 셸 실행을 허용합니다([#595](https://github.com/Mineru98/samsara/issues/595)). macOS·Windows 와 다른 Codex 버전은 확인하지 않았습니다. [#516](https://github.com/Mineru98/samsara/issues/516)과 [#559](https://github.com/Mineru98/samsara/issues/559)를 참고하세요.
 
 Antigravity CLI(agy)는 아래 환경에서 역할별 모델 지정과 비대화 권한 규칙을 확인했습니다. 설치 방법과 주의할 점은 [설치 상세](docs/installation.md#antigravity-cliagy)에서 다룹니다.
 

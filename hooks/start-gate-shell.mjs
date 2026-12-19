@@ -614,5 +614,5 @@ export function shellActions(command, cwd, { deadline = Date.now() + 3500, workt
     }
     if (result.changes) stateChanged = true;
   }
-  return actions;
+  return reinterpreted ? actions.map(action => ({ ...action, strict: true })) : actions;
 }

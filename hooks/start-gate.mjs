@@ -170,6 +170,8 @@ function shellAction(action) {
   let repo;
   try { repo = context(action.cwd); } catch { return deny(uncertainMessage); }
   if (['ambiguous', 'managed-ambiguous', 'unresolved-managed'].includes(action.kind)) {
+    // 비관리 위치의 일반 실행은 위임한다. 재해석 명령과 커밋·생성 후보는 대상 저장소를 확정할 수 없어 기존 판정을 유지한다(#595).
+    if (!repo?.managed && !action.strict && !action.candidate) return false;
     if (!repo) return action.kind !== 'managed-ambiguous' ? deny(uncertainMessage) : false;
     if (!repo.managed) {
       if (action.kind !== 'managed-ambiguous') return deny(uncertainMessage);
