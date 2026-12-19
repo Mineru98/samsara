@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "issue": 602,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "77d023d3d1f4d2f7d0ef3ffa26217ec1b37c2053",
+  "reviewedSha": "d7a08af5fe5a81d082f5f12501ca79d46a4ba7c7",
+  "coverage": {
+    "total_files": 4,
+    "reviewed_files": 4,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "hooks/start-gate-fail-closed.test.mjs",
+      "start_line": 72,
+      "end_line": 84,
+      "category": "maintainability",
+      "severity": "low",
+      "content": "늦게 쓰는 파이프로 hook 을 실행하는 runDelayed 헬퍼가 hooks/issue-create.test.mjs 32-44행에 같은 내용으로 한 번 더 있다. 다른 점은 hook 경로뿐이다. 두 hook 의 stdin 회귀 재현 조건(지연 시간, stdio 구성)이 앞으로 따로 바뀔 수 있으니, tests/ 아래 공용 헬퍼(예: runDelayed(hookPath, input, delay))로 빼 두는 편이 낫다. 동작 결함은 아니다. 참고로 이 테스트를 기반 커밋 77d023d3 의 hook 에 돌리면 두 지연 입력 테스트가 실패하고, 대상 커밋에서는 통과한다. 회귀를 실제로 재현한다."
+    }
+  ]
+}
