@@ -131,7 +131,7 @@ function reinterpretedWords(words) {
 }
 
 // 리터럴 스크립트 경로를 넘긴 셸 실행은 `./x.sh` 와 같게 본다. `-c` 문자열은 다시 검사하도록 돌려준다(#599).
-// 옵션처럼 보이는 단어(`bash -c -e …`)와 표준 입력을 읽는 경로(`/dev/stdin`)는 실제 실행 내용을 확정할 수 없다.
+// 옵션처럼 보이는 단어(`bash -c -e …`)는 실제 실행 내용을 확정할 수 없다.
 function shellScript(words) {
   const [command, target, inline] = words;
   const option = word => /^[-+]/.test(word.text);
@@ -139,7 +139,7 @@ function shellScript(words) {
   const interpreter = interpreters.has(name(command.text));
   if (!interpreter && !['source', '.'].includes(command.text)) return null;
   if (interpreter && target.text === '-c') return inline && !inline.dynamic && !option(inline) ? { inline: inline.text } : null;
-  return option(target) || /^\/(?:dev|proc)\//.test(target.text) ? null : { inline: null };
+  return option(target) ? null : { inline: null, path: target.text };
 }
 
 function reinterpretedSyntax(input) {
@@ -576,14 +576,12 @@ function analyze(command, cwd, { deadline = Date.now() + 3500, worktree = () => 
   segments.push({ words, targets, preceding, following: null, redirection, outputRedirect, unresolvedOutput });
   const unsafeSyntax = reinterpretedSyntax(normalized);
   const allWords = tokenize(normalized).filter(token => !token.op);
-  // 셸 스크립트 실행 명령은 비관리 완화를 끄는 재해석 판정에서 빼고, `-c` 문자열은 같은 cwd 에서 다시 판정한다(#599).
-  const plainWords = [], inline = [];
+  // 셸 스크립트 실행 명령은 비관리 완화를 끄는 재해석 판정에서 뺀다. `-c` 문자열과 경로는 아래 명령 단위 판정에서 본다(#599).
+  const plainWords = [];
   let unit = [];
   for (const token of [...tokenize(normalized), { op: 'end' }]) {
     if (!token.op) { unit.push(token); continue; }
-    const script = shellScript(unit);
-    if (!script) plainWords.push(...unit);
-    else if (script.inline !== null) inline.push(analyze(script.inline, cwd, { deadline, worktree, managedPath }));
+    if (!shellScript(unit)) plainWords.push(...unit);
     unit = [];
   }
   const reinterpreted = unsafeQuoted(command) || unsafeSyntax || reinterpretedWords(allWords);
@@ -597,7 +595,6 @@ function analyze(command, cwd, { deadline = Date.now() + 3500, worktree = () => 
     return action;
   };
   const actions = unsafeSyntax ? [] : expanded.nested.flatMap(text => shellActions(text, cwd, { deadline, worktree, managedPath }).map(nestedAction));
-  for (const result of inline) actions.push(...result.actions.map(nestedAction));
   if (unsafeSyntax || tokens.some(token => token.op === '>')) actions.push({ kind: 'unresolved-managed', cwd });
   if (unsafe && allWords.some(word => /^(?:-C|--(?:chdir|git-dir|work-tree)(?:=|$))/.test(word.text))) {
     actions.push({ kind: 'ambiguous', cwd });
@@ -607,11 +604,23 @@ function analyze(command, cwd, { deadline = Date.now() + 3500, worktree = () => 
   const gitWord = text => /^(?:git(?:-.+)?|wt)$/.test(path.isAbsolute(text) ? name(text) : text);
   const locationOption = (text, index) => /^--(?:chdir|git-dir|work-tree|directory)(?:=|$)/.test(text)
     || (text === '-C' && allWords.slice(0, index).some(word => ['env', 'make', 'gmake'].includes(name(word.text))));
-  let strict = unsafeQuoted(command) || unsafeSyntax || reinterpretedWords(plainWords) || inline.some(result => result.strict) || allWords.some((word, index) => gitWord(word.text) || locationOption(word.text, index));
+  let strict = unsafeQuoted(command) || unsafeSyntax || reinterpretedWords(plainWords) || allWords.some((word, index) => gitWord(word.text) || locationOption(word.text, index));
   const inspected = new Set(), switched = new Map();
   for (const [index, segment] of segments.entries()) {
     if (unsafe && !inspected.has(current)) { actions.push({ kind: 'managed-ambiguous', cwd: current }); inspected.add(current); }
     if (!strict && segment.words.some(word => (!word.dynamic || /^~(?:\/[^$`*?[~]*)?$/.test(word.text)) && managedPath(word.text, current))) strict = true;
+    // `-c` 문자열은 앞의 `cd` 를 반영한 위치에서 다시 판정하고, 표준 입력을 읽는 경로(`/dev/stdin`)는 실행 내용을 확정할 수 없다(#599).
+    const script = shellScript(segment.words);
+    if (script?.inline != null) {
+      const inner = analyze(script.inline, current, { deadline, worktree, managedPath });
+      if (inner.strict) strict = true;
+      actions.push(...inner.actions.map(nestedAction));
+    } else if (script) {
+      const resolved = path.resolve(current, script.path);
+      let real = resolved;
+      try { real = realpathSync(resolved); } catch {}
+      if ([resolved, real].some(file => /^\/(?:dev|proc)(?:\/|$)/.test(file))) strict = true;
+    }
     const result = classify(segment.words, current, deadline);
     const root = switched.size || result.switched ? worktree(current) : null;
     const ref = switched.get(root);

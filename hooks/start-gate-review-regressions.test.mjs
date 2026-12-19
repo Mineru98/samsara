@@ -354,6 +354,8 @@ test('비관리 위치의 셸 스크립트 실행은 위임하고 재해석·관
     'eval "echo hi"', '$cmd x.sh', "bash $'x.sh'", `bash ${quoted}/x.sh`, `source ${quoted}/x.sh`, 'bash x.sh --git-dir=/tmp',
     "bash -lc 'git commit -m x'", `bash -c -e "cd ${quoted} && git commit -m x"`, `bash -c -- "cd ${quoted} && git commit -m x"`,
     `sh -c -e "cd ${quoted} && git switch -c feat/43-test"`, 'bash -c +x "echo hi"', 'echo "git commit -m x" | bash /dev/stdin', 'bash /proc/self/fd/0',
+    // `cd` 로 옮긴 위치 기준의 상대 경로와 정규화 전 표준 입력 경로도 본다.
+    `cd ${quoted}/.. && bash -c "touch managed-issue/a"`, `cd ${quoted}/.. && sh -c "echo x > managed-issue/a"`, 'bash //dev/stdin', 'sh /./proc/self/fd/0',
   ];
   const decide = (command, cwd, tool_name) => {
     const result = spawnSync(process.execPath, [hook], { encoding: 'utf8', input: JSON.stringify({ cwd, tool_name, tool_input: { command } }) });
