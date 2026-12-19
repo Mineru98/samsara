@@ -1,0 +1,5 @@
+# commit 02916012771a3ef70fb82b79e85aca560bb31ab5 node v26.15.0 Linux aarch64
+# command: node --test skills/issue-plan/scripts/issue-plan-register.test.mjs (reporter: tap + 도착 시각 기록)
+run1 exit=0 elapsed=958s # tests 115 # pass 115 # fail 0 # cancelled 0 
+run2 exit=0 elapsed=955s # tests 115 # pass 115 # fail 0 # cancelled 0 
+run3 exit=0 elapsed=934s # tests 115 # pass 115 # fail 0 # cancelled 0 

@@ -1,0 +1,4 @@
+# 메인 체크아웃(main cd154bfe, 수정 없음)에서 같은 검사
+# command: node scripts/platform-table.mjs --check
+✗ Linux aarch64 · 저장소 검사: 코드 트리가 다르다: docs/platforms.md 7f43c6800caf, HEAD ec8465186bd0. 다시 측정한다
+exit=1

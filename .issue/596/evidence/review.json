@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "issue": 596,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "d23b449c4812d8c28af3e12a64a9f17ab3e8751d",
+  "reviewedSha": "02916012771a3ef70fb82b79e85aca560bb31ab5",
+  "coverage": {
+    "total_files": 5,
+    "reviewed_files": 5,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "scripts/release-check-runner.mjs",
+      "start_line": 9,
+      "end_line": 13,
+      "category": "bug",
+      "severity": "medium",
+      "content": "SAMSARA_RELEASE_CHECK_FILE_TIMEOUT_MS 검증이 Number.isSafeInteger 와 >0 만 본다. setTimeout 은 2147483647ms(약 24.8일)를 넘는 값을 받으면 TimeoutOverflowWarning 을 내고 지연을 1ms 로 바꾼다(node v26 에서 `setTimeout(..., 2**31)` 가 곧바로 실행되는 것을 확인했다). 그래서 \"사실상 제한 없음\" 의도로 큰 값(예: 9999999999)을 주면 파일마다 시작 직후 timeout=...ms 를 찍고 SIGKILL 되어 exit=124 로 전부 실패한다. 상한(2**31-1) 검사를 추가하거나 초과하면 거부해야 한다."
+    },
+    {
+      "path": "scripts/release-check-runner.mjs",
+      "start_line": 39,
+      "end_line": 42,
+      "category": "bug",
+      "severity": "low",
+      "content": "정리(clearTimeout, rmSync(progressDir))가 child 의 exit 이벤트에만 걸려 있다. Node 문서상 spawn 이 error 를 내면 exit 는 오지 않을 수 있다. 그 경우 error 핸들러가 exitCode=1 만 정하고, 활성 타이머가 이벤트 루프를 잡아 runner 가 제한 시간(기본 30분)까지 살아 있다가 끝나며 그 뒤 timeout 줄이 잘못 찍힌다. progressDir 도 남는다. error 핸들러에서도 clearTimeout 과 rmSync 를 해야 한다."
+    }
+  ]
+}

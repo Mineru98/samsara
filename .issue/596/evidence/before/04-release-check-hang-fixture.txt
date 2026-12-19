@@ -1,0 +1,3 @@
+# commit 8cd41b6e4a65223587698fe07298d826e268a527 2026-12-19T09:06:35Z Linux aarch64 node v26.15.0 git 2.43.0 wt=available pwsh=missing
+# release-check-runner: signal=SIGKILL
+exit=124 elapsed=30s (외부 timeout 30s)
