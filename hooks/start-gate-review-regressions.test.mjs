@@ -299,7 +299,15 @@ test('비관리 위치의 일반 실행은 위임하고 관리 저장소 대상 
     `nice git -C ${quoted} commit -m x`, `stdbuf -oL git -C ${quoted} switch -c feat/43-test`, `find ${quoted} -exec git -C ${quoted} commit -m x \\;`,
     `make -C ${quoted} commit`, `git -c alias.x='!git -C ${managed} commit -m x' x`,
     `cp a ${quoted}/file`, `tee ${quoted}/file`, `sed -i s/a/b/ ${quoted}/file`, `node ${quoted}/script.mjs`,
+    `GIT_DIR=${quoted}/.git GIT_WORK_TREE=${quoted} /usr/lib/git-core/git-commit -m x`, `env GIT_DIR=${quoted}/.git make commit`,
+    'cp a ~/managed-595/file', 'tee ~/managed-595/file',
   ];
+  // HOME 은 파일 머리에서 testHome 으로 바꿨다. ~ 경로가 관리 저장소를 가리키는 경우를 본다.
+  const homeManaged = path.join(testHome, 'managed-595');
+  assert.equal(spawnSync('git', ['init', '-q', '-b', 'feat/42-test', homeManaged]).status, 0);
+  mkdirSync(path.join(homeManaged, '.issue'));
+  t.after(() => rmSync(homeManaged, { recursive: true, force: true }));
+  general.push('grep -C 2 needle README.md', 'curl -C - -O https://example.invalid/a', 'node build.mjs --out dist/git', 'cp a ~/elsewhere/file');
   const decide = (command, cwd, tool_name) => {
     const result = spawnSync(process.execPath, [hook], { encoding: 'utf8', input: JSON.stringify({ cwd, tool_name, tool_input: { command } }) });
     assert.equal(result.status, 0, result.stderr);

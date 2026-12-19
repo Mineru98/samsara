@@ -167,10 +167,14 @@ function editTarget(target, cwd, switched = null) {
 
 // 셸 인자가 관리 저장소 안의 경로를 가리키는지 본다. 확인하지 못하면 가리킨다고 본다.
 function managedPath(text, cwd) {
-  const value = text.startsWith('-') && text.includes('=') ? text.slice(text.indexOf('=') + 1) : text;
+  const value = (text.startsWith('-') && text.includes('=')) || /^[A-Za-z_][A-Za-z0-9_]*=/.test(text) ? text.slice(text.indexOf('=') + 1) : text;
   if (!value.includes('/') && !value.includes(path.sep) && !value.startsWith('~')) return false;
   const expanded = value === '~' || value.startsWith('~/') ? path.join(homedir(), value.slice(1)) : value;
-  try { return Boolean(context(path.resolve(cwd, expanded))?.managed); } catch { return true; }
+  // `.git` 안쪽은 작업 트리가 아니라 비관리로 보이므로 그 바깥 작업 트리로 판정한다.
+  const resolved = path.resolve(cwd, expanded).split(path.sep);
+  const gitIndex = resolved.indexOf('.git');
+  const target = gitIndex > 0 ? resolved.slice(0, gitIndex).join(path.sep) || path.sep : resolved.join(path.sep);
+  try { return Boolean(context(target)?.managed); } catch { return true; }
 }
 
 function shellAction(action) {
