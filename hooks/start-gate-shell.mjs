@@ -9,6 +9,7 @@ const issueRef = value => /^[^/]+\/\d+-[^/]+$/.test(value);
 const assignment = value => /^[a-zA-Z_][a-zA-Z0-9_]*=/.test(value);
 const name = value => path.basename(value);
 const shells = new Set(['sh', 'bash', 'zsh', 'dash', 'ksh', 'fish']);
+const interpreters = new Set(['sh', 'bash', 'zsh', 'dash']);
 const wrappers = new Set(['exec', 'xargs', 'env', 'nohup', 'timeout', 'command', 'builtin']);
 const gitCommands = new Set(['branch', 'checkout', 'commit', 'describe', 'diff', 'grep', 'help', 'log', 'ls-files', 'merge', 'rev-parse', 'show', 'show-ref', 'status', 'switch', 'version', 'worktree']);
 const issueStart = fileURLToPath(new URL('../skills/issue-start/scripts/issue-start.mjs', import.meta.url));
@@ -127,6 +128,16 @@ function reinterpretedWords(words) {
     const target = name(next.text);
     return next.dynamic || shells.has(target) || target === 'git' || (word === 'env' && ['-S', '--split-string'].includes(next.text));
   }));
+}
+
+// 리터럴 스크립트 경로를 넘긴 셸 실행은 `./x.sh` 와 같게 본다. `-c` 문자열은 다시 검사하도록 돌려준다(#599).
+function shellScript(words) {
+  const [command, target, inline] = words;
+  if (!command || command.dynamic || !target || target.dynamic) return null;
+  const interpreter = interpreters.has(name(command.text));
+  if (!interpreter && !['source', '.'].includes(command.text)) return null;
+  if (interpreter && target.text === '-c') return inline && !inline.dynamic ? { inline: inline.text } : null;
+  return target.text.startsWith('-') ? null : { inline: null };
 }
 
 function reinterpretedSyntax(input) {
@@ -512,10 +523,10 @@ function discoverCandidates(words, cwd, deadline) {
   return [];
 }
 
-export function shellActions(command, cwd, { deadline = Date.now() + 3500, worktree = () => null, managedPath = () => false } = {}) {
-  if (typeof command !== 'string') return [];
+function analyze(command, cwd, { deadline = Date.now() + 3500, worktree = () => null, managedPath = () => false } = {}) {
+  if (typeof command !== 'string') return { actions: [], strict: false };
   const override = '--allow-pending-predecessors';
-  if (command.includes(override)) return [{ kind: 'override' }];
+  if (command.includes(override)) return { actions: [{ kind: 'override' }], strict: false };
   let normalized = '', quote = '';
   for (let i = 0; i < command.length; i++) {
     const c = command[i];
@@ -535,8 +546,8 @@ export function shellActions(command, cwd, { deadline = Date.now() + 3500, workt
     if ((c === "'" && quote !== '"') || (c === '"' && quote !== "'")) quote = quote ? '' : c;
     normalized += c;
   }
-  if (normalized.includes(override) || tokenize(normalized).some(token => token.text?.includes(override) || (token.dynamic && token.text?.includes('--allow-pending-')))) return [{ kind: 'override' }];
-  if (typeof cwd !== 'string') return [];
+  if (normalized.includes(override) || tokenize(normalized).some(token => token.text?.includes(override) || (token.dynamic && token.text?.includes('--allow-pending-')))) return { actions: [{ kind: 'override' }], strict: false };
+  if (typeof cwd !== 'string') return { actions: [], strict: false };
   const documents = heredocs(normalized);
   const expanded = substitutions(documents.output);
   expanded.nested.push(...documents.nested);
@@ -563,16 +574,28 @@ export function shellActions(command, cwd, { deadline = Date.now() + 3500, workt
   segments.push({ words, targets, preceding, following: null, redirection, outputRedirect, unresolvedOutput });
   const unsafeSyntax = reinterpretedSyntax(normalized);
   const allWords = tokenize(normalized).filter(token => !token.op);
+  // 셸 스크립트 실행 명령은 비관리 완화를 끄는 재해석 판정에서 빼고, `-c` 문자열은 같은 cwd 에서 다시 판정한다(#599).
+  const plainWords = [], inline = [];
+  let unit = [];
+  for (const token of [...tokenize(normalized), { op: 'end' }]) {
+    if (!token.op) { unit.push(token); continue; }
+    const script = shellScript(unit);
+    if (!script) plainWords.push(...unit);
+    else if (script.inline !== null) inline.push(analyze(script.inline, cwd, { deadline, worktree, managedPath }));
+    unit = [];
+  }
   const reinterpreted = unsafeQuoted(command) || unsafeSyntax || reinterpretedWords(allWords);
   if (!reinterpreted && command === expanded.output && !command.includes('\r') && isUnmanagedRead(segments, cwd, command)) {
-    return [{ kind: 'unmanaged-read', cwd }];
+    return { actions: [{ kind: 'unmanaged-read', cwd }], strict: false };
   }
   const unsafe = reinterpreted || tokens.some(token => token.op && !['&&', ';', '\n'].includes(token.op))
     || segments.some(segment => !supportedSegment(segment.words, cwd) || reinterpretedWords(segment.words));
-  const actions = unsafeSyntax ? [] : expanded.nested.flatMap(text => shellActions(text, cwd, { deadline, worktree, managedPath }).map(action => {
+  const nestedAction = action => {
     if (action.kind === 'commit' || action.kind === 'create') return { kind: 'ambiguous', cwd: action.cwd, candidate: action.kind };
     return action;
-  }));
+  };
+  const actions = unsafeSyntax ? [] : expanded.nested.flatMap(text => shellActions(text, cwd, { deadline, worktree, managedPath }).map(nestedAction));
+  for (const result of inline) actions.push(...result.actions.map(nestedAction));
   if (unsafeSyntax || tokens.some(token => token.op === '>')) actions.push({ kind: 'unresolved-managed', cwd });
   if (unsafe && allWords.some(word => /^(?:-C|--(?:chdir|git-dir|work-tree)(?:=|$))/.test(word.text))) {
     actions.push({ kind: 'ambiguous', cwd });
@@ -582,7 +605,7 @@ export function shellActions(command, cwd, { deadline = Date.now() + 3500, workt
   const gitWord = text => /^(?:git(?:-.+)?|wt)$/.test(path.isAbsolute(text) ? name(text) : text);
   const locationOption = (text, index) => /^--(?:chdir|git-dir|work-tree|directory)(?:=|$)/.test(text)
     || (text === '-C' && allWords.slice(0, index).some(word => ['env', 'make', 'gmake'].includes(name(word.text))));
-  let strict = reinterpreted || allWords.some((word, index) => gitWord(word.text) || locationOption(word.text, index));
+  let strict = unsafeQuoted(command) || unsafeSyntax || reinterpretedWords(plainWords) || inline.some(result => result.strict) || allWords.some((word, index) => gitWord(word.text) || locationOption(word.text, index));
   const inspected = new Set(), switched = new Map();
   for (const [index, segment] of segments.entries()) {
     if (unsafe && !inspected.has(current)) { actions.push({ kind: 'managed-ambiguous', cwd: current }); inspected.add(current); }
@@ -620,5 +643,10 @@ export function shellActions(command, cwd, { deadline = Date.now() + 3500, workt
     }
     if (result.changes) stateChanged = true;
   }
+  return { actions, strict };
+}
+
+export function shellActions(command, cwd, options) {
+  const { actions, strict } = analyze(command, cwd, options);
   return strict ? actions.map(action => ({ ...action, strict: true })) : actions;
 }
