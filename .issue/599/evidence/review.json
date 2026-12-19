@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "issue": 599,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "7176b11b0c2bfa15cce3fdb5237bade030793717",
+  "reviewedSha": "7300c497cd0f07e45090ae14dd070640a8dece6d",
+  "coverage": {
+    "total_files": 2,
+    "reviewed_files": 2,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "hooks/start-gate-shell.mjs",
+      "start_line": 581,
+      "end_line": 586,
+      "category": "maintainability",
+      "severity": "low",
+      "content": "재해석 판정에서 뺄 셸 스크립트 명령 단위(plainWords)는 tokenize(normalized)를 연산자마다 잘라 만들고, 실제 -c 재판정·/dev 경로 판정(614행 shellScript(segment.words))은 리다이렉션 대상을 뺀 segments 단어로 한다. 두 기준이 달라 같은 명령을 서로 다르게 볼 수 있다. 예: 비관리 main 에서 `bash x.sh > log` 은 위임되지만 `bash > log x.sh` 는 단위가 [bash] 로 잘려 strict 가 되어 거부된다(새 hook 으로 실행해 확인). 지금 어긋나는 방향은 거부 쪽이라 보안 우회는 아니다. 다만 한쪽만 고치면 \"재해석에서 빠졌는데 -c 문자열은 다시 판정하지 않는\" 조합이 생길 수 있다. segments 를 기준으로 한 번만 판정하도록 합치거나, 두 기준이 같아야 한다는 주석을 남기는 편이 안전하다."
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+# node --test hooks/*.test.mjs @ 7300c497
+ℹ tests 607
+ℹ suites 0
+ℹ pass 607
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 74185.321153
+
+# #599 회귀 테스트
+  ✔ Bash 비관리 main 셸 스크립트 실행 위임 (600.59601ms)
+  ✔ Bash 비관리 main 재해석·관리 저장소 대상 거부 (1444.011198ms)
+  ✔ Bash 비관리 이슈 브랜치 셸 스크립트 실행 위임 (580.796837ms)
+  ✔ Bash 비관리 이슈 브랜치 재해석·관리 저장소 대상 거부 (1362.528472ms)
+  ✔ Bash Git 밖 셸 스크립트 실행 위임 (523.452059ms)
+  ✔ Bash Git 밖 재해석·관리 저장소 대상 거부 (1250.560289ms)
+  ✔ Bash gate 없는 관리 이슈 브랜치 셸 스크립트 실행 거부 (593.946703ms)
+  ✔ run_terminal_command 비관리 main 셸 스크립트 실행 위임 (648.057379ms)
+  ✔ run_terminal_command 비관리 main 재해석·관리 저장소 대상 거부 (1605.323633ms)
+  ✔ run_terminal_command 비관리 이슈 브랜치 셸 스크립트 실행 위임 (654.03557ms)
+  ✔ run_terminal_command 비관리 이슈 브랜치 재해석·관리 저장소 대상 거부 (1503.529808ms)
+  ✔ run_terminal_command Git 밖 셸 스크립트 실행 위임 (491.073261ms)
+  ✔ run_terminal_command Git 밖 재해석·관리 저장소 대상 거부 (1359.560972ms)
+  ✔ run_terminal_command gate 없는 관리 이슈 브랜치 셸 스크립트 실행 거부 (675.404869ms)
+✔ 비관리 위치의 셸 스크립트 실행은 위임하고 재해석·관리 저장소 대상은 거부한다 (#599) (13321.022372ms)
+  ✔ 셸 스크립트 파일 (38.951465ms)
