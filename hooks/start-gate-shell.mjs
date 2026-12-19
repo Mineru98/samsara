@@ -138,7 +138,8 @@ function shellScript(words) {
   if (!command || command.dynamic || !target || target.dynamic) return null;
   const interpreter = interpreters.has(name(command.text));
   if (!interpreter && !['source', '.'].includes(command.text)) return null;
-  if (interpreter && target.text === '-c') return inline && !inline.dynamic && !option(inline) ? { inline: inline.text } : null;
+  // zsh 의 `-c` 문자열은 bash 문법으로 다시 판정할 수 없다(`=git`, 글롭 한정자).
+  if (interpreter && target.text === '-c') return name(command.text) !== 'zsh' && inline && !inline.dynamic && !option(inline) ? { inline: inline.text } : null;
   return option(target) ? null : { inline: null, path: target.text };
 }
 
