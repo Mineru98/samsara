@@ -418,6 +418,11 @@ test('비관리 위치의 Git 단독·연결 명령은 위임하고 관리 저�
     "printf '[core]\\n\\thooksPath = h\\n' > cfg; cat cfg | tee -a .git/config && git commit -m x", "cp cfg .git/config; git diff",
     "sed -i 's/a/b/' .git/config && git fetch", "echo '* filter=x' > .gitattributes && git add .",
   ];
+  // Git 의 `--output` 으로 설정을 쓰는 명령. 비관리 main·Git 밖은 이전 판정(7fd21091)부터 위임했으므로 이슈 형식 브랜치에서 거부 유지를 본다.
+  const keptOnIssue = [
+    'git log -1 --format=%x5bcore%x5d%nfsmonitor=x --output=.git/config && git status', 'git show -s --format=x --outp=.git/config && git status',
+    'git diff --output .git/config; git status',
+  ];
   const decide = (command, cwd, tool_name) => {
     const result = spawnSync(process.execPath, [hook], { encoding: 'utf8', input: JSON.stringify({ cwd, tool_name, tool_input: { command } }) });
     assert.equal(result.status, 0, result.stderr);
@@ -430,7 +435,7 @@ test('비관리 위치의 Git 단독·연결 명령은 위임하고 관리 저�
       });
       await t.test(`${tool} ${label} 관리 저장소 대상·재해석·override 거부`, () => {
         // `managed-issue` 상대 경로는 Git 밖 폴더에서만 관리 저장소를 가리킨다. 다른 위치에서는 없는 폴더라 Git 이 실패한다.
-        const targets = cwd === outside ? kept : kept.filter(command => command !== 'git -C managed-issue commit -m x');
+        const targets = [...(cwd === outside ? kept : kept.filter(command => command !== 'git -C managed-issue commit -m x')), ...(cwd === issue ? keptOnIssue : [])];
         assert.deepEqual(targets.map(command => [command, decide(command, cwd, tool)]), targets.map(command => [command, 'deny']));
       });
     }
