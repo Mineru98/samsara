@@ -615,7 +615,12 @@ function analyze(command, cwd, { deadline = Date.now() + 3500, worktree = () => 
     const index = words.findIndex(word => gitWord(word.text));
     if (index < 0) return true;
     if (index > 0 || name(words[0].text) !== 'git' || words.slice(1).some(word => gitWord(word.text))) return false;
-    if (words.some(word => /^--(?:upload-pack|receive-pack|exec)(?:=|$)/.test(word.text))) return false;
+    // Git 은 모호하지 않은 long 옵션 약어(`--upl=…`)를 받으므로 접두어도 본다. `git grep -O` 는 셸 명령을 실행한다.
+    if (words.some(word => {
+      const option = /^--([^=]+)/.exec(word.text)?.[1];
+      return (option && ['upload-pack', 'receive-pack', 'exec', 'open-files-in-pager'].some(full => full.startsWith(option)))
+        || (words.slice(1).find(item => item.text !== '--no-pager')?.text === 'grep' && /^-[^-]*O/.test(word.text));
+    })) return false;
     let i = 1;
     while (words[i]?.text === '--no-pager') i++;
     return relaxedGit.has(words[i]?.text);

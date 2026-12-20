@@ -409,6 +409,10 @@ test('비관리 위치의 Git 단독·연결 명령은 위임하고 관리 저�
     "git submodule foreach 'cd .. && cd managed-issue && git commit -m x'", "git filter-branch --tree-filter 'cd .. && cd managed-issue && git commit -m x'",
     "git fetch --upload-pack='cd .. && cd managed-issue && git commit -m x' .", 'nice git -C managed-issue commit -m x', 'stdbuf -oL git -C managed-issue switch -c feat/43-test',
     'find . -maxdepth 0 -exec git -C managed-issue commit -m x \\;', 'git -C managed-issue commit -m x', 'true; git -C managed-issue switch -c feat/43-test',
+    // Git 은 long 옵션 약어를 받는다. `git grep -O` 는 셸 명령을 실행한다.
+    "git fetch --upload-pac='cd .. && cd managed-issue && git commit -m x' .", "git pull --upl='cd .. && cd managed-issue && git commit -m x' .",
+    "git ls-remote --upl='cd .. && cd managed-issue && git commit -m x' .", "true; git grep -O'cd .. && cd managed-issue && git commit -m x' needle",
+    "true; git --no-pager grep -nO'cd .. && cd managed-issue && git commit -m x' needle", "true; git grep --open='cd .. && cd managed-issue && git commit -m x' needle",
   ];
   const decide = (command, cwd, tool_name) => {
     const result = spawnSync(process.execPath, [hook], { encoding: 'utf8', input: JSON.stringify({ cwd, tool_name, tool_input: { command } }) });
