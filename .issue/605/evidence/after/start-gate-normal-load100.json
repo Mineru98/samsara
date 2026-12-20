@@ -1,0 +1,49 @@
+{
+  "hook": "hooks/start-gate.mjs",
+  "mode": "normal(/home/mineru/Documents/Github/samsara-issue-605)",
+  "runs": 20,
+  "load": 100,
+  "cpus": 20,
+  "loadavg": [
+    "85.12",
+    "30.96",
+    "16.81"
+  ],
+  "limitMs": 5000,
+  "node": "v26.15.0",
+  "ms": {
+    "min": 73,
+    "median": 162,
+    "p95": 251,
+    "max": 276
+  },
+  "timedOut": 0,
+  "decisions": {
+    "delegate": 20
+  },
+  "stderr": [
+    ""
+  ],
+  "samples": [
+    76,
+    208,
+    141,
+    73,
+    85,
+    185,
+    218,
+    119,
+    150,
+    143,
+    162,
+    153,
+    182,
+    182,
+    184,
+    174,
+    155,
+    251,
+    276,
+    175
+  ]
+}

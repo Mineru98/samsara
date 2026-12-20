@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "issue": 605,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "0bf82098ebb0d376af891124693117efbd3a7584",
+  "reviewedSha": "4f62f95afe73301b927bc5bc0c94ecd580b5c8c1",
+  "coverage": {
+    "total_files": 7,
+    "reviewed_files": 7,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "hooks/start-gate.mjs",
+      "start_line": 14,
+      "end_line": 15,
+      "category": "documentation",
+      "severity": "low",
+      "content": "주석은 'stdin 기한 뒤 git 확인에 최소 1초'를 준다고 하지만, read-stdin.mjs:17 의 minimumWait(200ms) 때문에 기동이 2.3초를 넘기면 stdin 읽기는 '기동 시각+200ms' 이후에 끝날 수 있고, deadline(프로세스 시작+3.5초)은 그대로라 git 확인 여유는 1초보다 줄어든다. 기동이 약 3.3초를 넘기면 git() 이 line 23-24 에서 곧바로 'git deadline expired' 를 던져, read-stdin 이 살려 읽은 정상 입력도 git 이 필요한 경로에서는 deny 된다. fail-closed 라 안전 쪽이지만, '늦은 기동에도 이미 들어온 입력을 읽는다'는 #605 리뷰 보완은 start-gate 에서는 기동 2.3~3.3초 구간에서만 실효가 있다. 주석을 실제 보장(정상 기동일 때 최소 1초)으로 고치거나 이 한계를 명시하는 것이 좋다. 이 구간을 검증하는 start-gate 수준 테스트도 없다(read-stdin.test.mjs 는 모듈 단독만 검증)."
+    },
+    {
+      "path": "hooks/issue-create.mjs",
+      "start_line": 164,
+      "end_line": 174,
+      "category": "other",
+      "severity": "low",
+      "content": "이전에는 기한 없이 입력을 기다려 2.5~5초 사이에 도착한 입력도 검사했지만, 이제 readStdin 기한(프로세스 시작 기준 2.5초, read-stdin.mjs:6,17) 뒤에는 'stdin timeout' 안내만 남기고 fail-open 으로 통과한다. 따라서 호스트가 입력을 늦게 쓰는 부하 상황에서 gh issue create 차단 판정이 검사 없이 건너뛰어진다. 이슈가 의도한 트레이드오프(hook 제한 전 종료)로 보이나, 기한 후 통과가 검사 생략을 뜻한다는 점을 주석에 남겨 두면 좋다."
+    }
+  ]
+}

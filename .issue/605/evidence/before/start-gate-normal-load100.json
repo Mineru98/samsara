@@ -1,0 +1,49 @@
+{
+  "hook": "/tmp/claude-1000/-home-mineru-Documents-Github-samsara-issue-605/8d8ee634-ebf5-4baf-a7b9-8417d9e03255/scratchpad/base-0bf8/hooks/start-gate.mjs",
+  "mode": "normal(/home/mineru/Documents/Github/samsara-issue-605)",
+  "runs": 20,
+  "load": 100,
+  "cpus": 20,
+  "loadavg": [
+    "10.72",
+    "7.22",
+    "8.77"
+  ],
+  "limitMs": 5000,
+  "node": "v26.15.0",
+  "ms": {
+    "min": 78,
+    "median": 124,
+    "p95": 235,
+    "max": 270
+  },
+  "timedOut": 0,
+  "decisions": {
+    "delegate": 20
+  },
+  "stderr": [
+    ""
+  ],
+  "samples": [
+    113,
+    124,
+    211,
+    235,
+    117,
+    178,
+    130,
+    115,
+    88,
+    218,
+    180,
+    103,
+    86,
+    90,
+    92,
+    270,
+    78,
+    142,
+    146,
+    210
+  ]
+}
