@@ -1,7 +1,8 @@
-# 수정 후 (fix/602-hook-stdin-eagain, node v26.15.0) — sh repro.sh <repo> 20, 입력: git status
-start-gate    pipe          allow=20/20 deny=0 inspection-failed=0
-start-gate    redirect      allow=20/20 deny=0 inspection-failed=0
-start-gate    delayed-pipe  allow=20/20 deny=0 inspection-failed=0
-issue-create  pipe          allow=20/20 deny=0 inspection-failed=0
-issue-create  redirect      allow=20/20 deny=0 inspection-failed=0
-issue-create  delayed-pipe  allow=20/20 deny=0 inspection-failed=0
+# 수정 후 (fix/602-hook-stdin-eagain 작업 트리, stdin 판정 기한 포함, node v26.15.0) — repro.sh v2 <repo> 20, 입력: git status
+start-gate    pipe          allow=20/20 deny=0 inspection-failed=0 other=0
+start-gate    redirect      allow=20/20 deny=0 inspection-failed=0 other=0
+start-gate    delayed-pipe  allow=20/20 deny=0 inspection-failed=0 other=0
+start-gate    never-closed  allow=0/3 deny=0 inspection-failed=3 other=0
+issue-create  pipe          allow=20/20 deny=0 inspection-failed=0 other=0
+issue-create  redirect      allow=20/20 deny=0 inspection-failed=0 other=0
+issue-create  delayed-pipe  allow=20/20 deny=0 inspection-failed=0 other=0

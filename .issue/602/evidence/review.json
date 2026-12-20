@@ -5,7 +5,7 @@
   "status": "reviewed",
   "base": "main",
   "mergeBase": "77d023d3d1f4d2f7d0ef3ffa26217ec1b37c2053",
-  "reviewedSha": "d7a08af5fe5a81d082f5f12501ca79d46a4ba7c7",
+  "reviewedSha": "fb98ec331729bcd734464f4d3a1d127417cf6e38",
   "coverage": {
     "total_files": 4,
     "reviewed_files": 4,
@@ -14,11 +14,27 @@
   "findings": [
     {
       "path": "hooks/start-gate-fail-closed.test.mjs",
+      "start_line": 110,
+      "end_line": 125,
+      "category": "test",
+      "severity": "low",
+      "content": "'닫히지 않는 입력' 하위 테스트는 시간 제한을 걸지 않았다. 5초 기준은 자식 프로세스가 끝난 뒤 123행의 `Date.now() - started < 5000` 단언으로만 확인한다. 나중에 readInput() 의 기한 처리나 237행의 process.stdin.destroy() 가 망가지면 자식은 끝나지 않는다. 그러면 이 테스트는 실패로 보고되지 않고 node --test 전체가 무한히 멈춘다(node:test 의 기본 timeout 은 Infinity). t.test(name, { timeout: 6000 }, ...) 로 제한을 걸거나, 일정 시간이 지나면 child.kill() 하고 실패를 보고해 회귀가 hang 이 아닌 실패로 드러나게 하는 편이 좋다."
+    },
+    {
+      "path": "hooks/start-gate-fail-closed.test.mjs",
       "start_line": 72,
       "end_line": 84,
       "category": "maintainability",
       "severity": "low",
-      "content": "늦게 쓰는 파이프로 hook 을 실행하는 runDelayed 헬퍼가 hooks/issue-create.test.mjs 32-44행에 같은 내용으로 한 번 더 있다. 다른 점은 hook 경로뿐이다. 두 hook 의 stdin 회귀 재현 조건(지연 시간, stdio 구성)이 앞으로 따로 바뀔 수 있으니, tests/ 아래 공용 헬퍼(예: runDelayed(hookPath, input, delay))로 빼 두는 편이 낫다. 동작 결함은 아니다. 참고로 이 테스트를 기반 커밋 77d023d3 의 hook 에 돌리면 두 지연 입력 테스트가 실패하고, 대상 커밋에서는 통과한다. 회귀를 실제로 재현한다."
+      "content": "runDelayed() 가 hooks/issue-create.test.mjs 32-44행과 hook 경로만 빼고 한 줄 한 줄 같다. 같은 파일 113-122행의 '닫히지 않는 입력' 테스트도 spawn·stdout/stderr 수집·close 처리를 다시 펼쳐 쓴다. 자식을 띄우고 출력을 모으는 helper 를 하나로 묶어 hook 경로와 입력 방식(지연 end / write 만 하고 열어 둠)을 인자로 받게 하면 중복이 사라진다(규칙: Duplicate Code)."
+    },
+    {
+      "path": "hooks/issue-create.mjs",
+      "start_line": 164,
+      "end_line": 171,
+      "category": "bug",
+      "severity": "low",
+      "content": "start-gate.mjs 는 readInput() 으로 stdin 읽기에 기한을 두었다. 반면 issue-create.mjs 는 `await readText(process.stdin)` 에 기한이 없다. 그래서 stdin 이 닫히지 않으면 hooks.json 의 hook timeout(5초)에 강제 종료될 때까지 멈춰 있다. 이 hook 은 실패해도 통과(fail-open)라서 보안 영향은 없다. 하지만 이 경우 'inspection failed' 진단이 남지 않고 timeout 으로만 끝나며, 매 도구 호출이 5초씩 늦어질 수 있다. 이번 이슈 범위(start-gate 만 기한 적용)와 맞는 선택이라면 의도를 주석으로 남기고, 아니라면 같은 기한 처리를 적용하는 것을 검토할 만하다."
     }
   ]
 }
