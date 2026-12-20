@@ -227,10 +227,10 @@ function unsafeQuoted(input) {
 
 function tokenize(input) {
   const tokens = [];
-  let text = '', active = false, dynamic = false, quoted = false, quote = '', escaped = false;
+  let text = '', active = false, dynamic = false, quoted = false, quote = '', escaped = false, brace = false;
   const emit = () => {
-    if (active) tokens.push({ text, dynamic, quoted });
-    text = ''; active = false; dynamic = false; quoted = false;
+    if (active) tokens.push(brace ? { text, dynamic, quoted, brace } : { text, dynamic, quoted });
+    text = ''; active = false; dynamic = false; quoted = false; brace = false;
   };
   for (let i = 0; i < input.length; i++) {
     const c = input[i];
@@ -262,8 +262,12 @@ function tokenize(input) {
     if (c === '$' || c === '`' || c === '*' || c === '?' || c === '[' || c === '~') dynamic = true;
     if (c === '#' && !active) { while (i + 1 < input.length && input[i + 1] !== '\n') i++; continue; }
     if (' \t\r'.includes(c)) { emit(); continue; }
+    // 단어에 붙은 `{`·`}` 는 중괄호 확장(`GI{T,}_DIR`, `{a..b}`)이라 셸이 단어를 바꾼다. 양쪽 단어에 표시해 둔다(#603).
+    const glued = (c === '{' || c === '}') && i + 1 < input.length && !' \t\r\n;&|<>()'.includes(input[i + 1]);
+    if ((c === '{' || c === '}') && active) brace = true;
     if (';\n&|<>(){}'.includes(c)) {
       emit();
+      if (glued) brace = true;
       let op = c;
       if ((c === '&' || c === '|') && input[i + 1] === c) op += input[++i];
       tokens.push({ op });
@@ -617,7 +621,7 @@ function analyze(command, cwd, { deadline = Date.now() + 3500, worktree = () => 
     || (text === '-C' && allWords.slice(0, index).some(word => ['env', 'make', 'gmake'].includes(name(word.text))));
   // Git 은 명령 단위 맨 앞에서 전역 옵션 없이(`--no-pager` 만 허용) 셸을 실행하지 않는 하위 명령으로 부를 때만 완화한다(#603).
   // 래퍼·`-C`·`-c` 로 대상을 바꾸거나 alias·`rebase -x`·`submodule foreach`·`--upload-pack` 처럼 셸을 실행하는 Git,
-  // `GIT_*` 환경 변수나 동적 단어가 함께 있는 Git 은 이전 판정을 따른다.
+  // `GIT_*` 환경 변수나 동적 단어(중괄호 확장 포함)가 함께 있는 Git 은 이전 판정을 따른다.
   const directGit = words => {
     const index = words.findIndex(word => gitWord(word.text));
     if (index < 0) return true;
@@ -643,7 +647,7 @@ function analyze(command, cwd, { deadline = Date.now() + 3500, worktree = () => 
   const writes = tokenize(normalized).some(token => token.op === '>') || units.some(words => words.some(word => fileWriters.has(name(word.text)))
     || (words.some(word => ['sed', 'perl'].includes(name(word.text))) && words.some(word => /^-[^-]*i/.test(word.text) || word.text.startsWith('--in-place'))));
   const gitRedirected = allWords.some(word => gitWord(word.text))
-    && (writes || allWords.some(word => word.dynamic || gitVariable.test(word.text)) || !units.every(directGit));
+    && (writes || allWords.some(word => word.dynamic || word.brace || gitVariable.test(word.text)) || !units.every(directGit));
   let strict = unsafeQuoted(command) || unsafeSyntax || reinterpretedWords(plainWords) || gitRedirected
     || allWords.some((word, index) => locationOption(word.text, index));
   const inspected = new Set(), switched = new Map();
