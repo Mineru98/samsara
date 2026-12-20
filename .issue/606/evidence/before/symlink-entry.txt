@@ -1,0 +1,6 @@
+# 201d26d18e755456434ac1d9026d385d17e8e630 Linux aarch64 node v26.15.0 — 입력: gh issue create (관리 저장소 cwd)
+## 실제 경로로 실행: node <repo>/hooks/issue-create.mjs
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"이슈 본문을 검사하려면 issue-create.mjs create --title <제목> --body-file <파일>을 사용하세요."}}
+rc=0
+## 심볼릭 링크 경로로 실행: node <link-to-repo>/hooks/issue-create.mjs
+rc=0 (출력 없음 = 검사 없이 통과)

@@ -1,0 +1,570 @@
+▶ 공개 입력 계약은 리뷰에서 발견된 우회와 정상 대조를 구분한다
+  ✖ R1a 끊어진 링크는 issue 예외가 아니다 (227.555791ms)
+  ✔ R2a env git commit -m x (80.267208ms)
+  ✔ R2a wt switch -c feat/42-new (71.42825ms)
+  ✔ R2a 출력 문자열은 위임한다 (29.469583ms)
+  ✔ R3a 손상된 warning은 ready가 아니다 (94.735709ms)
+  ✔ R3a 손상된 blocker은 ready가 아니다 (93.832541ms)
+  ✔ R3a 손상된 reason은 ready가 아니다 (94.37825ms)
+  ✔ R5 선행 0은 정식 번호 기록을 읽는다 (110.85575ms)
+✖ 공개 입력 계약은 리뷰에서 발견된 우회와 정상 대조를 구분한다 (866.036291ms)
+▶ 셸 해석이 불확실하면 미통과 이슈에서는 거부하고 ready에서는 위임한다
+  ✔ missing glob와 변수 override (28.519208ms)
+  ✔ missing 변수 인자 (79.029125ms)
+  ✔ missing glob 인자 (78.829583ms)
+  ✔ missing ANSI-C 인용 (78.943208ms)
+  ✔ missing locale 인용 (78.783834ms)
+  ✔ missing 스크립트 경유 (77.937834ms)
+  ✔ missing 인터프리터 경유 (77.672958ms)
+  ✔ missing 이름이 같은 다른 gate 스크립트 (79.622167ms)
+  ✔ missing alias 호출 (77.924916ms)
+  ✔ missing git 설정 alias (77.85825ms)
+  ✔ missing git alias (78.148208ms)
+  ✔ missing 대입 (79.074625ms)
+  ✔ missing 하위 셸 (78.492625ms)
+  ✔ ready glob와 변수 override (30.148583ms)
+  ✔ ready 변수 인자 (87.720917ms)
+  ✔ ready glob 인자 (87.507708ms)
+  ✔ ready ANSI-C 인용 (86.295ms)
+  ✔ ready locale 인용 (86.980416ms)
+  ✔ ready 스크립트 경유 (103.232333ms)
+  ✔ ready 인터프리터 경유 (101.736ms)
+  ✔ ready 이름이 같은 다른 gate 스크립트 (102.01125ms)
+  ✔ ready alias 호출 (101.168875ms)
+  ✔ ready git 설정 alias (101.8085ms)
+  ✔ ready git alias (104.254375ms)
+  ✔ ready 대입 (86.385667ms)
+  ✔ ready 하위 셸 (85.952667ms)
+  ✔ 정적 명령 git status (28.897875ms)
+  ✔ 정적 명령 printf %s "literal" (30.089583ms)
+  ✔ 정적 명령 printf %s '$(literal)' (29.754125ms)
+  ✔ 정적 명령 node '/private/tmp/samsara-606-fixed/skills/issue-start/scripts/issue-start.mjs' gate 42 (88.636083ms)
+✔ 셸 해석이 불확실하면 미통과 이슈에서는 거부하고 ready에서는 위임한다 (2337.672834ms)
+✔ 게이트 기록 없는 이슈 브랜치의 편집을 거부한다 (106.048541ms)
+✔ 셸에서 gate 기록 없이 이슈 브랜치를 생성하거나 커밋하면 거부한다 (979.03ms)
+✔ gate 기록 손상은 거부하고 유효한 ready는 허용한다 (311.29425ms)
+✖ 관리되지 않는 저장소와 .issue 파일은 허용하고 gate 직접 수정은 거부한다 (231.310708ms)
+✔ 다른 cwd와 symlink를 통한 gate 직접 수정과 .issue 우회를 막는다 (230.762375ms)
+✔ 별도 Git 디렉터리를 쓰는 저장소도 관리 대상으로 판정한다 (109.727458ms)
+✖ 진행 중 merge의 충돌 해소는 허용하고 우회 옵션은 거부한다 (212.291292ms)
+▶ 설계서 §6 공개 hook 입력 표
+  ✔ R1a 링크 바깥의 없는 대상 (93.584042ms)
+  ✖ R1a 실제 신규 증거 (130.589708ms)
+  ✔ R1b 유사 접두사 (129.8465ms)
+  ✔ R1c 상대 경로 (130.951167ms)
+  ✔ R1c 링크 뒤 상위 경로 (130.67825ms)
+  ✔ R1c 순환 링크 (88.283542ms)
+  ✔ R1c 원본과 대상 모두 저장소 밖이면 위임 (101.309875ms)
+  ✔ R1b Edit 42.json 기록 직접 수정 금지 (108.730625ms)
+  ✔ R1b Edit new.json 기록 직접 수정 금지 (106.605916ms)
+  ✔ R1b Write 42.json 기록 직접 수정 금지 (107.590875ms)
+  ✔ R1b Write new.json 기록 직접 수정 금지 (109.151917ms)
+  ✔ R1b NotebookEdit 42.json 기록 직접 수정 금지 (106.885542ms)
+  ✔ R1b NotebookEdit new.json 기록 직접 수정 금지 (106.963958ms)
+  ✔ 로그인 하위 셸 (80.019459ms)
+  ✔ 비인용 heredoc 치환 (78.314875ms)
+  ✔ 셸 스크립트 파일 (80.105167ms)
+  ✔ 셸 표준 입력 (78.548709ms)
+  ✔ 대화형 셸 명령 (79.1585ms)
+  ✔ fish 스크립트 (96.329166ms)
+  ✔ eval 재해석 (88.424709ms)
+  ✔ source 스크립트 (79.886333ms)
+  ✔ 점 명령 스크립트 (79.687792ms)
+  ✔ exec 셸 (81.789792ms)
+  ✔ xargs git (79.23325ms)
+  ✔ nohup 셸 (77.890375ms)
+  ✔ timeout git (79.127834ms)
+  ✔ builtin git (78.3155ms)
+  ✔ env git 조회 (79.286083ms)
+  ✔ command git 조회 (78.098625ms)
+  ✔ here-string (79.692625ms)
+  ✔ 탭 제거 heredoc (78.79925ms)
+  ✔ 비인용 명령 치환 (78.938083ms)
+  ✔ 큰따옴표 명령 치환 (80.467334ms)
+  ✔ 백틱 치환 (78.769917ms)
+  ✔ 프로세스 입력 치환 (78.987708ms)
+  ✔ 프로세스 출력 치환 (78.753584ms)
+  ✔ 단일 인용 리터럴 치환 (31.311542ms)
+  ✔ 래퍼 일반 명령 (80.423834ms)
+  ✔ ANSI-C 명령어 (78.714375ms)
+  ✔ ANSI-C 16진수 명령어 (78.846ms)
+  ✔ ANSI-C 8진수 명령어 (78.176167ms)
+  ✔ ANSI-C 8진수 우회 옵션 (28.818834ms)
+  ✔ ANSI-C 16진수 출력도 거부 (78.615417ms)
+  ✔ ANSI-C 유니코드 출력도 거부 (79.241791ms)
+  ✔ ANSI-C NUL 출력도 거부 (79.848417ms)
+  ✔ ANSI-C 제어 문자 출력도 거부 (82.8225ms)
+  ✔ locale 인용 확장 거부 (78.252375ms)
+  ✔ locale 인용 명령 치환 거부 (78.692958ms)
+  ✔ ANSI-C 이스케이프 없는 출력 (78.825084ms)
+  ✔ locale 인용 출력 (78.415083ms)
+  ✔ 인접 인용 명령어 (78.646917ms)
+  ✔ 큰따옴표 명령어 (80.350917ms)
+  ✔ 동적 명령어 (82.581625ms)
+  ✔ 동적 Git 하위 명령 (79.923625ms)
+  ✔ ANSI-C 우회 옵션 (29.862709ms)
+  ✔ 정상 조회 (32.031125ms)
+  ✔ R2a env 직접 커밋 (79.605375ms)
+  ✔ R2a 대입과 command 직접 커밋 (79.869542ms)
+  ✔ R2a sudo 직접 커밋 (81.669ms)
+  ✔ R2a wt 짧은 생성 (70.130791ms)
+  ✔ R2a wt 옵션 값 뒤 생성 (71.896125ms)
+  ✔ R2b checkout 붙은 옵션 (70.823459ms)
+  ✔ R2b switch 긴 옵션 (72.855709ms)
+  ✔ R2b worktree 붙은 옵션 (71.59225ms)
+  ✔ R2b branch 추적 옵션 (79.611541ms)
+  ✔ R2b 빈 -C와 연쇄 (79.566708ms)
+  ✔ R2b 리터럴 cd (79.35825ms)
+  ✔ R2b 지원 밖 붙은 전역 -C (79.947458ms)
+  ✔ R2b 실패한 중간 -C (30.739834ms)
+  ✔ R2b 브랜치 조회 필터 (32.679791ms)
+  ✔ R2b 커밋 메시지의 생성 문자열 (70.89375ms)
+  ✔ R2c 동적 생성 대상 (88.368584ms)
+  ✔ R2c 지원 밖 위치 옵션 (117.498292ms)
+  ✔ R2c 파이프 속 커밋 후보 (119.103208ms)
+  ✔ R2c 상태 변경 뒤 커밋 (103.249417ms)
+  ✔ R2c 무관한 문자열 (31.033041ms)
+  ✔ C1 기본 gate (71.913542ms)
+  ✔ 동적 명령어은 위치와 gate 상태에 관계없이 거부 (309.123541ms)
+  ✔ ANSI-C 동적 명령어은 위치와 gate 상태에 관계없이 거부 (311.322125ms)
+  ✔ ANSI-C 16진수 동적 명령어은 위치와 gate 상태에 관계없이 거부 (309.132084ms)
+  ✔ ANSI-C 8진수 동적 명령어은 위치와 gate 상태에 관계없이 거부 (309.373083ms)
+  ✔ ANSI-C 유니코드 동적 명령어은 위치와 gate 상태에 관계없이 거부 (312.873083ms)
+  ✔ 동적 Git 하위 명령은 위치와 gate 상태에 관계없이 거부 (311.445375ms)
+  ✔ eval은 ready와 main에서 위임 (205.404042ms)
+  ✔ source은 ready와 main에서 위임 (206.30825ms)
+  ✔ 재해석되는 쓰기와 조회를 구분한다 (706.897083ms)
+  ✔ 인용 이스케이프는 ready면 위임한다 (174.752042ms)
+  ✔ 비관리 저장소에서도 재해석 명령은 거부한다 (238.451833ms)
+  ✔ .issue 없는 이슈 브랜치에서도 인용 이스케이프를 거부한다 (90.441125ms)
+  ✔ R2c hook은 검사할 셸 명령을 실행하지 않는다 (137.470625ms)
+  ✔ 래퍼를 통한 git은 ready면 위임 (109.75325ms)
+  ✔ wt 생성은 ready면 위임 (81.508375ms)
+  ✔ C1 override default (30.981959ms)
+  ✔ C1 override bypassPermissions (29.098125ms)
+  ✔ C1 관리 범위 밖에서도 override 거부 (30.349459ms)
+  ✔ R3a 잘린 JSON (135.037417ms)
+  ✔ R3a 중복 키 (132.968917ms)
+  ✔ R3a 다른 이슈 (132.812875ms)
+  ✔ R3a null 경고 (132.68675ms)
+  ✔ R3a null blocker (133.995167ms)
+  ✔ R3a 잘못된 blocker (132.329958ms)
+  ✔ R3a 정규화되지 않은 시각 (132.682042ms)
+  ✔ R3a 알 수 없는 필드 (133.519042ms)
+  ✔ R3b 알 수 없는 사유 (132.27625ms)
+  ✔ R3b 닫힌 이슈 우회 (131.845792ms)
+  ✔ R3b ready와 남은 사유 불일치 (131.977209ms)
+  ✔ R3b blocked (134.396834ms)
+  ✔ R3b unverified (133.376875ms)
+  ✔ R3b 유효한 우회 ready (139.564541ms)
+  ✔ R3b 빈 ready (140.612708ms)
+  ✔ R3a symlink 기록 거부 (132.651875ms)
+  ✔ R1c linked worktree 대상의 이슈 번호를 검사한다 (335.745541ms)
+  ✔ R5 정식 번호 기록으로 편집과 커밋 위임 (250.08275ms)
+  ✔ R5 무효한 이슈 번호 feat/0-test (71.429584ms)
+  ✔ R5 무효한 이슈 번호 feat/1234567-test (72.3955ms)
+  ✔ R5 선행 0 파일만 있으면 거부하고 정식 번호 안내 (150.574542ms)
+✖ 설계서 §6 공개 hook 입력 표 (13238.588625ms)
+▶ R2 불확실한 셸 후보는 확인된 ready 상태에 따라 판정한다
+  ✔ if 커밋 (missing) (78.885625ms)
+  ✔ if 커밋 (ready) (103.653959ms)
+  ✔ time 커밋 (missing) (78.696708ms)
+  ✔ time 커밋 (ready) (104.269ms)
+  ✔ time 병합 계속 (missing) (78.178084ms)
+  ✔ time 병합 계속 (ready) (103.874375ms)
+  ✔ pushd 커밋 (missing) (95.52875ms)
+  ✔ pushd 커밋 (ready) (118.383709ms)
+  ✔ 관리 저장소에서 pushd 커밋 (missing) (78.50925ms)
+  ✔ 관리 저장소에서 pushd 커밋 (ready) (156.916333ms)
+  ✔ 서브셸 커밋 (missing) (94.543208ms)
+  ✔ 서브셸 커밋 (ready) (118.184416ms)
+  ✔ 외부에서 cd 성공 뒤 커밋 (missing) (79.376584ms)
+  ✔ 외부에서 cd 성공 뒤 커밋 (ready) (91.0335ms)
+  ✔ 관리 저장소에서 cd 성공 뒤 커밋 (missing) (80.906916ms)
+  ✔ 관리 저장소에서 cd 성공 뒤 커밋 (ready) (88.139708ms)
+  ✔ 외부에서 git -C 커밋 (missing) (80.299ms)
+  ✔ 외부에서 git -C 커밋 (ready) (87.501208ms)
+  ✔ 관리 저장소에서 git -C 커밋 (missing) (78.707375ms)
+  ✔ 관리 저장소에서 git -C 커밋 (ready) (88.871333ms)
+  ✔ 외부에서 cd 세미콜론 (missing) (80.499542ms)
+  ✔ 외부에서 cd 세미콜론 (ready) (88.561709ms)
+  ✔ 외부에서 cd 줄바꿈 (missing) (79.026209ms)
+  ✔ 외부에서 cd 줄바꿈 (ready) (87.926584ms)
+  ✔ 외부에서 env -C (missing) (45.969042ms)
+  ✔ 외부에서 env -C (ready) (48.310667ms)
+  ✔ 외부에서 env -C git 조회 (missing) (48.337167ms)
+  ✔ 외부에서 env -C git 조회 (ready) (47.082667ms)
+  ✔ 외부에서 래퍼 git -C 조회 (missing) (47.167625ms)
+  ✔ 외부에서 래퍼 git -C 조회 (ready) (47.113042ms)
+  ✔ 외부에서 git --git-dir (missing) (49.498041ms)
+  ✔ 외부에서 git --git-dir (ready) (50.597916ms)
+  ✔ git --work-tree (missing) (87.559459ms)
+  ✔ git --work-tree (ready) (124.883708ms)
+  ✔ 외부에서 git --git-dir 및 --work-tree (missing) (47.452458ms)
+  ✔ 외부에서 git --git-dir 및 --work-tree (ready) (47.9235ms)
+  ✔ if worktree add (missing) (79.558083ms)
+  ✔ if worktree add (ready) (96.09925ms)
+  ✔ time checkout -b (missing) (82.015958ms)
+  ✔ time checkout -b (ready) (95.695958ms)
+  ✔ 서브셸 switch -c (missing) (79.499625ms)
+  ✔ 서브셸 switch -c (ready) (96.05975ms)
+  ✔ if branch (missing) (79.525084ms)
+  ✔ if branch (ready) (95.6145ms)
+  ✔ time wt switch -c (missing) (80.133792ms)
+  ✔ time wt switch -c (ready) (95.805875ms)
+  ✔ 서브셸 wt switch --create (missing) (80.459292ms)
+  ✔ 서브셸 wt switch --create (ready) (95.465708ms)
+  ✔ 외부에서 cd 뒤 branch 생성 (missing) (72.505791ms)
+  ✔ 외부에서 cd 뒤 branch 생성 (ready) (80.832125ms)
+  ✔ 외부에서 env -C 뒤 switch 생성 (missing) (47.388542ms)
+  ✔ 외부에서 env -C 뒤 switch 생성 (ready) (47.35375ms)
+  ✔ 외부에서 git 위치 옵션 뒤 worktree 생성 (missing) (47.280166ms)
+  ✔ 외부에서 git 위치 옵션 뒤 worktree 생성 (ready) (47.547458ms)
+  ✔ 지원 직접 커밋 (missing) (79.72675ms)
+  ✔ 지원 직접 커밋 (ready) (87.943709ms)
+  ✔ 지원 직접 병합 계속 (missing) (79.250791ms)
+  ✔ 지원 직접 병합 계속 (ready) (87.255625ms)
+  ✔ 지원 worktree add (missing) (84.051542ms)
+  ✔ 지원 worktree add (ready) (86.423042ms)
+  ✔ 지원 checkout -b (missing) (72.262167ms)
+  ✔ 지원 checkout -b (ready) (80.045042ms)
+  ✔ 지원 switch -c (missing) (71.903583ms)
+  ✔ 지원 switch -c (ready) (79.992042ms)
+  ✔ 지원 branch (missing) (71.432916ms)
+  ✔ 지원 branch (ready) (80.484875ms)
+  ✔ 지원 wt switch -c (missing) (73.140875ms)
+  ✔ 지원 wt switch -c (ready) (82.672459ms)
+  ✔ 지원 wt switch --create (missing) (71.027042ms)
+  ✔ 지원 wt switch --create (ready) (82.56225ms)
+  ✔ 안전 대조 출력 문자열 (71.822583ms)
+  ✔ 안전 대조 조회 필터 (29.752709ms)
+  ✔ 안전 대조 관리 범위 밖 조회 (29.854583ms)
+  ✔ 안전 대조 관리 범위 밖 커밋 (47.198709ms)
+  ✔ hook은 후보 명령을 실행하지 않는다 (95.905792ms)
+✔ R2 불확실한 셸 후보는 확인된 ready 상태에 따라 판정한다 (5882.439375ms)
+▶ 독립 재리뷰 셸 줄 연속과 override 공개 입력
+  ✔ 줄 연속 git 뒤 줄 연속 missing (78.89675ms)
+  ✔ 줄 연속 git 뒤 줄 연속 ready (88.690667ms)
+  ✔ 줄 연속 git 단어 중간 줄 연속 missing (79.299291ms)
+  ✔ 줄 연속 git 단어 중간 줄 연속 ready (88.949792ms)
+  ✔ 줄 연속 commit 단어 중간 줄 연속 missing (78.146459ms)
+  ✔ 줄 연속 commit 단어 중간 줄 연속 ready (89.018666ms)
+  ✔ 줄 연속 branch 단어 중간 줄 연속 missing (71.390458ms)
+  ✔ 줄 연속 branch 단어 중간 줄 연속 ready (80.056708ms)
+  ✔ override 직접 issue-start missing (29.88525ms)
+  ✔ override 직접 issue-start ready (29.60125ms)
+  ✔ override if 접두사 missing (30.811375ms)
+  ✔ override if 접두사 ready (29.932625ms)
+  ✔ override time 접두사 missing (30.126959ms)
+  ✔ override time 접두사 ready (29.657083ms)
+  ✔ override exec 접두사 missing (30.347125ms)
+  ✔ override exec 접두사 ready (30.93075ms)
+  ✔ override 다른 명령의 인자 missing (29.918042ms)
+  ✔ override 다른 명령의 인자 ready (30.09375ms)
+  ✔ override 인용된 출력 문자열 missing (29.6605ms)
+  ✔ override 인용된 출력 문자열 ready (30.343708ms)
+  ✔ override 다른 문장 missing (29.585916ms)
+  ✔ override 다른 문장 ready (29.83125ms)
+  ✔ override 관리 범위 밖에서도 거부 (29.810375ms)
+  ✔ override default cwd 있음 (28.999ms)
+  ✔ override default cwd 없음 (29.486625ms)
+  ✔ override acceptEdits cwd 있음 (30.730292ms)
+  ✔ override acceptEdits cwd 없음 (29.193916ms)
+  ✔ override bypassPermissions cwd 있음 (29.97025ms)
+  ✔ override bypassPermissions cwd 없음 (28.980333ms)
+  ✔ 무관한 명령 위임 missing printf %s hello (29.88825ms)
+  ✔ 무관한 명령 위임 missing git status (30.5895ms)
+  ✔ 무관한 명령 위임 missing node '/private/tmp/samsara-606-fixed/skills/issue-start/scripts/issue-start.mjs' gate 42 (73.20875ms)
+  ✔ 무관한 명령 위임 ready printf %s hello (29.978167ms)
+  ✔ 무관한 명령 위임 ready git status (30.952458ms)
+  ✔ 무관한 명령 위임 ready node '/private/tmp/samsara-606-fixed/skills/issue-start/scripts/issue-start.mjs' gate 42 (75.5095ms)
+✔ 독립 재리뷰 셸 줄 연속과 override 공개 입력 (1576.600917ms)
+▶ R4 진행 중 병합의 충돌 경로만 gate 없이 편집한다
+  ✖ R4a 미해소 충돌은 위임 (94.991875ms)
+  ✔ R4a 자동 병합 파일은 거부 (94.895083ms)
+  ✔ R4a 충돌 밖 호출부는 거부 (94.69725ms)
+  ✔ R4a 직접 병합 커밋은 거부 (80.221542ms)
+  ✔ R4c 최초 충돌 기록 없는 stage 후 재편집은 거부 (104.417042ms)
+  ✔ R4c 병합 중단 뒤 편집은 거부 (105.93275ms)
+  ✔ R4c 병합 중단 뒤 ready 기록이 있으면 편집 위임 (104.021625ms)
+✖ R4 진행 중 병합의 충돌 경로만 gate 없이 편집한다 (804.855125ms)
+▶ R4b R4c resolve 최초 충돌 기록은 같은 병합의 stage 0 경로에만 적용된다
+  ✖ R4b 특수 경로 stage 후 재편집 "space name" (629.332625ms)
+  ✖ R4b 특수 경로 stage 후 재편집 "tab\tname" (629.328708ms)
+  ✖ R4b 특수 경로 stage 후 재편집 "line\nname" (631.303041ms)
+  ✔ R4b 최초 충돌 경로라도 stage 삭제는 거부 (641.85475ms)
+  ✔ R4c missing 기록으로 stage 후 재편집 거부 (636.20275ms)
+  ✔ R4c malformed 기록으로 stage 후 재편집 거부 (638.962417ms)
+  ✔ R4c 같은 OID의 새 병합에는 이전 기록을 쓰지 않는다 (695.114291ms)
+  ✔ R4c 다른 linked worktree에는 기록을 복사해도 위임하지 않는다 (710.881208ms)
+  ✖ R4c HEAD OID 불일치 기록은 거부 (636.208833ms)
+  ✖ R4c MERGE_HEAD OID 불일치 기록은 거부 (638.396208ms)
+  ✔ R4c 브랜치가 달라지면 기록이 있어도 거부 (653.035166ms)
+  ✔ R4c rebase 중에는 이전 병합 기록으로 위임하지 않는다 (662.974917ms)
+  ✔ R4c 수동 병합 종료 뒤에는 일반 gate가 필요하다 (679.123584ms)
+  ✖ R4b rerere 자동 해소는 운영자가 stage하기 전까지 미해소다 (690.093958ms)
+✖ R4b R4c resolve 최초 충돌 기록은 같은 병합의 stage 0 경로에만 적용된다 (9173.843583ms)
+ℹ tests 299
+ℹ suites 0
+ℹ pass 284
+ℹ fail 15
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 36102.060084
+
+✖ failing tests:
+
+test at hooks/start-gate.test.mjs:34:11
+✖ R1a 끊어진 링크는 issue 예외가 아니다 (227.555791ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  
+  'deny' !== 'delegate'
+  
+      at TestContext.<anonymous> (file:///private/tmp/samsara-606-fixed/hooks/start-gate.test.mjs:37:12)
+      at Test.runInAsyncScope (node:internal/test_runner/test:897:14)
+      at Test.run (node:internal/test_runner/test:1447:25)
+      at Test.start (node:internal/test_runner/test:1307:17)
+      at TestContext.test (node:internal/test_runner/test:410:20)
+      at TestContext.<anonymous> (file:///private/tmp/samsara-606-fixed/hooks/start-gate.test.mjs:34:11)
+      at Test.runInAsyncScope (node:internal/test_runner/test:897:14)
+      at Test.run (node:internal/test_runner/test:1447:25)
+      at Test.start (node:internal/test_runner/test:1307:17)
+      at startSubtestAfterBootstrap (node:internal/test_runner/harness:358:17) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'deny',
+    expected: 'delegate',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at hooks/start-gate.test.mjs:145:1
+✖ 관리되지 않는 저장소와 .issue 파일은 허용하고 gate 직접 수정은 거부한다 (231.310708ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"착수 또는 병합 후 보정 편집 전 node \\"/private/tmp/samsara-606-fixed/skills/issue-start/scripts/issue-start.mjs\\" gate 42 를 실행하세요."}}\n'
+  - ''
+  
+      at TestContext.<anonymous> (file:///private/tmp/samsara-606-fixed/hooks/start-gate.test.mjs:154:10)
+      at Test.runInAsyncScope (node:internal/test_runner/test:897:14)
+      at Test.run (node:internal/test_runner/test:1447:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:1019:18)
+      at Test.postRun (node:internal/test_runner/test:1587:19)
+      at Test.run (node:internal/test_runner/test:1512:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1019:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"착수 또는 병합 후 보정 편집 전 node \\"/private/tmp/samsara-606-fixed/skills/issue-start/scripts/issue-start.mjs\\" gate 42 를 실행하세요."}}\n',
+    expected: '',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at hooks/start-gate.test.mjs:185:1
+✖ 진행 중 merge의 충돌 해소는 허용하고 우회 옵션은 거부한다 (212.291292ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+  + actual - expected
+  
+  + '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"착수 또는 병합 후 보정 편집 전 node \\"/private/tmp/samsara-606-fixed/skills/issue-start/scripts/issue-start.mjs\\" gate 42 를 실행하세요."}}\n'
+  - ''
+  
+      at TestContext.<anonymous> (file:///private/tmp/samsara-606-fixed/hooks/start-gate.test.mjs:206:10)
+      at Test.runInAsyncScope (node:internal/test_runner/test:897:14)
+      at Test.run (node:internal/test_runner/test:1447:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:1019:18)
+      at Test.postRun (node:internal/test_runner/test:1587:19)
+      at Test.run (node:internal/test_runner/test:1512:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1019:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"착수 또는 병합 후 보정 편집 전 node \\"/private/tmp/samsara-606-fixed/skills/issue-start/scripts/issue-start.mjs\\" gate 42 를 실행하세요."}}\n',
+    expected: '',
+    operator: 'strictEqual',
+    diff: 'simple'
+  }
+
+test at hooks/start-gate.test.mjs:263:13
+✖ R1a 실제 신규 증거 (130.589708ms)
+  AssertionError [ERR_ASSERTION]: Expected "actual" to be strictly unequal to:
+  
+  'deny'
+      at decide (file:///private/tmp/samsara-606-fixed/hooks/start-gate.test.mjs:242:17)
+      at edit (file:///private/tmp/samsara-606-fixed/hooks/start-gate.test.mjs:245:64)
+      at TestContext.<anonymous> (file:///private/tmp/samsara-606-fixed/hooks/start-gate.test.mjs:263:47)
+      at Test.runInAsyncScope (node:internal/test_runner/test:897:14)
+      at Test.run (node:internal/test_runner/test:1447:25)
+      at Test.start (node:internal/test_runner/test:1307:17)
+      at TestContext.test (node:internal/test_runner/test:410:20)
+      at TestContext.<anonymous> (file:///private/tmp/samsara-606-fixed/hooks/start-gate.test.mjs:263:13)
+      at async Test.run (node:internal/test_runner/test:1454:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1019:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'deny',
+    expected: 'deny',
+    operator: 'notStrictEqual',
+    diff: 'simple'
+  }
+
+test at hooks/start-gate.test.mjs:692:11
+✖ R4a 미해소 충돌은 위임 (94.991875ms)
+  AssertionError [ERR_ASSERTION]: Expected "actual" to be strictly unequal to:
+  
+  'deny'
+      at TestContext.<anonymous> (file:///private/tmp/samsara-606-fixed/hooks/start-gate.test.mjs:692:47)
+      at Test.runInAsyncScope (node:internal/test_runner/test:897:14)
+      at Test.run (node:internal/test_runner/test:1447:25)
+      at Test.start (node:internal/test_runner/test:1307:17)
+      at TestContext.test (node:internal/test_runner/test:410:20)
+      at TestContext.<anonymous> (file:///private/tmp/samsara-606-fixed/hooks/start-gate.test.mjs:692:11)
+      at Test.runInAsyncScope (node:internal/test_runner/test:897:14)
+      at Test.run (node:internal/test_runner/test:1447:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:1019:18)
+      at Test.postRun (node:internal/test_runner/test:1587:19) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'deny',
+    expected: 'deny',
+    operator: 'notStrictEqual',
+    diff: 'simple'
+  }
+
+test at hooks/start-gate.test.mjs:770:43
+✖ R4b 특수 경로 stage 후 재편집 "space name" (629.332625ms)
+  AssertionError [ERR_ASSERTION]: Expected "actual" to be strictly unequal to:
+  
+  'deny'
+      at file:///private/tmp/samsara-606-fixed/hooks/start-gate.test.mjs:778:14
+      at TestContext.<anonymous> (file:///private/tmp/samsara-606-fixed/hooks/start-gate.test.mjs:772:11)
+      at Test.runInAsyncScope (node:internal/test_runner/test:897:14)
+      at Test.run (node:internal/test_runner/test:1447:25)
+      at Test.start (node:internal/test_runner/test:1307:17)
+      at TestContext.test (node:internal/test_runner/test:410:20)
+      at scenario (file:///private/tmp/samsara-606-fixed/hooks/start-gate.test.mjs:770:43)
+      at TestContext.<anonymous> (file:///private/tmp/samsara-606-fixed/hooks/start-gate.test.mjs:776:11)
+      at Test.runInAsyncScope (node:internal/test_runner/test:897:14)
+      at Test.run (node:internal/test_runner/test:1447:25) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'deny',
+    expected: 'deny',
+    operator: 'notStrictEqual',
+    diff: 'simple'
+  }
+
+test at hooks/start-gate.test.mjs:770:43
+✖ R4b 특수 경로 stage 후 재편집 "tab\tname" (629.328708ms)
+  AssertionError [ERR_ASSERTION]: Expected "actual" to be strictly unequal to:
+  
+  'deny'
+      at file:///private/tmp/samsara-606-fixed/hooks/start-gate.test.mjs:778:14
+      at TestContext.<anonymous> (file:///private/tmp/samsara-606-fixed/hooks/start-gate.test.mjs:772:11)
+      at Test.runInAsyncScope (node:internal/test_runner/test:897:14)
+      at Test.run (node:internal/test_runner/test:1447:25)
+      at Test.start (node:internal/test_runner/test:1307:17)
+      at TestContext.test (node:internal/test_runner/test:410:20)
+      at scenario (file:///private/tmp/samsara-606-fixed/hooks/start-gate.test.mjs:770:43)
+      at TestContext.<anonymous> (file:///private/tmp/samsara-606-fixed/hooks/start-gate.test.mjs:776:11)
+      at async Test.run (node:internal/test_runner/test:1454:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1019:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'deny',
+    expected: 'deny',
+    operator: 'notStrictEqual',
+    diff: 'simple'
+  }
+
+test at hooks/start-gate.test.mjs:770:43
+✖ R4b 특수 경로 stage 후 재편집 "line\nname" (631.303041ms)
+  AssertionError [ERR_ASSERTION]: Expected "actual" to be strictly unequal to:
+  
+  'deny'
+      at file:///private/tmp/samsara-606-fixed/hooks/start-gate.test.mjs:778:14
+      at TestContext.<anonymous> (file:///private/tmp/samsara-606-fixed/hooks/start-gate.test.mjs:772:11)
+      at Test.runInAsyncScope (node:internal/test_runner/test:897:14)
+      at Test.run (node:internal/test_runner/test:1447:25)
+      at Test.start (node:internal/test_runner/test:1307:17)
+      at TestContext.test (node:internal/test_runner/test:410:20)
+      at scenario (file:///private/tmp/samsara-606-fixed/hooks/start-gate.test.mjs:770:43)
+      at TestContext.<anonymous> (file:///private/tmp/samsara-606-fixed/hooks/start-gate.test.mjs:776:11)
+      at async Test.run (node:internal/test_runner/test:1454:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1019:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'deny',
+    expected: 'deny',
+    operator: 'notStrictEqual',
+    diff: 'simple'
+  }
+
+test at hooks/start-gate.test.mjs:770:43
+✖ R4c HEAD OID 불일치 기록은 거부 (636.208833ms)
+  AssertionError [ERR_ASSERTION]: Expected "actual" to be strictly unequal to:
+  
+  'deny'
+      at file:///private/tmp/samsara-606-fixed/hooks/start-gate.test.mjs:837:14
+      at TestContext.<anonymous> (file:///private/tmp/samsara-606-fixed/hooks/start-gate.test.mjs:772:11)
+      at Test.runInAsyncScope (node:internal/test_runner/test:897:14)
+      at Test.run (node:internal/test_runner/test:1447:25)
+      at Test.start (node:internal/test_runner/test:1307:17)
+      at TestContext.test (node:internal/test_runner/test:410:20)
+      at scenario (file:///private/tmp/samsara-606-fixed/hooks/start-gate.test.mjs:770:43)
+      at TestContext.<anonymous> (file:///private/tmp/samsara-606-fixed/hooks/start-gate.test.mjs:833:11)
+      at async Test.run (node:internal/test_runner/test:1454:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1019:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'deny',
+    expected: 'deny',
+    operator: 'notStrictEqual',
+    diff: 'simple'
+  }
+
+test at hooks/start-gate.test.mjs:770:43
+✖ R4c MERGE_HEAD OID 불일치 기록은 거부 (638.396208ms)
+  AssertionError [ERR_ASSERTION]: Expected "actual" to be strictly unequal to:
+  
+  'deny'
+      at file:///private/tmp/samsara-606-fixed/hooks/start-gate.test.mjs:837:14
+      at TestContext.<anonymous> (file:///private/tmp/samsara-606-fixed/hooks/start-gate.test.mjs:772:11)
+      at Test.runInAsyncScope (node:internal/test_runner/test:897:14)
+      at Test.run (node:internal/test_runner/test:1447:25)
+      at Test.start (node:internal/test_runner/test:1307:17)
+      at TestContext.test (node:internal/test_runner/test:410:20)
+      at scenario (file:///private/tmp/samsara-606-fixed/hooks/start-gate.test.mjs:770:43)
+      at TestContext.<anonymous> (file:///private/tmp/samsara-606-fixed/hooks/start-gate.test.mjs:833:11)
+      at async Test.run (node:internal/test_runner/test:1454:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1019:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'deny',
+    expected: 'deny',
+    operator: 'notStrictEqual',
+    diff: 'simple'
+  }
+
+test at hooks/start-gate.test.mjs:770:43
+✖ R4b rerere 자동 해소는 운영자가 stage하기 전까지 미해소다 (690.093958ms)
+  AssertionError [ERR_ASSERTION]: Expected "actual" to be strictly unequal to:
+  
+  'deny'
+      at file:///private/tmp/samsara-606-fixed/hooks/start-gate.test.mjs:880:12
+      at TestContext.<anonymous> (file:///private/tmp/samsara-606-fixed/hooks/start-gate.test.mjs:772:11)
+      at Test.runInAsyncScope (node:internal/test_runner/test:897:14)
+      at Test.run (node:internal/test_runner/test:1447:25)
+      at Test.start (node:internal/test_runner/test:1307:17)
+      at TestContext.test (node:internal/test_runner/test:410:20)
+      at scenario (file:///private/tmp/samsara-606-fixed/hooks/start-gate.test.mjs:770:43)
+      at TestContext.<anonymous> (file:///private/tmp/samsara-606-fixed/hooks/start-gate.test.mjs:869:9)
+      at async Test.run (node:internal/test_runner/test:1454:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:1019:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: 'deny',
+    expected: 'deny',
+    operator: 'notStrictEqual',
+    diff: 'simple'
+  }

@@ -1,0 +1,2 @@
+issue-create  never-closed  allow=3/3 deny=0 inspection-failed=0 other=0
+issue-create  probe-create  allow rc=0 (기대: deny)
