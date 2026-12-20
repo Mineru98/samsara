@@ -377,3 +377,51 @@ test('비관리 위치의 셸 스크립트 실행은 위임하고 재해석·관
     });
   }
 });
+
+test('비관리 위치의 Git 단독·연결 명령은 위임하고 관리 저장소 대상·재해석은 거부한다 (#603)', async t => {
+  const outside = mkdtempSync(path.join(tmpdir(), 'start-gate-unmanaged-git-'));
+  t.after(() => rmSync(outside, { recursive: true, force: true }));
+  const init = (name, branch) => {
+    const cwd = path.join(outside, name);
+    for (const args of [['init', '-q', '-b', branch, cwd], ['-C', cwd, 'remote', 'add', 'origin', 'https://github.com/o/r.git']]) {
+      const result = spawnSync('git', args, { encoding: 'utf8' });
+      assert.equal(result.status, 0, result.stderr);
+    }
+    return cwd;
+  };
+  const main = init('unmanaged-main', 'main');
+  const issue = init('unmanaged-issue', 'feat/42-test');
+  const managed = init('managed-issue', 'feat/42-test');
+  mkdirSync(path.join(managed, '.issue'));
+  const quoted = `'${managed.replaceAll("'", "'\\''")}'`;
+  const commands = [
+    'true; git status', 'ls | head && git status', 'git fetch && git status', 'git fetch', 'git status || ls',
+    'git fetch origin | tail -1', 'git status; git log -1', 'git switch -c feat/43-test; git status',
+  ];
+  const kept = [
+    `cd ${quoted} && git commit -m x`, `git -C ${quoted} commit -m x`, `true; git -C ${quoted} fetch`, `git fetch && cd ${quoted} && git commit -m x`,
+    'eval git status', 'eval "git fetch"', 'cmd=git; $cmd status', '$cmd fetch', "$'git' fetch",
+    // 경로 인자로 대상을 확인할 수 없는 설정 주입·환경 변수·동적 단어가 섞인 Git 은 거부를 유지한다.
+    `git -c alias.x='!git -C ${managed} commit -m x' x`, `true; git --config-env=alias.x=X x`, 'GIT_DIR=$X git fetch', 'git fetch "$REMOTE"',
+    'git fetch --allow-pending-predecessors',
+  ];
+  const decide = (command, cwd, tool_name) => {
+    const result = spawnSync(process.execPath, [hook], { encoding: 'utf8', input: JSON.stringify({ cwd, tool_name, tool_input: { command } }) });
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout === '' ? 'delegate' : JSON.parse(result.stdout).hookSpecificOutput.permissionDecision;
+  };
+  for (const tool of ['Bash', 'run_terminal_command']) {
+    for (const [label, cwd] of [['비관리 main', main], ['비관리 이슈 브랜치', issue], ['Git 밖', outside]]) {
+      await t.test(`${tool} ${label} Git 단독·연결 명령 위임`, () => {
+        assert.deepEqual(commands.map(command => [command, decide(command, cwd, tool)]), commands.map(command => [command, 'delegate']));
+      });
+      await t.test(`${tool} ${label} 관리 저장소 대상·재해석·override 거부`, () => {
+        assert.deepEqual(kept.map(command => [command, decide(command, cwd, tool)]), kept.map(command => [command, 'deny']));
+      });
+    }
+    await t.test(`${tool} gate 없는 관리 이슈 브랜치 Git 연결 명령 거부`, () => {
+      const compound = commands.filter(command => command !== 'git switch -c feat/43-test; git status');
+      assert.deepEqual(compound.map(command => [command, decide(command, managed, tool)]), compound.map(command => [command, 'deny']));
+    });
+  }
+});

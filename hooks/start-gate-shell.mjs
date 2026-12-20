@@ -601,11 +601,23 @@ function analyze(command, cwd, { deadline = Date.now() + 3500, worktree = () => 
     actions.push({ kind: 'ambiguous', cwd });
   }
   let current = cwd, uncertain = false, stateChanged = false;
-  // Git 호출·위치 옵션이나 관리 저장소 경로가 보이면 비관리 위치 완화(#595)를 적용하지 않는다.
+  // 위치 옵션이나 관리 저장소 경로가 보이면 비관리 위치 완화(#595)를 적용하지 않는다.
   const gitWord = text => /^(?:git(?:-.+)?|wt)$/.test(path.isAbsolute(text) ? name(text) : text);
   const locationOption = (text, index) => /^--(?:chdir|git-dir|work-tree|directory)(?:=|$)/.test(text)
     || (text === '-C' && allWords.slice(0, index).some(word => ['env', 'make', 'gmake'].includes(name(word.text))));
-  let strict = unsafeQuoted(command) || unsafeSyntax || reinterpretedWords(plainWords) || allWords.some((word, index) => gitWord(word.text) || locationOption(word.text, index));
+  // Git 호출 자체는 위임한다. 경로 인자로 대상을 확인할 수 없는 설정 주입(`-c`·`--config-env`, alias `!` 실행),
+  // `GIT_*` 환경 변수, 동적 단어가 함께 있을 때만 완화하지 않는다(#603).
+  const gitConfig = index => {
+    for (let i = index + 1; i < allWords.length && allWords[i].text.startsWith('-'); i++) {
+      if (/^(?:-c|--config-env(?:=.*)?)$/.test(allWords[i].text)) return true;
+      if (['-C', '--git-dir', '--work-tree', '--namespace'].includes(allWords[i].text)) i++;
+    }
+    return false;
+  };
+  const gitRedirected = allWords.some(word => gitWord(word.text))
+    && (allWords.some(word => word.dynamic || /^GIT_[A-Za-z0-9_]*=/.test(word.text)) || allWords.some((word, index) => gitWord(word.text) && gitConfig(index)));
+  let strict = unsafeQuoted(command) || unsafeSyntax || reinterpretedWords(plainWords) || gitRedirected
+    || allWords.some((word, index) => (path.isAbsolute(word.text) ? name(word.text) : word.text) === 'wt' || locationOption(word.text, index));
   const inspected = new Set(), switched = new Map();
   for (const [index, segment] of segments.entries()) {
     if (unsafe && !inspected.has(current)) { actions.push({ kind: 'managed-ambiguous', cwd: current }); inspected.add(current); }
