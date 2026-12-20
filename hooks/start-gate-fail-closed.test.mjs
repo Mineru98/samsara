@@ -107,6 +107,22 @@ test('빈 입력, 깨진 JSON, 읽기 실패는 거부한다', async t => {
   };
   await t.test('빈 입력', async () => assert.equal(decision(await runDelayed('')), 'deny'));
   await t.test('깨진 JSON', async () => assert.equal(decision(await runDelayed('{"tool_name":')), 'deny'));
+  await t.test('닫히지 않는 입력', async () => {
+    // 입력 통로가 끝내 닫히지 않아도 hook 제한 시간(5초) 안에 거부해야 한다.
+    const started = Date.now();
+    const result = await new Promise((resolve, reject) => {
+      const child = spawn(process.execPath, [hook], { stdio: ['pipe', 'pipe', 'pipe'] });
+      let stdout = '';
+      let stderr = '';
+      child.stdout.on('data', chunk => { stdout += chunk; });
+      child.stderr.on('data', chunk => { stderr += chunk; });
+      child.on('error', reject);
+      child.on('close', status => { child.stdin.destroy(); resolve({ status, stdout, stderr }); });
+      child.stdin.write('{"tool_name":"Bash"');
+    });
+    assert.ok(Date.now() - started < 5000, `${Date.now() - started}ms`);
+    assert.equal(decision(result), 'deny');
+  });
   await t.test('읽기 실패', () => {
     // 디렉터리를 stdin 으로 주면 읽기가 EISDIR 로 실패한다.
     const fd = openSync(dir, 'r');
