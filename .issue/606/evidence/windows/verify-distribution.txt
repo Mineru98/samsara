@@ -1,0 +1,16 @@
+file:///G:/SourceCode/samsara-606-fixed/scripts/verify-distribution.mjs:59
+  if (x.status !== 0) throw new Error(`tar 실패: ${x.stderr}`);
+                            ^
+
+Error: tar 실패: tar: Cannot connect to C: resolve failed
+
+    at pluginCacheCopy (file:///G:/SourceCode/samsara-606-fixed/scripts/verify-distribution.mjs:59:29)
+    at verifyDistribution (file:///G:/SourceCode/samsara-606-fixed/scripts/verify-distribution.mjs:453:50)
+    at main (file:///G:/SourceCode/samsara-606-fixed/scripts/verify-distribution.mjs:521:24)
+    at file:///G:/SourceCode/samsara-606-fixed/scripts/verify-distribution.mjs:545:9
+    at ModuleJob.run (node:internal/modules/esm/module_job:561:25)
+    at async node:internal/modules/esm/loader:647:26
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5)
+
+Node.js v24.22.1
+verify-distribution exit=1

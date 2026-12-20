@@ -1,0 +1,9 @@
+# Darwin arm64 node v26.15.0 commit 201d26d18e755456434ac1d9026d385d17e8e630 limit=perl-alarm
+start-gate    pipe          allow=20/20 deny=0 inspection-failed=0 other=0
+start-gate    redirect      allow=20/20 deny=0 inspection-failed=0 other=0
+start-gate    delayed-pipe  allow=20/20 deny=0 inspection-failed=0 other=0
+start-gate    never-closed  allow=0/3 deny=0 inspection-failed=3 other=0
+issue-create  pipe          allow=20/20 deny=0 inspection-failed=0 other=0
+issue-create  redirect      allow=20/20 deny=0 inspection-failed=0 other=0
+issue-create  delayed-pipe  allow=20/20 deny=0 inspection-failed=0 other=0
+issue-create  never-closed  allow=3/3 deny=0 inspection-failed=0 other=0

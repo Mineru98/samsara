@@ -1,0 +1,245 @@
+# commit 7a511ccacf233547b45dceac1318d8ffae42bc17 2026-12-20T10:43:25Z MSYS_NT-10.0-19045 x86_64 node v24.22.1 git 2.45.2.windows.1 wt=available pwsh=available
+hooks/check-cli.test.mjs tests=48 pass=0 fail=48 skipped=0 todo=0 exit=1
+    not ok 1 - 정상: 모든 CLI 가 있으면 출력 없이 끝나고 결과와 기존 키가 남는다
+    not ok 2 - wt 가 없고 provider 가 native 이면 가이드 없이 미설치로만 기록한다
+    not ok 3 - \#435 git.provider 미설정이면 wt 가 없어도 안내하지 않고, 설치된 wt 가 최소 버전보다 낮을 때만 안내한다
+    not ok 4 - \#438 git.provider 미설정에서 --version 이 실패하는 wt 는 unknown 으로 기록만 하고 안내하지 않는다
+    not ok 5 - wt 가 없고 provider 가 worktrunk 면 wt 설치 가이드를 낸다
+hooks/issue-create.test.mjs tests=4 pass=4 fail=0 skipped=0 todo=0 exit=0
+hooks/read-stdin.test.mjs tests=1 pass=1 fail=0 skipped=0 todo=0 exit=0
+hooks/start-gate.test.mjs tests=299 pass=272 fail=27 skipped=0 todo=0 exit=1
+    not ok 7 - 다른 cwd와 symlink를 통한 gate 직접 수정과 .issue 우회를 막는다
+        not ok 1 - R1a 링크 바깥의 없는 대상
+        not ok 5 - R1c 링크 뒤 상위 경로
+    not ok 10 - 설계서 §6 공개 hook 입력 표
+        not ok 8 - pushd 커밋 (ready)
+hooks/start-gate-codex.test.mjs tests=40 pass=38 fail=2 skipped=0 todo=0 exit=1
+        not ok 18 - issue 경유 symlink
+    not ok 2 - Codex apply_patch 공개 입력을 각 대상의 편집 정책으로 판정한다
+hooks/start-gate-errors.test.mjs tests=3 pass=2 fail=1 skipped=0 todo=0 exit=1
+    not ok 3 - Git 조회 지연은 hook 제한 전에 끝나고 관리 문맥의 위험 동작을 거부한다
+hooks/start-gate-fail-closed.test.mjs tests=26 pass=25 fail=1 skipped=0 todo=0 exit=1
+    not ok 1 - 비관리 cwd에서도 불확실한 편집은 거부하고 명확한 편집은 위임한다
+hooks/start-gate-policy.test.mjs tests=10 pass=10 fail=0 skipped=0 todo=0 exit=0
+hooks/start-gate-review-regressions.test.mjs tests=119 pass=92 fail=27 skipped=0 todo=0 exit=1
+        not ok 5 - Bash 다른 워크트리에서 전환된 워크트리 대상으로 쓰기
+        not ok 11 - run_terminal_command 다른 워크트리에서 전환된 워크트리 대상으로 쓰기
+    not ok 1 - 리터럴 쓰기 대상과 전환한 브랜치의 gate를 공개 hook에서 판정한다
+        not ok 5 - Bash 비관리 main에서 읽기 목록 밖의 명령
+        not ok 6 - Bash 비관리 이슈 브랜치에서 읽기 목록 밖의 명령
+hooks/start-gate-scope.test.mjs tests=67 pass=67 fail=0 skipped=0 todo=0 exit=0
+scripts/agent-copies.test.mjs tests=20 pass=19 fail=1 skipped=0 todo=0 exit=1
+    not ok 2 - 빈 홈의 단독 스킬 설치에서 역할 지침과 모델을 찾는다
+scripts/attribution.test.mjs tests=11 pass=10 fail=1 skipped=0 todo=0 exit=1
+    not ok 9 - issue-start comment phase는 푸터가 없는 코멘트만 게시 효과로 제안한다
+scripts/benchmark-worktree.test.mjs tests=4 pass=2 fail=2 skipped=0 todo=0 exit=1
+    not ok 1 - wt 가 없는 환경에서 끝까지 돌고, worktrunk 항목은 not-run 이며 29.5 조건과 median·p95·실패율을 남긴다
+    not ok 2 - 파일시스템 조회 실패와 stat 의 / 출력은 결과에 unknown 으로 남는다
+scripts/build-phase-capability-bundle.test.mjs tests=9 pass=9 fail=0 skipped=0 todo=0 exit=0
+scripts/build-shared-modules.test.mjs tests=2 pass=2 fail=0 skipped=0 todo=0 exit=0
+scripts/check-shared.test.mjs tests=6 pass=6 fail=0 skipped=0 todo=0 exit=0
+scripts/cli-usage.test.mjs tests=24 pass=20 fail=4 skipped=0 todo=0 exit=1
+    not ok 12 - 모든 스킬 CLI 의 값 옵션은 값이 빠지면 다음 옵션을 삼키지 않고, 허용 밖 값은 받은 값과 함께 사용법·exit 2 로 거부한다
+    not ok 13 - 상태 전환 실패는 exit 0·STATUS_FAILED=1 을 유지하고 stderr 에 gh 가 낸 원인과 다음 행동을 낸다
+    not ok 14 - 상태 전환 실패 원인은 gh 오류에 섞인 토큰을 가린다 (이슈 편집 실패·라벨 읽기 실패)
+    not ok 18 - gh-env 는 허용값 밖 --os 와 빈 배열 값을 거부하고 비배열 키는 바꿀 곳을 알린다
+scripts/evidence-push-guard.test.mjs tests=22 pass=19 fail=3 skipped=0 todo=0 exit=1
+    not ok 1 - 중복 착수는 다른 원격 브랜치와 브랜치 이름에 번호가 없는 열린 PR을 찾는다
+    not ok 7 - issue-end mirror --push 는 gitleaks 를 쓰는 저장소에서도 이미지 아닌 바이너리를 보류한다
+    not ok 11 - issue-start evidence-mirror --push 는 gitleaks 를 쓰는 저장소에서도 이미지 아닌 바이너리를 보류한다
+scripts/external-calls.test.mjs tests=10 pass=3 fail=7 skipped=0 todo=0 exit=1
+    not ok 1 - labels 는 gh 실패·응답 없음·이상한 JSON 을 라벨 없음과 구분해 실패로 끝낸다
+    not ok 2 - candidates 는 응답 없는 gh 와 목록이 아닌 응답에서 스택 없이 GH_QUERY_FAILED 로 멈춘다
+    not ok 5 - inventory 는 응답 없는 gh·연결 실패를 인증 없음과 구분해 trackerError·ghError 와 안내로 알린다
+    not ok 6 - inventory 는 인증 뒤 워크트리별 PR·이슈 조회 실패를 prError·issueError 로 남긴다
+    not ok 8 - 쓰기 gh 가 시간 초과되면 결과 불확실로 알리고 다시 보내지 않으며 create 는 먼저 확인하라고 안내한다
+scripts/issue-number-inference.test.mjs tests=1 pass=1 fail=0 skipped=0 todo=0 exit=0
+scripts/parallel-worktree-recovery.test.mjs tests=20 pass=0 fail=17 skipped=3 todo=0 exit=1
+    not ok 1 - T05 [native] 서로 다른 10개 이슈를 병렬로 만들고 커밋하고, 정리와 새 생성 10개씩을 동시에 돌린다 (라운드 1/5)
+    not ok 2 - T05 [native] 서로 다른 10개 이슈를 병렬로 만들고 커밋하고, 정리와 새 생성 10개씩을 동시에 돌린다 (라운드 2/5)
+    not ok 3 - T05 [native] 서로 다른 10개 이슈를 병렬로 만들고 커밋하고, 정리와 새 생성 10개씩을 동시에 돌린다 (라운드 3/5)
+    not ok 4 - T05 [native] 서로 다른 10개 이슈를 병렬로 만들고 커밋하고, 정리와 새 생성 10개씩을 동시에 돌린다 (라운드 4/5)
+    not ok 5 - T05 [native] 서로 다른 10개 이슈를 병렬로 만들고 커밋하고, 정리와 새 생성 10개씩을 동시에 돌린다 (라운드 5/5)
+    skip: ok 6 - T05 [worktrunk(real)] 서로 다른 10개 이슈를 병렬로 만들고 정리한다 # SKIP not-run: Worktrunk(wt) 없음. SAMSARA_TEST_WT=<wt 경로> 로 실행한다
+    skip: ok 8 - T06·T07 생성 단계마다 강제 종료해도 다른 이슈는 끝나고, 재실행은 recovery-required 를 거쳐 중복 없이 수렴한다 # SKIP ADR-007: 자식 생존을 확인할 수 없어 일반 lock 을 자동 회수하지 않는다
+    skip: ok 9 - cleanup 단계마다 강제 종료해도 브랜치의 커밋은 남고, 재실행은 수렴하거나 recovery-required 를 거쳐 --recover 로 끝난다 # SKIP ADR-007: 자식 생존을 확인할 수 없어 일반 lock 을 자동 회수하지 않는다
+scripts/platform-table.test.mjs tests=9 pass=9 fail=0 skipped=0 todo=0 exit=0
+scripts/pr-review-pilot.test.mjs tests=19 pass=2 fail=17 skipped=0 todo=0 exit=1
+    not ok 1 - classifies findings without saving free-form text
+    not ok 2 - marks unrecognized findings without saving their contents
+    not ok 3 - marks mixed classified and unrecognized findings as partial
+    not ok 4 - marks unbulleted text mixed with classified findings as partial
+    not ok 5 - does not classify fenced, indented, or quoted examples as findings
+scripts/release-check.test.mjs tests=21 pass=11 fail=3 skipped=7 todo=0 exit=1
+    not ok 11 - a test file over the time limit fails with the file and the stuck async test name
+    not ok 12 - a test file over the time limit fails with the file and the stuck sync test name
+    not ok 13 - an invalid time limit stops the file run instead of waiting without one
+    skip: ok 4 - missing TAP summary: signal is reported as a release failure # SKIP
+    skip: ok 14 - relative TAP output follows symlinks and preserves directory names # SKIP POSIX symlinks only
+    skip: ok 15 - relative TMPDIR is resolved and cleaned up when invoked from a subdirectory # SKIP MSYS 셸이 상대 TMPDIR 을 미리 절대 경로로 바꾼다
+    skip: ok 17 - interrupt removes the temporary TAP directory # SKIP win32 에는 프로세스 그룹 신호가 없다
+    skip: ok 18 - direct SIGINT stops the running test and removes temporary TAP output # SKIP
+    skip: ok 19 - direct SIGTERM stops the running test and removes temporary TAP output # SKIP
+    skip: ok 21 - fails when the tracked tree contains a symlink # SKIP POSIX symlinks only
+scripts/security-secrets.test.mjs tests=1 pass=0 fail=1 skipped=0 todo=0 exit=1
+    not ok 1 - Journal·승인 레코드·설정·조회 출력에 토큰과 환경변수 값이 남지 않는다
+scripts/skill-size.test.mjs tests=3 pass=3 fail=0 skipped=0 todo=0 exit=0
+scripts/verify-distribution.test.mjs tests=7 pass=1 fail=4 skipped=2 todo=0 exit=1
+    not ok 1 - 저장소의 설치본 사본은 배포 항목을 모두 통과하고, 돌리지 않은 항목은 사유와 함께 not-run 이다
+    not ok 2 - linked worktree 검사에서 원본 Git 상태와 파일을 보존하고 보안 테스트를 실행한다
+    not ok 3 - 버전 불일치, 스킬 밖 import, 로드 중 예외, 빠진 검증기, 깨진 hook 경로는 각자의 항목에서 실패한다
+    not ok 4 - 설치본의 cache 복사가 .issue 나 secret 을 옮기면 cache-copy-policy 가 실패한다(T49)
+    skip: ok 5 - tree-entries 는 symlink 를 대상과 상관없이 모두, 특수 파일도 실패로 보고 일반 파일·폴더만 있으면 통과한다 # SKIP POSIX symlink·FIFO 전용
+    skip: ok 6 - 설치본의 VERSION 이 작성자 없는 FIFO 여도 검사는 멈추지 않고 tree-entries 실패로 끝나며 나머지는 not-run 이다 # SKIP POSIX FIFO 전용
+scripts/worktree-herdr-cleanup.test.mjs tests=11 pass=1 fail=10 skipped=0 todo=0 exit=1
+    not ok 1 - provider 제거 뒤 연결 Herdr workspace를 닫지 않고 수동 종료를 stderr로 안내한다
+    not ok 2 - pure 제거 뒤 연결 Herdr workspace를 닫지 않고 수동 종료를 stderr로 안내한다
+    not ok 3 - base 제거 뒤 연결 Herdr workspace를 닫지 않고 수동 종료를 stderr로 안내한다
+    not ok 4 - Git이 pure-tree 제거를 거부하면 워크트리를 보존하고 Herdr를 호출하지 않는다
+    not ok 5 - 경로, 연결 여부 또는 저장소가 다른 workspace만 있음: 수동 종료를 안내하지 않는다
+skills/gh-setup/scripts/gh-env.test.mjs tests=47 pass=14 fail=8 skipped=25 todo=0 exit=1
+    not ok 5 - python: 사용법 오류는 stdout 없이 exit 2 이고, 읽기 명령과 사용법 오류는 설정 파일을 만들지 않는다
+    not ok 15 - gh_env.py 와 gh-env.mjs 는 오래된 설정 lock 의 소유자를 확인할 수 없으면 같은 한 줄로 경로와 조치를 알리고 파일들을 보존한다
+    not ok 33 - \#356·\#397 platform 이 없거나 객체가 아닌 설정에서 gh_env.py plan·status 는 node 와 같이 감지한 arch 로 계획한다
+    not ok 34 - \#398 gh·downloaders·terminals·packageManagers 가 기대 타입이 아니면 node·python 이 기본값으로 읽어 plan·detect·status 결과가 같다
+    not ok 35 - \#413 숫자 목록 원소는 plan·detect·status에서 Node와 Python 출력이 같다
+    skip: ok 7 - gh_env.py 는 BOM 붙은 설정(ps1 폴백)을 읽고 심볼릭 링크 설정은 대상 파일을 갱신한다 # SKIP 심볼릭 링크 권한 필요
+    skip: ok 8 - R-07 gh-env.sh 폴백은 기존 설정을 덮지 않고, 없을 때만 만든다 # SKIP POSIX 전용
+    skip: ok 10 - gh_env.py 는 죽은 프로세스가 남긴 설정 lock 을 회수하고 쓴다 # SKIP 소유자 판정은 Linux 만
+    skip: ok 11 - gh_env.py 는 회수 도중 죽은 프로세스가 남긴 claim 도 회수하고 바로 쓴다 # SKIP 소유자 판정은 Linux 만
+    skip: ok 12 - gh_env.py 는 lock 을 잡은 뒤 죽은 회수자의 claim 과 죽은 대기자의 .tmp 를 치운다 # SKIP 소유자 판정은 Linux 만
+    skip: ok 13 - gh_env.py 는 확인할 수 없는 회수자의 claim 이 막으면 그 claim 경로를 알리고 지우지 않는다 # SKIP 소유자 판정은 Linux 만
+    skip: ok 14 - Node 와 Python 은 비 Linux 에서 서로 남긴 brief 설정 lock 을 회수한다 # SKIP POSIX 소유자 판정 필요
+    skip: ok 17 - gh-env.sh 폴백은 "없음" 확인 뒤 다른 프로세스가 만든 설정을 덮지 않는다 # SKIP POSIX 전용
+    skip: ok 18 - gh-env.sh 폴백의 legacy 이관도 그사이 생긴 설정을 덮지 않는다 # SKIP POSIX 전용
+    skip: ok 19 - gh-env.sh 폴백의 legacy 이관은 설정이 없으면 그대로 옮긴다 # SKIP POSIX 전용
+    skip: ok 20 - gh_env.py 는 설정 파일 링크 루프를 빈 설정으로 덮지 않고 SETTINGS_SYMLINK_LOOP 로 멈춘다 # SKIP 심볼릭 링크 권한 필요
+    skip: ok 21 - gh_env.py 는 설정 폴더가 링크 루프이고 구 설정이 있어도 이관 전에 SETTINGS_SYMLINK_LOOP 로 멈춘다 # SKIP 심볼릭 링크 권한 필요
+    skip: ok 22 - \#312 gh_env.py 는 설정 lock 폴더가 링크 루프면 스택 트레이스 없이 경로와 조치를 한 줄로 알린다 # SKIP 심볼릭 링크 권한 필요
+    skip: ok 23 - gh-env.sh 폴백은 설정 파일을 만들지 못한 실패를 "이미 있음" 으로 알리지 않는다 # SKIP POSIX 전용
+    skip: ok 24 - gh-env.sh 폴백의 legacy 이관이 실패하면 사유를 알린다 # SKIP POSIX 전용
+    skip: ok 25 - gh-env.ps1 폴백은 설정 폴더 권한 때문에 파일을 만들지 못하면 "이미 있음" 이 아니라 실패 사유를 알린다 # SKIP Windows pwsh 는 HOME 대신 USERPROFILE 을 써서 실제 사용자 설정을 건드린다
+    skip: ok 26 - gh_env.py 가 쥔 설정 lock 을 node 는 살아 있는 소유자로 보고 기다린다 # SKIP 소유자 판정 불가
+    skip: ok 27 - LOCK_TIMEOUT 은 node·python 이 같은 한 줄로 쥔 프로세스와 조치를 알린다 # SKIP 소유자 판정 불가
+    skip: ok 30 - \#356 gh-env.ps1 폴백은 node 경로와 같은 platform 을 기록하고, 새로 만들거나 구 경로에서 옮긴 설정을 0700/0600 으로 둔다 # SKIP POSIX 권한 비교
+    skip: ok 31 - \#356 gh-env.sh 폴백은 모르는 명령을 ✗ 한 줄과 exit 2 로 거부한다 # SKIP POSIX 전용
+    skip: ok 32 - \#356 node·python·sh 폴백은 umask 와 무관하게 새 ~/.issue 를 0700, 새로 쓰거나 옛 위치에서 옮긴 설정을 0600 으로 둔다 # SKIP POSIX 권한 비교
+    skip: ok 36 - \#355 사용자 설정 lock 폴더가 링크 루프면 gh-env.mjs config set 이 스택 없이 LOCK_UNSAFE_PATH 한 줄로 끝난다 # SKIP POSIX 전용
+    skip: ok 37 - \#355 ~/.issue 가 파일·대상 없는 symlink 거나 ~/.issue·lock 폴더 권한이 없으면 gh-env.mjs detect·status·config set 이 스택 없이 LOCK_UNSAFE_PATH 한 줄로 끝난다 # SKIP POSIX 비 root 전용
+    skip: ok 38 - \#356 링크 루프 설정에서 읽기 명령은 감지값 대신 node·python 모두 SETTINGS_SYMLINK_LOOP 한 줄과 exit 1 로 멈춘다 # SKIP 심볼릭 링크 권한 필요
+    skip: ok 45 - \#355 쓸 수 없는 ~/.issue·옛 위치 이관·읽을 수 없는 설정에서 node·python 이 스택 없이 같은 코드 한 줄과 exit 1 로 끝난다 # SKIP POSIX 권한 필요
+skills/herdr-orch/scripts/args.test.mjs tests=72 pass=71 fail=1 skipped=0 todo=0 exit=1
+    not ok 56 - merge-launch 는 claim 응답 경로를 참고 전용으로 전달한다
+skills/herdr-orch/scripts/handle.test.mjs tests=54 pass=53 fail=1 skipped=0 todo=0 exit=1
+    not ok 5 - review display order reaches the automatic approval output
+skills/herdr-orch/scripts/herdr-lookup.test.mjs tests=10 pass=9 fail=1 skipped=0 todo=0 exit=1
+    not ok 3 - start-tab.sh 는 agent 상태 조회가 실패해도 NOT_STARTED 값을 비우지 않는다
+skills/herdr-orch/scripts/review-display.test.mjs tests=36 pass=21 fail=15 skipped=0 todo=0 exit=1
+    not ok 1 - stdout excludes comment bodies and unrelated GitHub response fields
+    not ok 5 - verified independent batch context admits only unambiguous same-base owned PRs
+    not ok 8 - explicitly configured account enables the existing review display
+    not ok 10 - a supplemental PR whose live base changed is undetermined
+    not ok 11 - linked worktrees use the trust setting in the main checkout
+skills/herdr-orch/scripts/review-trust.test.mjs tests=9 pass=5 fail=4 skipped=0 todo=0 exit=1
+    not ok 1 - explicit selection creates an ignored repository-local trust file
+    not ok 3 - GH_REPO accepts either GitHub repository form without overwriting trust
+    not ok 6 - main checkout origin must be a matching GitHub remote
+    not ok 8 - a linked worktree writes to the main checkout
+skills/herdr-orch/scripts/start-tab.test.mjs tests=124 pass=2 fail=122 skipped=0 todo=0 exit=1
+    not ok 1 - 이미 같은 이슈에 착수 agent 가 붙어 있으면 tab 을 만들지 않고 exit 4
+    not ok 2 - 겹치는 agent 가 없으면 지금처럼 tab 을 만들고 착수한다
+    not ok 3 - WORKTREE 가 없으면 tab 은 오케스트레이터 workspace 에 현재 폴더로 생긴다
+    not ok 4 - WORKTREE 를 주면 워크트리 workspace 를 포커스 없이 열고 그 workspace 에 워크트리 cwd 로 tab 을 만든다
+    not ok 5 - 워크트리 workspace 를 열지 못하면 tab 을 만들지 않고 원인을 알린다
+skills/herdr-orch/scripts/watch-tab.test.mjs tests=9 pass=7 fail=2 skipped=0 todo=0 exit=1
+    not ok 1 - starts one watchdog tab with the batch arguments and exits the shell after it
+    not ok 6 - \#591 --issues-only opens one single-issue watchdog tab with its own state dir
+skills/issue-create/scripts/attribution-cleanup.test.mjs tests=7 pass=1 fail=6 skipped=0 todo=0 exit=1
+    not ok 1 - PR 리뷰 본문, 리뷰 코멘트, 릴리즈 노트의 attribution 줄도 찾고 종류 칸을 맞춘다
+    not ok 2 - 리뷰는 PR 수와 무관하게 GraphQL 로 받고, 리뷰가 100개를 넘는 PR 만 REST 로 다시 받는다
+    not ok 3 - --apply 는 종류별 수정 API 로 attribution 줄만 지운 본문을 올린다
+    not ok 5 - GraphQL 리뷰 응답의 PR 항목에 number·reviews 가 없으면 스택 없이 한 줄 오류로 끝나고 아무것도 고치지 않는다
+    not ok 6 - GraphQL 리뷰 응답 줄이 객체가 아니면 스택 없이 한 줄 오류로 끝나고 아무것도 고치지 않는다
+skills/issue-create/scripts/issue-create.test.mjs tests=124 pass=72 fail=51 skipped=1 todo=0 exit=1
+        not ok 2 - same repository
+        not ok 3 - same repository with different case
+        not ok 4 - default repository
+        not ok 5 - different repository with a reason
+    not ok 18 - create requires an explicit body validation reason for another --repo without remote lookups
+    skip: ok 20 - GitHub target lookup reports missing, timed out, and failed gh separately # SKIP POSIX executable fixture
+skills/issue-create/scripts/issue-tracker-jira.test.mjs tests=4 pass=0 fail=4 skipped=0 todo=0 exit=1
+    not ok 1 - Jira 404 인 없는 키는 missing 이다
+    not ok 2 - issue security level 이 보이는 프로젝트의 Jira 404 는 조회 실패다
+    not ok 3 - 프로젝트 권한을 확인하지 못한 Jira 404 는 조회 실패다
+    not ok 4 - Jira 에서 읽힌 이슈는 issue 로 돌려준다
+skills/issue-end/scripts/issue-end-args.test.mjs tests=2 pass=1 fail=1 skipped=0 todo=0 exit=1
+    not ok 2 - context 는 위치 인자를 이슈 번호로 착각하지 않고 gh 를 부르기 전에 사용법 오류로 끝낸다
+skills/issue-end/scripts/issue-end-phase.test.mjs tests=28 pass=17 fail=11 skipped=0 todo=0 exit=1
+    not ok 7 - \#504 auto PR holds a failed pulls GET before or after approval
+    not ok 12 - \#504 auto PR reuses an open PR from the HTTPS origin when repo view fails
+    not ok 13 - \#504 auto PR reuses an open PR from the HTTPS with GH_REPO=o/r origin when repo view fails
+    not ok 14 - \#504 auto PR reuses an open PR from the SSH enterprise origin when repo view fails
+    not ok 15 - \#504 auto PR reuses an open PR from the SSH enterprise with GH_REPO=o/r origin when repo view fails
+skills/issue-merge/scripts/issue-deps.test.mjs tests=13 pass=9 fail=4 skipped=0 todo=0 exit=1
+    not ok 10 - deps 명령은 순환·없는 번호·PR 번호·조회 실패면 exit 2, 아니면 order 를 낸다
+    not ok 11 - deps --facts 는 이미 조회한 issueLookup 결과로 트래커 경로와 같은 판정을 낸다. 파일에 없는 번호는 조회 실패다(\#257)
+    not ok 12 - \#471 deps --facts 는 facts 에 없는 중간 부모를 모른다고 보고(unverified), 채우면 하위 이슈끼리 의존을 상속하지 않는다
+    not ok 13 - \#471 deps --facts 는 모양이 틀린 relations 를 예외 없이 판정 못 함으로 본다
+skills/issue-merge/scripts/issue-merge-args.test.mjs tests=8 pass=6 fail=2 skipped=0 todo=0 exit=1
+    not ok 4 - 허용된 옵션만 쓰면 merge 는 그대로 실행된다
+    not ok 7 - merge --pr 는 예전처럼 앞의 \# 하나를 떼고 번호로 받는다
+skills/issue-merge/scripts/issue-merge-ci.test.mjs tests=7 pass=3 fail=4 skipped=0 todo=0 exit=1
+    not ok 1 - 설정이 없으면 check 0개는 ask 로 한 번 묻게 한다
+    not ok 2 - ci --set none 을 기록하면 check 0개 PR 은 검사 없음으로 후보에 남는다
+    not ok 4 - CI 있음으로 기록한 저장소에서 check 0개는 보류한다
+    not ok 5 - CI 없음 설정이어도 실패한 check 와 조회 실패는 막고, 통과한 check 는 통과시킨다
+skills/issue-merge/scripts/issue-merge-cleanup.test.mjs tests=36 pass=10 fail=26 skipped=0 todo=0 exit=1
+    not ok 1 - merge 되고 닫힌 깨끗한 워크트리는 auto 이고 dry-run 은 지우지 않는다
+    not ok 2 - 조건 밖의 워크트리는 사유와 함께 질문으로 남는다
+    not ok 4 - 조건을 통과한 작업 브랜치는 로컬과 원격에서 모두 지운다
+    not ok 5 - \#354 issue-end 가 남긴 pr-body.md 만 untracked 면 auto 이고 승인 없이 지운다
+    not ok 8 - \#354 워크트리 HEAD 가 원격 브랜치와 다르면(push 안 된 커밋) 승인 없이 지우지 않는다
+skills/issue-merge/scripts/issue-merge-codex-guard.test.mjs tests=147 pass=1 fail=146 skipped=0 todo=0 exit=1
+    not ok 1 - A: 보호·지문 대상은 설정 조회와 무관한 고정 목록이고, 없는 파일은 "없음"으로 기록된다
+    not ok 2 - A: 공통 config 가 없음이어도 대상에 들어가고, 모델이 쓰면 호스트 git 0회로 exit 4
+    not ok 3 - A: 공통 config 가 빈 파일이어도 대상에 들어가고, 모델이 쓰면 호스트 git 0회로 exit 4
+    not ok 4 - A: 공통 config 가 주석 전용이어도 대상에 들어가고, 모델이 쓰면 호스트 git 0회로 exit 4
+    not ok 5 - A: 실행 전에 없던 config.worktree 이 모델 실행 뒤 생기면 호스트 git 0회로 exit 4
+skills/issue-merge/scripts/issue-merge-guard.test.mjs tests=74 pass=12 fail=60 skipped=2 todo=0 exit=1
+    not ok 1 - T42 승인 레코드 없이 merge·close 를 직접 부르면 실행하지 않고 held 한다
+    not ok 2 - T42 dry-run 이 auto 가 아닌 워크트리는 승인 없이 지우지 않는다
+    not ok 3 - 승인한 PR·head 는 lock·Journal 을 거쳐 merge 되고 postcondition 을 확인한다
+    not ok 4 - T32 merge 뒤 통합 검증이 실패하면 close 가 이슈를 닫지 않고 recovery-required 로 남기며, 재검증 통과 뒤에만 닫는다
+    not ok 5 - T32 이미 닫은 이슈에 실패를 기록한 뒤 passed 로 다시 닫으면 실패 기록이 끝난다
+    skip: ok 44 - 승인 서명 키와 레코드는 소유자만 읽고 쓸 수 있다 # SKIP POSIX 권한
+    skip: ok 72 - \#355 samsara/journal 에 쓸 수 없으면 merge 는 스택 대신 JOURNAL_PERMISSION_DENIED hold 로 멈춘다 # SKIP POSIX 비 root 전용
+skills/issue-merge/scripts/issue-merge-head.test.mjs tests=9 pass=0 fail=9 skipped=0 todo=0 exit=1
+    not ok 1 - merge 는 검사한 head 를 --match-head-commit 으로 gh 에 넘긴다
+    not ok 2 - SHA-256 저장소에서 원격 base, 승인한 head, merge commit 을 64자리로 보존한다
+    not ok 3 - PR head 가 검사한 head 와 다르면 gh merge 를 부르지 않고 head-changed 로 실패한다
+    not ok 4 - 승인한 head 가 rebase·amend 로 바뀌면 rewrite 로 알리고 재검증 대상을 낸다
+    not ok 5 - PR 본문이나 커밋 메시지의 attribution은 merge 전에 차단한다
+skills/issue-merge/scripts/issue-merge-integration.test.mjs tests=4 pass=0 fail=4 skipped=0 todo=0 exit=1
+    not ok 1 - T32 통합 검증이 실패하면 담당자 결정 전까지 멈추고 close 효과를 내지 않는다
+    not ok 2 - T32 되돌리기 결정은 승인을 받아야 진행하고, 자동으로 닫힌 이슈는 재오픈 승인을 거친다
+    not ok 3 - T32 후속 이슈·실패 수용 결정도 승인 전에는 진행하지 않는다
+    not ok 4 - T32 복구 뒤 통합 검증을 다시 통과해야 verified-issue-close 가 제안된다
+skills/issue-merge/scripts/issue-merge-phase-auto.test.mjs tests=11 pass=0 fail=11 skipped=0 todo=0 exit=1
+    not ok 1 - critic PASS push proposes the unforced push without approval as a remote effect
+    not ok 2 - push stays approval-required when any auto condition is missing
+    not ok 3 - critic block or revise still holds before any push effect
+    not ok 4 - explicit push approval keeps the approval-required effect
+    not ok 5 - dry-run auto cleanup proposes removal without approval and completes once removed
+skills/issue-merge/scripts/issue-merge-phase-ci.test.mjs tests=8 pass=0 fail=8 skipped=0 todo=0 exit=1
+    not ok 1 - CI checkpoint preserves success and only accepts success or no checks
+    not ok 2 - CI checkpoint preserves none and only accepts success or no checks
+    not ok 3 - CI checkpoint preserves failure and only accepts success or no checks
+    not ok 4 - CI checkpoint preserves pending and only accepts success or no checks
+    not ok 5 - CI checkpoint preserves unknown and only accepts success or no checks
+skills/issue-merge/scripts/issue-merge-preflight.test.mjs tests=5 pass=5 fail=0 skipped=0 todo=0 exit=0
+skills/issue-merge/scripts/issue-merge-remote.test.mjs tests=16 pass=0 fail=16 skipped=0 todo=0 exit=1
+    not ok 1 - T60 merge 뒤 merge commit 을 조회해 Journal 과 출력에 기록한다
+    not ok 2 - T60 gh 가 성공해도 MERGED 가 관측되지 않으면 완료가 아니다
+    not ok 3 - T55 merge API 성공 직후 프로세스가 죽어도 재실행은 merge 를 다시 부르지 않고 완료를 확인한다
+    not ok 4 - T61 세 merge 방식 모두 통합 검증 전에 이슈가 자동으로 닫히지 않는다
+    not ok 5 - merge queue 가 없다고 확인되지 않으면 rebase 도 PR 제목을 검사한다
