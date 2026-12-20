@@ -12,6 +12,8 @@ const shells = new Set(['sh', 'bash', 'zsh', 'dash', 'ksh', 'fish']);
 const interpreters = new Set(['sh', 'bash', 'zsh', 'dash']);
 const wrappers = new Set(['exec', 'xargs', 'env', 'nohup', 'timeout', 'command', 'builtin']);
 const gitCommands = new Set(['branch', 'checkout', 'commit', 'describe', 'diff', 'grep', 'help', 'log', 'ls-files', 'merge', 'rev-parse', 'show', 'show-ref', 'status', 'switch', 'version', 'worktree']);
+// 비관리 위치에서 위임하는 Git 하위 명령. 셸 실행(alias·`rebase -x`·`submodule foreach`·`bisect run`)과 설정 변경(`config`), 다른 저장소로 쓰는 `push` 는 뺐다(#603).
+const relaxedGit = new Set(['add', 'blame', 'branch', 'checkout', 'commit', 'describe', 'diff', 'fetch', 'grep', 'help', 'init', 'log', 'ls-files', 'ls-remote', 'merge', 'mv', 'pull', 'reflog', 'reset', 'restore', 'rev-parse', 'rm', 'shortlog', 'show', 'show-ref', 'stash', 'status', 'switch', 'tag', 'version']);
 const issueStart = fileURLToPath(new URL('../skills/issue-start/scripts/issue-start.mjs', import.meta.url));
 
 function supportedSegment(words, cwd) {
@@ -578,11 +580,12 @@ function analyze(command, cwd, { deadline = Date.now() + 3500, worktree = () => 
   const unsafeSyntax = reinterpretedSyntax(normalized);
   const allWords = tokenize(normalized).filter(token => !token.op);
   // 셸 스크립트 실행 명령은 비관리 완화를 끄는 재해석 판정에서 뺀다. `-c` 문자열과 경로는 아래 명령 단위 판정에서 본다(#599).
-  const plainWords = [];
+  const plainWords = [], units = [];
   let unit = [];
   for (const token of [...tokenize(normalized), { op: 'end' }]) {
     if (!token.op) { unit.push(token); continue; }
     if (!shellScript(unit)) plainWords.push(...unit);
+    units.push(unit);
     unit = [];
   }
   const reinterpreted = unsafeQuoted(command) || unsafeSyntax || reinterpretedWords(allWords);
@@ -605,19 +608,22 @@ function analyze(command, cwd, { deadline = Date.now() + 3500, worktree = () => 
   const gitWord = text => /^(?:git(?:-.+)?|wt)$/.test(path.isAbsolute(text) ? name(text) : text);
   const locationOption = (text, index) => /^--(?:chdir|git-dir|work-tree|directory)(?:=|$)/.test(text)
     || (text === '-C' && allWords.slice(0, index).some(word => ['env', 'make', 'gmake'].includes(name(word.text))));
-  // Git 호출 자체는 위임한다. 경로 인자로 대상을 확인할 수 없는 설정 주입(`-c`·`--config-env`, alias `!` 실행),
-  // `GIT_*` 환경 변수, 동적 단어가 함께 있을 때만 완화하지 않는다(#603).
-  const gitConfig = index => {
-    for (let i = index + 1; i < allWords.length && allWords[i].text.startsWith('-'); i++) {
-      if (/^(?:-c|--config-env(?:=.*)?)$/.test(allWords[i].text)) return true;
-      if (['-C', '--git-dir', '--work-tree', '--namespace'].includes(allWords[i].text)) i++;
-    }
-    return false;
+  // Git 은 명령 단위 맨 앞에서 전역 옵션 없이(`--no-pager` 만 허용) 셸을 실행하지 않는 하위 명령으로 부를 때만 완화한다(#603).
+  // 래퍼·`-C`·`-c` 로 대상을 바꾸거나 alias·`rebase -x`·`submodule foreach`·`--upload-pack` 처럼 셸을 실행하는 Git,
+  // `GIT_*` 환경 변수나 동적 단어가 함께 있는 Git 은 이전 판정을 따른다.
+  const directGit = words => {
+    const index = words.findIndex(word => gitWord(word.text));
+    if (index < 0) return true;
+    if (index > 0 || name(words[0].text) !== 'git' || words.slice(1).some(word => gitWord(word.text))) return false;
+    if (words.some(word => /^--(?:upload-pack|receive-pack|exec)(?:=|$)/.test(word.text))) return false;
+    let i = 1;
+    while (words[i]?.text === '--no-pager') i++;
+    return relaxedGit.has(words[i]?.text);
   };
   const gitRedirected = allWords.some(word => gitWord(word.text))
-    && (allWords.some(word => word.dynamic || /^GIT_[A-Za-z0-9_]*=/.test(word.text)) || allWords.some((word, index) => gitWord(word.text) && gitConfig(index)));
+    && (allWords.some(word => word.dynamic || /^GIT_[A-Za-z0-9_]*=/.test(word.text)) || !units.every(directGit));
   let strict = unsafeQuoted(command) || unsafeSyntax || reinterpretedWords(plainWords) || gitRedirected
-    || allWords.some((word, index) => (path.isAbsolute(word.text) ? name(word.text) : word.text) === 'wt' || locationOption(word.text, index));
+    || allWords.some((word, index) => locationOption(word.text, index));
   const inspected = new Set(), switched = new Map();
   for (const [index, segment] of segments.entries()) {
     if (unsafe && !inspected.has(current)) { actions.push({ kind: 'managed-ambiguous', cwd: current }); inspected.add(current); }

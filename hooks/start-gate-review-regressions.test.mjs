@@ -404,6 +404,11 @@ test('비관리 위치의 Git 단독·연결 명령은 위임하고 관리 저�
     // 경로 인자로 대상을 확인할 수 없는 설정 주입·환경 변수·동적 단어가 섞인 Git 은 거부를 유지한다.
     `git -c alias.x='!git -C ${managed} commit -m x' x`, `true; git --config-env=alias.x=X x`, 'GIT_DIR=$X git fetch', 'git fetch "$REMOTE"',
     'git fetch --allow-pending-predecessors',
+    // `/` 없는 상대 경로로 옮겨 가는 셸 실행 Git 과 래퍼로 감싼 `git -C <상대 경로>` 는 경로 인자 검사로 잡히지 않는다.
+    "git config alias.x '!cd .. && cd managed-issue && git commit -m x' && git x", 'git x', "git rebase --root -x 'cd .. && cd managed-issue && git commit -m x'",
+    "git submodule foreach 'cd .. && cd managed-issue && git commit -m x'", "git filter-branch --tree-filter 'cd .. && cd managed-issue && git commit -m x'",
+    "git fetch --upload-pack='cd .. && cd managed-issue && git commit -m x' .", 'nice git -C managed-issue commit -m x', 'stdbuf -oL git -C managed-issue switch -c feat/43-test',
+    'find . -maxdepth 0 -exec git -C managed-issue commit -m x \\;', 'git -C managed-issue commit -m x', 'true; git -C managed-issue switch -c feat/43-test',
   ];
   const decide = (command, cwd, tool_name) => {
     const result = spawnSync(process.execPath, [hook], { encoding: 'utf8', input: JSON.stringify({ cwd, tool_name, tool_input: { command } }) });
@@ -416,7 +421,9 @@ test('비관리 위치의 Git 단독·연결 명령은 위임하고 관리 저�
         assert.deepEqual(commands.map(command => [command, decide(command, cwd, tool)]), commands.map(command => [command, 'delegate']));
       });
       await t.test(`${tool} ${label} 관리 저장소 대상·재해석·override 거부`, () => {
-        assert.deepEqual(kept.map(command => [command, decide(command, cwd, tool)]), kept.map(command => [command, 'deny']));
+        // `managed-issue` 상대 경로는 Git 밖 폴더에서만 관리 저장소를 가리킨다. 다른 위치에서는 없는 폴더라 Git 이 실패한다.
+        const targets = cwd === outside ? kept : kept.filter(command => command !== 'git -C managed-issue commit -m x');
+        assert.deepEqual(targets.map(command => [command, decide(command, cwd, tool)]), targets.map(command => [command, 'deny']));
       });
     }
     await t.test(`${tool} gate 없는 관리 이슈 브랜치 Git 연결 명령 거부`, () => {
