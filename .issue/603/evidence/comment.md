@@ -30,7 +30,7 @@ hook 에 같은 입력을 넣어 판정을 쟀습니다. 위치 3곳(비관리 m
 
 ## 변경 파일
 
-- `hooks/start-gate-shell.mjs` — Git 단어만으로 `strict` 를 켜지 않는다. 허용 하위 명령(`relaxedGit`)을 직접 부를 때만 완화하고, 래퍼·`-C`·`-c`·alias·`rebase -x`·`submodule foreach`·`--upload-pack`·`--output`(약어 포함)·`grep -O`, `GIT_*=`·동적 단어, 같은 명령의 출력 리다이렉션·파일 쓰기 명령이 함께 있으면 이전 판정을 따른다.
+- `hooks/start-gate-shell.mjs` — Git 단어만으로 `strict` 를 켜지 않는다. 허용 하위 명령(`relaxedGit`)을 직접 부를 때만 완화하고, 래퍼·`-C`·`-c`·alias·`rebase -x`·`submodule foreach`·`--upload-pack`·`--output`(약어 포함)·`grep -O`, 편집기를 띄우는 하위 명령·옵션(`commit`·`tag`·`merge`·`pull`, `add -e|-i|-p`, `checkout|reset|restore|stash -p`, `branch --edit-description`), `GIT_*=`·동적 단어, 같은 명령의 출력 리다이렉션·파일 쓰기 명령이 함께 있으면 이전 판정을 따른다.
 - `hooks/start-gate-review-regressions.test.mjs` — #603 회귀 테스트. 두 도구 × 세 위치에서 위 명령 위임, 관리 저장소 대상·재해석·override·셸 실행 Git 거부 유지, gate 없는 관리 이슈 브랜치 거부.
 - `docs/security.md` — 비관리 위치 Git 위임 범위와 한계.
 
@@ -38,11 +38,10 @@ hook 에 같은 입력을 넣어 판정을 쟀습니다. 위치 3곳(비관리 m
 
 - `node --test hooks/*.test.mjs` — 629개 통과. 새 위임 테스트는 수정 전 코드에서 실패하는 것을 확인했습니다.
 - `sh scripts/release-check.sh` — `platform-table` 하나만 실패. `docs/platforms.md` 의 코드 트리 기록이 v0.4.10 측정값이라 main(`7fd21091`)에서도 같은 실패가 납니다. 나머지 검사는 모두 통과했습니다. 원본은 `.issue/603/evidence/after/tests.txt`.
-- 코드 리뷰(issue-review) 5회. 회차마다 찾은 우회(alias·`rebase -x`·래퍼 `git -C`, 옵션 약어·`grep -O`, 설정 파일 쓰기, `--output`)를 고치고 거부 유지 테스트에 넣었습니다.
+- 코드 리뷰(issue-review) 6회. 회차마다 찾은 우회(alias·`rebase -x`·래퍼 `git -C`, 옵션 약어·`grep -O`, 설정 파일 쓰기, `--output`, 편집기 환경 변수 + `tag -a`·`add -e` 등)를 고치고 거부 유지 테스트에 넣었습니다. 편집기 우회 테스트 12건은 수정 전 코드(`387f5c5d`)에서 실패하는 것을 확인했습니다.
 
 ## 남은 이슈
 
-- **[high] 편집기 환경 변수 우회 (마지막 리뷰, 미수정).** `unset GIT_EDITOR; export VISUAL="cd ../<관리 저장소>; git commit …"; git tag -a v1` 처럼 같은 명령에서 `VISUAL`·`EDITOR` 를 바꾸고 편집기를 띄우는 Git(`tag -a`·`add -e`·`branch --edit-description`)을 부르면 비관리 위치에서 위임되고, 이웃 관리 저장소에 커밋·브랜치가 생깁니다. 수정 전(`7fd21091`)에는 거부됐습니다. Git 과 `export`·`declare`·`set`·`unset`·대입이 같은 명령에 있으면 완화하지 않는 방향으로 고칠 수 있습니다.
-- **[low] 위 우회의 회귀 테스트 없음.**
+- **[high] 대입 없이 바꾼 `GIT_*` 환경 변수 우회 (6차 리뷰, 미수정).** `printf -v GIT_DIR '..%cmanaged-issue%c.git' / /; printf -v GIT_WORK_TREE '..%cmanaged-issue' /; export GIT_DIR GIT_WORK_TREE; git rm -q f` 처럼 `GIT_X=` 형태 없이 `GIT_DIR`·`GIT_WORK_TREE` 를 정하면 비관리 위치에서 위임되고, gate 없는 관리 저장소의 작업 트리·index 가 바뀝니다(`git reset --hard`·`git add -A`·`git stash` 도 같음). 수정 전(`7fd21091`)에는 거부됐습니다. 완화 조건이 `GIT_` 로 시작하는 대입만 보기 때문입니다. `=` 유무와 관계없이 `GIT_` 변수 이름이 보이면 완화하지 않는 방향으로 고칠 수 있습니다. 사용자 결정에 따라 이번 PR 에서는 고치지 않았습니다.
 - `release-check` 의 `platform-table` 실패는 이 변경과 무관한 기존 상태입니다(버전 올림 때 다시 측정).
 - 비관리 저장소의 `.git/config`·hook·`.gitattributes` 를 다른 프로그램이나 앞선 호출로 바꿔 둔 뒤 부른 Git 은 막지 못합니다(`docs/security.md` 에 한계로 적음).
