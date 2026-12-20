@@ -1,0 +1,128 @@
+# 387f5c5d 검증 결과
+## node --test hooks/*.test.mjs
+ℹ tests 629
+ℹ pass 629
+ℹ fail 0
+ℹ skipped 0
+## #603 회귀 테스트
+▶ 비관리 위치의 Git 단독·연결 명령은 위임하고 관리 저장소 대상·재해석은 거부한다 (#603)
+  ✔ Bash 비관리 main Git 단독·연결 명령 위임
+  ✔ Bash 비관리 main 관리 저장소 대상·재해석·override 거부
+  ✔ Bash 비관리 이슈 브랜치 Git 단독·연결 명령 위임
+  ✔ Bash 비관리 이슈 브랜치 관리 저장소 대상·재해석·override 거부
+  ✔ Bash Git 밖 Git 단독·연결 명령 위임
+  ✔ Bash Git 밖 관리 저장소 대상·재해석·override 거부
+  ✔ Bash gate 없는 관리 이슈 브랜치 Git 연결 명령 거부
+  ✔ run_terminal_command 비관리 main Git 단독·연결 명령 위임
+  ✔ run_terminal_command 비관리 main 관리 저장소 대상·재해석·override 거부
+  ✔ run_terminal_command 비관리 이슈 브랜치 Git 단독·연결 명령 위임
+  ✔ run_terminal_command 비관리 이슈 브랜치 관리 저장소 대상·재해석·override 거부
+  ✔ run_terminal_command Git 밖 Git 단독·연결 명령 위임
+  ✔ run_terminal_command Git 밖 관리 저장소 대상·재해석·override 거부
+  ✔ run_terminal_command gate 없는 관리 이슈 브랜치 Git 연결 명령 거부
+✔ 비관리 위치의 Git 단독·연결 명령은 위임하고 관리 저장소 대상·재해석은 거부한다 (#603)
+## sh scripts/release-check.sh
+hooks/check-cli.test.mjs tests=48 pass=48 fail=0 skipped=0 todo=0 exit=0
+hooks/issue-create.test.mjs tests=2 pass=2 fail=0 skipped=0 todo=0 exit=0
+hooks/start-gate-codex.test.mjs tests=40 pass=40 fail=0 skipped=0 todo=0 exit=0
+hooks/start-gate-errors.test.mjs tests=3 pass=3 fail=0 skipped=0 todo=0 exit=0
+hooks/start-gate-fail-closed.test.mjs tests=26 pass=26 fail=0 skipped=0 todo=0 exit=0
+hooks/start-gate-policy.test.mjs tests=10 pass=10 fail=0 skipped=0 todo=0 exit=0
+hooks/start-gate-review-regressions.test.mjs tests=134 pass=134 fail=0 skipped=0 todo=0 exit=0
+hooks/start-gate-scope.test.mjs tests=67 pass=67 fail=0 skipped=0 todo=0 exit=0
+hooks/start-gate.test.mjs tests=299 pass=299 fail=0 skipped=0 todo=0 exit=0
+scripts/agent-copies.test.mjs tests=20 pass=20 fail=0 skipped=0 todo=0 exit=0
+scripts/attribution.test.mjs tests=11 pass=11 fail=0 skipped=0 todo=0 exit=0
+scripts/benchmark-worktree.test.mjs tests=4 pass=4 fail=0 skipped=0 todo=0 exit=0
+scripts/build-phase-capability-bundle.test.mjs tests=9 pass=9 fail=0 skipped=0 todo=0 exit=0
+scripts/build-shared-modules.test.mjs tests=2 pass=2 fail=0 skipped=0 todo=0 exit=0
+scripts/check-shared.test.mjs tests=6 pass=6 fail=0 skipped=0 todo=0 exit=0
+scripts/cli-usage.test.mjs tests=24 pass=24 fail=0 skipped=0 todo=0 exit=0
+scripts/evidence-push-guard.test.mjs tests=22 pass=22 fail=0 skipped=0 todo=0 exit=0
+scripts/external-calls.test.mjs tests=10 pass=10 fail=0 skipped=0 todo=0 exit=0
+scripts/issue-number-inference.test.mjs tests=1 pass=1 fail=0 skipped=0 todo=0 exit=0
+scripts/parallel-worktree-recovery.test.mjs tests=20 pass=20 fail=0 skipped=0 todo=0 exit=0
+scripts/platform-table.test.mjs tests=9 pass=9 fail=0 skipped=0 todo=0 exit=0
+scripts/pr-review-pilot.test.mjs tests=19 pass=19 fail=0 skipped=0 todo=0 exit=0
+scripts/release-check.test.mjs tests=21 pass=21 fail=0 skipped=0 todo=0 exit=0
+scripts/security-secrets.test.mjs tests=1 pass=1 fail=0 skipped=0 todo=0 exit=0
+scripts/skill-size.test.mjs tests=3 pass=3 fail=0 skipped=0 todo=0 exit=0
+scripts/verify-distribution.test.mjs tests=7 pass=7 fail=0 skipped=0 todo=0 exit=0
+scripts/worktree-herdr-cleanup.test.mjs tests=11 pass=11 fail=0 skipped=0 todo=0 exit=0
+skills/gh-setup/scripts/gh-env.test.mjs tests=47 pass=45 fail=0 skipped=2 todo=0 exit=0
+skills/herdr-orch/scripts/args.test.mjs tests=72 pass=72 fail=0 skipped=0 todo=0 exit=0
+skills/herdr-orch/scripts/handle.test.mjs tests=54 pass=54 fail=0 skipped=0 todo=0 exit=0
+skills/herdr-orch/scripts/herdr-lookup.test.mjs tests=10 pass=10 fail=0 skipped=0 todo=0 exit=0
+skills/herdr-orch/scripts/review-display.test.mjs tests=36 pass=36 fail=0 skipped=0 todo=0 exit=0
+skills/herdr-orch/scripts/review-trust.test.mjs tests=9 pass=9 fail=0 skipped=0 todo=0 exit=0
+skills/herdr-orch/scripts/start-tab.test.mjs tests=124 pass=124 fail=0 skipped=0 todo=0 exit=0
+skills/herdr-orch/scripts/watch-tab.test.mjs tests=9 pass=9 fail=0 skipped=0 todo=0 exit=0
+skills/issue-create/scripts/attribution-cleanup.test.mjs tests=7 pass=7 fail=0 skipped=0 todo=0 exit=0
+skills/issue-create/scripts/issue-create.test.mjs tests=124 pass=124 fail=0 skipped=0 todo=0 exit=0
+skills/issue-create/scripts/issue-tracker-jira.test.mjs tests=4 pass=4 fail=0 skipped=0 todo=0 exit=0
+skills/issue-end/scripts/issue-end-args.test.mjs tests=2 pass=2 fail=0 skipped=0 todo=0 exit=0
+skills/issue-end/scripts/issue-end-phase.test.mjs tests=28 pass=28 fail=0 skipped=0 todo=0 exit=0
+skills/issue-merge/scripts/issue-deps.test.mjs tests=13 pass=13 fail=0 skipped=0 todo=0 exit=0
+skills/issue-merge/scripts/issue-merge-args.test.mjs tests=8 pass=8 fail=0 skipped=0 todo=0 exit=0
+skills/issue-merge/scripts/issue-merge-ci.test.mjs tests=7 pass=7 fail=0 skipped=0 todo=0 exit=0
+skills/issue-merge/scripts/issue-merge-cleanup.test.mjs tests=36 pass=36 fail=0 skipped=0 todo=0 exit=0
+skills/issue-merge/scripts/issue-merge-codex-guard.test.mjs tests=147 pass=147 fail=0 skipped=0 todo=0 exit=0
+skills/issue-merge/scripts/issue-merge-guard.test.mjs tests=74 pass=74 fail=0 skipped=0 todo=0 exit=0
+skills/issue-merge/scripts/issue-merge-head.test.mjs tests=9 pass=9 fail=0 skipped=0 todo=0 exit=0
+skills/issue-merge/scripts/issue-merge-integration.test.mjs tests=4 pass=4 fail=0 skipped=0 todo=0 exit=0
+skills/issue-merge/scripts/issue-merge-phase-auto.test.mjs tests=11 pass=11 fail=0 skipped=0 todo=0 exit=0
+skills/issue-merge/scripts/issue-merge-phase-ci.test.mjs tests=8 pass=8 fail=0 skipped=0 todo=0 exit=0
+skills/issue-merge/scripts/issue-merge-preflight.test.mjs tests=5 pass=5 fail=0 skipped=0 todo=0 exit=0
+skills/issue-merge/scripts/issue-merge-remote.test.mjs tests=16 pass=16 fail=0 skipped=0 todo=0 exit=0
+skills/issue-merge/scripts/issue-merge-resolver.codex.test.mjs tests=2 pass=2 fail=0 skipped=0 todo=0 exit=0
+skills/issue-merge/scripts/issue-merge-resolver.test.mjs tests=51 pass=51 fail=0 skipped=0 todo=0 exit=0
+skills/issue-merge/scripts/issue-merge-resolve.test.mjs tests=24 pass=24 fail=0 skipped=0 todo=0 exit=0
+skills/issue-merge/scripts/issue-merge-scheduler.test.mjs tests=45 pass=45 fail=0 skipped=0 todo=0 exit=0
+skills/issue-merge/scripts/issue-unblocked.test.mjs tests=8 pass=8 fail=0 skipped=0 todo=0 exit=0
+skills/issue-merge/scripts/merge-conflict-evidence.test.mjs tests=2 pass=2 fail=0 skipped=0 todo=0 exit=0
+skills/issue-plan/scripts/issue-plan-project.test.mjs tests=6 pass=6 fail=0 skipped=0 todo=0 exit=0
+skills/issue-plan/scripts/issue-plan-register.test.mjs tests=115 pass=115 fail=0 skipped=0 todo=0 exit=0
+skills/issue-plan/scripts/issue-plan-strict-grammar.test.mjs tests=83 pass=83 fail=0 skipped=0 todo=0 exit=0
+skills/issue-plan/scripts/issue-plan.test.mjs tests=72 pass=72 fail=0 skipped=0 todo=0 exit=0
+skills/issue-review/scripts/isolated-review.test.mjs tests=23 pass=23 fail=0 skipped=0 todo=0 exit=0
+skills/issue-review/scripts/issue-review.test.mjs tests=35 pass=35 fail=0 skipped=0 todo=0 exit=0
+skills/issue-review/scripts/review-no-tab.test.mjs tests=3 pass=3 fail=0 skipped=0 todo=0 exit=0
+skills/issue-review/scripts/review-regression.test.mjs tests=5 pass=5 fail=0 skipped=0 todo=0 exit=0
+skills/issue-review/scripts/review-runner.test.mjs tests=28 pass=28 fail=0 skipped=0 todo=0 exit=0
+skills/issue-start/scripts/commit-check.test.mjs tests=30 pass=30 fail=0 skipped=0 todo=0 exit=0
+skills/issue-start/scripts/issue-agent-launch.test.mjs tests=6 pass=6 fail=0 skipped=0 todo=0 exit=0
+skills/issue-start/scripts/issue-observe.test.mjs tests=40 pass=40 fail=0 skipped=0 todo=0 exit=0
+skills/issue-start/scripts/issue-start-base.test.mjs tests=16 pass=16 fail=0 skipped=0 todo=0 exit=0
+skills/issue-start/scripts/issue-start-dryrun.test.mjs tests=14 pass=14 fail=0 skipped=0 todo=0 exit=0
+skills/issue-start/scripts/issue-start-evidence-urls.test.mjs tests=2 pass=2 fail=0 skipped=0 todo=0 exit=0
+skills/issue-start/scripts/issue-start-recovery.test.mjs tests=31 pass=31 fail=0 skipped=0 todo=0 exit=0
+skills/issue-start/scripts/issue-start.test.mjs tests=9 pass=9 fail=0 skipped=0 todo=0 exit=0
+skills/issue-start/scripts/issue-start-worktree.test.mjs tests=78 pass=78 fail=0 skipped=0 todo=0 exit=0
+skills/issue-start/scripts/worktree-provider.test.mjs tests=59 pass=59 fail=0 skipped=0 todo=0 exit=0
+skills/issue-version/scripts/issue-version.test.mjs tests=66 pass=66 fail=0 skipped=0 todo=0 exit=0
+skills/issue-watch/scripts/watchdog-integration.test.mjs tests=16 pass=16 fail=0 skipped=0 todo=0 exit=0
+skills/issue-watch/scripts/watchdog.test.mjs tests=32 pass=32 fail=0 skipped=0 todo=0 exit=0
+skills/pr-review/scripts/herdr-review.test.mjs tests=27 pass=27 fail=0 skipped=0 todo=0 exit=0
+skills/pr-review/scripts/linked-issues.test.mjs tests=5 pass=5 fail=0 skipped=0 todo=0 exit=0
+skills/pr-review/scripts/pr-labels.test.mjs tests=50 pass=50 fail=0 skipped=0 todo=0 exit=0
+skills/pr-review/scripts/pr-review.test.mjs tests=80 pass=80 fail=0 skipped=0 todo=0 exit=0
+skills/pr-review/scripts/pr-snapshot.test.mjs tests=18 pass=18 fail=0 skipped=0 todo=0 exit=0
+tests/git-env-isolation.test.mjs tests=6 pass=6 fail=0 skipped=0 todo=0 exit=0
+tools/issue-ontology/ontology.test.mjs tests=14 pass=14 fail=0 skipped=0 todo=0 exit=0
+tools/shared/issue-history-review.test.mjs tests=3 pass=3 fail=0 skipped=0 todo=0 exit=0
+tools/shared/issue-history.test.mjs tests=18 pass=18 fail=0 skipped=0 todo=0 exit=0
+tools/shared/issue-journal.test.mjs tests=22 pass=22 fail=0 skipped=0 todo=0 exit=0
+tools/shared/issue-lock.test.mjs tests=55 pass=55 fail=0 skipped=0 todo=0 exit=0
+tools/shared/issue-recovery.test.mjs tests=7 pass=7 fail=0 skipped=0 todo=0 exit=0
+tools/shared/issue-redact.test.mjs tests=5 pass=5 fail=0 skipped=0 todo=0 exit=0
+tools/shared/issue-relations.test.mjs tests=70 pass=70 fail=0 skipped=0 todo=0 exit=0
+tools/shared/issue-settings.test.mjs tests=53 pass=53 fail=0 skipped=0 todo=0 exit=0
+tools/shared/issue-tracker-redact.test.mjs tests=3 pass=3 fail=0 skipped=0 todo=0 exit=0
+tools/shared/issue-tracker-rest-fallback.test.mjs tests=40 pass=40 fail=0 skipped=0 todo=0 exit=0
+tools/shared/worktree-environment.test.mjs tests=32 pass=32 fail=0 skipped=0 todo=0 exit=0
+check-shared exit=0
+capability-bundle exit=0
+✗ Linux aarch64 · 저장소 검사: 코드 트리가 다르다: docs/platforms.md 68d1a202ea61, HEAD 6b0d09a64032. 다시 측정한다
+platform-table exit=1
+verify-distribution exit=0
+RELEASE_CHECK=fail platform-table
