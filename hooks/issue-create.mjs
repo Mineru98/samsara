@@ -1,6 +1,6 @@
-import { accessSync, constants, statSync } from 'node:fs';
+import { accessSync, constants, realpathSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { findRepoRoot } from '../skills/issue-create/scripts/issue-common.mjs';
 import { resolveCreateMode } from '../skills/issue-create/scripts/issue-create.mjs';
 import { readStdin } from './read-stdin.mjs';
@@ -161,7 +161,22 @@ function check(input) {
   } }));
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+// ESM 로더는 import.meta.url 을 realpath 로 풀지만 argv[1] 은 링크 경로 그대로다. macOS 의 /tmp → /private/tmp 나
+// 심볼릭 링크로 설치된 플러그인에서 두 값이 어긋나면 hook 이 검사 없이 통과했다(#606). 그래서 양쪽 모두 realpath 로 비교한다.
+function isMainModule() {
+  const entry = process.argv[1];
+  if (!entry) return false;
+  const here = fileURLToPath(import.meta.url);
+  const resolved = path.resolve(entry);
+  if (here === resolved) return true;
+  try {
+    return realpathSync(here) === realpathSync(resolved);
+  } catch {
+    return false;
+  }
+}
+
+if (isMainModule()) {
   try {
     // 입력이 닫히지 않아도 기한에서 안내를 남기고 통과시킨다(#605).
     check(JSON.parse(await readStdin()));
