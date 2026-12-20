@@ -1,8 +1,8 @@
 import '../tests/isolate-git-env.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { spawn, spawnSync } from 'node:child_process';
+import { closeSync, mkdirSync, mkdtempSync, openSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -67,4 +67,69 @@ test('불확실한 쓰기는 차단하고 명확한 읽기와 브랜치 명령�
   for (const command of ['git status', 'git branch --list', 'git checkout main', 'git switch main', 'git branch normal', 'cd', 'cd src']) {
     await t.test(command, () => assert.equal(run({ cwd: root, tool_name: 'Bash', tool_input: { command } }), 'delegate'));
   }
+});
+
+// 입력을 늦게 쓰는 파이프. readFileSync(0) 은 이때 EAGAIN 으로 실패했다(#602).
+function runDelayed(input, delay = 50) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [hook], { stdio: ['pipe', 'pipe', 'pipe'] });
+    let stdout = '';
+    let stderr = '';
+    child.stdout.on('data', chunk => { stdout += chunk; });
+    child.stderr.on('data', chunk => { stderr += chunk; });
+    child.on('error', reject);
+    child.on('close', status => resolve({ status, stdout, stderr }));
+    setTimeout(() => child.stdin.end(input), delay);
+  });
+}
+
+test('입력이 늦게 들어와도 같은 판정을 받는다', async t => {
+  const root = mkdtempSync(path.join(tmpdir(), 'start-gate-delayed-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  assert.equal(spawnSync('git', ['init', '-q', '-b', 'main', root]).status, 0);
+  for (let run = 0; run < 5; run++) {
+    const allowed = await runDelayed(JSON.stringify({ cwd: root, tool_name: 'Bash', tool_input: { command: 'git status' } }));
+    assert.equal(allowed.status, 0, allowed.stderr);
+    assert.equal(allowed.stdout, '', allowed.stderr);
+    const denied = await runDelayed(JSON.stringify({ tool_name: 'Bash', tool_input: { command: 'git commit -m x' } }));
+    assert.equal(JSON.parse(denied.stdout).hookSpecificOutput.permissionDecision, 'deny');
+    assert.doesNotMatch(denied.stderr, /inspection failed/);
+  }
+});
+
+test('빈 입력, 깨진 JSON, 읽기 실패는 거부한다', async t => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'start-gate-stdin-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const decision = result => {
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stderr, /start-gate hook: inspection failed/);
+    return JSON.parse(result.stdout).hookSpecificOutput.permissionDecision;
+  };
+  await t.test('빈 입력', async () => assert.equal(decision(await runDelayed('')), 'deny'));
+  await t.test('깨진 JSON', async () => assert.equal(decision(await runDelayed('{"tool_name":')), 'deny'));
+  await t.test('닫히지 않는 입력', async () => {
+    // 입력 통로가 끝내 닫히지 않아도 hook 제한 시간(5초) 안에 거부해야 한다.
+    const started = Date.now();
+    const result = await new Promise((resolve, reject) => {
+      const child = spawn(process.execPath, [hook], { stdio: ['pipe', 'pipe', 'pipe'] });
+      let stdout = '';
+      let stderr = '';
+      child.stdout.on('data', chunk => { stdout += chunk; });
+      child.stderr.on('data', chunk => { stderr += chunk; });
+      child.on('error', reject);
+      child.on('close', status => { child.stdin.destroy(); resolve({ status, stdout, stderr }); });
+      child.stdin.write('{"tool_name":"Bash"');
+    });
+    assert.ok(Date.now() - started < 5000, `${Date.now() - started}ms`);
+    assert.equal(decision(result), 'deny');
+  });
+  await t.test('읽기 실패', () => {
+    // 디렉터리를 stdin 으로 주면 읽기가 EISDIR 로 실패한다.
+    const fd = openSync(dir, 'r');
+    try {
+      assert.equal(decision(spawnSync(process.execPath, [hook], { encoding: 'utf8', stdio: [fd, 'pipe', 'pipe'] })), 'deny');
+    } finally {
+      closeSync(fd);
+    }
+  });
 });

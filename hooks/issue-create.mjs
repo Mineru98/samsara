@@ -1,5 +1,6 @@
-import { accessSync, constants, readFileSync, statSync } from 'node:fs';
+import { accessSync, constants, statSync } from 'node:fs';
 import path from 'node:path';
+import { text as readText } from 'node:stream/consumers';
 import { pathToFileURL } from 'node:url';
 import { findRepoRoot } from '../skills/issue-create/scripts/issue-common.mjs';
 import { resolveCreateMode } from '../skills/issue-create/scripts/issue-create.mjs';
@@ -162,7 +163,8 @@ function check(input) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   try {
-    check(JSON.parse(readFileSync(0, 'utf8')));
+    // readFileSync(0) 은 non-blocking stdin 파이프에서 입력이 늦으면 EAGAIN 으로 실패한다(#602).
+    check(JSON.parse(await readText(process.stdin)));
   } catch (error) {
     console.error(`issue-create hook: inspection failed (${error instanceof SyntaxError ? 'invalid JSON' : 'inspection error'})`);
   }

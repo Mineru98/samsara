@@ -2,6 +2,7 @@ import { constants, closeSync, fstatSync, lstatSync, openSync, readFileSync, rea
 import { spawnSync } from 'node:child_process';
 import { homedir } from 'node:os';
 import path from 'node:path';
+import { text as readText } from 'node:stream/consumers';
 import { fileURLToPath } from 'node:url';
 import { parseIssueRef, parseGateRecord, sameTarget } from '../skills/issue-start/scripts/issue-gate-contract.mjs';
 import { gateTarget } from '../skills/issue-start/scripts/issue-tracker.mjs';
@@ -221,5 +222,16 @@ function check(input) {
   }
 }
 
-try { check(JSON.parse(readFileSync(0, 'utf8'))); }
+// readFileSync(0) 은 non-blocking stdin 파이프에서 입력이 늦으면 EAGAIN 으로 실패한다(#602).
+// 입력이 끝내 닫히지 않으면 hook 제한 시간에 걸려 판정 없이 끝나므로, 판정 기한에서 읽기를 멈추고 거부한다.
+function readInput() {
+  let timer;
+  const expired = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error('stdin deadline expired')), Math.max(0, deadline - Date.now()));
+  });
+  return Promise.race([readText(process.stdin), expired]).finally(() => clearTimeout(timer));
+}
+
+try { check(JSON.parse(await readInput())); }
 catch { console.error('start-gate hook: inspection failed'); deny(uncertainMessage); }
+process.stdin.destroy();
