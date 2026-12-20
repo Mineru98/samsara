@@ -1,0 +1,39 @@
+{
+  "hook": "hooks/issue-create.mjs",
+  "mode": "open-stdin",
+  "runs": 10,
+  "load": 0,
+  "cpus": 20,
+  "loadavg": [
+    "56.90",
+    "28.66",
+    "16.43"
+  ],
+  "limitMs": 5000,
+  "node": "v26.15.0",
+  "ms": {
+    "min": 2508,
+    "median": 2511,
+    "p95": 2513,
+    "max": 2513
+  },
+  "timedOut": 0,
+  "decisions": {
+    "delegate": 10
+  },
+  "stderr": [
+    "issue-create hook: inspection failed (stdin timeout)"
+  ],
+  "samples": [
+    2511,
+    2510,
+    2510,
+    2513,
+    2511,
+    2508,
+    2512,
+    2509,
+    2512,
+    2512
+  ]
+}

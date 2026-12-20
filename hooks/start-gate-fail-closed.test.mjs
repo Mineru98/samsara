@@ -1,7 +1,8 @@
 import '../tests/isolate-git-env.mjs';
+import { runHook } from '../tests/hook-process.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawn, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { closeSync, mkdirSync, mkdtempSync, openSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -69,19 +70,7 @@ test('불확실한 쓰기는 차단하고 명확한 읽기와 브랜치 명령�
   }
 });
 
-// 입력을 늦게 쓰는 파이프. readFileSync(0) 은 이때 EAGAIN 으로 실패했다(#602).
-function runDelayed(input, delay = 50) {
-  return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, [hook], { stdio: ['pipe', 'pipe', 'pipe'] });
-    let stdout = '';
-    let stderr = '';
-    child.stdout.on('data', chunk => { stdout += chunk; });
-    child.stderr.on('data', chunk => { stderr += chunk; });
-    child.on('error', reject);
-    child.on('close', status => resolve({ status, stdout, stderr }));
-    setTimeout(() => child.stdin.end(input), delay);
-  });
-}
+const runDelayed = input => runHook(hook, input);
 
 test('입력이 늦게 들어와도 같은 판정을 받는다', async t => {
   const root = mkdtempSync(path.join(tmpdir(), 'start-gate-delayed-'));
@@ -107,20 +96,11 @@ test('빈 입력, 깨진 JSON, 읽기 실패는 거부한다', async t => {
   };
   await t.test('빈 입력', async () => assert.equal(decision(await runDelayed('')), 'deny'));
   await t.test('깨진 JSON', async () => assert.equal(decision(await runDelayed('{"tool_name":')), 'deny'));
-  await t.test('닫히지 않는 입력', async () => {
-    // 입력 통로가 끝내 닫히지 않아도 hook 제한 시간(5초) 안에 거부해야 한다.
-    const started = Date.now();
-    const result = await new Promise((resolve, reject) => {
-      const child = spawn(process.execPath, [hook], { stdio: ['pipe', 'pipe', 'pipe'] });
-      let stdout = '';
-      let stderr = '';
-      child.stdout.on('data', chunk => { stdout += chunk; });
-      child.stderr.on('data', chunk => { stderr += chunk; });
-      child.on('error', reject);
-      child.on('close', status => { child.stdin.destroy(); resolve({ status, stdout, stderr }); });
-      child.stdin.write('{"tool_name":"Bash"');
-    });
-    assert.ok(Date.now() - started < 5000, `${Date.now() - started}ms`);
+  await t.test('닫히지 않는 입력', { timeout: 8000 }, async () => {
+    // 입력 통로가 끝내 닫히지 않아도 hook 제한 시간(5초) 안에 거부해야 한다. 기한 처리가 망가지면 6초에 끊고 실패로 끝낸다.
+    const result = await runHook(hook, '{"tool_name":"Bash"', { close: false, limit: 6000 });
+    assert.equal(result.timedOut, false, `${result.elapsed}ms`);
+    assert.ok(result.elapsed < 5000, `${result.elapsed}ms`);
     assert.equal(decision(result), 'deny');
   });
   await t.test('읽기 실패', () => {
