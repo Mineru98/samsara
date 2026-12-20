@@ -1,0 +1,62 @@
+# before — 7fd21091 (수정 전 워크트리), node v26.15.0
+# 열: 위치 / 도구 / 판정 / 명령  (<managed>=gate 없는 관리 저장소 이슈 브랜치)
+unmanaged-main   Bash                  pass  git status
+unmanaged-main   run_terminal_command  pass  git status
+unmanaged-main   Bash                  DENY  true; git status
+unmanaged-main   run_terminal_command  DENY  true; git status
+unmanaged-main   Bash                  DENY  ls | head && git status
+unmanaged-main   run_terminal_command  DENY  ls | head && git status
+unmanaged-main   Bash                  DENY  git fetch && git status
+unmanaged-main   run_terminal_command  DENY  git fetch && git status
+unmanaged-main   Bash                  DENY  git fetch
+unmanaged-main   run_terminal_command  DENY  git fetch
+unmanaged-main   Bash                  pass  git status || ls
+unmanaged-main   run_terminal_command  pass  git status || ls
+unmanaged-main   Bash                  DENY  cd <managed> && git commit -m x
+unmanaged-main   run_terminal_command  DENY  cd <managed> && git commit -m x
+unmanaged-main   Bash                  DENY  git -C <managed> commit -m x
+unmanaged-main   run_terminal_command  DENY  git -C <managed> commit -m x
+unmanaged-main   Bash                  DENY  eval git status
+unmanaged-main   run_terminal_command  DENY  eval git status
+unmanaged-main   Bash                  DENY  cmd=git; $cmd status
+unmanaged-main   run_terminal_command  DENY  cmd=git; $cmd status
+unmanaged-issue  Bash                  pass  git status
+unmanaged-issue  run_terminal_command  pass  git status
+unmanaged-issue  Bash                  DENY  true; git status
+unmanaged-issue  run_terminal_command  DENY  true; git status
+unmanaged-issue  Bash                  DENY  ls | head && git status
+unmanaged-issue  run_terminal_command  DENY  ls | head && git status
+unmanaged-issue  Bash                  DENY  git fetch && git status
+unmanaged-issue  run_terminal_command  DENY  git fetch && git status
+unmanaged-issue  Bash                  DENY  git fetch
+unmanaged-issue  run_terminal_command  DENY  git fetch
+unmanaged-issue  Bash                  DENY  git status || ls
+unmanaged-issue  run_terminal_command  DENY  git status || ls
+unmanaged-issue  Bash                  DENY  cd <managed> && git commit -m x
+unmanaged-issue  run_terminal_command  DENY  cd <managed> && git commit -m x
+unmanaged-issue  Bash                  DENY  git -C <managed> commit -m x
+unmanaged-issue  run_terminal_command  DENY  git -C <managed> commit -m x
+unmanaged-issue  Bash                  DENY  eval git status
+unmanaged-issue  run_terminal_command  DENY  eval git status
+unmanaged-issue  Bash                  DENY  cmd=git; $cmd status
+unmanaged-issue  run_terminal_command  DENY  cmd=git; $cmd status
+outside          Bash                  pass  git status
+outside          run_terminal_command  pass  git status
+outside          Bash                  DENY  true; git status
+outside          run_terminal_command  DENY  true; git status
+outside          Bash                  DENY  ls | head && git status
+outside          run_terminal_command  DENY  ls | head && git status
+outside          Bash                  DENY  git fetch && git status
+outside          run_terminal_command  DENY  git fetch && git status
+outside          Bash                  DENY  git fetch
+outside          run_terminal_command  DENY  git fetch
+outside          Bash                  pass  git status || ls
+outside          run_terminal_command  pass  git status || ls
+outside          Bash                  DENY  cd <managed> && git commit -m x
+outside          run_terminal_command  DENY  cd <managed> && git commit -m x
+outside          Bash                  DENY  git -C <managed> commit -m x
+outside          run_terminal_command  DENY  git -C <managed> commit -m x
+outside          Bash                  DENY  eval git status
+outside          run_terminal_command  DENY  eval git status
+outside          Bash                  DENY  cmd=git; $cmd status
+outside          run_terminal_command  DENY  cmd=git; $cmd status
