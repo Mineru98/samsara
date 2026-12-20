@@ -4,8 +4,8 @@
   "mode": "delegate",
   "status": "reviewed",
   "base": "main",
-  "mergeBase": "7fd21091ef02ee8b6fd19c12e86ebb281b827a8c",
-  "reviewedSha": "0add2f1d0ac3bad19edc16211dcd596b02f339da",
+  "mergeBase": "f3170df17bb6f03725db7d8ed8082aaf797776db",
+  "reviewedSha": "83ce84c4a06c1c5cdf3a55aabb20b336b7d5e18d",
   "coverage": {
     "total_files": 2,
     "reviewed_files": 2,
@@ -14,19 +14,19 @@
   "findings": [
     {
       "path": "hooks/start-gate-shell.mjs",
-      "start_line": 22,
-      "end_line": 22,
+      "start_line": 649,
+      "end_line": 652,
       "category": "security",
       "severity": "high",
-      "content": "[security] 비관리 완화의 GIT_* 변수 검사(정규식 `(?:^|[^A-Za-z0-9_])GIT_[A-Za-z0-9_]*`)는 단어 원문에 `GIT_` 가 연속으로 보여야만 걸린다. bash 중괄호 확장으로 이름을 쪼개면 원문에 `GIT_` 가 나타나지 않는다. 중괄호 단어는 dynamic 으로 취급되지 않고, managedPath 도 `..{,/managed-issue/.git}` 를 경로로 보지 못한다. 그래서 `export GI{T,}_DIR=..{,/managed-issue/.git} GI{T,}_WORK_TREE=..{,/managed-issue}; git rm -q f` 같은 명령이 strict 를 켜지 못한다(bash 는 이를 `export GIT_DIR=.. GIT_DIR=../managed-issue/.git GI_DIR=.. ...` 로 펼치고 마지막 대입이 이긴다). `{GIT,X}_DIR=…` 형태도 같다. 재현: 7fd21091 hook 은 비관리 main·비관리 이슈 형식 브랜치·git 밖(Bash, run_terminal_command 모두)에서 deny 한다. 0add2f1d hook 은 셋 다 위임한다(stdout 0 byte). 비관리 main 에서 이 명령을 실제로 실행하면 관리 저장소(.issue/ 있음, 이슈 브랜치) managed-issue 의 f 가 지워지고 index 에서 빠진다(status `D  f`). 같은 저장소에서 직접 `git rm f` 를 하면 hook 이 deny 하는 동작이다. 한 명령 안에 문자 그대로 보이는 우회이므로 수용된 위협 모델 밖이고, 7fd21091 대비 새로 위임되는 동작이다. 제안: 중괄호 확장(`{…,…}` / `{a..b}`)이 있는 단어를 dynamic 으로 취급하거나, Git 과 함께 쓰인 명령에 중괄호 확장이 있으면 gitRedirected 를 켠다. 관련 회귀 테스트도 추가한다."
+      "content": "중괄호 확장으로 Git 명령 이름 자체를 만들면 비관리 완화를 그대로 통과해 관리 저장소에 커밋·브랜치 생성이 가능하다. tokenize 가 `{`·`}` 를 op 로 끊기 때문에 `{git,-C,managed-issue,commit,-m,x}` 는 단어 'git,-C,managed-issue,commit,-m,x'(brace 표시)가 되고, gitWord 가 이 단어를 Git 으로 보지 않는다. gitRedirected 는 `allWords.some(word => gitWord(word.text))` 를 먼저 요구하므로 word.brace 검사(650행)에 도달하지 못하고 strict=false 로 남는다. 재현(대상 커밋 hook, 관리 저장소 managed-issue 는 gate 없는 feat/42-test, .issue/ 있음): Git 밖 폴더에서 `{git,-C,managed-issue,commit,-m,x}`, `true; {git,-C,managed-issue,commit,-m,x}`, `{git,} -C managed-issue commit -m x` 가 모두 delegate, 비관리 main·이슈 브랜치에서 `{git,-C,../managed-issue,switch,-c,feat/44-x}`·`{git,commit,-m,x}` 도 delegate. 실제로 `bash -c 'true; {git,-C,managed-issue,commit,--allow-empty,-qm,x}'` 를 실행하니 관리 저장소에 커밋(d566bdf)이 생겼다. 같은 명령에 리터럴 `git` 이 하나라도 있으면(`git status; {git,...}`) 거부되므로 Git 이름 자체를 숨긴 경우만 새어 나간다. 이 동작은 merge-base(f3170df) hook 에서도 같아 #595 부터 있던 구멍이지만, 이번 회차 수용 기준('중괄호 확장이 든 단어와 함께 쓴 Git 은 완화하지 않는다')이 바로 이 경우를 놓친다. 수정안: brace 표시 단어가 명령 위치(명령 단위 첫 단어)에 오거나 brace 단어 안에 git/wt 이름이 들어 있으면 gitRedirected 를 참으로 보거나, brace 단어를 동적 단어로 취급해 기존 동적 명령어 거부(`$cmd fetch` → deny)와 같게 다룬다."
     },
     {
       "path": "hooks/start-gate-review-regressions.test.mjs",
-      "start_line": 427,
-      "end_line": 430,
+      "start_line": 431,
+      "end_line": 433,
       "category": "test",
-      "severity": "low",
-      "content": "새 GIT_* 변수 회귀 케이스(427-430행)는 원문에 `GIT_` 가 그대로 보이는 형태만 다룬다. 중괄호 확장으로 이름을 쪼갠 형태(`export GI{T,}_DIR=..{,/managed-issue/.git} …; git rm -q f`)는 실제로 0add2f1d 에서 위임되는데, 이를 잡을 케이스가 없다. 위 security 지적을 고칠 때 함께 추가해야 한다."
+      "severity": "medium",
+      "content": "중괄호 확장 회귀 케이스가 `GIT_*` 이름·경로를 쪼개는 형태(`GI{T,}_DIR=…`, `{GIT,X}_WORK_TREE`, `git add ..{,/managed-issue/f}`)만 다루고, 명령 이름을 중괄호로 만드는 형태(`{git,-C,managed-issue,commit,-m,x}`, `true; {git,commit,-m,x}`, `{git,} -C managed-issue commit -m x`)는 없다. 이 형태는 현재 delegate 되며(위 start-gate-shell.mjs 지적, 실제 커밋 재현) 테스트 134개가 모두 통과하는 상태에서도 잡히지 않는다. kept 목록에 이 케이스를 Git 밖·비관리 main·비관리 이슈 브랜치 기준으로 추가해야 한다."
     }
   ]
 }
