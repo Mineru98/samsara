@@ -166,7 +166,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
     // 입력이 닫히지 않아도 기한에서 안내를 남기고 통과시킨다(#605).
     check(JSON.parse(await readStdin()));
   } catch (error) {
-    const reason = error instanceof SyntaxError ? 'invalid JSON' : error?.code === 'STDIN_DEADLINE' ? 'stdin timeout' : 'inspection error';
+    let reason = 'inspection error';
+    if (error instanceof SyntaxError) reason = 'invalid JSON';
+    else if (error?.code === 'STDIN_DEADLINE') reason = 'stdin timeout';
     console.error(`issue-create hook: inspection failed (${reason})`);
   }
   process.stdin.destroy();
