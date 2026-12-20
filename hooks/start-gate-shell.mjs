@@ -14,6 +14,7 @@ const wrappers = new Set(['exec', 'xargs', 'env', 'nohup', 'timeout', 'command',
 const gitCommands = new Set(['branch', 'checkout', 'commit', 'describe', 'diff', 'grep', 'help', 'log', 'ls-files', 'merge', 'rev-parse', 'show', 'show-ref', 'status', 'switch', 'version', 'worktree']);
 // 비관리 위치에서 위임하는 Git 하위 명령. 셸 실행(alias·`rebase -x`·`submodule foreach`·`bisect run`)과 설정 변경(`config`), 다른 저장소로 쓰는 `push` 는 뺐다(#603).
 const relaxedGit = new Set(['add', 'blame', 'branch', 'checkout', 'commit', 'describe', 'diff', 'fetch', 'grep', 'help', 'init', 'log', 'ls-files', 'ls-remote', 'merge', 'mv', 'pull', 'reflog', 'reset', 'restore', 'rev-parse', 'rm', 'shortlog', 'show', 'show-ref', 'stash', 'status', 'switch', 'tag', 'version']);
+const fileWriters = new Set(['tee', 'cp', 'mv', 'install', 'ln', 'dd', 'rsync', 'truncate']);
 const issueStart = fileURLToPath(new URL('../skills/issue-start/scripts/issue-start.mjs', import.meta.url));
 
 function supportedSegment(words, cwd) {
@@ -625,8 +626,12 @@ function analyze(command, cwd, { deadline = Date.now() + 3500, worktree = () => 
     while (words[i]?.text === '--no-pager') i++;
     return relaxedGit.has(words[i]?.text);
   };
+  // 같은 명령에서 `.git/config`·hook·`.gitattributes` 를 써 두면 뒤의 허용 하위 명령이 그 설정으로 셸을 실행할 수 있다.
+  // 출력 리다이렉션과 파일 쓰기 명령이 Git 과 함께 있으면 완화하지 않는다. 다른 프로그램을 거친 쓰기는 확인하지 못한다.
+  const writes = tokenize(normalized).some(token => token.op === '>') || units.some(words => words.some(word => fileWriters.has(name(word.text)))
+    || (words.some(word => ['sed', 'perl'].includes(name(word.text))) && words.some(word => /^-[^-]*i/.test(word.text) || word.text.startsWith('--in-place'))));
   const gitRedirected = allWords.some(word => gitWord(word.text))
-    && (allWords.some(word => word.dynamic || /^GIT_[A-Za-z0-9_]*=/.test(word.text)) || !units.every(directGit));
+    && (writes || allWords.some(word => word.dynamic || /^GIT_[A-Za-z0-9_]*=/.test(word.text)) || !units.every(directGit));
   let strict = unsafeQuoted(command) || unsafeSyntax || reinterpretedWords(plainWords) || gitRedirected
     || allWords.some((word, index) => locationOption(word.text, index));
   const inspected = new Set(), switched = new Map();

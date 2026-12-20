@@ -413,6 +413,10 @@ test('비관리 위치의 Git 단독·연결 명령은 위임하고 관리 저�
     "git fetch --upload-pac='cd .. && cd managed-issue && git commit -m x' .", "git pull --upl='cd .. && cd managed-issue && git commit -m x' .",
     "git ls-remote --upl='cd .. && cd managed-issue && git commit -m x' .", "true; git grep -O'cd .. && cd managed-issue && git commit -m x' needle",
     "true; git --no-pager grep -nO'cd .. && cd managed-issue && git commit -m x' needle", "true; git grep --open='cd .. && cd managed-issue && git commit -m x' needle",
+    // 같은 명령에서 설정·hook·속성 파일을 쓴 뒤 허용 하위 명령을 부르면 그 설정으로 셸이 실행된다.
+    "printf '[core]\\n\\tfsmonitor = cd ../managed-issue && git commit -m x\\n' >> .git/config && git status",
+    "printf '[core]\\n\\thooksPath = h\\n' > cfg; cat cfg | tee -a .git/config && git commit -m x", "cp cfg .git/config; git diff",
+    "sed -i 's/a/b/' .git/config && git fetch", "echo '* filter=x' > .gitattributes && git add .",
   ];
   const decide = (command, cwd, tool_name) => {
     const result = spawnSync(process.execPath, [hook], { encoding: 'utf8', input: JSON.stringify({ cwd, tool_name, tool_input: { command } }) });
