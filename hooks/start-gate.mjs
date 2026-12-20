@@ -12,7 +12,7 @@ import { patchTargets } from './start-gate-patch.mjs';
 import { readStdin, stdinBudget } from './read-stdin.mjs';
 
 // 판정 기한도 프로세스 시작 기준이다. stdin 기한 뒤 git 확인에 최소 1초를 주고, hook 제한(5초)까지 출력·종료에 1.5초를 남긴다(#605).
-const deadline = performance.timeOrigin + stdinBudget + 1000;
+const deadline = Date.now() + stdinBudget + 1000 - performance.now();
 const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')));
 env.LC_ALL = 'C';
 env.GIT_TERMINAL_PROMPT = '0';

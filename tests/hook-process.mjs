@@ -16,9 +16,10 @@ export function runHook(hook, input, { delay = 50, close = true, limit = 10000 }
     child.on('error', error => { clearTimeout(timer); reject(error); });
     child.on('close', status => {
       clearTimeout(timer);
+      clearTimeout(writer);
       child.stdin.destroy();
       resolve({ status, stdout, stderr, timedOut, elapsed: Date.now() - started });
     });
-    setTimeout(() => (close ? child.stdin.end(input) : child.stdin.write(input)), delay);
+    const writer = setTimeout(() => (close ? child.stdin.end(input) : child.stdin.write(input)), delay);
   });
 }
