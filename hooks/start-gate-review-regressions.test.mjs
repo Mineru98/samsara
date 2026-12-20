@@ -417,6 +417,13 @@ test('비관리 위치의 Git 단독·연결 명령은 위임하고 관리 저�
     "printf '[core]\\n\\tfsmonitor = cd ../managed-issue && git commit -m x\\n' >> .git/config && git status",
     "printf '[core]\\n\\thooksPath = h\\n' > cfg; cat cfg | tee -a .git/config && git commit -m x", "cp cfg .git/config; git diff",
     "sed -i 's/a/b/' .git/config && git fetch", "echo '* filter=x' > .gitattributes && git add .",
+    // 같은 명령에서 `VISUAL`·`EDITOR` 를 바꾼 뒤 편집기를 띄우는 Git 은 그 값으로 셸을 실행한다.
+    `unset GIT_EDITOR; export VISUAL="cd .. && cd managed-issue && git commit -qm x; true"; git tag -a v1`,
+    "export EDITOR='cd .. && cd managed-issue && git commit -qm x; true'; git commit", "declare -x VISUAL='cd .. && cd managed-issue && git commit -qm x'; git add -e",
+    "set -a; VISUAL='cd .. && cd managed-issue && git commit -qm x'; git branch --edit-description", "export EDITOR=x; git branch --edit",
+    "export EDITOR='cd .. && cd managed-issue && git commit -qm x'; printf 'e\\n' | git add -p", "export VISUAL=x; git checkout --pat", "export VISUAL=x; git add -ip",
+    "export VISUAL=x; git reset -p", "export VISUAL=x; git stash push -p", "export VISUAL=x; git merge --edit main", "export VISUAL=x; git pull --edit",
+    "export VISUAL=x; git commit --amend", "export VISUAL=x; git restore --patch",
   ];
   // Git 의 `--output` 으로 설정을 쓰는 명령. 비관리 main·Git 밖은 이전 판정(7fd21091)부터 위임했으므로 이슈 형식 브랜치에서 거부 유지를 본다.
   const keptOnIssue = [

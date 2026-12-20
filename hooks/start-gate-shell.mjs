@@ -12,8 +12,12 @@ const shells = new Set(['sh', 'bash', 'zsh', 'dash', 'ksh', 'fish']);
 const interpreters = new Set(['sh', 'bash', 'zsh', 'dash']);
 const wrappers = new Set(['exec', 'xargs', 'env', 'nohup', 'timeout', 'command', 'builtin']);
 const gitCommands = new Set(['branch', 'checkout', 'commit', 'describe', 'diff', 'grep', 'help', 'log', 'ls-files', 'merge', 'rev-parse', 'show', 'show-ref', 'status', 'switch', 'version', 'worktree']);
-// 비관리 위치에서 위임하는 Git 하위 명령. 셸 실행(alias·`rebase -x`·`submodule foreach`·`bisect run`)과 설정 변경(`config`), 다른 저장소로 쓰는 `push` 는 뺐다(#603).
-const relaxedGit = new Set(['add', 'blame', 'branch', 'checkout', 'commit', 'describe', 'diff', 'fetch', 'grep', 'help', 'init', 'log', 'ls-files', 'ls-remote', 'merge', 'mv', 'pull', 'reflog', 'reset', 'restore', 'rev-parse', 'rm', 'shortlog', 'show', 'show-ref', 'stash', 'status', 'switch', 'tag', 'version']);
+// 비관리 위치에서 위임하는 Git 하위 명령. 셸 실행(alias·`rebase -x`·`submodule foreach`·`bisect run`)과 설정 변경(`config`), 다른 저장소로 쓰는 `push`,
+// 같은 명령에서 바꾼 `VISUAL`·`EDITOR` 로 편집기를 띄우는 `commit`·`tag`·`merge`·`pull` 은 뺐다(#603).
+const relaxedGit = new Set(['add', 'blame', 'branch', 'checkout', 'describe', 'diff', 'fetch', 'grep', 'help', 'init', 'log', 'ls-files', 'ls-remote', 'mv', 'reflog', 'reset', 'restore', 'rev-parse', 'rm', 'shortlog', 'show', 'show-ref', 'stash', 'status', 'switch', 'version']);
+// 허용 하위 명령 중 편집기를 띄우는 옵션(`-p` 의 hunk 편집 `e` 포함). 짧은 옵션 묶음과 long 옵션 약어도 본다.
+const patchOptions = { short: 'p', long: ['patch'] };
+const editorOptions = { add: { short: 'eip', long: ['edit', 'interactive', 'patch'] }, checkout: patchOptions, reset: patchOptions, restore: patchOptions, stash: patchOptions, branch: { short: '', long: ['edit-description'] } };
 const fileWriters = new Set(['tee', 'cp', 'mv', 'install', 'ln', 'dd', 'rsync', 'truncate']);
 const issueStart = fileURLToPath(new URL('../skills/issue-start/scripts/issue-start.mjs', import.meta.url));
 
@@ -625,7 +629,12 @@ function analyze(command, cwd, { deadline = Date.now() + 3500, worktree = () => 
     })) return false;
     let i = 1;
     while (words[i]?.text === '--no-pager') i++;
-    return relaxedGit.has(words[i]?.text);
+    const sub = words[i]?.text, editor = editorOptions[sub];
+    if (editor && words.slice(i + 1).some(word => {
+      const option = /^--([^=]+)/.exec(word.text)?.[1];
+      return option ? editor.long.some(full => full.startsWith(option)) : Boolean(editor.short) && new RegExp(`^-[A-Za-z]*[${editor.short}]`).test(word.text);
+    })) return false;
+    return relaxedGit.has(sub);
   };
   // 같은 명령에서 `.git/config`·hook·`.gitattributes` 를 써 두면 뒤의 허용 하위 명령이 그 설정으로 셸을 실행할 수 있다.
   // 출력 리다이렉션과 파일 쓰기 명령이 Git 과 함께 있으면 완화하지 않는다. 다른 프로그램을 거친 쓰기는 확인하지 못한다.
