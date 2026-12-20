@@ -1,0 +1,49 @@
+{
+  "hook": "hooks/start-gate.mjs",
+  "mode": "open-stdin",
+  "runs": 20,
+  "load": 0,
+  "cpus": 20,
+  "loadavg": [
+    "6.08",
+    "6.50",
+    "8.44"
+  ],
+  "limitMs": 5000,
+  "node": "v26.15.0",
+  "ms": {
+    "min": 2508,
+    "median": 2511,
+    "p95": 2513,
+    "max": 2514
+  },
+  "timedOut": 0,
+  "decisions": {
+    "deny": 20
+  },
+  "stderr": [
+    "start-gate hook: inspection failed"
+  ],
+  "samples": [
+    2511,
+    2509,
+    2510,
+    2511,
+    2514,
+    2508,
+    2508,
+    2510,
+    2511,
+    2511,
+    2513,
+    2512,
+    2509,
+    2510,
+    2512,
+    2511,
+    2511,
+    2512,
+    2512,
+    2510
+  ]
+}
