@@ -430,7 +430,9 @@ test('비관리 위치의 Git 단독·연결 명령은 위임하고 관리 저�
     'read GIT_DIR < cfg; export GIT_DIR; git stash', 'unset GIT_CEILING_DIRECTORIES; git status --short', 'export GIT_DIR; git fetch',
     // 중괄호 확장은 셸이 단어를 바꾸므로 `GIT_*` 이름·관리 저장소 경로를 쪼개도 동적 단어로 본다.
     'export GI{T,}_DIR=..{,/managed-issue/.git} GI{T,}_WORK_TREE=..{,/managed-issue}; git rm -q f',
-    'export G{H..I}T_DIR=..{,/managed-issue/.git}; git reset --hard', 'declare -x {GIT,X}_WORK_TREE; git add -A', 'git add ..{,/managed-issue/f}',
+    'export G{H..I}T_DIR=..{,/managed-issue/.git}; git reset --hard', 'declare -x {GIT,X}_WORK_TREE; git add -A',
+    '{git,-C,managed-issue,commit,-m,x}', 'true; {git,commit,-m,x}', '{git,} -C managed-issue commit -m x', 'env {git,-C,managed-issue,commit,-m,x}',
+    'X=1 {git,-C,managed-issue,commit,-m,x}', 'g{i,}t -C managed-issue commit -m x',
   ];
   // Git 의 `--output` 으로 설정을 쓰는 명령. 비관리 main·Git 밖은 이전 판정(7fd21091)부터 위임했으므로 이슈 형식 브랜치에서 거부 유지를 본다.
   const keptOnIssue = [

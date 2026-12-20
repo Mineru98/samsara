@@ -262,12 +262,13 @@ function tokenize(input) {
     if (c === '$' || c === '`' || c === '*' || c === '?' || c === '[' || c === '~') dynamic = true;
     if (c === '#' && !active) { while (i + 1 < input.length && input[i + 1] !== '\n') i++; continue; }
     if (' \t\r'.includes(c)) { emit(); continue; }
-    // 단어에 붙은 `{`·`}` 는 중괄호 확장(`GI{T,}_DIR`, `{a..b}`)이라 셸이 단어를 바꾼다. 양쪽 단어에 표시해 둔다(#603).
-    const glued = (c === '{' || c === '}') && i + 1 < input.length && !' \t\r\n;&|<>()'.includes(input[i + 1]);
-    if ((c === '{' || c === '}') && active) brace = true;
+    // 단어에 붙은 `{`·`}` 는 중괄호 확장(`GI{T,}_DIR`, `{a..b}`, `{git,-C,…}`)이라 셸이 단어를 바꾼다.
+    // 셸처럼 한 단어로 두고 동적 단어로 본다(#603). 따로 선 `{`·`}` 만 묶음 연산자다.
+    if ((c === '{' || c === '}') && (active || (i + 1 < input.length && !' \t\r\n;&|<>()'.includes(input[i + 1])))) {
+      active = true; dynamic = true; brace = true; text += c; continue;
+    }
     if (';\n&|<>(){}'.includes(c)) {
       emit();
-      if (glued) brace = true;
       let op = c;
       if ((c === '&' || c === '|') && input[i + 1] === c) op += input[++i];
       tokens.push({ op });
@@ -603,7 +604,8 @@ function analyze(command, cwd, { deadline = Date.now() + 3500, worktree = () => 
   if (!reinterpreted && command === expanded.output && !command.includes('\r') && isUnmanagedRead(segments, cwd, command)) {
     return { actions: [{ kind: 'unmanaged-read', cwd }], strict: false };
   }
-  const unsafe = reinterpreted || tokens.some(token => token.op && !['&&', ';', '\n'].includes(token.op))
+  // 중괄호 확장 단어는 예전처럼 `{`·`}` 연산자가 든 명령과 같게 본다.
+  const unsafe = reinterpreted || tokens.some(token => token.brace || (token.op && !['&&', ';', '\n'].includes(token.op)))
     || segments.some(segment => !supportedSegment(segment.words, cwd) || reinterpretedWords(segment.words));
   const nestedAction = action => {
     if (action.kind === 'commit' || action.kind === 'create') return { kind: 'ambiguous', cwd: action.cwd, candidate: action.kind };
@@ -647,7 +649,7 @@ function analyze(command, cwd, { deadline = Date.now() + 3500, worktree = () => 
   const writes = tokenize(normalized).some(token => token.op === '>') || units.some(words => words.some(word => fileWriters.has(name(word.text)))
     || (words.some(word => ['sed', 'perl'].includes(name(word.text))) && words.some(word => /^-[^-]*i/.test(word.text) || word.text.startsWith('--in-place'))));
   const gitRedirected = allWords.some(word => gitWord(word.text))
-    && (writes || allWords.some(word => word.dynamic || word.brace || gitVariable.test(word.text)) || !units.every(directGit));
+    && (writes || allWords.some(word => word.dynamic || gitVariable.test(word.text)) || !units.every(directGit));
   let strict = unsafeQuoted(command) || unsafeSyntax || reinterpretedWords(plainWords) || gitRedirected
     || allWords.some((word, index) => locationOption(word.text, index));
   const inspected = new Set(), switched = new Map();
