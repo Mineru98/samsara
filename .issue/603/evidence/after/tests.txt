@@ -1,4 +1,4 @@
-# b81b9c3c 검증 결과
+# 0add2f1d 검증 결과
 ## node --test hooks/*.test.mjs
 ℹ tests 629
 ℹ pass 629
@@ -122,7 +122,7 @@ tools/shared/issue-tracker-rest-fallback.test.mjs tests=40 pass=40 fail=0 skippe
 tools/shared/worktree-environment.test.mjs tests=32 pass=32 fail=0 skipped=0 todo=0 exit=0
 check-shared exit=0
 capability-bundle exit=0
-✗ Linux aarch64 · 저장소 검사: 코드 트리가 다르다: docs/platforms.md 68d1a202ea61, HEAD 04942c240249. 다시 측정한다
+✗ Linux aarch64 · 저장소 검사: 코드 트리가 다르다: docs/platforms.md 68d1a202ea61, HEAD 74eb908c6865. 다시 측정한다
 platform-table exit=1
 verify-distribution exit=0
 RELEASE_CHECK=fail platform-table
