@@ -12,6 +12,15 @@ const shells = new Set(['sh', 'bash', 'zsh', 'dash', 'ksh', 'fish']);
 const interpreters = new Set(['sh', 'bash', 'zsh', 'dash']);
 const wrappers = new Set(['exec', 'xargs', 'env', 'nohup', 'timeout', 'command', 'builtin']);
 const gitCommands = new Set(['branch', 'checkout', 'commit', 'describe', 'diff', 'grep', 'help', 'log', 'ls-files', 'merge', 'rev-parse', 'show', 'show-ref', 'status', 'switch', 'version', 'worktree']);
+// 비관리 위치에서 위임하는 Git 하위 명령. 셸 실행(alias·`rebase -x`·`submodule foreach`·`bisect run`)과 설정 변경(`config`), 다른 저장소로 쓰는 `push`,
+// 같은 명령에서 바꾼 `VISUAL`·`EDITOR` 로 편집기를 띄우는 `commit`·`tag`·`merge`·`pull` 은 뺐다(#603).
+const relaxedGit = new Set(['add', 'blame', 'branch', 'checkout', 'describe', 'diff', 'fetch', 'grep', 'help', 'init', 'log', 'ls-files', 'ls-remote', 'mv', 'reflog', 'reset', 'restore', 'rev-parse', 'rm', 'shortlog', 'show', 'show-ref', 'stash', 'status', 'switch', 'version']);
+// 허용 하위 명령 중 편집기를 띄우는 옵션(`-p` 의 hunk 편집 `e` 포함). 짧은 옵션 묶음과 long 옵션 약어도 본다.
+const patchOptions = { short: 'p', long: ['patch'] };
+const editorOptions = { add: { short: 'eip', long: ['edit', 'interactive', 'patch'] }, checkout: patchOptions, reset: patchOptions, restore: patchOptions, stash: patchOptions, branch: { short: '', long: ['edit-description'] } };
+// `GIT_DIR=…` 대입뿐 아니라 `export`·`declare`·`printf -v`·`read`·`unset` 으로 정하는 `GIT_*` 변수 이름도 찾는다(#603).
+const gitVariable = /(?:^|[^A-Za-z0-9_])GIT_[A-Za-z0-9_]*/;
+const fileWriters = new Set(['tee', 'cp', 'mv', 'install', 'ln', 'dd', 'rsync', 'truncate']);
 const issueStart = fileURLToPath(new URL('../skills/issue-start/scripts/issue-start.mjs', import.meta.url));
 
 function supportedSegment(words, cwd) {
@@ -218,10 +227,10 @@ function unsafeQuoted(input) {
 
 function tokenize(input) {
   const tokens = [];
-  let text = '', active = false, dynamic = false, quoted = false, quote = '', escaped = false;
+  let text = '', active = false, dynamic = false, quoted = false, quote = '', escaped = false, brace = false;
   const emit = () => {
-    if (active) tokens.push({ text, dynamic, quoted });
-    text = ''; active = false; dynamic = false; quoted = false;
+    if (active) tokens.push(brace ? { text, dynamic, quoted, brace } : { text, dynamic, quoted });
+    text = ''; active = false; dynamic = false; quoted = false; brace = false;
   };
   for (let i = 0; i < input.length; i++) {
     const c = input[i];
@@ -253,6 +262,11 @@ function tokenize(input) {
     if (c === '$' || c === '`' || c === '*' || c === '?' || c === '[' || c === '~') dynamic = true;
     if (c === '#' && !active) { while (i + 1 < input.length && input[i + 1] !== '\n') i++; continue; }
     if (' \t\r'.includes(c)) { emit(); continue; }
+    // 단어에 붙은 `{`·`}` 는 중괄호 확장(`GI{T,}_DIR`, `{a..b}`, `{git,-C,…}`)이라 셸이 단어를 바꾼다.
+    // 셸처럼 한 단어로 두고 동적 단어로 본다(#603). 따로 선 `{`·`}` 만 묶음 연산자다.
+    if ((c === '{' || c === '}') && (active || (i + 1 < input.length && !' \t\r\n;&|<>()'.includes(input[i + 1])))) {
+      active = true; dynamic = true; brace = true; text += c; continue;
+    }
     if (';\n&|<>(){}'.includes(c)) {
       emit();
       let op = c;
@@ -578,18 +592,20 @@ function analyze(command, cwd, { deadline = Date.now() + 3500, worktree = () => 
   const unsafeSyntax = reinterpretedSyntax(normalized);
   const allWords = tokenize(normalized).filter(token => !token.op);
   // 셸 스크립트 실행 명령은 비관리 완화를 끄는 재해석 판정에서 뺀다. `-c` 문자열과 경로는 아래 명령 단위 판정에서 본다(#599).
-  const plainWords = [];
+  const plainWords = [], units = [];
   let unit = [];
   for (const token of [...tokenize(normalized), { op: 'end' }]) {
     if (!token.op) { unit.push(token); continue; }
     if (!shellScript(unit)) plainWords.push(...unit);
+    units.push(unit);
     unit = [];
   }
   const reinterpreted = unsafeQuoted(command) || unsafeSyntax || reinterpretedWords(allWords);
   if (!reinterpreted && command === expanded.output && !command.includes('\r') && isUnmanagedRead(segments, cwd, command)) {
     return { actions: [{ kind: 'unmanaged-read', cwd }], strict: false };
   }
-  const unsafe = reinterpreted || tokens.some(token => token.op && !['&&', ';', '\n'].includes(token.op))
+  // 중괄호 확장 단어는 예전처럼 `{`·`}` 연산자가 든 명령과 같게 본다.
+  const unsafe = reinterpreted || tokens.some(token => token.brace || (token.op && !['&&', ';', '\n'].includes(token.op)))
     || segments.some(segment => !supportedSegment(segment.words, cwd) || reinterpretedWords(segment.words));
   const nestedAction = action => {
     if (action.kind === 'commit' || action.kind === 'create') return { kind: 'ambiguous', cwd: action.cwd, candidate: action.kind };
@@ -601,11 +617,41 @@ function analyze(command, cwd, { deadline = Date.now() + 3500, worktree = () => 
     actions.push({ kind: 'ambiguous', cwd });
   }
   let current = cwd, uncertain = false, stateChanged = false;
-  // Git 호출·위치 옵션이나 관리 저장소 경로가 보이면 비관리 위치 완화(#595)를 적용하지 않는다.
+  // 위치 옵션이나 관리 저장소 경로가 보이면 비관리 위치 완화(#595)를 적용하지 않는다.
   const gitWord = text => /^(?:git(?:-.+)?|wt)$/.test(path.isAbsolute(text) ? name(text) : text);
   const locationOption = (text, index) => /^--(?:chdir|git-dir|work-tree|directory)(?:=|$)/.test(text)
     || (text === '-C' && allWords.slice(0, index).some(word => ['env', 'make', 'gmake'].includes(name(word.text))));
-  let strict = unsafeQuoted(command) || unsafeSyntax || reinterpretedWords(plainWords) || allWords.some((word, index) => gitWord(word.text) || locationOption(word.text, index));
+  // Git 은 명령 단위 맨 앞에서 전역 옵션 없이(`--no-pager` 만 허용) 셸을 실행하지 않는 하위 명령으로 부를 때만 완화한다(#603).
+  // 래퍼·`-C`·`-c` 로 대상을 바꾸거나 alias·`rebase -x`·`submodule foreach`·`--upload-pack` 처럼 셸을 실행하는 Git,
+  // `GIT_*` 환경 변수나 동적 단어(중괄호 확장 포함)가 함께 있는 Git 은 이전 판정을 따른다.
+  const directGit = words => {
+    const index = words.findIndex(word => gitWord(word.text));
+    if (index < 0) return true;
+    if (index > 0 || name(words[0].text) !== 'git' || words.slice(1).some(word => gitWord(word.text))) return false;
+    // Git 은 모호하지 않은 long 옵션 약어(`--upl=…`)를 받으므로 접두어도 본다. `git grep -O` 는 셸 명령을 실행하고,
+    // `--output` 은 같은 명령 안에서 `.git/config` 같은 파일을 쓴다.
+    if (words.some(word => {
+      const option = /^--([^=]+)/.exec(word.text)?.[1];
+      return (option && ['upload-pack', 'receive-pack', 'exec', 'open-files-in-pager', 'output'].some(full => full.startsWith(option)))
+        || (words.slice(1).find(item => item.text !== '--no-pager')?.text === 'grep' && /^-[^-]*O/.test(word.text));
+    })) return false;
+    let i = 1;
+    while (words[i]?.text === '--no-pager') i++;
+    const sub = words[i]?.text, editor = editorOptions[sub];
+    if (editor && words.slice(i + 1).some(word => {
+      const option = /^--([^=]+)/.exec(word.text)?.[1];
+      return option ? editor.long.some(full => full.startsWith(option)) : Boolean(editor.short) && new RegExp(`^-[A-Za-z]*[${editor.short}]`).test(word.text);
+    })) return false;
+    return relaxedGit.has(sub);
+  };
+  // 같은 명령에서 `.git/config`·hook·`.gitattributes` 를 써 두면 뒤의 허용 하위 명령이 그 설정으로 셸을 실행할 수 있다.
+  // 출력 리다이렉션과 파일 쓰기 명령이 Git 과 함께 있으면 완화하지 않는다. 다른 프로그램을 거친 쓰기는 확인하지 못한다.
+  const writes = tokenize(normalized).some(token => token.op === '>') || units.some(words => words.some(word => fileWriters.has(name(word.text)))
+    || (words.some(word => ['sed', 'perl'].includes(name(word.text))) && words.some(word => /^-[^-]*i/.test(word.text) || word.text.startsWith('--in-place'))));
+  const gitRedirected = allWords.some(word => gitWord(word.text))
+    && (writes || allWords.some(word => word.dynamic || gitVariable.test(word.text)) || !units.every(directGit));
+  let strict = unsafeQuoted(command) || unsafeSyntax || reinterpretedWords(plainWords) || gitRedirected
+    || allWords.some((word, index) => locationOption(word.text, index));
   const inspected = new Set(), switched = new Map();
   for (const [index, segment] of segments.entries()) {
     if (unsafe && !inspected.has(current)) { actions.push({ kind: 'managed-ambiguous', cwd: current }); inspected.add(current); }

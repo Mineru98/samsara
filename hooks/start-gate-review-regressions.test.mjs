@@ -377,3 +377,87 @@ test('비관리 위치의 셸 스크립트 실행은 위임하고 재해석·관
     });
   }
 });
+
+test('비관리 위치의 Git 단독·연결 명령은 위임하고 관리 저장소 대상·재해석은 거부한다 (#603)', async t => {
+  const outside = mkdtempSync(path.join(tmpdir(), 'start-gate-unmanaged-git-'));
+  t.after(() => rmSync(outside, { recursive: true, force: true }));
+  const init = (name, branch) => {
+    const cwd = path.join(outside, name);
+    for (const args of [['init', '-q', '-b', branch, cwd], ['-C', cwd, 'remote', 'add', 'origin', 'https://github.com/o/r.git']]) {
+      const result = spawnSync('git', args, { encoding: 'utf8' });
+      assert.equal(result.status, 0, result.stderr);
+    }
+    return cwd;
+  };
+  const main = init('unmanaged-main', 'main');
+  const issue = init('unmanaged-issue', 'feat/42-test');
+  const managed = init('managed-issue', 'feat/42-test');
+  mkdirSync(path.join(managed, '.issue'));
+  const quoted = `'${managed.replaceAll("'", "'\\''")}'`;
+  const commands = [
+    'true; git status', 'ls | head && git status', 'git fetch && git status', 'git fetch', 'git status || ls',
+    'git fetch origin | tail -1', 'git status; git log -1', 'git switch -c feat/43-test; git status',
+  ];
+  const kept = [
+    `cd ${quoted} && git commit -m x`, `git -C ${quoted} commit -m x`, `true; git -C ${quoted} fetch`, `git fetch && cd ${quoted} && git commit -m x`,
+    'eval git status', 'eval "git fetch"', 'cmd=git; $cmd status', '$cmd fetch', "$'git' fetch",
+    // 경로 인자로 대상을 확인할 수 없는 설정 주입·환경 변수·동적 단어가 섞인 Git 은 거부를 유지한다.
+    `git -c alias.x='!git -C ${managed} commit -m x' x`, `true; git --config-env=alias.x=X x`, 'GIT_DIR=$X git fetch', 'git fetch "$REMOTE"',
+    'git fetch --allow-pending-predecessors',
+    // `/` 없는 상대 경로로 옮겨 가는 셸 실행 Git 과 래퍼로 감싼 `git -C <상대 경로>` 는 경로 인자 검사로 잡히지 않는다.
+    "git config alias.x '!cd .. && cd managed-issue && git commit -m x' && git x", 'git x', "git rebase --root -x 'cd .. && cd managed-issue && git commit -m x'",
+    "git submodule foreach 'cd .. && cd managed-issue && git commit -m x'", "git filter-branch --tree-filter 'cd .. && cd managed-issue && git commit -m x'",
+    "git fetch --upload-pack='cd .. && cd managed-issue && git commit -m x' .", 'nice git -C managed-issue commit -m x', 'stdbuf -oL git -C managed-issue switch -c feat/43-test',
+    'find . -maxdepth 0 -exec git -C managed-issue commit -m x \\;', 'git -C managed-issue commit -m x', 'true; git -C managed-issue switch -c feat/43-test',
+    // Git 은 long 옵션 약어를 받는다. `git grep -O` 는 셸 명령을 실행한다.
+    "git fetch --upload-pac='cd .. && cd managed-issue && git commit -m x' .", "git pull --upl='cd .. && cd managed-issue && git commit -m x' .",
+    "git ls-remote --upl='cd .. && cd managed-issue && git commit -m x' .", "true; git grep -O'cd .. && cd managed-issue && git commit -m x' needle",
+    "true; git --no-pager grep -nO'cd .. && cd managed-issue && git commit -m x' needle", "true; git grep --open='cd .. && cd managed-issue && git commit -m x' needle",
+    // 같은 명령에서 설정·hook·속성 파일을 쓴 뒤 허용 하위 명령을 부르면 그 설정으로 셸이 실행된다.
+    "printf '[core]\\n\\tfsmonitor = cd ../managed-issue && git commit -m x\\n' >> .git/config && git status",
+    "printf '[core]\\n\\thooksPath = h\\n' > cfg; cat cfg | tee -a .git/config && git commit -m x", "cp cfg .git/config; git diff",
+    "sed -i 's/a/b/' .git/config && git fetch", "echo '* filter=x' > .gitattributes && git add .",
+    // 같은 명령에서 `VISUAL`·`EDITOR` 를 바꾼 뒤 편집기를 띄우는 Git 은 그 값으로 셸을 실행한다.
+    `unset GIT_EDITOR; export VISUAL="cd .. && cd managed-issue && git commit -qm x; true"; git tag -a v1`,
+    "export EDITOR='cd .. && cd managed-issue && git commit -qm x; true'; git commit", "declare -x VISUAL='cd .. && cd managed-issue && git commit -qm x'; git add -e",
+    "set -a; VISUAL='cd .. && cd managed-issue && git commit -qm x'; git branch --edit-description", "export EDITOR=x; git branch --edit",
+    "export EDITOR='cd .. && cd managed-issue && git commit -qm x'; printf 'e\\n' | git add -p", "export VISUAL=x; git checkout --pat", "export VISUAL=x; git add -ip",
+    "export VISUAL=x; git reset -p", "export VISUAL=x; git stash push -p", "export VISUAL=x; git merge --edit main", "export VISUAL=x; git pull --edit",
+    "export VISUAL=x; git commit --amend", "export VISUAL=x; git restore --patch",
+    // `GIT_X=` 대입 없이 `GIT_*` 변수를 정해도 Git 이 가리키는 저장소가 바뀐다.
+    "printf -v GIT_DIR '..%cmanaged-issue%c.git' / /; printf -v GIT_WORK_TREE '..%cmanaged-issue' /; export GIT_DIR GIT_WORK_TREE; git rm -q f",
+    "printf -v GIT_DIR '..%cmanaged-issue%c.git' / /; export GIT_DIR; git reset --hard", "declare -x GIT_WORK_TREE; git add -A",
+    'read GIT_DIR < cfg; export GIT_DIR; git stash', 'unset GIT_CEILING_DIRECTORIES; git status --short', 'export GIT_DIR; git fetch',
+    // 중괄호 확장은 셸이 단어를 바꾸므로 `GIT_*` 이름·관리 저장소 경로를 쪼개도 동적 단어로 본다.
+    'export GI{T,}_DIR=..{,/managed-issue/.git} GI{T,}_WORK_TREE=..{,/managed-issue}; git rm -q f',
+    'export G{H..I}T_DIR=..{,/managed-issue/.git}; git reset --hard', 'declare -x {GIT,X}_WORK_TREE; git add -A',
+    '{git,-C,managed-issue,commit,-m,x}', 'true; {git,commit,-m,x}', '{git,} -C managed-issue commit -m x', 'env {git,-C,managed-issue,commit,-m,x}',
+    'X=1 {git,-C,managed-issue,commit,-m,x}', 'g{i,}t -C managed-issue commit -m x',
+  ];
+  // Git 의 `--output` 으로 설정을 쓰는 명령. 비관리 main·Git 밖은 이전 판정(7fd21091)부터 위임했으므로 이슈 형식 브랜치에서 거부 유지를 본다.
+  const keptOnIssue = [
+    'git log -1 --format=%x5bcore%x5d%nfsmonitor=x --output=.git/config && git status', 'git show -s --format=x --outp=.git/config && git status',
+    'git diff --output .git/config; git status',
+  ];
+  const decide = (command, cwd, tool_name) => {
+    const result = spawnSync(process.execPath, [hook], { encoding: 'utf8', input: JSON.stringify({ cwd, tool_name, tool_input: { command } }) });
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout === '' ? 'delegate' : JSON.parse(result.stdout).hookSpecificOutput.permissionDecision;
+  };
+  for (const tool of ['Bash', 'run_terminal_command']) {
+    for (const [label, cwd] of [['비관리 main', main], ['비관리 이슈 브랜치', issue], ['Git 밖', outside]]) {
+      await t.test(`${tool} ${label} Git 단독·연결 명령 위임`, () => {
+        assert.deepEqual(commands.map(command => [command, decide(command, cwd, tool)]), commands.map(command => [command, 'delegate']));
+      });
+      await t.test(`${tool} ${label} 관리 저장소 대상·재해석·override 거부`, () => {
+        // `managed-issue` 상대 경로는 Git 밖 폴더에서만 관리 저장소를 가리킨다. 다른 위치에서는 없는 폴더라 Git 이 실패한다.
+        const targets = [...(cwd === outside ? kept : kept.filter(command => command !== 'git -C managed-issue commit -m x')), ...(cwd === issue ? keptOnIssue : [])];
+        assert.deepEqual(targets.map(command => [command, decide(command, cwd, tool)]), targets.map(command => [command, 'deny']));
+      });
+    }
+    await t.test(`${tool} gate 없는 관리 이슈 브랜치 Git 연결 명령 거부`, () => {
+      const compound = commands.filter(command => command !== 'git switch -c feat/43-test; git status');
+      assert.deepEqual(compound.map(command => [command, decide(command, managed, tool)]), compound.map(command => [command, 'deny']));
+    });
+  }
+});

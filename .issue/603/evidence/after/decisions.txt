@@ -1,4 +1,4 @@
-# after — 0add2f1d, node v26.15.0
+# after — cf147187, node v26.15.0
 # 열: 위치 / 도구 / 판정 / 명령  (<managed>=gate 없는 관리 저장소 이슈 브랜치)
 unmanaged-main   Bash                  pass  git status
 unmanaged-main   run_terminal_command  pass  git status

@@ -4,8 +4,8 @@
   "mode": "delegate",
   "status": "reviewed",
   "base": "main",
-  "mergeBase": "7fd21091ef02ee8b6fd19c12e86ebb281b827a8c",
-  "reviewedSha": "0add2f1d0ac3bad19edc16211dcd596b02f339da",
+  "mergeBase": "f3170df17bb6f03725db7d8ed8082aaf797776db",
+  "reviewedSha": "cf14718752bd49209acddb5b3572cb4789750ae6",
   "coverage": {
     "total_files": 2,
     "reviewed_files": 2,
@@ -14,19 +14,43 @@
   "findings": [
     {
       "path": "hooks/start-gate-shell.mjs",
-      "start_line": 22,
-      "end_line": 22,
+      "start_line": 621,
+      "end_line": 630,
       "category": "security",
-      "severity": "high",
-      "content": "[security] 비관리 완화의 GIT_* 변수 검사(정규식 `(?:^|[^A-Za-z0-9_])GIT_[A-Za-z0-9_]*`)는 단어 원문에 `GIT_` 가 연속으로 보여야만 걸린다. bash 중괄호 확장으로 이름을 쪼개면 원문에 `GIT_` 가 나타나지 않는다. 중괄호 단어는 dynamic 으로 취급되지 않고, managedPath 도 `..{,/managed-issue/.git}` 를 경로로 보지 못한다. 그래서 `export GI{T,}_DIR=..{,/managed-issue/.git} GI{T,}_WORK_TREE=..{,/managed-issue}; git rm -q f` 같은 명령이 strict 를 켜지 못한다(bash 는 이를 `export GIT_DIR=.. GIT_DIR=../managed-issue/.git GI_DIR=.. ...` 로 펼치고 마지막 대입이 이긴다). `{GIT,X}_DIR=…` 형태도 같다. 재현: 7fd21091 hook 은 비관리 main·비관리 이슈 형식 브랜치·git 밖(Bash, run_terminal_command 모두)에서 deny 한다. 0add2f1d hook 은 셋 다 위임한다(stdout 0 byte). 비관리 main 에서 이 명령을 실제로 실행하면 관리 저장소(.issue/ 있음, 이슈 브랜치) managed-issue 의 f 가 지워지고 index 에서 빠진다(status `D  f`). 같은 저장소에서 직접 `git rm f` 를 하면 hook 이 deny 하는 동작이다. 한 명령 안에 문자 그대로 보이는 우회이므로 수용된 위협 모델 밖이고, 7fd21091 대비 새로 위임되는 동작이다. 제안: 중괄호 확장(`{…,…}` / `{a..b}`)이 있는 단어를 dynamic 으로 취급하거나, Git 과 함께 쓰인 명령에 중괄호 확장이 있으면 gitRedirected 를 켠다. 관련 회귀 테스트도 추가한다."
+      "severity": "medium",
+      "content": "실행 명령 분류는 경로의 basename을 사용하지만 엄격 판정의 Git 식별은 절대 경로만 정규화한다. 상대 경로로 지정한 동일한 Git 실행 파일이 두 판정에서 다르게 식별되므로, 하위 명령이나 대상이 불확실해도 기존의 엄격 판정이 유지된다는 불변식이 성립하지 않는다."
+    },
+    {
+      "path": "hooks/start-gate-shell.mjs",
+      "start_line": 640,
+      "end_line": 644,
+      "category": "bug",
+      "severity": "low",
+      "content": "편집기 옵션 표를 조회할 때 자체 속성 여부를 확인하지 않는다. 등록되지 않은 하위 명령 이름이 상속 속성과 일치하면 옵션 표의 구조를 가정한 접근이 예외를 일으킬 수 있다. 그 결과 미등록 하위 명령에 대한 정책 판정 대신 hook의 일반 검사 실패로 처리된다."
+    },
+    {
+      "path": "hooks/start-gate-shell.mjs",
+      "start_line": 649,
+      "end_line": 654,
+      "category": "bug",
+      "severity": "medium",
+      "content": "파일 쓰기 탐지는 실행 위치가 아닌 모든 단어를 검사한다. 완화 목록에 포함된 Git 하위 명령 mv를 독립 파일 쓰기 프로그램과 동일하게 취급하므로, 별도 쓰기 프로그램이 없는 정상적인 비관리 Git 이동도 완화되지 않아 거부된다."
+    },
+    {
+      "path": "hooks/start-gate-shell.mjs",
+      "start_line": 659,
+      "end_line": 664,
+      "category": "security",
+      "severity": "medium",
+      "content": "인라인 셸을 재분석할 때 바깥 명령에서 형성된 환경 및 쓰기 상태를 전달하지 않고, 안쪽의 엄격 판정 결과만 바깥으로 올린다. 실행 위치를 넘기는 것만으로는 바깥 상태가 안쪽 Git 판정에 영향을 주지 않는다고 보장할 수 없어, 복합 명령 전체에 대한 보수적 판정이 유지되지 않는다."
     },
     {
       "path": "hooks/start-gate-review-regressions.test.mjs",
-      "start_line": 427,
-      "end_line": 430,
+      "start_line": 442,
+      "end_line": 455,
       "category": "test",
       "severity": "low",
-      "content": "새 GIT_* 변수 회귀 케이스(427-430행)는 원문에 `GIT_` 가 그대로 보이는 형태만 다룬다. 중괄호 확장으로 이름을 쪼갠 형태(`export GI{T,}_DIR=..{,/managed-issue/.git} …; git rm -q f`)는 실제로 0add2f1d 에서 위임되는데, 이를 잡을 케이스가 없다. 위 security 지적을 고칠 때 함께 추가해야 한다."
+      "content": "거부 케이스는 종료 코드와 permissionDecision만 확인한다. hook 최상위의 예외 처리도 같은 거부 결정을 출력하므로, 정책에 따른 거부와 검사 예외를 구분하지 못해 분류기 오류가 생겨도 회귀 검사가 통과할 수 있다."
     }
   ]
 }

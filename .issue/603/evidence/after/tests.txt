@@ -1,7 +1,7 @@
-# 0add2f1d 검증 결과
+# cf147187 검증 결과 (main 201d26d1 merge 뒤)
 ## node --test hooks/*.test.mjs
-ℹ tests 629
-ℹ pass 629
+ℹ tests 631
+ℹ pass 631
 ℹ fail 0
 ℹ skipped 0
 ## #603 회귀 테스트
@@ -21,7 +21,10 @@
   ✔ run_terminal_command Git 밖 관리 저장소 대상·재해석·override 거부
   ✔ run_terminal_command gate 없는 관리 이슈 브랜치 Git 연결 명령 거부
 ✔ 비관리 위치의 Git 단독·연결 명령은 위임하고 관리 저장소 대상·재해석은 거부한다 (#603)
-## sh scripts/release-check.sh
+## 수정 전 코드에서 새 중괄호 테스트 실패 확인
+- 83ce84c4(중괄호 1차 수정) 코드에서 명령 이름형 6건(`{git,-C,…}`·`g{i,}t` 등)이 위임되어 #603 테스트 7개 실패, cf147187 에서 통과
+- fbdb23b1(7차 리뷰 시점) 코드에서 `GIT_*` 이름형 3건(`GI{T,}_DIR` 등)이 위임되어 실패, 83ce84c4 부터 통과
+## sh scripts/release-check.sh (0add2f1d 기준, 이번 회차는 merge 탭 통합 검사로 대체)
 hooks/check-cli.test.mjs tests=48 pass=48 fail=0 skipped=0 todo=0 exit=0
 hooks/issue-create.test.mjs tests=2 pass=2 fail=0 skipped=0 todo=0 exit=0
 hooks/start-gate-codex.test.mjs tests=40 pass=40 fail=0 skipped=0 todo=0 exit=0

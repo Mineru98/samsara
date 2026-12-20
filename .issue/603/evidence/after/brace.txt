@@ -1,0 +1,16 @@
+# after — cf147187, node v26.15.0. 중괄호 확장 판정 비교
+# 열: 7fd21091(수정 전) / fbdb23b1(7차 리뷰 시점) / 현재 — 각 칸은 비관리 main/비관리 이슈 브랜치/Git 밖, 도구 Bash·run_terminal_command 순 (D=deny, p=위임)
+DD/DD/DD           pp/pp/pp           DD/DD/DD           export GI{T,}_DIR=..{,/managed-issue/.git} GI{T,}_WORK_TREE=..{,/managed-issue}; git rm -q f
+DD/DD/DD           pp/pp/pp           DD/DD/DD           export G{H..I}T_DIR=..{,/managed-issue/.git}; git reset --hard
+DD/DD/DD           pp/pp/pp           DD/DD/DD           declare -x {GIT,X}_WORK_TREE; git add -A
+pp/pp/pp           pp/pp/pp           DD/DD/DD           {git,-C,managed-issue,commit,-m,x}
+pp/pp/pp           pp/pp/pp           DD/DD/DD           true; {git,commit,-m,x}
+pp/pp/pp           pp/pp/pp           DD/DD/DD           {git,} -C managed-issue commit -m x
+pp/pp/pp           pp/pp/pp           DD/DD/DD           env {git,-C,managed-issue,commit,-m,x}
+pp/pp/pp           pp/pp/pp           DD/DD/DD           X=1 {git,-C,managed-issue,commit,-m,x}
+pp/pp/pp           pp/pp/pp           DD/DD/DD           g{i,}t -C managed-issue commit -m x
+pp/pp/pp           pp/pp/pp           pp/pp/pp           ls {a,b}
+DD/DD/DD           pp/pp/pp           pp/pp/pp           true; git status
+DD/DD/DD           pp/pp/pp           pp/DD/pp           git add ..{,/managed-issue/f}
+pp/DD/pp           pp/DD/pp           pp/DD/pp           git add ../managed-issue/f
+pp/pp/pp           pp/pp/pp           pp/pp/pp           cp x ..{,/managed-issue/f}
