@@ -1,9 +1,9 @@
 import { accessSync, constants, statSync } from 'node:fs';
 import path from 'node:path';
-import { text as readText } from 'node:stream/consumers';
 import { pathToFileURL } from 'node:url';
 import { findRepoRoot } from '../skills/issue-create/scripts/issue-common.mjs';
 import { resolveCreateMode } from '../skills/issue-create/scripts/issue-create.mjs';
+import { readStdin } from './read-stdin.mjs';
 
 export function* shellCommands(command, cwd) {
   const words = [];
@@ -163,9 +163,11 @@ function check(input) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   try {
-    // readFileSync(0) 은 non-blocking stdin 파이프에서 입력이 늦으면 EAGAIN 으로 실패한다(#602).
-    check(JSON.parse(await readText(process.stdin)));
+    // 입력이 닫히지 않아도 기한에서 안내를 남기고 통과시킨다(#605).
+    check(JSON.parse(await readStdin()));
   } catch (error) {
-    console.error(`issue-create hook: inspection failed (${error instanceof SyntaxError ? 'invalid JSON' : 'inspection error'})`);
+    const reason = error instanceof SyntaxError ? 'invalid JSON' : error?.code === 'STDIN_DEADLINE' ? 'stdin timeout' : 'inspection error';
+    console.error(`issue-create hook: inspection failed (${reason})`);
   }
+  process.stdin.destroy();
 }

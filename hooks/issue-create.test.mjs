@@ -1,10 +1,11 @@
 import '../tests/isolate-git-env.mjs';
+import { runHook } from '../tests/hook-process.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { spawn, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const hook = fileURLToPath(new URL('./issue-create.mjs', import.meta.url));
@@ -29,19 +30,7 @@ test('gh issue create와 new는 같은 설정에서 같은 판정을 받는다',
   }
 });
 
-// 입력을 늦게 쓰는 파이프. readFileSync(0) 은 이때 EAGAIN 으로 실패했다(#602).
-function runDelayed(input, delay = 50) {
-  return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, [hook], { stdio: ['pipe', 'pipe', 'pipe'] });
-    let stdout = '';
-    let stderr = '';
-    child.stdout.on('data', chunk => { stdout += chunk; });
-    child.stderr.on('data', chunk => { stderr += chunk; });
-    child.on('error', reject);
-    child.on('close', status => resolve({ status, stdout, stderr }));
-    setTimeout(() => child.stdin.end(input), delay);
-  });
-}
+const runDelayed = input => runHook(hook, input);
 
 test('입력이 늦게 들어와도 검사하고, 깨진 JSON은 기존처럼 알린다', async t => {
   const repo = mkdtempSync(path.join(tmpdir(), 'issue-create-delayed-'));
@@ -58,4 +47,14 @@ test('입력이 늦게 들어와도 검사하고, 깨진 JSON은 기존처럼 �
   const broken = await runDelayed('{"tool_name":');
   assert.equal(broken.status, 0);
   assert.match(broken.stderr, /issue-create hook: inspection failed \(invalid JSON\)/);
+});
+
+test('입력이 닫히지 않으면 hook 제한 시간 전에 알리고 통과시킨다', { timeout: 8000 }, async () => {
+  const input = JSON.stringify({ cwd: tmpdir(), tool_name: 'Bash', tool_input: { command: 'gh issue create --title t' } }).slice(0, -1);
+  const result = await runHook(hook, input, { close: false, limit: 6000 });
+  assert.equal(result.timedOut, false, `${result.elapsed}ms`);
+  assert.ok(result.elapsed < 5000, `${result.elapsed}ms`);
+  assert.equal(result.status, 0);
+  assert.equal(result.stdout, '');
+  assert.match(result.stderr, /issue-create hook: inspection failed \(stdin timeout\)/);
 });

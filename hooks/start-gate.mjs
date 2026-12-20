@@ -2,7 +2,6 @@ import { constants, closeSync, fstatSync, lstatSync, openSync, readFileSync, rea
 import { spawnSync } from 'node:child_process';
 import { homedir } from 'node:os';
 import path from 'node:path';
-import { text as readText } from 'node:stream/consumers';
 import { fileURLToPath } from 'node:url';
 import { parseIssueRef, parseGateRecord, sameTarget } from '../skills/issue-start/scripts/issue-gate-contract.mjs';
 import { gateTarget } from '../skills/issue-start/scripts/issue-tracker.mjs';
@@ -10,8 +9,10 @@ import { mergeEditAllowed } from '../skills/issue-merge/scripts/merge-conflict-e
 import { shellActions } from './start-gate-shell.mjs';
 import { existingDirectory, inside, originalDirectory, resolveTarget } from './start-gate-path.mjs';
 import { patchTargets } from './start-gate-patch.mjs';
+import { readStdin, stdinDeadline } from './read-stdin.mjs';
 
-const deadline = Date.now() + 4000;
+// 판정 기한도 프로세스 시작 기준이다. stdin 기한(2.5초) 뒤 git 확인에 1초를 주고, 출력·종료에 1.5초를 남긴다(#605).
+const deadline = performance.timeOrigin + 3500;
 const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')));
 env.LC_ALL = 'C';
 env.GIT_TERMINAL_PROMPT = '0';
@@ -222,16 +223,6 @@ function check(input) {
   }
 }
 
-// readFileSync(0) 은 non-blocking stdin 파이프에서 입력이 늦으면 EAGAIN 으로 실패한다(#602).
-// 입력이 끝내 닫히지 않으면 hook 제한 시간에 걸려 판정 없이 끝나므로, 판정 기한에서 읽기를 멈추고 거부한다.
-function readInput() {
-  let timer;
-  const expired = new Promise((_, reject) => {
-    timer = setTimeout(() => reject(new Error('stdin deadline expired')), Math.max(0, deadline - Date.now()));
-  });
-  return Promise.race([readText(process.stdin), expired]).finally(() => clearTimeout(timer));
-}
-
-try { check(JSON.parse(await readInput())); }
+try { check(JSON.parse(await readStdin(stdinDeadline))); }
 catch { console.error('start-gate hook: inspection failed'); deny(uncertainMessage); }
 process.stdin.destroy();
