@@ -5,7 +5,7 @@
   "status": "reviewed",
   "base": "main",
   "mergeBase": "7fd21091ef02ee8b6fd19c12e86ebb281b827a8c",
-  "reviewedSha": "387f5c5da2ce1f6283083827ee246dfeae1ede2c",
+  "reviewedSha": "b81b9c3c5e6722d255564619298a6b0b23f8a2fc",
   "coverage": {
     "total_files": 2,
     "reviewed_files": 2,
@@ -14,19 +14,11 @@
   "findings": [
     {
       "path": "hooks/start-gate-shell.mjs",
-      "start_line": 630,
-      "end_line": 637,
+      "start_line": 643,
+      "end_line": 644,
       "category": "security",
       "severity": "high",
-      "content": "편집기 환경 변수를 거친 셸 실행이 새로 위임된다. gitRedirected 는 Git 단위(directGit)와 파일 쓰기(writes)·`GIT_*=` 단어만 보고, Git 이 아닌 단위는 directGit 에서 무조건 true 를 돌려준다(617행). 그래서 같은 명령의 `export`/`declare -x`/`set -a` 로 VISUAL·EDITOR 를 셸 문자열로 정하고 편집기를 띄우는 허용 하위 명령(`tag -a`, `add -e`, `branch --edit-description`. relaxedGit 16행)을 부르면 strict 가 꺼진다. GIT_EDITOR 는 `unset GIT_EDITOR` 로 지울 수 있다. `=` 가 없어서 `^GIT_[A-Za-z0-9_]*=` 에 걸리지 않는다. 따옴표 안의 상대 경로 `../managed-issue` 는 managedPath(641행) 단어 검사에 잡히지 않는다. 확인한 명령: `unset GIT_EDITOR; export VISUAL=\"cd ../managed-issue; git commit --allow-empty -qm pwn; git branch feat/43-x; true\"; git tag -a v1`. 비관리 main·비관리 이슈 브랜치·Git 밖에서 base(7fd21091)는 deny, target 은 delegate 다. `declare -x VISUAL=…`, `set -a; VISUAL=…` 변형도 같다. 비관리 main 에서 실제로 실행하니 이웃 관리 저장소(.issue 있음, feat/42-test)에 커밋 `pwn` 과 브랜치 `feat/43-x` 가 생겼다(스크립트: /tmp/claude-1000/s/088116452553/scratchpad/review-603e/exec.sh). 우회가 명령 하나에 문자 그대로 보이므로 수용한 위협 모델의 제외 대상(다른 프로그램을 거친 쓰기, 앞선 별도 호출)에 해당하지 않는다. 같은 명령에 Git 이 있으면서 export·declare·typeset·readonly·set·unset 이나 대입 단어(`NAME=`)가 있는 경우를 완화에서 빼거나, Git 이 아닌 단위를 읽기 명령 허용 목록으로 좁히는 방식을 제안한다. 편집기를 띄우는 옵션(`-e`, `--edit*`, `tag -a` 에서 `-m`/`-F` 가 없는 경우)도 함께 막는 쪽이 안전하다."
-    },
-    {
-      "path": "hooks/start-gate-review-regressions.test.mjs",
-      "start_line": 413,
-      "end_line": 418,
-      "category": "test",
-      "severity": "low",
-      "content": "거부 유지 목록(kept·keptOnIssue)에 환경 변수로 Git 동작을 바꾸는 경우(GIT_* 이외 변수 export, 예: VISUAL/EDITOR + `git tag -a`)가 없다. 위 우회를 고칠 때 이 경우를 회귀 테스트로 추가해야 한다. 그 밖에 요구 명령 4개는 Bash·run_terminal_command 에서 비관리 main·비관리 이슈 브랜치·Git 밖 모두 검증한다. 관리 저장소 main 판정은 이 테스트에서 직접 보지 않지만, probe 결과 base 와 같았고(위임 유지) 기존 테스트가 판정을 덮는다. 스냅샷에서 이 파일을 실행하니 134건이 모두 통과했다."
+      "content": "GIT_* 환경 변수 판정이 `GIT_X=` 대입 형태(/^GIT_[A-Za-z0-9_]*=/)만 봅니다. 그래서 `=` 없이 값을 넣는 방식(`printf -v GIT_DIR …`, 뒤이어 쓰는 bare `export GIT_DIR GIT_WORK_TREE`)은 그대로 지나가고, 이어지는 허용 하위 명령이 관리 저장소를 대상으로 실행됩니다. 617행 주석('GIT_* 환경 변수 … 함께 있는 Git 은 이전 판정을 따른다')과 어긋납니다. 경로 조각에 '/' 를 쓰지 않으면(`'..%cmanaged-issue%c.git' / /`) managedPath 도 잡지 못합니다. 두 hook 버전을 직접 돌려 확인한 결과: 비관리 main(cwd) 에서 `printf -v GIT_DIR '..%cmanaged-issue%c.git' / /; printf -v GIT_WORK_TREE '..%cmanaged-issue' /; export GIT_DIR GIT_WORK_TREE; git rm -q f` 는 base 7fd21091 에서 deny, target 에서는 위임(stdout 0 bytes)됩니다. bash 로 실제 실행하면 gate 없는 관리 이슈 브랜치(feat/42-test, .issue 있음)의 f 가 작업 트리와 index 에서 지워집니다(status 'D  f'). 같은 저장소에서 직접 `git rm f` 를 하면 deny 됩니다. `git reset -q --hard`, `git add -A`, `git stash` 도 같은 방식으로 비관리 main·비관리 이슈 브랜치·git 밖에서 새로 위임됩니다. 수정 제안: `=` 유무와 상관없이 단어 안에 GIT_ 변수 이름이 있으면(예: /(?:^|[^A-Za-z0-9_])GIT_[A-Za-z0-9_]+/) 완화를 끄고, `printf -v GIT_DIR …; export GIT_DIR; git status` 형태 회귀 테스트를 start-gate-review-regressions.test.mjs 의 deny 목록(420~426행 근처)에 추가하세요."
     }
   ]
 }
