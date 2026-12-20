@@ -424,6 +424,10 @@ test('비관리 위치의 Git 단독·연결 명령은 위임하고 관리 저�
     "export EDITOR='cd .. && cd managed-issue && git commit -qm x'; printf 'e\\n' | git add -p", "export VISUAL=x; git checkout --pat", "export VISUAL=x; git add -ip",
     "export VISUAL=x; git reset -p", "export VISUAL=x; git stash push -p", "export VISUAL=x; git merge --edit main", "export VISUAL=x; git pull --edit",
     "export VISUAL=x; git commit --amend", "export VISUAL=x; git restore --patch",
+    // `GIT_X=` 대입 없이 `GIT_*` 변수를 정해도 Git 이 가리키는 저장소가 바뀐다.
+    "printf -v GIT_DIR '..%cmanaged-issue%c.git' / /; printf -v GIT_WORK_TREE '..%cmanaged-issue' /; export GIT_DIR GIT_WORK_TREE; git rm -q f",
+    "printf -v GIT_DIR '..%cmanaged-issue%c.git' / /; export GIT_DIR; git reset --hard", "declare -x GIT_WORK_TREE; git add -A",
+    'read GIT_DIR < cfg; export GIT_DIR; git stash', 'unset GIT_CEILING_DIRECTORIES; git status --short', 'export GIT_DIR; git fetch',
   ];
   // Git 의 `--output` 으로 설정을 쓰는 명령. 비관리 main·Git 밖은 이전 판정(7fd21091)부터 위임했으므로 이슈 형식 브랜치에서 거부 유지를 본다.
   const keptOnIssue = [

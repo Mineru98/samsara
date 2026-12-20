@@ -18,6 +18,8 @@ const relaxedGit = new Set(['add', 'blame', 'branch', 'checkout', 'describe', 'd
 // 허용 하위 명령 중 편집기를 띄우는 옵션(`-p` 의 hunk 편집 `e` 포함). 짧은 옵션 묶음과 long 옵션 약어도 본다.
 const patchOptions = { short: 'p', long: ['patch'] };
 const editorOptions = { add: { short: 'eip', long: ['edit', 'interactive', 'patch'] }, checkout: patchOptions, reset: patchOptions, restore: patchOptions, stash: patchOptions, branch: { short: '', long: ['edit-description'] } };
+// `GIT_DIR=…` 대입뿐 아니라 `export`·`declare`·`printf -v`·`read`·`unset` 으로 정하는 `GIT_*` 변수 이름도 찾는다(#603).
+const gitVariable = /(?:^|[^A-Za-z0-9_])GIT_[A-Za-z0-9_]*/;
 const fileWriters = new Set(['tee', 'cp', 'mv', 'install', 'ln', 'dd', 'rsync', 'truncate']);
 const issueStart = fileURLToPath(new URL('../skills/issue-start/scripts/issue-start.mjs', import.meta.url));
 
@@ -641,7 +643,7 @@ function analyze(command, cwd, { deadline = Date.now() + 3500, worktree = () => 
   const writes = tokenize(normalized).some(token => token.op === '>') || units.some(words => words.some(word => fileWriters.has(name(word.text)))
     || (words.some(word => ['sed', 'perl'].includes(name(word.text))) && words.some(word => /^-[^-]*i/.test(word.text) || word.text.startsWith('--in-place'))));
   const gitRedirected = allWords.some(word => gitWord(word.text))
-    && (writes || allWords.some(word => word.dynamic || /^GIT_[A-Za-z0-9_]*=/.test(word.text)) || !units.every(directGit));
+    && (writes || allWords.some(word => word.dynamic || gitVariable.test(word.text)) || !units.every(directGit));
   let strict = unsafeQuoted(command) || unsafeSyntax || reinterpretedWords(plainWords) || gitRedirected
     || allWords.some((word, index) => locationOption(word.text, index));
   const inspected = new Set(), switched = new Map();
