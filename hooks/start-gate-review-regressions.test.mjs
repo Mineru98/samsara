@@ -461,3 +461,118 @@ test('비관리 위치의 Git 단독·연결 명령은 위임하고 관리 저�
     });
   }
 });
+
+test('비관리 위치의 따옴표 구분자 읽기 전용 heredoc은 위임하고 셸·인터프리터·치환·쓰기는 거부한다 (#611)', async t => {
+  const outside = mkdtempSync(path.join(tmpdir(), 'start-gate-unmanaged-heredoc-'));
+  t.after(() => rmSync(outside, { recursive: true, force: true }));
+  const init = (name, branch) => {
+    const cwd = path.join(outside, name);
+    for (const args of [['init', '-q', '-b', branch, cwd], ['-C', cwd, 'remote', 'add', 'origin', 'https://github.com/o/r.git']]) {
+      const result = spawnSync('git', args, { encoding: 'utf8' });
+      assert.equal(result.status, 0, result.stderr);
+    }
+    return cwd;
+  };
+  const main = init('unmanaged-main', 'main');
+  const issue = init('unmanaged-issue', 'feat/42-test');
+  const managed = init('managed-issue', 'feat/42-test');
+  mkdirSync(path.join(managed, '.issue'));
+  const quoted = `'${managed.replaceAll("'", "'\\''")}'`;
+  const allowed = [
+    "cat <<'EOF'\nhi\nEOF",
+    'cat <<"EOF"\nhi\nEOF',
+    "cat << 'EOF'\nhi\nEOF",
+    "cat <<-'EOF'\n\thi\n\tEOF",
+    "cat <<- 'EOF'\n\thi\n\tEOF",
+    "cat -n <<'EOF'\nhi\nEOF",
+    // 본문 치환이 꺼진 따옴표 heredoc 의 본문 텍스트(아포스트로피·치환 문법·셸/git 문자열)는 오탐하지 않는다.
+    "cat <<'EOF'\nit's $(git commit -m x) && bash > /tmp/x\nEOF",
+    "cat <<'EOF'\nfoo\\\nEOF",
+    "cat <<'bash'\nhi\nbash",
+    "cat <<'EOF' | grep -n hi\nhi\nEOF",
+    "cat <<'EOF' | head -n 1 | wc -l\nhi\nEOF",
+    "grep hi <<'EOF'\nhi\nEOF",
+    "rg -n hi <<'EOF'\nhi\nEOF",
+    "sed -n 1,2p <<'EOF'\nhi\nbye\nEOF",
+    "wc -l <<'EOF'\nhi\nEOF",
+    "cat <<'A' <<'B'\nfirst\nA\nsecond\nB",
+    "cat <<'EOF'\nEOF",
+    "cat <<'EOF'\nhi\nEOF\n",
+  ];
+  const kept = [
+    // 따옴표 없는 구분자 heredoc (치환 가능)
+    "cat <<EOF\n$(git commit -m x)\nEOF",
+    "cat <<EOF\n'$(git commit -m x)'\nEOF",
+    "cat <<EOF\nhi\nEOF",
+    "cat <<-EOF\n\thi\n\tEOF",
+    // here-string · 동적/특수 구분자 · 미종료 · CRLF
+    'cat <<< text',
+    'cat <<"$EOF"\nhi\n$EOF',
+    "cat <<$'EOF'\nhi\nEOF",
+    "cat <<''\nhi\n",
+    "cat <<'EOF'\nhi",
+    "cat <<-'EOF'\n  hi\n  EOF",
+    "cat <<'EOF'\r\nhi\r\nEOF",
+    "cat <<'EOF' $(id)\nhi\nEOF",
+    "cat <<'EOF'#comment\nhi\nEOF",
+    "cat 0<<'EOF'\nhi\nEOF",
+    // 명령어 없는 단독 heredoc 세그먼트 (zsh READNULLCMD 등)
+    "<<'EOF'\nhi\nEOF",
+    "cat /dev/null; <<'EOF'\nhi\nEOF",
+    "cat /dev/null\n<<'EOF'\nhi\nEOF",
+    "cat <<'EOF'\nhi\nEOF\n<<'B'\nbye\nB",
+    // 셸로 넘기는 heredoc
+    "bash <<'EOF'\nhi\nEOF",
+    "sh <<'EOF'\nhi\nEOF",
+    "zsh <<'EOF'\nhi\nEOF",
+    "bash -s <<'EOF'\nhi\nEOF",
+    "bash x.sh <<'EOF'\nhi\nEOF",
+    "cat <<'EOF' | bash\nhi\nEOF",
+    "cat <<'EOF' | sh x.sh\nhi\nEOF",
+    // 인터프리터로 넘기는 heredoc (거부 정책 고정)
+    "python3 -I - <<'EOF'\nprint('hi')\nEOF",
+    "python3 - <<'EOF'\nprint('hi')\nEOF",
+    "python - <<'EOF'\nprint('hi')\nEOF",
+    "node <<'EOF'\nconsole.log(1)\nEOF",
+    "perl <<'EOF'\nprint 1;\nEOF",
+    "ruby <<'EOF'\nputs 1\nEOF",
+    "awk '{print}' <<'EOF'\nhi\nEOF",
+    "cat <<'EOF' | python3 -\nhi\nEOF",
+    // 쓰기 리다이렉션 · 추가 입력 리다이렉션 · 경로 위장 · 후속 비읽기 명령 결합
+    "cat <<'EOF' > out.txt\nhi\nEOF",
+    "cat <<'EOF' >> out.txt\nhi\nEOF",
+    `cat <<'EOF' > ${quoted}/out.txt\nhi\nEOF`,
+    "cat <<'EOF' < /etc/hosts\nhi\nEOF",
+    "cat <<'EOF' | tee out.txt\nhi\nEOF",
+    "./cat <<'EOF'\nhi\nEOF",
+    "/bin/cat <<'EOF'\nhi\nEOF",
+    "env cat <<'EOF'\nhi\nEOF",
+    "cat <<'EOF'\nhi\nEOF\ngit commit -m x",
+    "cat <<'EOF'; bash -c 'git commit -m x'\nhi\nEOF",
+    "cat <<'EOF' && touch out.txt\nhi\nEOF",
+    "git commit -F - <<'EOF'\nmsg\nEOF",
+    // 기존 override 문구는 본문에 있어도 거부 유지
+    "cat <<'EOF'\n--allow-pending-predecessors\nEOF",
+  ];
+  const decide = (command, cwd, tool_name) => {
+    const result = spawnSync(process.execPath, [hook], { encoding: 'utf8', input: JSON.stringify({ cwd, tool_name, tool_input: { command } }) });
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout === '' ? 'delegate' : JSON.parse(result.stdout).hookSpecificOutput.permissionDecision;
+  };
+  for (const tool of ['Bash', 'run_terminal_command']) {
+    for (const [label, cwd] of [['비관리 main', main], ['비관리 이슈 브랜치', issue], ['Git 밖', outside]]) {
+      await t.test(`${tool} ${label} 따옴표 읽기 전용 heredoc 위임`, () => {
+        assert.deepEqual(allowed.map(command => [command, decide(command, cwd, tool)]), allowed.map(command => [command, 'delegate']));
+      });
+      await t.test(`${tool} ${label} 셸·인터프리터·치환·쓰기 heredoc 거부`, () => {
+        assert.deepEqual(kept.map(command => [command, decide(command, cwd, tool)]), kept.map(command => [command, 'deny']));
+      });
+      await t.test(`${tool} ${label} 기존 파일 실행·일반 조회 유지`, () => {
+        for (const command of ['ls -a', 'python3 -I /tmp/x.py']) assert.equal(decide(command, cwd, tool), 'delegate', command);
+      });
+    }
+    await t.test(`${tool} gate 없는 관리 이슈 브랜치 heredoc 거부 유지`, () => {
+      assert.deepEqual(allowed.map(command => [command, decide(command, managed, tool)]), allowed.map(command => [command, 'deny']));
+    });
+  }
+});
