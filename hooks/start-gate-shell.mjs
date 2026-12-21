@@ -23,6 +23,9 @@ const gitVariable = /(?:^|[^A-Za-z0-9_])GIT_[A-Za-z0-9_]*/;
 const fileWriters = new Set(['tee', 'cp', 'mv', 'install', 'ln', 'dd', 'rsync', 'truncate']);
 const issueStart = fileURLToPath(new URL('../skills/issue-start/scripts/issue-start.mjs', import.meta.url));
 
+const grepShortOptions = /^-[inrRvclLwxFEqosHhb]+$/;
+const grepLongOptions = ['--', '--ignore-case', '--recursive', '--dereference-recursive', '--line-number', '--invert-match', '--count', '--files-with-matches', '--files-without-match', '--word-regexp', '--line-regexp', '--fixed-strings', '--extended-regexp', '--quiet', '--only-matching', '--no-messages', '--with-filename', '--no-filename', '--byte-offset'];
+
 function supportedSegment(words, cwd) {
   if (!words.length) return true;
   if (words.some(word => word.dynamic)) return false;
@@ -30,7 +33,7 @@ function supportedSegment(words, cwd) {
   if (command === 'pwd') return args.length === 0;
   if (command === 'cd') return args.length <= 1;
   if (command === 'cat') return args.length > 0 && args.every(arg => !arg.startsWith('-'));
-  if (command === 'grep') return args.length >= 2 && args.every(arg => !arg.startsWith('-') || /^-[inrRvclLwxFEqosHhb]+$/.test(arg) || ['--', '--ignore-case', '--recursive', '--dereference-recursive', '--line-number', '--invert-match', '--count', '--files-with-matches', '--files-without-match', '--word-regexp', '--line-regexp', '--fixed-strings', '--extended-regexp', '--quiet', '--only-matching', '--no-messages', '--with-filename', '--no-filename', '--byte-offset'].includes(arg));
+  if (command === 'grep') return args.length >= 2 && args.every(arg => !arg.startsWith('-') || grepShortOptions.test(arg) || grepLongOptions.includes(arg));
   if (command === 'find') return (args.length === 1 || (args.length === 3 && ['-name', '-iname'].includes(args[1]))) && !!args[0] && !args[0].startsWith('-');
   if (command === 'ls') return args.every(arg => !arg.startsWith('-') || ['-l', '-a', '-A', '-h', '--'].includes(arg));
   if (command === 'printf') return args.length > 0 && !args[0].startsWith('-') && !args[0].replace(/%(?:s|%)/g, '').includes('%');
@@ -279,6 +282,144 @@ function tokenize(input) {
   if (quote || escaped) dynamic = true;
   emit();
   return tokens;
+}
+
+// 비관리 위치에서 본문 치환이 꺼진 따옴표 구분자 heredoc(`<<'EOF'`·`<<"EOF"`·`<<-'EOF'`·`<<-"EOF"`)만 분리한다(#611).
+// here-string(`<<<`), 비인용 구분자, 동적·빈 구분자, 미종료 heredoc, CRLF, 여러 줄 따옴표 헤더는 안전하지 않은 것으로 본다.
+function extractQuotedHeredocs(command) {
+  if (!command.includes('<<')) return { hasHeredoc: false, safe: false };
+  if (command.includes('\r')) return { hasHeredoc: true, safe: false };
+  const pending = [], strippedLines = [];
+  let idx = 0, heredocCount = 0;
+  while (idx < command.length) {
+    if (pending.length) {
+      const nl = command.indexOf('\n', idx);
+      const line = nl < 0 ? command.slice(idx) : command.slice(idx, nl);
+      idx = nl < 0 ? command.length : nl + 1;
+      const document = pending[0];
+      if ((document.stripTabs ? line.replace(/^\t+/, '') : line) === document.end) pending.shift();
+      strippedLines.push('');
+      continue;
+    }
+    let line = '', quote = '', escaped = false;
+    while (idx < command.length) {
+      const c = command[idx++];
+      if (escaped) { line += c; escaped = false; continue; }
+      if (quote === 'ansi') {
+        line += c;
+        if (c === '\\' && idx < command.length) line += command[idx++];
+        else if (c === "'") quote = '';
+        continue;
+      }
+      if (!quote && c === '$' && command[idx] === "'") { line += "$'"; idx++; quote = 'ansi'; continue; }
+      if (c === '\\' && quote !== "'") {
+        if (command[idx] === '\n') { idx++; continue; }
+        line += c; escaped = true; continue;
+      }
+      if (c === '\n') {
+        if (quote) return { hasHeredoc: true, safe: false };
+        break;
+      }
+      if (!quote && c === '#' && (line.length === 0 || /[\s;|&()]/.test(line.at(-1)))) {
+        const nl = command.indexOf('\n', idx);
+        if (nl < 0) { line += c + command.slice(idx); idx = command.length; }
+        else { line += c + command.slice(idx, nl); idx = nl + 1; }
+        break;
+      }
+      if (c === "'" && quote !== '"') quote = quote ? '' : "'";
+      else if (c === '"' && quote !== "'") quote = quote ? '' : '"';
+      line += c;
+    }
+    if (quote || escaped) return { hasHeredoc: true, safe: false };
+    let strippedLine = '', scanQuote = '', scanEscaped = false;
+    for (let i = 0; i < line.length; i++) {
+      const c = line[i];
+      if (scanEscaped) { strippedLine += c; scanEscaped = false; continue; }
+      if (scanQuote === 'ansi') {
+        strippedLine += c;
+        if (c === '\\' && i + 1 < line.length) strippedLine += line[++i];
+        else if (c === "'") scanQuote = '';
+        continue;
+      }
+      if (!scanQuote && c === '$' && line[i + 1] === "'") { strippedLine += "$'"; i++; scanQuote = 'ansi'; continue; }
+      if (c === '\\' && scanQuote !== "'") { strippedLine += c; scanEscaped = true; continue; }
+      if (c === "'" && scanQuote !== '"') { scanQuote = scanQuote ? '' : "'"; strippedLine += c; continue; }
+      if (c === '"' && scanQuote !== "'") { scanQuote = scanQuote ? '' : '"'; strippedLine += c; continue; }
+      if (!scanQuote && c === '#' && (i === 0 || /[\s;|&()]/.test(line[i - 1]))) {
+        strippedLine += line.slice(i);
+        break;
+      }
+      if (!scanQuote && c === '<' && line[i + 1] === '<') {
+        heredocCount++;
+        if (line[i + 2] === '<') return { hasHeredoc: true, safe: false };
+        if (i > 0 && /[0-9&]/.test(line[i - 1])) return { hasHeredoc: true, safe: false };
+        let j = i + 2, stripTabs = false;
+        if (line[j] === '-') { stripTabs = true; j++; }
+        while (line[j] === ' ' || line[j] === '\t') j++;
+        const delimQuote = line[j];
+        if (delimQuote !== "'" && delimQuote !== '"') return { hasHeredoc: true, safe: false };
+        j++;
+        let delimText = '', closed = false;
+        for (; j < line.length; j++) {
+          const d = line[j];
+          if (d === delimQuote) { j++; closed = true; break; }
+          if (delimQuote === '"' && (d === '$' || d === '`' || d === '\\')) return { hasHeredoc: true, safe: false };
+          delimText += d;
+        }
+        if (!closed || !delimText) return { hasHeredoc: true, safe: false };
+        const after = line[j] ?? '';
+        if (after && !' \t;|&)'.includes(after)) return { hasHeredoc: true, safe: false };
+        pending.push({ end: delimText, stripTabs });
+        strippedLine += ' ';
+        i = j - 1;
+        continue;
+      }
+      strippedLine += c;
+    }
+    strippedLines.push(strippedLine);
+  }
+  if (!heredocCount) return { hasHeredoc: false, safe: false };
+  if (pending.length) return { hasHeredoc: true, safe: false };
+  return { hasHeredoc: true, safe: true, stripped: strippedLines.join('\n') };
+}
+
+function readOnlyHeredocCommand(words) {
+  if (!words.length || words[0].quoted || words.some(word => word.dynamic || word.brace)) return false;
+  const [command, ...args] = words.map(word => word.text);
+  if (args.some(remotePath)) return false;
+  if (command === 'cat') {
+    return args.every(arg => !arg.startsWith('-') || arg === '-' || /^-[AbeEnstTuv]+$/.test(arg)
+      || ['--', '--show-all', '--number-nonblank', '--show-ends', '--number', '--squeeze-blank', '--show-tabs', '--show-nonprinting'].includes(arg));
+  }
+  if (command === 'grep') {
+    return args.length >= 1 && args.every(arg => !arg.startsWith('-') || grepShortOptions.test(arg) || grepLongOptions.includes(arg));
+  }
+  if (command === 'head' || command === 'tail') return optionsAllowed(lineTool, args, false);
+  if (command === 'wc') return args.every(arg => !arg.startsWith('-') || /^-[lwcmL]+$/.test(arg) || ['--lines', '--words', '--bytes', '--chars'].includes(arg));
+  if (command === 'rg') return optionsAllowed(ripgrep, args, false);
+  if (command === 'sed') return args.length >= 2 && args[0] === '-n' && /^\d+(?:,\d+)?p$/.test(args[1]) && args.slice(2).every(arg => !arg.startsWith('-'));
+  return false;
+}
+
+function isSafeReadOnlyHeredoc(heredocInfo) {
+  if (!heredocInfo.hasHeredoc || !heredocInfo.safe) return false;
+  if (unsafeQuoted(heredocInfo.stripped) || reinterpretedSyntax(heredocInfo.stripped)) return false;
+  const tokens = tokenize(heredocInfo.stripped);
+  if (tokens.some(token => token.brace || (token.op && !['|', '\n', ';', '&&'].includes(token.op)))) return false;
+  let words = [], segmentCount = 0, expectSegment = false;
+  for (const token of [...tokens, { op: 'end' }]) {
+    if (!token.op) { words.push(token); continue; }
+    if (words.length) {
+      if (!readOnlyHeredocCommand(words)) return false;
+      segmentCount++;
+      words = [];
+      expectSegment = false;
+    } else if (expectSegment || token.op === '|') {
+      return false;
+    }
+    if (token.op === '|' || token.op === '&&') expectSegment = true;
+  }
+  return segmentCount > 0 && !expectSegment;
 }
 
 function heredocs(input) {
@@ -565,7 +706,10 @@ function analyze(command, cwd, { deadline = Date.now() + 3500, worktree = () => 
   }
   if (normalized.includes(override) || tokenize(normalized).some(token => token.text?.includes(override) || (token.dynamic && token.text?.includes('--allow-pending-')))) return { actions: [{ kind: 'override' }], strict: false };
   if (typeof cwd !== 'string') return { actions: [], strict: false };
-  const documents = heredocs(normalized);
+  const heredocInfo = extractQuotedHeredocs(command);
+  const safeReadOnlyHeredoc = isSafeReadOnlyHeredoc(heredocInfo);
+  const analysisSource = safeReadOnlyHeredoc ? heredocInfo.stripped : normalized;
+  const documents = safeReadOnlyHeredoc ? { output: heredocInfo.stripped, nested: [] } : heredocs(normalized);
   const expanded = substitutions(documents.output);
   expanded.nested.push(...documents.nested);
   const tokens = tokenize(expanded.output);
@@ -589,23 +733,25 @@ function analyze(command, cwd, { deadline = Date.now() + 3500, worktree = () => 
   }
   if (redirectTarget === '>') unresolvedOutput = true;
   segments.push({ words, targets, preceding, following: null, redirection, outputRedirect, unresolvedOutput });
-  const unsafeSyntax = reinterpretedSyntax(normalized);
-  const allWords = tokenize(normalized).filter(token => !token.op);
+  const unsafeSyntax = safeReadOnlyHeredoc ? false : reinterpretedSyntax(normalized);
+  const allWords = tokenize(analysisSource).filter(token => !token.op);
   // 셸 스크립트 실행 명령은 비관리 완화를 끄는 재해석 판정에서 뺀다. `-c` 문자열과 경로는 아래 명령 단위 판정에서 본다(#599).
   const plainWords = [], units = [];
   let unit = [];
-  for (const token of [...tokenize(normalized), { op: 'end' }]) {
+  for (const token of [...tokenize(analysisSource), { op: 'end' }]) {
     if (!token.op) { unit.push(token); continue; }
     if (!shellScript(unit)) plainWords.push(...unit);
     units.push(unit);
     unit = [];
   }
-  const reinterpreted = unsafeQuoted(command) || unsafeSyntax || reinterpretedWords(allWords);
+  const hasUnsafeQuoted = safeReadOnlyHeredoc ? false : unsafeQuoted(command);
+  const reinterpreted = hasUnsafeQuoted || unsafeSyntax || reinterpretedWords(allWords);
   if (!reinterpreted && command === expanded.output && !command.includes('\r') && isUnmanagedRead(segments, cwd, command)) {
     return { actions: [{ kind: 'unmanaged-read', cwd }], strict: false };
   }
   // 중괄호 확장 단어는 예전처럼 `{`·`}` 연산자가 든 명령과 같게 본다.
-  const unsafe = reinterpreted || tokens.some(token => token.brace || (token.op && !['&&', ';', '\n'].includes(token.op)))
+  // 안전한 읽기 전용 heredoc 도 관리 저장소에서는 기존 gate 판정을 유지한다(#611).
+  const unsafe = reinterpreted || safeReadOnlyHeredoc || tokens.some(token => token.brace || (token.op && !['&&', ';', '\n'].includes(token.op)))
     || segments.some(segment => !supportedSegment(segment.words, cwd) || reinterpretedWords(segment.words));
   const nestedAction = action => {
     if (action.kind === 'commit' || action.kind === 'create') return { kind: 'ambiguous', cwd: action.cwd, candidate: action.kind };
@@ -646,11 +792,11 @@ function analyze(command, cwd, { deadline = Date.now() + 3500, worktree = () => 
   };
   // 같은 명령에서 `.git/config`·hook·`.gitattributes` 를 써 두면 뒤의 허용 하위 명령이 그 설정으로 셸을 실행할 수 있다.
   // 출력 리다이렉션과 파일 쓰기 명령이 Git 과 함께 있으면 완화하지 않는다. 다른 프로그램을 거친 쓰기는 확인하지 못한다.
-  const writes = tokenize(normalized).some(token => token.op === '>') || units.some(words => words.some(word => fileWriters.has(name(word.text)))
+  const writes = tokenize(analysisSource).some(token => token.op === '>') || units.some(words => words.some(word => fileWriters.has(name(word.text)))
     || (words.some(word => ['sed', 'perl'].includes(name(word.text))) && words.some(word => /^-[^-]*i/.test(word.text) || word.text.startsWith('--in-place'))));
   const gitRedirected = allWords.some(word => gitWord(word.text))
     && (writes || allWords.some(word => word.dynamic || gitVariable.test(word.text)) || !units.every(directGit));
-  let strict = unsafeQuoted(command) || unsafeSyntax || reinterpretedWords(plainWords) || gitRedirected
+  let strict = hasUnsafeQuoted || unsafeSyntax || reinterpretedWords(plainWords) || gitRedirected
     || allWords.some((word, index) => locationOption(word.text, index));
   const inspected = new Set(), switched = new Map();
   for (const [index, segment] of segments.entries()) {
