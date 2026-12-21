@@ -289,8 +289,14 @@ function tokenize(input) {
 function extractQuotedHeredocs(command) {
   if (!command.includes('<<')) return { hasHeredoc: false, safe: false };
   if (command.includes('\r')) return { hasHeredoc: true, safe: false };
-  const pending = [], strippedLines = [];
-  let idx = 0, heredocCount = 0;
+  const pending = [], chunks = [];
+  const pushText = text => {
+    if (!text) return;
+    if (typeof chunks.at(-1) === 'string') chunks[chunks.length - 1] += text;
+    else chunks.push(text);
+  };
+  let idx = 0, heredocCount = 0, firstLine = true;
+  const startLine = () => { if (!firstLine) pushText('\n'); firstLine = false; };
   while (idx < command.length) {
     if (pending.length) {
       const nl = command.indexOf('\n', idx);
@@ -298,7 +304,7 @@ function extractQuotedHeredocs(command) {
       idx = nl < 0 ? command.length : nl + 1;
       const document = pending[0];
       if ((document.stripTabs ? line.replace(/^\t+/, '') : line) === document.end) pending.shift();
-      strippedLines.push('');
+      startLine();
       continue;
     }
     let line = '', quote = '', escaped = false;
@@ -331,6 +337,7 @@ function extractQuotedHeredocs(command) {
       line += c;
     }
     if (quote || escaped) return { hasHeredoc: true, safe: false };
+    startLine();
     let strippedLine = '', scanQuote = '', scanEscaped = false;
     for (let i = 0; i < line.length; i++) {
       const c = line[i];
@@ -370,17 +377,19 @@ function extractQuotedHeredocs(command) {
         const after = line[j] ?? '';
         if (after && !' \t;|&)'.includes(after)) return { hasHeredoc: true, safe: false };
         pending.push({ end: delimText, stripTabs });
-        strippedLine += ' ';
+        pushText(strippedLine);
+        chunks.push({ heredoc: true });
+        strippedLine = '';
         i = j - 1;
         continue;
       }
       strippedLine += c;
     }
-    strippedLines.push(strippedLine);
+    pushText(strippedLine);
   }
   if (!heredocCount) return { hasHeredoc: false, safe: false };
   if (pending.length) return { hasHeredoc: true, safe: false };
-  return { hasHeredoc: true, safe: true, stripped: strippedLines.join('\n') };
+  return { hasHeredoc: true, safe: true, chunks, stripped: chunks.map(chunk => typeof chunk === 'string' ? chunk : ' ').join('') };
 }
 
 function readOnlyHeredocCommand(words) {
@@ -404,17 +413,19 @@ function readOnlyHeredocCommand(words) {
 function isSafeReadOnlyHeredoc(heredocInfo) {
   if (!heredocInfo.hasHeredoc || !heredocInfo.safe) return false;
   if (unsafeQuoted(heredocInfo.stripped) || reinterpretedSyntax(heredocInfo.stripped)) return false;
-  const tokens = tokenize(heredocInfo.stripped);
+  const tokens = heredocInfo.chunks.flatMap(chunk => typeof chunk === 'string' ? tokenize(chunk) : [{ heredoc: true }]);
   if (tokens.some(token => token.brace || (token.op && !['|', '\n', ';', '&&'].includes(token.op)))) return false;
-  let words = [], segmentCount = 0, expectSegment = false;
+  let words = [], segmentCount = 0, expectSegment = false, segmentHasHeredoc = false;
   for (const token of [...tokens, { op: 'end' }]) {
+    if (token.heredoc) { segmentHasHeredoc = true; continue; }
     if (!token.op) { words.push(token); continue; }
     if (words.length) {
       if (!readOnlyHeredocCommand(words)) return false;
       segmentCount++;
       words = [];
       expectSegment = false;
-    } else if (expectSegment || token.op === '|') {
+      segmentHasHeredoc = false;
+    } else if (segmentHasHeredoc || expectSegment || token.op === '|') {
       return false;
     }
     if (token.op === '|' || token.op === '&&') expectSegment = true;

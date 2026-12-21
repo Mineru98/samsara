@@ -516,6 +516,11 @@ test('비관리 위치의 따옴표 구분자 읽기 전용 heredoc은 위임하
     "cat <<'EOF' $(id)\nhi\nEOF",
     "cat <<'EOF'#comment\nhi\nEOF",
     "cat 0<<'EOF'\nhi\nEOF",
+    // 명령어 없는 단독 heredoc 세그먼트 (zsh READNULLCMD 등)
+    "<<'EOF'\nhi\nEOF",
+    "cat /dev/null; <<'EOF'\nhi\nEOF",
+    "cat /dev/null\n<<'EOF'\nhi\nEOF",
+    "cat <<'EOF'\nhi\nEOF\n<<'B'\nbye\nB",
     // 셸로 넘기는 heredoc
     "bash <<'EOF'\nhi\nEOF",
     "sh <<'EOF'\nhi\nEOF",
