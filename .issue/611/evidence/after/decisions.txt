@@ -1,0 +1,138 @@
+# after — 3ca3da78, node v26.15.0
+# 열: 위치 / 도구 / 판정 / 명령  (<managed>=gate 없는 관리 저장소 이슈 브랜치)
+outside          Bash                  pass  cat <<'EOF'\nhi\nEOF
+outside          run_terminal_command  pass  cat <<'EOF'\nhi\nEOF
+outside          Bash                  pass  cat <<"EOF"\nhi\nEOF
+outside          run_terminal_command  pass  cat <<"EOF"\nhi\nEOF
+outside          Bash                  pass  cat <<-'EOF'\n\thi\n\tEOF
+outside          run_terminal_command  pass  cat <<-'EOF'\n\thi\n\tEOF
+outside          Bash                  pass  cat <<'EOF'\nit's $(git commit -m x) && bash\nEOF
+outside          run_terminal_command  pass  cat <<'EOF'\nit's $(git commit -m x) && bash\nEOF
+outside          Bash                  pass  cat <<'EOF' | grep hi\nhi\nEOF
+outside          run_terminal_command  pass  cat <<'EOF' | grep hi\nhi\nEOF
+outside          Bash                  pass  grep hi <<'EOF'\nhi\nEOF
+outside          run_terminal_command  pass  grep hi <<'EOF'\nhi\nEOF
+outside          Bash                  DENY  cat <<EOF\n$(git commit -m x)\nEOF
+outside          run_terminal_command  DENY  cat <<EOF\n$(git commit -m x)\nEOF
+outside          Bash                  DENY  cat <<EOF\nhi\nEOF
+outside          run_terminal_command  DENY  cat <<EOF\nhi\nEOF
+outside          Bash                  DENY  cat <<< text
+outside          run_terminal_command  DENY  cat <<< text
+outside          Bash                  DENY  bash <<'EOF'\nhi\nEOF
+outside          run_terminal_command  DENY  bash <<'EOF'\nhi\nEOF
+outside          Bash                  DENY  cat <<'EOF' | bash\nhi\nEOF
+outside          run_terminal_command  DENY  cat <<'EOF' | bash\nhi\nEOF
+outside          Bash                  DENY  python3 -I - <<'EOF'\nprint(1)\nEOF
+outside          run_terminal_command  DENY  python3 -I - <<'EOF'\nprint(1)\nEOF
+outside          Bash                  DENY  node <<'EOF'\nconsole.log(1)\nEOF
+outside          run_terminal_command  DENY  node <<'EOF'\nconsole.log(1)\nEOF
+outside          Bash                  DENY  cat <<'EOF' > out.txt\nhi\nEOF
+outside          run_terminal_command  DENY  cat <<'EOF' > out.txt\nhi\nEOF
+outside          Bash                  DENY  cat <<'EOF' > '<managed>/out.txt'\nhi\nEOF
+outside          run_terminal_command  DENY  cat <<'EOF' > '<managed>/out.txt'\nhi\nEOF
+outside          Bash                  pass  python3 -I /tmp/x.py
+outside          run_terminal_command  pass  python3 -I /tmp/x.py
+outside          Bash                  pass  ls -a
+outside          run_terminal_command  pass  ls -a
+unmanaged-main   Bash                  pass  cat <<'EOF'\nhi\nEOF
+unmanaged-main   run_terminal_command  pass  cat <<'EOF'\nhi\nEOF
+unmanaged-main   Bash                  pass  cat <<"EOF"\nhi\nEOF
+unmanaged-main   run_terminal_command  pass  cat <<"EOF"\nhi\nEOF
+unmanaged-main   Bash                  pass  cat <<-'EOF'\n\thi\n\tEOF
+unmanaged-main   run_terminal_command  pass  cat <<-'EOF'\n\thi\n\tEOF
+unmanaged-main   Bash                  pass  cat <<'EOF'\nit's $(git commit -m x) && bash\nEOF
+unmanaged-main   run_terminal_command  pass  cat <<'EOF'\nit's $(git commit -m x) && bash\nEOF
+unmanaged-main   Bash                  pass  cat <<'EOF' | grep hi\nhi\nEOF
+unmanaged-main   run_terminal_command  pass  cat <<'EOF' | grep hi\nhi\nEOF
+unmanaged-main   Bash                  pass  grep hi <<'EOF'\nhi\nEOF
+unmanaged-main   run_terminal_command  pass  grep hi <<'EOF'\nhi\nEOF
+unmanaged-main   Bash                  DENY  cat <<EOF\n$(git commit -m x)\nEOF
+unmanaged-main   run_terminal_command  DENY  cat <<EOF\n$(git commit -m x)\nEOF
+unmanaged-main   Bash                  DENY  cat <<EOF\nhi\nEOF
+unmanaged-main   run_terminal_command  DENY  cat <<EOF\nhi\nEOF
+unmanaged-main   Bash                  DENY  cat <<< text
+unmanaged-main   run_terminal_command  DENY  cat <<< text
+unmanaged-main   Bash                  DENY  bash <<'EOF'\nhi\nEOF
+unmanaged-main   run_terminal_command  DENY  bash <<'EOF'\nhi\nEOF
+unmanaged-main   Bash                  DENY  cat <<'EOF' | bash\nhi\nEOF
+unmanaged-main   run_terminal_command  DENY  cat <<'EOF' | bash\nhi\nEOF
+unmanaged-main   Bash                  DENY  python3 -I - <<'EOF'\nprint(1)\nEOF
+unmanaged-main   run_terminal_command  DENY  python3 -I - <<'EOF'\nprint(1)\nEOF
+unmanaged-main   Bash                  DENY  node <<'EOF'\nconsole.log(1)\nEOF
+unmanaged-main   run_terminal_command  DENY  node <<'EOF'\nconsole.log(1)\nEOF
+unmanaged-main   Bash                  DENY  cat <<'EOF' > out.txt\nhi\nEOF
+unmanaged-main   run_terminal_command  DENY  cat <<'EOF' > out.txt\nhi\nEOF
+unmanaged-main   Bash                  DENY  cat <<'EOF' > '<managed>/out.txt'\nhi\nEOF
+unmanaged-main   run_terminal_command  DENY  cat <<'EOF' > '<managed>/out.txt'\nhi\nEOF
+unmanaged-main   Bash                  pass  python3 -I /tmp/x.py
+unmanaged-main   run_terminal_command  pass  python3 -I /tmp/x.py
+unmanaged-main   Bash                  pass  ls -a
+unmanaged-main   run_terminal_command  pass  ls -a
+unmanaged-issue  Bash                  pass  cat <<'EOF'\nhi\nEOF
+unmanaged-issue  run_terminal_command  pass  cat <<'EOF'\nhi\nEOF
+unmanaged-issue  Bash                  pass  cat <<"EOF"\nhi\nEOF
+unmanaged-issue  run_terminal_command  pass  cat <<"EOF"\nhi\nEOF
+unmanaged-issue  Bash                  pass  cat <<-'EOF'\n\thi\n\tEOF
+unmanaged-issue  run_terminal_command  pass  cat <<-'EOF'\n\thi\n\tEOF
+unmanaged-issue  Bash                  pass  cat <<'EOF'\nit's $(git commit -m x) && bash\nEOF
+unmanaged-issue  run_terminal_command  pass  cat <<'EOF'\nit's $(git commit -m x) && bash\nEOF
+unmanaged-issue  Bash                  pass  cat <<'EOF' | grep hi\nhi\nEOF
+unmanaged-issue  run_terminal_command  pass  cat <<'EOF' | grep hi\nhi\nEOF
+unmanaged-issue  Bash                  pass  grep hi <<'EOF'\nhi\nEOF
+unmanaged-issue  run_terminal_command  pass  grep hi <<'EOF'\nhi\nEOF
+unmanaged-issue  Bash                  DENY  cat <<EOF\n$(git commit -m x)\nEOF
+unmanaged-issue  run_terminal_command  DENY  cat <<EOF\n$(git commit -m x)\nEOF
+unmanaged-issue  Bash                  DENY  cat <<EOF\nhi\nEOF
+unmanaged-issue  run_terminal_command  DENY  cat <<EOF\nhi\nEOF
+unmanaged-issue  Bash                  DENY  cat <<< text
+unmanaged-issue  run_terminal_command  DENY  cat <<< text
+unmanaged-issue  Bash                  DENY  bash <<'EOF'\nhi\nEOF
+unmanaged-issue  run_terminal_command  DENY  bash <<'EOF'\nhi\nEOF
+unmanaged-issue  Bash                  DENY  cat <<'EOF' | bash\nhi\nEOF
+unmanaged-issue  run_terminal_command  DENY  cat <<'EOF' | bash\nhi\nEOF
+unmanaged-issue  Bash                  DENY  python3 -I - <<'EOF'\nprint(1)\nEOF
+unmanaged-issue  run_terminal_command  DENY  python3 -I - <<'EOF'\nprint(1)\nEOF
+unmanaged-issue  Bash                  DENY  node <<'EOF'\nconsole.log(1)\nEOF
+unmanaged-issue  run_terminal_command  DENY  node <<'EOF'\nconsole.log(1)\nEOF
+unmanaged-issue  Bash                  DENY  cat <<'EOF' > out.txt\nhi\nEOF
+unmanaged-issue  run_terminal_command  DENY  cat <<'EOF' > out.txt\nhi\nEOF
+unmanaged-issue  Bash                  DENY  cat <<'EOF' > '<managed>/out.txt'\nhi\nEOF
+unmanaged-issue  run_terminal_command  DENY  cat <<'EOF' > '<managed>/out.txt'\nhi\nEOF
+unmanaged-issue  Bash                  pass  python3 -I /tmp/x.py
+unmanaged-issue  run_terminal_command  pass  python3 -I /tmp/x.py
+unmanaged-issue  Bash                  pass  ls -a
+unmanaged-issue  run_terminal_command  pass  ls -a
+managed-issue    Bash                  DENY  cat <<'EOF'\nhi\nEOF
+managed-issue    run_terminal_command  DENY  cat <<'EOF'\nhi\nEOF
+managed-issue    Bash                  DENY  cat <<"EOF"\nhi\nEOF
+managed-issue    run_terminal_command  DENY  cat <<"EOF"\nhi\nEOF
+managed-issue    Bash                  DENY  cat <<-'EOF'\n\thi\n\tEOF
+managed-issue    run_terminal_command  DENY  cat <<-'EOF'\n\thi\n\tEOF
+managed-issue    Bash                  DENY  cat <<'EOF'\nit's $(git commit -m x) && bash\nEOF
+managed-issue    run_terminal_command  DENY  cat <<'EOF'\nit's $(git commit -m x) && bash\nEOF
+managed-issue    Bash                  DENY  cat <<'EOF' | grep hi\nhi\nEOF
+managed-issue    run_terminal_command  DENY  cat <<'EOF' | grep hi\nhi\nEOF
+managed-issue    Bash                  DENY  grep hi <<'EOF'\nhi\nEOF
+managed-issue    run_terminal_command  DENY  grep hi <<'EOF'\nhi\nEOF
+managed-issue    Bash                  DENY  cat <<EOF\n$(git commit -m x)\nEOF
+managed-issue    run_terminal_command  DENY  cat <<EOF\n$(git commit -m x)\nEOF
+managed-issue    Bash                  DENY  cat <<EOF\nhi\nEOF
+managed-issue    run_terminal_command  DENY  cat <<EOF\nhi\nEOF
+managed-issue    Bash                  DENY  cat <<< text
+managed-issue    run_terminal_command  DENY  cat <<< text
+managed-issue    Bash                  DENY  bash <<'EOF'\nhi\nEOF
+managed-issue    run_terminal_command  DENY  bash <<'EOF'\nhi\nEOF
+managed-issue    Bash                  DENY  cat <<'EOF' | bash\nhi\nEOF
+managed-issue    run_terminal_command  DENY  cat <<'EOF' | bash\nhi\nEOF
+managed-issue    Bash                  DENY  python3 -I - <<'EOF'\nprint(1)\nEOF
+managed-issue    run_terminal_command  DENY  python3 -I - <<'EOF'\nprint(1)\nEOF
+managed-issue    Bash                  DENY  node <<'EOF'\nconsole.log(1)\nEOF
+managed-issue    run_terminal_command  DENY  node <<'EOF'\nconsole.log(1)\nEOF
+managed-issue    Bash                  DENY  cat <<'EOF' > out.txt\nhi\nEOF
+managed-issue    run_terminal_command  DENY  cat <<'EOF' > out.txt\nhi\nEOF
+managed-issue    Bash                  DENY  cat <<'EOF' > '<managed>/out.txt'\nhi\nEOF
+managed-issue    run_terminal_command  DENY  cat <<'EOF' > '<managed>/out.txt'\nhi\nEOF
+managed-issue    Bash                  DENY  python3 -I /tmp/x.py
+managed-issue    run_terminal_command  DENY  python3 -I /tmp/x.py
+managed-issue    Bash                  pass  ls -a
+managed-issue    run_terminal_command  pass  ls -a
