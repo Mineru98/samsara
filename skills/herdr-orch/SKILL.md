@@ -59,7 +59,7 @@ WORKTREE=<경로> scripts/start-tab.sh issue-<N> "#<N> start: <짧은 제목>" "
 1. 신뢰 여부를 정한다.
    - 오케스트레이터가 이번 작업에서 직접 만든 폴더(예: 방금 `git init` 한 저장소)면 묻지 않고 신뢰한다.
    - 그 밖의 폴더는 AskUserQuestion 으로 경로를 보여 주고 묻는다. 3 질문 대리 규칙대로 질문 제목에 `[#<N> tab 질문 대리]`(merge tab 은 `[#<N> #<M> tab 질문 대리]`)를 붙이고 `header` 를 `#<N>` 으로 둔다.
-     예: `[#<N> tab 질문 대리] 새 폴더 <경로> 를 신뢰할까요?` — 선택지 `신뢰한다` / `거절하고 tab 닫기`. 거절이면 `esc`, 마지막 tab 은 안 닫는다.
+     예: `[#<N> tab 질문 대리] 새 폴더 <경로> 를 신뢰할까요?` — 선택지 `신뢰한다` / `거절하고 tab 닫기`. 거절이면 `esc` 후 닫되 마지막 tab 은 둔다.
 2~5 키 조작은 `references/tab-launch.md`. **읽지 못하면 키를 보내지 않고 묻는다.**
 
 ### codex 업데이트 화면 처리 [검증: fake 화면으로 `UPDATE_PROMPT` · 미검증: 실제 codex 화면으로 감지]
@@ -69,7 +69,7 @@ codex 새 버전이 나오면 `cx` 가 시작할 때 "Update available! <현재>
 
 1. AskUserQuestion 으로 묻는다. 질문 제목 `[#<N> tab 질문 대리] codex <현재> → <새 버전> 업데이트 화면입니다. 어떻게 할까요?`, `header` `#<N>`.
    선택지 `건너뛰기 (권장)`(이번만 Skip) / `이 버전은 건너뛰기`(Skip until next version) / `업데이트`(tab 을 닫고 사용자가 직접 업데이트한 뒤 다시 연다).
-2~3 키 조작(커서 이동·대기·재전송)은 `references/tab-launch.md`.
+2~3 키 조작(이동·대기·재전송)은 `references/tab-launch.md`.
 4. 업데이트를 고르면 `end-tab.sh --close <agent>` 로 tab 을 정리하고, 업데이트가 끝났다는 답을 받은 뒤 `start-tab.sh` 로 다시 연다.
 
 - tab 이름 형식: 착수 `#<N> start: <제목>`, 통합 `#<N> #<M> merge` [통합은 미검증].

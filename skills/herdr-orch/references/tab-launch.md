@@ -26,7 +26,7 @@ WORKTREE=<경로> scripts/start-tab.sh issue-<N> "#<N> start: <짧은 제목>" "
 
 - slug 는 이슈 제목을 영문 kebab-case 로 줄여 정한다(`issue-start` 의 `--slug` 와 같은 규칙). `--no-status` 는 진행 상태 라벨을 tab 안의 `/issue-start` 가 옮기게 둔다.
 - `start-tab.sh` 는 `WORKTREE` 가 있으면 `herdr worktree open --no-focus` 로 그 workspace 를 열고(이미 열려 있으면 같은 workspace) 그 안에서 워크트리를 cwd 로 agent 를 띄운다. 보던 화면의 포커스는 바뀌지 않는다.
-- workspace 의 pane 이 하나뿐이고, agent 가 없고, 그 셸이 워크트리에서 다른 명령 없이 쉬고 있으면 그 tab 을 `<tab 이름>` 으로 바꿔 쓴다(#613). 입력 줄은 `ctrl+u` 로 비운 뒤 실행한다. 하나라도 어긋나거나 조회에 실패하면 새 tab 을 만든다. 갓 연 workspace 의 셸은 rc 를 읽는 중일 수 있어 약 3초까지 다시 확인한다. `read` 같은 셸 내장 명령은 쉬는 셸과 구분하지 못한다.
+- workspace 의 pane 이 하나뿐이고, agent 가 없고, 그 셸이 워크트리에서 다른 명령 없이 쉬고 있으면 그 tab 을 `<tab 이름>` 으로 바꿔 쓴다(#613). `ctrl+c` 로 남은 입력(이어쓰기 포함)을 취소하고 `ctrl+l` 로 화면을 지운 뒤 실행한다. 하나라도 어긋나거나 조회에 실패하면 새 tab 을 만든다. 갓 연 workspace 의 셸은 rc 를 읽는 중일 수 있어 약 3초까지 다시 확인한다. `read` 같은 셸 내장 명령은 쉬는 셸과 구분하지 못한다.
 - tab 안의 `/issue-start` 는 5단계에서 이 워크트리를 그대로 재사용한다. slug 가 달라도 새로 만들지 않는다.
 - `fetch`·`worktree` 가 0 이 아니면 워크트리를 만들지 않은 것이다(착수 게이트, 배치 미정, `RECOVERY_HOLD` 등). 마지막 오류 줄을 사용자 보고에 적고 `WORKTREE=` 없이 `start-tab.sh` 를 실행한다. tab 은 예전처럼 이 workspace 에 생기고, tab 안의 `/issue-start` 가 같은 사유를 사용자에게 묻는다.
 - `start-tab.sh` 가 `워크트리 workspace 를 열지 못해` 로 exit 1 이면 tab 은 만들지 않았다. 원인을 보고하고 `WORKTREE=` 없이 한 번 다시 실행한다. tab 생성 실패는 이번에 연 workspace 만 닫는다. 앞의 `worktree` 가 이미 연 workspace 는 남기고, 메시지에 그 id 와 `herdr workspace close <id>` 를 적는다. 남은 workspace 는 사용자에게 알리고 닫을지 묻는다.
@@ -117,4 +117,4 @@ agent 여러 개를 한 번에 넘길 수 있다. 하나라도 이벤트가 나�
 - 자동 처리: "여기서 종료" 로 커서를 옮겨 확인 → enter → `pane wait-output --match "User answered"` →
   `agent wait --until idle --until done` → tab 정리.
 - tab 정리: 연결 워크트리 workspace 의 tab 이 하나뿐이면 닫지 않는다. `ctrl+c` 를 최대 4번 보내 agent 를 끝내고(cc 는 입력 비우기·경고·종료로 최대 3번, cx 는 1번), pane 에 agent 가 없고 셸만 남았는지 확인한다. 확인하지 못하면 exit 1 이다. 그 밖의 tab 은 `herdr tab close <tab_id>` 로 닫는다. workspace 를 조회하지 못하면 아무것도 닫지 않고 exit 1 이다.
-- `--close` 는 질문에 답하지 않고 tab 정리만 한다. 착수에 실패한 tab 을 다시 열 때 쓴다. agent 가 `working` 이면 마지막 tab 의 agent 는 끝내지 않는다.
+- `--close` 는 질문에 답하지 않고 tab 정리만 한다. 착수에 실패한 tab 을 다시 열 때와, "종료" 에 답한 뒤 정리에 실패해 다시 실행할 때 쓴다. agent 가 `working` 이면 마지막 tab 의 agent 는 끝내지 않는다.

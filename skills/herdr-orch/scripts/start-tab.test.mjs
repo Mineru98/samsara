@@ -174,7 +174,7 @@ test('워크트리 workspace 의 빈 tab 하나는 이름을 바꿔 재사용하
   assert.deepEqual(lines(r.calls, 'herdr tab rename'), ['herdr tab rename wWT:t1 issue-902 label']);
   assert.deepEqual(lines(r.calls, 'herdr pane rename'), ['herdr pane rename wWT:p1 issue-902 label']);
   const order = lines(r.calls, 'herdr pane ').filter((line) => /^herdr pane (send-keys|run) /.test(line));
-  assert.deepEqual(order, ['herdr pane send-keys wWT:p1 ctrl+u', 'herdr pane run wWT:p1 cc --mode=dev --model=opus'], '반쯤 입력한 줄을 비운 뒤 실행한다');
+  assert.deepEqual(order, ['herdr pane send-keys wWT:p1 ctrl+c', 'herdr pane send-keys wWT:p1 ctrl+l', 'herdr pane run wWT:p1 cc --mode=dev --model=opus'], '남은 입력을 취소하고 화면을 지운 뒤 실행한다');
 });
 
 test('갓 연 workspace 의 셸이 rc 를 읽는 중이면 다시 확인한 뒤 재사용한다', (t) => {

@@ -18,8 +18,8 @@ case "$1 $2" in
   "agent send-keys") ended && exit 1
     if [ "$4" = ctrl+c ]; then echo x >> "$STUB_FIX/presses"; [ "$(wc -l < "$STUB_FIX/presses")" -lt "$EXIT_AFTER" ] || touch "$STUB_FIX/ended"; fi;;
   "workspace get") [ -e "$STUB_FIX/workspace.json" ] || exit 1; cat "$STUB_FIX/workspace.json";;
-  "pane get") if ended; then echo '{"result":{"pane":{}}}'; else echo '{"result":{"pane":{"agent":"claude"}}}'; fi;;
-  "pane process-info") pid=11; name=claude; ended && { pid=10; name=zsh; }
+  "pane get") if ended && [ "$LEFT" != agent ]; then echo '{"result":{"pane":{}}}'; else echo '{"result":{"pane":{"agent":"claude"}}}'; fi;;
+  "pane process-info") pid=11; name=claude; ended && [ "$LEFT" != process ] && { pid=10; name=zsh; }
     printf '{"result":{"process_info":{"shell_pid":10,"foreground_processes":[{"pid":%d,"name":"%s"}]}}}' "$pid" "$name";;
   *) :;;
 esac
@@ -27,7 +27,7 @@ esac
 
 const WORKTREE_ONLY_TAB = { tab_count: 1, worktree: { is_linked_worktree: true } };
 
-function run(t, args, { script = 'end-tab.sh', workspace = WORKTREE_ONLY_TAB, status = 'idle', exitAfter = 2 } = {}) {
+function run(t, args, { script = 'end-tab.sh', workspace = WORKTREE_ONLY_TAB, status = 'idle', exitAfter = 2, left = '' } = {}) {
   const root = mkdtempSync(path.join(tmpdir(), 'end-tab-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const bin = path.join(root, 'bin');
@@ -38,7 +38,7 @@ function run(t, args, { script = 'end-tab.sh', workspace = WORKTREE_ONLY_TAB, st
     cwd: root,
     encoding: 'utf8',
     timeout: 30_000,
-    env: { ...process.env, HOME: root, PATH: `${bin}:${process.env.PATH}`, STUB_FIX: root, STATUS: status, EXIT_AFTER: String(exitAfter) },
+    env: { ...process.env, HOME: root, PATH: `${bin}:${process.env.PATH}`, STUB_FIX: root, STATUS: status, EXIT_AFTER: String(exitAfter), LEFT: left },
   });
   const log = path.join(root, 'calls.log');
   const calls = existsSync(log) ? readFileSync(log, 'utf8') : '';
@@ -85,6 +85,16 @@ test('agent 종료를 확인하지 못하면 성공으로 보고하지 않는다
   assert.equal(r.presses, 4);
   assert.equal(r.closes, 0);
 });
+
+for (const [left, what] of [['agent', 'pane 에 agent 가 남으면'], ['process', '셸 앞에 다른 프로세스가 남으면']]) {
+  test(`${what} 종료로 보고하지 않는다`, (t) => {
+    const r = run(t, ['issue-613'], { left });
+    assert.equal(r.status, 1);
+    assert.equal(r.stdout, '');
+    assert.match(r.stderr, /agent 종료를 확인하지 못했다.*end-tab\.sh --close/);
+    assert.equal(r.closes, 0);
+  });
+}
 
 for (const [status, args] of [['working', ['issue-613']], ['blocked', ['issue-613']], ['working', ['--close', 'issue-613']]]) {
   test(`${args.join(' ')}: agent 가 ${status} 면 ctrl+c 를 보내지 않는다`, (t) => {

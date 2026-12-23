@@ -56,7 +56,7 @@ fi
 
 # keep the tab: ctrl+c ends cc and cx. A working agent is not interrupted; blocked is accepted only with --close.
 st=$(herdr agent get "$A" 2>/dev/null | j agent_status) || st=unknown
-case "$st:$CLOSE" in idle:*|done:*|blocked:1) ;; *) fail "agent 가 $st 상태라 종료하지 않았다: $AS (tab $T)";; esac
+case "$st:$CLOSE" in idle:*|done:*|blocked:1) ;; *) fail "agent 가 $st 상태라 종료하지 않았다: $AS (tab $T). 작업이 끝난 뒤 end-tab.sh --close 로 다시 실행한다";; esac
 STATE="$(dirname "$0")/pane-state.py"
 ended() {
   herdr pane get "$P" 2>/dev/null | python3 -I "$STATE" free &&
@@ -72,4 +72,4 @@ for _ in $(seq 1 10); do
   ended && { echo "kept $T ($AS): agent 를 종료하고 tab 을 남겼다"; exit 0; }
   pause 500
 done
-fail "agent 종료를 확인하지 못했다: $AS (tab $T). herdr pane read $P --source visible 로 화면을 확인한다"
+fail "agent 종료를 확인하지 못했다: $AS (tab $T). herdr pane read $P --source visible 로 화면을 확인하고 end-tab.sh --close 로 다시 실행한다"

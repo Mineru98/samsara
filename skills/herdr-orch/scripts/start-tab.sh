@@ -100,8 +100,11 @@ reuse_tab() {
 }
 if [ -n "${WORKTREE:-}" ] && reuse_tab; then
   herdr tab rename "$T" "$LABEL" >/dev/null || fail "herdr tab 이름을 바꾸지 못했다: $LABEL"
-  # drop half-typed text so the launch command is not appended to it
-  herdr pane send-keys "$P" ctrl+u >/dev/null || fail "herdr pane 의 입력 줄을 비우지 못했다: $LABEL"
+  # ctrl+c drops half-typed and continued lines so the launch command cannot join them; ctrl+l clears old output
+  # that the startup check below would read as a trust, hooks or update screen
+  for key in ctrl+c ctrl+l; do
+    herdr pane send-keys "$P" "$key" >/dev/null || fail "herdr pane 의 입력 줄을 비우지 못했다: $LABEL"
+  done
 else
   R=$(herdr tab create --workspace "$WS" --cwd "$CWD" --label "$LABEL" --no-focus) || fail "herdr tab 을 만들지 못했다$(undo_ws): $LABEL"
   T=$(echo "$R" | j 'd["result"]["tab"]["tab_id"]') || fail "herdr tab create 응답에서 tab 을 읽지 못했다$(undo_ws): $LABEL"
