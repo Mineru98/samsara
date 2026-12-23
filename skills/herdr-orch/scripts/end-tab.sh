@@ -54,13 +54,13 @@ if [ "$how" = close ]; then
   exit
 fi
 
-# keep the tab: ctrl+c ends cc and cx. A working agent is not interrupted; blocked is accepted only with --close.
+# keep the tab: ctrl+c ends cc and cx. A working agent is not interrupted; blocked or unknown is accepted only with --close.
 st=$(herdr agent get "$A" 2>/dev/null | j agent_status) || st=unknown
-case "$st:$CLOSE" in idle:*|done:*|blocked:1) ;; *) fail "agent 가 $st 상태라 종료하지 않았다: $AS (tab $T). 작업이 끝난 뒤 end-tab.sh --close 로 다시 실행한다";; esac
+case "$st:$CLOSE" in idle:*|done:*|blocked:1|unknown:1) ;; *) fail "agent 가 $st 상태라 종료하지 않았다: $AS (tab $T). 작업이 끝난 뒤 end-tab.sh --close 로 다시 실행한다";; esac
 STATE="$(dirname "$0")/pane-state.py"
 ended() {
   herdr pane get "$P" 2>/dev/null | python3 -I "$STATE" free &&
-    herdr pane process-info --pane "$P" 2>/dev/null | python3 -I "$STATE" idle
+    herdr pane process-info --pane "$P" 2>/dev/null | python3 -I "$STATE" idle >/dev/null
 }
 # cc takes up to three presses (clear the input, warn, exit); cx exits on the first
 for _ in 1 2 3 4; do

@@ -105,14 +105,16 @@ for (const [status, args] of [['working', ['issue-613']], ['blocked', ['issue-61
   });
 }
 
-test('--close 는 질문에 답하지 않고, 차단 화면의 마지막 tab 도 agent 만 종료한다', (t) => {
-  const r = run(t, ['--close', 'issue-613'], { status: 'blocked' });
-  assert.equal(r.status, 0, r.stderr);
-  assert.match(r.stdout, /^kept w7:t1 /);
-  assert.equal(r.enters, 0);
-  assert.doesNotMatch(r.calls, /agent read/);
-  assert.equal(r.closes, 0);
-});
+for (const status of ['blocked', 'unknown']) {
+  test(`--close 는 질문에 답하지 않고, ${status} 상태의 마지막 tab 도 agent 만 종료한다`, (t) => {
+    const r = run(t, ['--close', 'issue-613'], { status });
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /^kept w7:t1 /);
+    assert.equal(r.enters, 0);
+    assert.doesNotMatch(r.calls, /agent read/);
+    assert.equal(r.closes, 0);
+  });
+}
 
 for (const [what, exitAfter, expected] of [['성공', 2, /^AUTO issue-613 kept w7:t1 /], ['실패', 99, /^NEEDS issue-613 ✗ agent 종료를 확인하지 못했다/]]) {
   test(`handle.sh 는 end-tab.sh ${what}를 그대로 알린다`, (t) => {

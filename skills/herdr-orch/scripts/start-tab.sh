@@ -85,7 +85,7 @@ undo_ws() {
   elif herdr workspace close "$WS" >/dev/null 2>&1; then printf ' (새로 연 workspace 를 닫았다)'
   else printf ' (새로 연 workspace %s 을 닫지 못했다)' "$WS"; fi
 }
-# sets T and P when the workspace's only tab is one idle shell in the worktree. A shell that just opened still runs
+# sets T, P and SHELL_PID when the workspace's only tab is one idle shell in the worktree. A shell that just opened still runs
 # its rc files, so only the busy check is retried; anything else, or a failed lookup, means a new tab.
 reuse_tab() {
   local found state
@@ -93,18 +93,23 @@ reuse_tab() {
   for _ in 1 2 3 4 5 6; do
     found=$(herdr pane list --workspace "$WS" 2>/dev/null | python3 -I "$state" only "$WORKTREE") || return 1
     read -r T P <<<"$found"
-    herdr pane process-info --pane "$P" 2>/dev/null | python3 -I "$state" idle && return 0
+    SHELL_PID=$(herdr pane process-info --pane "$P" 2>/dev/null | python3 -I "$state" idle) && return 0
     herdr pane wait-output "$P" --regex 'zzz_never' --timeout 500 >/dev/null 2>&1 || true
   done
   return 1
 }
+# A shell younger than 30s may still be in rc builtins, where ctrl+c would abort the rc file; nothing was typed into it yet.
+settled() {
+  local age
+  age=$(ps -o etime= -p "$SHELL_PID" 2>/dev/null | tr -d ' ') || return 1
+  case $age in ''|00:[0-2]?) return 1;; esac
+}
+REUSED=
 if [ -n "${WORKTREE:-}" ] && reuse_tab; then
+  REUSED=1
   herdr tab rename "$T" "$LABEL" >/dev/null || fail "herdr tab 이름을 바꾸지 못했다: $LABEL"
-  # ctrl+c drops half-typed and continued lines so the launch command cannot join them; ctrl+l clears old output
-  # that the startup check below would read as a trust, hooks or update screen
-  for key in ctrl+c ctrl+l; do
-    herdr pane send-keys "$P" "$key" >/dev/null || fail "herdr pane 의 입력 줄을 비우지 못했다: $LABEL"
-  done
+  # ctrl+c drops half-typed and continued lines so the launch command cannot join them
+  if settled; then herdr pane send-keys "$P" ctrl+c >/dev/null || fail "herdr pane 의 입력 줄을 비우지 못했다: $LABEL"; fi
 else
   R=$(herdr tab create --workspace "$WS" --cwd "$CWD" --label "$LABEL" --no-focus) || fail "herdr tab 을 만들지 못했다$(undo_ws): $LABEL"
   T=$(echo "$R" | j 'd["result"]["tab"]["tab_id"]') || fail "herdr tab create 응답에서 tab 을 읽지 못했다$(undo_ws): $LABEL"
@@ -112,7 +117,10 @@ else
 fi
 herdr pane rename "$P" "$LABEL" >/dev/null
 if [ "${ORCH:-}" = codex ]; then DEF="cx --mode=dev --model gpt-6.1-terra -c model_reasoning_effort=high"; else DEF="cc --mode=dev --model=opus"; fi
-herdr pane run "$P" "${LAUNCH:-$DEF}" >/dev/null
+RUN=${LAUNCH:-$DEF}
+# clear old output of a reused tab, which the startup check below would read as a trust, hooks or update screen
+[ -z "$REUSED" ] || RUN="printf '\\033[H\\033[2J'; $RUN"
+herdr pane run "$P" "$RUN" >/dev/null
 for _ in $(seq 1 30); do
   s=$(herdr pane get "$P" 2>/dev/null | j 'str(d["result"]["pane"].get("agent"))+" "+d["result"]["pane"]["agent_status"]') || s=""
   case "$s" in None*) ;; *" idle"|*" done"|*" blocked") break;; esac

@@ -68,6 +68,11 @@ case "$1 $2" in
 esac
 `;
 
+// only the reused shell's age is faked; every other ps call goes to the real one
+const PS_STUB = `#!/usr/bin/env bash
+if [ "$1 $2 $3 $4" = "-o etime= -p 10" ]; then cat "$STUB_FIX/etime" 2>/dev/null || echo '   05:00'; else exec /bin/ps "$@"; fi
+`;
+
 function run(t, agents, name, { listFails = false, worktree = null, prompt = '/issue-start', marks = [], setup = () => {}, env = {} } = {}) {
   const root = mkdtempSync(path.join(tmpdir(), 'start-tab-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
@@ -75,6 +80,7 @@ function run(t, agents, name, { listFails = false, worktree = null, prompt = '/i
   const repo = path.join(root, 'repo');
   mkdirSync(bin);
   writeFileSync(path.join(bin, 'herdr'), HERDR_STUB, { mode: 0o755 });
+  writeFileSync(path.join(bin, 'ps'), PS_STUB, { mode: 0o755 });
   writeFileSync(path.join(root, 'agents.json'), JSON.stringify({ result: { agents } }).replaceAll(REPO, repo));
   if (listFails) writeFileSync(path.join(root, 'list-fails'), '');
   for (const mark of marks) writeFileSync(path.join(root, mark), '');
@@ -159,11 +165,14 @@ const WT = '/work/repo-issue-902';
 const onlyPane = (extra = {}) => ({ pane_id: 'wWT:p1', tab_id: 'wWT:t1', agent_status: 'unknown', foreground_cwd: WT, ...extra });
 const processInfo = (...processes) => ({ result: { process_info: { shell_pid: 10, foreground_processes: processes } } });
 const SHELL = { pid: 10, name: 'zsh' };
-const workspace = ({ panes = [onlyPane()], process = processInfo(SHELL), once = null } = {}) => (_, root) => {
+const workspace = ({ panes = [onlyPane()], process = processInfo(SHELL), once = null, age = null } = {}) => (_, root) => {
+  if (age) writeFileSync(path.join(root, 'etime'), age);
   if (panes) writeFileSync(path.join(root, 'panes.json'), JSON.stringify({ result: { panes } }));
   if (process) writeFileSync(path.join(root, 'process.json'), JSON.stringify(process));
   if (once) writeFileSync(path.join(root, 'process-once.json'), JSON.stringify(once));
 };
+const CLEARED = `printf '\\033[H\\033[2J'; cc --mode=dev --model=opus`;
+const inputs = (r) => r.calls.split('\n').filter((line) => /^herdr pane (send-keys|run) /.test(line));
 const reuse = (t, opts = {}) => run(t, [], 'issue-902', { env: { WORKTREE: WT }, setup: workspace(opts.state), marks: opts.marks });
 
 test('워크트리 workspace 의 빈 tab 하나는 이름을 바꿔 재사용하고 새 tab 을 만들지 않는다', (t) => {
@@ -173,9 +182,22 @@ test('워크트리 workspace 의 빈 tab 하나는 이름을 바꿔 재사용하
   assert.equal(r.tabCreates, 0);
   assert.deepEqual(lines(r.calls, 'herdr tab rename'), ['herdr tab rename wWT:t1 issue-902 label']);
   assert.deepEqual(lines(r.calls, 'herdr pane rename'), ['herdr pane rename wWT:p1 issue-902 label']);
-  const order = lines(r.calls, 'herdr pane ').filter((line) => /^herdr pane (send-keys|run) /.test(line));
-  assert.deepEqual(order, ['herdr pane send-keys wWT:p1 ctrl+c', 'herdr pane send-keys wWT:p1 ctrl+l', 'herdr pane run wWT:p1 cc --mode=dev --model=opus'], '남은 입력을 취소하고 화면을 지운 뒤 실행한다');
+  assert.deepEqual(inputs(r), ['herdr pane send-keys wWT:p1 ctrl+c', `herdr pane run wWT:p1 ${CLEARED}`], '남은 입력을 취소하고 화면을 지운 뒤 실행한다');
 });
+
+for (const age of ['   00:00', '00:29']) {
+  test(`띄운 지 30초가 안 된 셸(${age.trim()})에는 키를 보내지 않는다. rc 가 끊기면 cc 가 정의되지 않는다`, (t) => {
+    const r = reuse(t, { state: { age } });
+    assert.equal(r.stdout.trim(), 'issue-902 wWT:t1 wWT:p1 working', r.stderr);
+    assert.deepEqual(inputs(r), [`herdr pane run wWT:p1 ${CLEARED}`]);
+  });
+}
+
+for (const age of ['00:30', '01:00:00', '2-03:04:05']) {
+  test(`${age} 된 셸은 ctrl+c 로 남은 입력을 취소한다`, (t) => {
+    assert.equal(inputs(reuse(t, { state: { age } }))[0], 'herdr pane send-keys wWT:p1 ctrl+c');
+  });
+}
 
 test('갓 연 workspace 의 셸이 rc 를 읽는 중이면 다시 확인한 뒤 재사용한다', (t) => {
   const r = reuse(t, { state: { once: processInfo(SHELL, { pid: 11, name: 'printf' }) } });

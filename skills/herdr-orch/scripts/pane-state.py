@@ -3,7 +3,7 @@
 
 only <dir>  pane list: the workspace has a single pane, with no agent, in <dir>. Prints "<tab_id> <pane_id>".
 free        pane get: no agent is on the pane.
-idle        pane process-info: the shell itself is the only foreground process.
+idle        pane process-info: the shell itself is the only foreground process. Prints the shell pid.
 """
 import json
 import os
@@ -27,7 +27,10 @@ def free(result):
 def idle(result):
     info = result["process_info"]
     [process] = info["foreground_processes"]
-    return process["pid"] == info["shell_pid"] and process["name"] in SHELLS
+    if process["pid"] != info["shell_pid"] or process["name"] not in SHELLS:
+        return False
+    print(info["shell_pid"])
+    return True
 
 
 if __name__ == "__main__":
