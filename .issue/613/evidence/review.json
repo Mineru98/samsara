@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "issue": 613,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "1dd36ab5bdb588eb6932398bc83b83dad9779391",
+  "reviewedSha": "4abe50f7186f7d45ccbe5dca0b3a05ae8df873bd",
+  "coverage": {
+    "total_files": 11,
+    "reviewed_files": 11,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "skills/herdr-orch/scripts/end-tab.sh",
+      "start_line": 75,
+      "end_line": 75,
+      "category": "bug",
+      "severity": "low",
+      "content": "종료 확인에 실패하면 항상 `end-tab.sh --close` 로 다시 실행하라고 안내하지만, agent 는 이미 끝났고 셸 확인만 실패한 경우(pane 에 다른 포그라운드 프로세스가 남았거나, 셸이 pane-state.py 의 SHELLS 에 없는 경우)에는 26행의 `herdr agent get` 이 실패해 `herdr 에서 agent 를 찾지 못했다` 로 끝날 것으로 보인다(end-tab.test.mjs 의 stub 도 종료 뒤 `agent get` 을 실패로 둔다. 실제 herdr 로는 확인하지 않았다). 이때는 안내한 재실행으로 복구할 수 없으므로, agent 가 pane 에서 사라진 경우에는 화면을 확인하라는 안내만 하고 `--close` 재실행은 agent 가 남아 있을 때만 안내하는 편이 정확하다."
+    },
+    {
+      "path": "skills/herdr-orch/scripts/start-tab.sh",
+      "start_line": 27,
+      "end_line": 29,
+      "category": "documentation",
+      "severity": "low",
+      "content": "헤더의 exit 1 원인 목록에 이번에 추가한 재사용 경로의 두 실패(110행 `herdr tab 이름을 바꾸지 못했다`, 112행 `herdr pane 의 입력 줄을 비우지 못했다`)가 빠져 있다. 두 경우 모두 tab 을 새로 만들거나 닫지 않고 stdout 없이 exit 1 로 끝나므로 헤더에 함께 적어 두어야 호출자가 원인 범위를 알 수 있다."
+    }
+  ]
+}
