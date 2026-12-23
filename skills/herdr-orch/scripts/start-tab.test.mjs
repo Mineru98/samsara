@@ -225,6 +225,15 @@ for (const [what, state] of [
   });
 }
 
+test('WORKTREE 가 메인 체크아웃이면 그 tab 을 쓰지 않는다. 종료 때 workspace 가 함께 닫힌다', (t) => {
+  const main = mkdtempSync(path.join(tmpdir(), 'start-tab-main-'));
+  t.after(() => rmSync(main, { recursive: true, force: true }));
+  mkdirSync(path.join(main, '.git'));
+  const r = run(t, [], 'issue-902', { env: { WORKTREE: main }, setup: workspace({ panes: [onlyPane({ foreground_cwd: main })] }) });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.tabCreates, 1);
+});
+
 test('WORKTREE 가 없으면 기존 pane 을 조회하지 않는다', (t) => {
   const r = run(t, [], 'merge-902', { setup: workspace() });
   assert.equal(r.tabCreates, 1);

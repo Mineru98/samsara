@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Judge a herdr reply read from stdin; exit 0 only when the answer is a clear yes.
 
-only <dir>  pane list: the workspace has a single pane, with no agent, in <dir>. Prints "<tab_id> <pane_id>".
+only <dir>  pane list: the workspace has a single pane, with no agent, in <dir>, a linked worktree. Prints "<tab_id> <pane_id>".
 free        pane get: no agent is on the pane.
 idle        pane process-info: the shell itself is the only foreground process. Prints the shell pid.
 """
@@ -13,6 +13,9 @@ SHELLS = {"bash", "zsh", "sh", "dash", "fish", "ksh"}
 
 
 def only(result, path):
+    # a main checkout has a .git directory; end-tab.sh would close its workspace with the reused tab
+    if os.path.isdir(os.path.join(path, ".git")):
+        return False
     [pane] = result["panes"]
     if pane.get("agent") or os.path.realpath(pane["foreground_cwd"]) != os.path.realpath(path):
         return False

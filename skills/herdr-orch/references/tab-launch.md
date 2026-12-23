@@ -26,7 +26,7 @@ WORKTREE=<경로> scripts/start-tab.sh issue-<N> "#<N> start: <짧은 제목>" "
 
 - slug 는 이슈 제목을 영문 kebab-case 로 줄여 정한다(`issue-start` 의 `--slug` 와 같은 규칙). `--no-status` 는 진행 상태 라벨을 tab 안의 `/issue-start` 가 옮기게 둔다.
 - `start-tab.sh` 는 `WORKTREE` 가 있으면 `herdr worktree open --no-focus` 로 그 workspace 를 열고(이미 열려 있으면 같은 workspace) 그 안에서 워크트리를 cwd 로 agent 를 띄운다. 보던 화면의 포커스는 바뀌지 않는다.
-- workspace 의 pane 이 하나뿐이고, agent 가 없고, 그 셸이 워크트리에서 다른 명령 없이 쉬고 있으면 그 tab 을 `<tab 이름>` 으로 바꿔 쓴다(#613). 띄운 지 30초가 지난 셸에는 `ctrl+c` 를 보내 남은 입력(이어쓰기 포함)을 취소한다. 그보다 어린 셸은 rc 를 읽는 중일 수 있어 키를 보내지 않는다(`ctrl+c` 가 rc 를 끊는다). 실행 명령 앞에 화면 지우기(`printf`)를 붙인다. 하나라도 어긋나거나 조회에 실패하면 새 tab 을 만든다. 갓 연 workspace 의 셸은 rc 를 읽는 중일 수 있어 약 3초까지 다시 확인한다. `read` 같은 셸 내장 명령은 쉬는 셸과 구분하지 못한다.
+- 연결 워크트리(메인 체크아웃 제외) workspace 의 pane 이 하나뿐이고, agent 가 없고, 그 셸이 워크트리에서 다른 명령 없이 쉬고 있으면 그 tab 을 `<tab 이름>` 으로 바꿔 쓴다(#613). 띄운 지 30초가 지난 셸에는 `ctrl+c` 를 보내 남은 입력(이어쓰기 포함)을 취소한다. 그보다 어린 셸은 rc 를 읽는 중일 수 있어 키를 보내지 않는다(`ctrl+c` 가 rc 를 끊는다). 실행 명령 앞에 화면 지우기(`printf`)를 붙인다. 하나라도 어긋나거나 조회에 실패하면 새 tab 을 만든다. 갓 연 workspace 의 셸은 rc 를 읽는 중일 수 있어 약 3초까지 다시 확인한다. `read` 같은 셸 내장 명령은 쉬는 셸과 구분하지 못한다.
 - tab 안의 `/issue-start` 는 5단계에서 이 워크트리를 그대로 재사용한다. slug 가 달라도 새로 만들지 않는다.
 - `fetch`·`worktree` 가 0 이 아니면 워크트리를 만들지 않은 것이다(착수 게이트, 배치 미정, `RECOVERY_HOLD` 등). 마지막 오류 줄을 사용자 보고에 적고 `WORKTREE=` 없이 `start-tab.sh` 를 실행한다. tab 은 예전처럼 이 workspace 에 생기고, tab 안의 `/issue-start` 가 같은 사유를 사용자에게 묻는다.
 - `start-tab.sh` 가 `워크트리 workspace 를 열지 못해` 로 exit 1 이면 tab 은 만들지 않았다. 원인을 보고하고 `WORKTREE=` 없이 한 번 다시 실행한다. tab 생성 실패는 이번에 연 workspace 만 닫는다. 앞의 `worktree` 가 이미 연 workspace 는 남기고, 메시지에 그 id 와 `herdr workspace close <id>` 를 적는다. 남은 workspace 는 사용자에게 알리고 닫을지 묻는다.

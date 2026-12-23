@@ -117,7 +117,7 @@ issue-start 마지막 화면(메인 최신화 + 다음 행동)은 `scripts/start
   이 질문은 사용자에게 묻지 않는다. merge 는 그 tab 에서 하지 않는다.
 - 실행: `scripts/end-tab.sh <agent>`(실측: #103). 워크트리의 마지막 tab 은 남긴다(#613). exit 1 은 종료가 아니다.
   동작은 `references/tab-launch.md` 의 `end-tab.sh 가 하는 일`.
-- 정리한 뒤 사용자에게 결과 요약(PR, 남은 판단 거리)만 알린다. 만든 tab 만 정리한다.
+- 정리한 뒤 사용자에게 결과 요약(PR, 남은 판단 거리)만 알린다. 착수한 tab 만 정리한다.
 - 감시 tab(`watchdog <X.Y.Z>`)은 닫지 않는다. watchdog 이 완료(`DONE`)나 오류로 끝나면 셸도 끝나 tab 이 스스로 사라진다. 배치를 중단할 때만 `herdr tab close` 로 닫는다.
 - tab 이 "워크트리 전부 merge" 를 권해도 따르지 않는다. 닫힌 이슈의 워크트리까지 묶으려 한다(실측: #55). merge 대상은 5 의 판정으로만 정한다.
 
