@@ -88,7 +88,7 @@ HERDR_WORKSPACE_ID 있음 + <skill>/../herdr-orch/scripts/start-tab.sh 있음   
 
 ### herdr tab 착수
 
-워크트리를 먼저 만들고 그 워크트리 workspace 에 `issue-<번호>` tab 을 열어 `issue-start` 를 자동 실행한다(#590). 이 세션의 포커스는 그대로다(`start-tab.sh` 가 `--no-focus` 로 연다).
+워크트리를 먼저 만들고 그 워크트리 workspace 의 빈 tab(쓸 수 없으면 새 tab)에서 agent `issue-<번호>` 를 띄워 `issue-start` 를 자동 실행한다(#590, #613). 이 세션의 포커스는 그대로다(`start-tab.sh` 가 `--no-focus` 로 연다).
 메인 체크아웃(이슈를 등록한 저장소 루트)에서 실행한다. slug 는 이슈 제목을 영문 kebab-case 로 줄여 정한다.
 `fetch`·`worktree` 가 0 이 아니면 워크트리를 만들지 않은 것이다. 오류 줄을 보고에 적고 `export WORKTREE=` 줄을 건너뛰어 실행한다. tab 은 현재 워크스페이스에 메인 체크아웃을 작업 폴더로 생긴다.
 나머지 세부(실패·정리)는 `<skill>/../herdr-orch/references/tab-launch.md` 의 `첫 프롬프트 기동·재시도`.

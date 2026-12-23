@@ -42,7 +42,7 @@ const USAGE = {
   'merge-launch.sh': '사용법: [ORCH=codex] merge-launch.sh <rung 1..> <issue numbers...>',
   'start-tab.sh': '사용법: [ORCH=codex] [LAUNCH="<cmd>"] [WORKTREE=<path>] start-tab.sh <agent-name> <tab-label> <prompt>',
   'start-finish.sh': '사용법: start-finish.sh <agent-name> <main-checkout>',
-  'end-tab.sh': '사용법: end-tab.sh <agent-name>',
+  'end-tab.sh': '사용법: end-tab.sh [--close] <agent-name>',
   'handle.sh': '사용법: handle.sh <agent-name>...',
   'watch.sh': '사용법: watch.sh [--interval 15] <agent-name>...',
   'watch-tab.sh': '사용법: watch-tab.sh <version X.Y.Z> <orch agent name> [issues 850,852]',

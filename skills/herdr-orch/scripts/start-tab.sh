@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # Open a herdr tab for one task, start cc (or cx), name the agent, send a prompt.
 # usage: [ORCH=codex] [LAUNCH="<cmd>"] [WORKTREE=<path>] start-tab.sh <agent-name> <tab-label> <prompt>
-#   WORKTREE: open that worktree's workspace (herdr worktree open --no-focus) and create the tab there with the worktree as cwd (#590);
+#   WORKTREE: open that worktree's workspace (herdr worktree open --no-focus) and run there with the worktree as cwd (#590);
 #     unset, the tab goes to $HERDR_WORKSPACE_ID with $PWD as cwd
+#     The workspace's only tab is reused (renamed to <tab-label>) when it is one pane with no agent, an idle shell
+#     in the worktree; otherwise, or when that cannot be checked, a new tab is created (#613).
 #   LAUNCH defaults to "cc --mode=dev --model=opus"
 #   (ORCH=codex: "cx --mode=dev --model gpt-6.1-terra -c model_reasoning_effort=high"); merge tabs pass merge-launch.sh output.
 # prints: <agent-name> <tab_id> <pane_id> <status>
@@ -83,12 +85,42 @@ undo_ws() {
   elif herdr workspace close "$WS" >/dev/null 2>&1; then printf ' (새로 연 workspace 를 닫았다)'
   else printf ' (새로 연 workspace %s 을 닫지 못했다)' "$WS"; fi
 }
-R=$(herdr tab create --workspace "$WS" --cwd "$CWD" --label "$LABEL" --no-focus) || fail "herdr tab 을 만들지 못했다$(undo_ws): $LABEL"
-T=$(echo "$R" | j 'd["result"]["tab"]["tab_id"]') || fail "herdr tab create 응답에서 tab 을 읽지 못했다$(undo_ws): $LABEL"
-P=$(echo "$R" | j 'd["result"]["root_pane"]["pane_id"]') || { if herdr tab close "$T" >/dev/null 2>&1; then c="만든 tab 을 닫았다"; else c="만든 tab $T 을 닫지 못했다"; fi; fail "herdr tab create 응답에서 pane 을 읽지 못했다 ($c)$(undo_ws): $LABEL"; }
+# sets T, P and SHELL_PID when the workspace's only tab is one idle shell in the worktree. A shell that just opened still runs
+# its rc files, so only the busy check is retried; anything else, or a failed lookup, means a new tab.
+reuse_tab() {
+  local found state
+  state="$(dirname "$0")/pane-state.py"
+  for _ in 1 2 3 4 5 6; do
+    found=$(herdr pane list --workspace "$WS" 2>/dev/null | python3 -I "$state" only "$WORKTREE") || return 1
+    read -r T P <<<"$found"
+    SHELL_PID=$(herdr pane process-info --pane "$P" 2>/dev/null | python3 -I "$state" idle) && return 0
+    herdr pane wait-output "$P" --regex 'zzz_never' --timeout 500 >/dev/null 2>&1 || true
+  done
+  return 1
+}
+# A shell younger than 30s may still be in rc builtins, where ctrl+c would abort the rc file; nothing was typed into it yet.
+settled() {
+  local age
+  age=$(ps -o etime= -p "$SHELL_PID" 2>/dev/null | tr -d ' ') || return 1
+  case $age in ''|00:[0-2]?) return 1;; esac
+}
+REUSED=
+if [ -n "${WORKTREE:-}" ] && reuse_tab; then
+  REUSED=1
+  herdr tab rename "$T" "$LABEL" >/dev/null || fail "herdr tab 이름을 바꾸지 못했다: $LABEL"
+  # ctrl+c drops half-typed and continued lines so the launch command cannot join them
+  if settled; then herdr pane send-keys "$P" ctrl+c >/dev/null || fail "herdr pane 의 입력 줄을 비우지 못했다: $LABEL"; fi
+else
+  R=$(herdr tab create --workspace "$WS" --cwd "$CWD" --label "$LABEL" --no-focus) || fail "herdr tab 을 만들지 못했다$(undo_ws): $LABEL"
+  T=$(echo "$R" | j 'd["result"]["tab"]["tab_id"]') || fail "herdr tab create 응답에서 tab 을 읽지 못했다$(undo_ws): $LABEL"
+  P=$(echo "$R" | j 'd["result"]["root_pane"]["pane_id"]') || { if herdr tab close "$T" >/dev/null 2>&1; then c="만든 tab 을 닫았다"; else c="만든 tab $T 을 닫지 못했다"; fi; fail "herdr tab create 응답에서 pane 을 읽지 못했다 ($c)$(undo_ws): $LABEL"; }
+fi
 herdr pane rename "$P" "$LABEL" >/dev/null
 if [ "${ORCH:-}" = codex ]; then DEF="cx --mode=dev --model gpt-6.1-terra -c model_reasoning_effort=high"; else DEF="cc --mode=dev --model=opus"; fi
-herdr pane run "$P" "${LAUNCH:-$DEF}" >/dev/null
+RUN=${LAUNCH:-$DEF}
+# clear old output of a reused tab, which the startup check below would read as a trust, hooks or update screen
+[ -z "$REUSED" ] || RUN="printf '\\033[H\\033[2J'; $RUN"
+herdr pane run "$P" "$RUN" >/dev/null
 for _ in $(seq 1 30); do
   s=$(herdr pane get "$P" 2>/dev/null | j 'str(d["result"]["pane"].get("agent"))+" "+d["result"]["pane"]["agent_status"]') || s=""
   case "$s" in None*) ;; *" idle"|*" done"|*" blocked") break;; esac

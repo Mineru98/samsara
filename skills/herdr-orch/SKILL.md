@@ -1,6 +1,6 @@
 ---
 name: herdr-orch
-description: herdr 안에서 이슈마다 tab 을 열어 `cc --mode=dev --model=opus` 로 /issue-start 를 돌리고, 15초 간격으로 감시하며 각 tab 의 AskUserQuestion 을 사용자에게 대신 묻고, 끝난 tab 을 닫고, 모인 PR 을 새 tab 의 /issue-merge #.. #.. 로 통합한다. "herdr-orch", "이슈들 tab 으로 병렬 진행", "herdr 로 이슈 오케스트레이션" 요청에 사용. Codex 오케스트레이터는 references/codex.md 를 따른다.
+description: herdr 안에서 이슈마다 tab 을 열어 `cc --mode=dev --model=opus` 로 /issue-start 를 돌리고, 15초 간격으로 감시하며 각 tab 의 AskUserQuestion 을 사용자에게 대신 묻고, 끝난 tab 을 정리하고, 모인 PR 을 새 tab 의 /issue-merge #.. #.. 로 통합한다. "herdr-orch", "이슈들 tab 으로 병렬 진행", "herdr 로 이슈 오케스트레이션" 요청에 사용. Codex 오케스트레이터는 references/codex.md 를 따른다.
 ---
 
 # herdr-orch
@@ -38,7 +38,7 @@ herdr status                  # server running, endpoint_compatible: yes
 
 ## 1. 이슈 tab 열기 [검증]
 
-tab 보다 워크트리를 먼저 만들고, tab 은 그 워크트리 workspace 에 연다(#590). 명령 세부와 실패 시 대체는 `references/tab-launch.md` 의 `첫 프롬프트 기동·재시도`.
+워크트리를 먼저 만든다(#590). 그 workspace 의 유일한 빈 tab 은 다시 쓴다(#613). 세부·대체는 `references/tab-launch.md` 의 `첫 프롬프트 기동·재시도`.
 
 ```bash
 node ../issue-start/scripts/issue-start.mjs fetch <N>
@@ -59,7 +59,7 @@ WORKTREE=<경로> scripts/start-tab.sh issue-<N> "#<N> start: <짧은 제목>" "
 1. 신뢰 여부를 정한다.
    - 오케스트레이터가 이번 작업에서 직접 만든 폴더(예: 방금 `git init` 한 저장소)면 묻지 않고 신뢰한다.
    - 그 밖의 폴더는 AskUserQuestion 으로 경로를 보여 주고 묻는다. 3 질문 대리 규칙대로 질문 제목에 `[#<N> tab 질문 대리]`(merge tab 은 `[#<N> #<M> tab 질문 대리]`)를 붙이고 `header` 를 `#<N>` 으로 둔다.
-     예: `[#<N> tab 질문 대리] 새 폴더 <경로> 를 신뢰할까요?` — 선택지 `신뢰한다` / `거절하고 tab 닫기`. 사용자가 거절하면 `esc` 로 닫고 그 tab 을 닫는다.
+     예: `[#<N> tab 질문 대리] 새 폴더 <경로> 를 신뢰할까요?` — 선택지 `신뢰한다` / `거절하고 tab 닫기`. 거절이면 `esc` 후 닫되 마지막 tab 은 둔다.
 2~5 키 조작은 `references/tab-launch.md`. **읽지 못하면 키를 보내지 않고 묻는다.**
 
 ### codex 업데이트 화면 처리 [검증: fake 화면으로 `UPDATE_PROMPT` · 미검증: 실제 codex 화면으로 감지]
@@ -69,8 +69,8 @@ codex 새 버전이 나오면 `cx` 가 시작할 때 "Update available! <현재>
 
 1. AskUserQuestion 으로 묻는다. 질문 제목 `[#<N> tab 질문 대리] codex <현재> → <새 버전> 업데이트 화면입니다. 어떻게 할까요?`, `header` `#<N>`.
    선택지 `건너뛰기 (권장)`(이번만 Skip) / `이 버전은 건너뛰기`(Skip until next version) / `업데이트`(tab 을 닫고 사용자가 직접 업데이트한 뒤 다시 연다).
-2~3 키 조작(커서 이동·대기·재전송)은 `references/tab-launch.md`.
-4. 업데이트를 고르면 그 tab 은 `herdr tab close <tab_id>` 로 닫고, 업데이트가 끝났다는 답을 받은 뒤 `start-tab.sh` 로 다시 연다.
+2~3 키 조작(이동·대기·재전송)은 `references/tab-launch.md`.
+4. 업데이트를 고르면 `end-tab.sh --close <agent>` 로 tab 을 정리하고, 업데이트가 끝났다는 답을 받은 뒤 `start-tab.sh` 로 다시 연다.
 
 - tab 이름 형식: 착수 `#<N> start: <제목>`, 통합 `#<N> #<M> merge` [통합은 미검증].
 - 포커스는 오케스트레이터 tab 에 남긴다(`--no-focus`).
@@ -103,7 +103,7 @@ scripts/watch.sh --interval 15 issue-<N> [issue-<M> ...]   # run_in_background
 | issue-start 11 증거 이미지 렌더링 | 잘 보인다 | 코멘트 본문의 이미지 URL 이 모두 HTTP 200 이고, 내려받아 열어 본 after 이미지가 주장과 맞을 때. 아니면 "깨져 보인다" |
 | issue-start 4 등 "도구 설치" | 이미 있으면 설치하지 않게 직접 입력 | 예: Go 는 `/home/mineru/.local/go/bin` 에 있다. 설치 선택지는 기존 설치를 덮어쓸 수 있으니 고르지 않는다(실측: #69) |
 | issue-end 10 PR 생성 | 만든다 | 대상 브랜치가 작업 기준 브랜치와 같을 때. 다르면 사용자에게 묻는다 |
-| issue-end 11 다음 행동 | 여기서 종료 → tab 닫기 | 4 참조 |
+| issue-end 11 다음 행동 | 여기서 종료 → tab 정리 | 4 참조 |
 | issue-merge 3 후보 확정 · 6 PR merge · 7 정리 | 6 참조 | 6 참조 |
 
 issue-start 마지막 화면(메인 최신화 + 다음 행동)은 `scripts/start-finish.sh <agent> <메인 경로>` 로 한 번에 답한다. 동작은 `references/tab-launch.md` 의 `start-finish.sh 가 하는 일`.
@@ -111,17 +111,17 @@ issue-start 마지막 화면(메인 최신화 + 다음 행동)은 `scripts/start
 설계 범위·해석을 정하는 질문(issue-start 4단계 등), 원격 브랜치에 push·revert 하는 선택은 자동 응답하지 않고 사용자에게 묻는다.
 
 
-## 4. 종료 판단과 tab 닫기 — 묻지 않고 자동 [검증]
+## 4. 종료 판단과 tab 정리 — 묻지 않고 자동 [검증]
 
 - issue-end 가 PR 을 만들고 마지막 "다음 행동" 질문(`issue-end 11단계`)을 띄우면 그 이슈의 tab 일은 끝난 것이다.
   이 질문은 사용자에게 묻지 않는다. merge 는 그 tab 에서 하지 않는다.
-- 실행: `scripts/end-tab.sh <agent>` — 아래 절차를 한 번에 한다(실측: #103).
-  키 조작은 `references/tab-launch.md` 의 `end-tab.sh 가 하는 일`.
-- 닫은 뒤 사용자에게 결과 요약(PR, 남은 판단 거리)만 알린다. 오케스트레이터가 만든 tab 만 닫는다.
+- 실행: `scripts/end-tab.sh <agent>`(실측: #103). 워크트리의 마지막 tab 은 남긴다(#613). exit 1 은 종료가 아니다.
+  동작은 `references/tab-launch.md` 의 `end-tab.sh 가 하는 일`.
+- 정리한 뒤 사용자에게 결과 요약(PR, 남은 판단 거리)만 알린다. 착수한 tab 만 정리한다.
 - 감시 tab(`watchdog <X.Y.Z>`)은 닫지 않는다. watchdog 이 완료(`DONE`)나 오류로 끝나면 셸도 끝나 tab 이 스스로 사라진다. 배치를 중단할 때만 `herdr tab close` 로 닫는다.
 - tab 이 "워크트리 전부 merge" 를 권해도 따르지 않는다. 닫힌 이슈의 워크트리까지 묶으려 한다(실측: #55). merge 대상은 5 의 판정으로만 정한다.
 
-## 5. merge 대상 판정 — tab 을 닫을 때마다 [검증: MERGE·HOLD(draft·UNKNOWN)·EXCLUDE(닫힌 이슈 워크트리)]
+## 5. merge 대상 판정 — tab 을 정리할 때마다 [검증: MERGE·HOLD(draft·UNKNOWN)·EXCLUDE(닫힌 이슈 워크트리)]
 
 ```bash
 cd <작업 저장소 루트>

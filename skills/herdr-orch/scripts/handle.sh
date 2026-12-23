@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Auto-answer routine, verified screens for each agent; print the rest for the orchestrator.
 #   - issue-end 10 "PR 생성" with cursor on "1. 만든다"  → enter
-#   - issue-end 11 "다음 행동" (PR 까지 끝남)            → end-tab.sh (종료 + tab close)
+#   - issue-end 11 "다음 행동" (PR 까지 끝남)            → end-tab.sh (종료 + tab 정리); NEEDS when it fails
 #   - issue-merge 6 일괄 승인, cursor on "1. 전부 승인"   → enter, only when every MERGE-BATCH line passes batch_mismatch
 # Anything else blocked/done/idle is printed as NEEDS <agent> with the screen tail.
 # usage: handle.sh <agent>...
@@ -81,7 +81,7 @@ for a in "$@"; do
   if echo "$scr" | grep -q "issue-end 10단계" && echo "$cur" | grep -q "1. 만든다"; then
     herdr agent send-keys "$a" enter >/dev/null; echo "AUTO $s PR 생성 → 만든다"
   elif echo "$scr" | grep -q "issue-end 11단계" && echo "$scr" | grep -q "종료"; then
-    echo "AUTO $s $("$H/end-tab.sh" "$a")"
+    if out=$("$H/end-tab.sh" "$a" 2>&1); then echo "AUTO $s $out"; else echo "NEEDS $s $out"; fi
   elif echo "$scr" | grep -q "issue-merge 6단계" && echo "$cur" | grep -q "1\. 전부 승인"; then
     bad=$(batch_mismatch "$a" "$scr")
     if [ -z "$bad" ]; then
