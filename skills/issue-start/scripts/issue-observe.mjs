@@ -273,7 +273,7 @@ const RECOVERY = {
   },
   [AGENT_LAUNCH]: (op) => {
     const name = op.idempotencyKey.slice(AGENT_LAUNCH.length + 1);
-    return `herdr agent list 로 ${sh(name)} 이 떠 있는지 확인한다. 떠 있으면 띄우기는 끝난 것이고, 없으면 그 tab 을 닫고 띄운 명령(start-tab.sh, watchdog)을 다시 실행한다`;
+    return `herdr agent list 로 ${sh(name)} 이 떠 있는지 확인한다. 떠 있으면 띄우기는 끝난 것이고, 없으면 남은 tab 을 닫고 띄운 명령(start-tab.sh, watchdog)을 다시 실행한다. 워크트리 workspace 의 마지막 tab 은 닫지 않는다(start-tab.sh 가 다시 쓴다)`;
   },
   'conflict-push': (op) => `git -C ${sh(op.worktreePath)} status -sb 와 git ls-remote origin ${sh(op.branch)} 로 해소 커밋이 원격에 올라갔는지 확인한다`,
 };

@@ -67,7 +67,7 @@ WORKTREE=<경로> ORCH=codex scripts/start-tab.sh issue-<N> "#<N> start[6.1 terr
 - `working` 판정 대기는 기본 15초이고 `START_TIMEOUT_MS=<ms>` 로 바꾼다. 근거는 `references/tab-launch.md`.
 - `UPDATE_PROMPT` 면 codex "Update available" 화면이 떠 있는 것이다. 업데이트는 스크립트도 오케스트레이터도 스스로 고르지 않는다.
   3 질문 대리처럼 `[#<N> tab 질문 대리] codex <현재> → <새 버전> 업데이트 화면입니다. 어떻게 할까요?` 를 일반 메시지로 묻고(선택지 `건너뛰기 (권장)` / `이 버전은 건너뛰기` / `업데이트`) 턴을 끝낸다.
-  건너뛰기면 화면을 읽어 커서(`›`)를 해당 선택지로 옮겨 `enter` 한다. 업데이트 화면이 닫히면 `references/tab-launch.md` 의 재기동 조건을 확인한다. 업데이트면 tab 을 닫고 사용자가 업데이트한 뒤 다시 연다. [미검증: 실제 codex 화면으로 감지, fake 화면으로만 확인]
+  건너뛰기면 화면을 읽어 커서(`›`)를 해당 선택지로 옮겨 `enter` 한다. 업데이트 화면이 닫히면 `references/tab-launch.md` 의 재기동 조건을 확인한다. 업데이트면 `scripts/end-tab.sh --close issue-<N>` 로 tab 을 정리하고 사용자가 업데이트한 뒤 다시 연다. [미검증: 실제 codex 화면으로 감지, fake 화면으로만 확인]
 - `HOOKS_REVIEW` 면 "hooks need review" 화면이 떠 있는 것이다. 6 통합의 "cx tab 동작" 항목대로 처리한 뒤 첫 프롬프트를 다시 보낸다. [미검증: cx 화면 문구로 감지 실측 전]
 - `TRUST_PROMPT` 면 SKILL.md 1단계 "폴더 신뢰 화면 처리"(키 조작은 `references/tab-launch.md`) 순서를 따른다. codex 신뢰 화면은 선택지 문구가 다르므로 화면을 읽어 고른다. [미검증: cx]
   신뢰 여부를 물을 때는 `[#<N> tab 질문 대리] 새 폴더 <경로> 를 신뢰할까요?`(merge tab 은 `[#<N> #<M> tab 질문 대리]`)를 일반 메시지로 적고 턴을 끝낸다.
@@ -114,7 +114,7 @@ cx tab 은 질문을 띄우고 입력을 기다릴 때도 `done`/`idle` 이다. 
 | issue-start 11 증거 이미지 렌더링 | 잘 보인다 | 코멘트 본문의 이미지 URL 이 모두 HTTP 200 이고, 내려받아 열어 본 after 이미지가 주장과 맞을 때. 아니면 "깨져 보인다" |
 | issue-start 4 등 "도구 설치" | 이미 있으면 설치하지 않게 직접 입력 | 예: Go 는 `/home/mineru/.local/go/bin` 에 있다. 설치 선택지는 기존 설치를 덮어쓸 수 있으니 고르지 않는다(실측: #69) |
 | issue-end 10 PR 생성 | 만든다 | 대상 브랜치가 작업 기준 브랜치와 같을 때. 다르면 사용자에게 묻는다 |
-| issue-end 11 다음 행동 | 여기서 종료 → tab 닫기 | 4 참조 |
+| issue-end 11 다음 행동 | 여기서 종료 → tab 정리 | 4 참조 |
 | issue-merge 3 후보 확정 · 6 PR merge · 7 정리 | 6 참조 | 6 참조 |
 
 설계 범위·해석을 정하는 질문(issue-start 4단계 등), 원격 브랜치에 push·revert 하는 선택은 자동 응답하지 않고 사용자에게 묻는다.
@@ -124,21 +124,22 @@ cx tab 은 질문을 띄우고 입력을 기다릴 때도 `done`/`idle` 이다. 
 
 답을 보낼 셸이 zsh 이면 `set -- $x` 처럼 단어 분할에 기대는 반복문은 `bash -c` 로 감싼다(zsh 는 분할하지 않는다).
 
-## 4. 종료 판단과 tab 닫기 — 묻지 않고 자동 [미검증: cx 이슈 tab]
+## 4. 종료 판단과 tab 정리 — 묻지 않고 자동 [미검증: cx 이슈 tab]
 
 - issue-end 가 PR 을 만들고 마지막 "다음 행동" 질문(`issue-end 11단계`)을 띄우면 그 이슈의 tab 일은 끝난 것이다.
   이 질문은 사용자에게 묻지 않는다. merge 는 그 tab 에서 하지 않는다.
 - "종료" 선택지 번호는 화면마다 다르다. 화면에서 `종료` 가 적힌 선택지의 번호를 읽어 그 번호와 문구를 보낸다.
 - 자동 처리: `agent prompt issue-<N> "<번호>. 여기서 종료"` → `agent wait --until working --timeout 15000` →
-  `agent wait --until idle --until done` → 마지막 출력(PR 번호, 남은 판단 거리)을 읽어 둔다 → `herdr tab close <tab_id>`.
-- tab 이 질문 없이 PR 링크와 함께 작업을 끝냈다고 보고하고 `done` 이면 그대로 마지막 출력을 읽고 닫는다.
-- 닫은 뒤 사용자에게 결과 요약(PR, 남은 판단 거리)만 알린다. 오케스트레이터가 만든 tab 만 닫는다.
+  `agent wait --until idle --until done` → 마지막 출력(PR 번호, 남은 판단 거리)을 읽어 둔다 → `scripts/end-tab.sh --close issue-<N>`.
+  워크트리 workspace 의 마지막 tab 은 닫지 않고 agent 만 종료해 빈 셸로 남긴다(#613). 그 밖의 tab 은 닫는다. exit 1 이면 종료로 보고하지 않고 원인을 알린다.
+- tab 이 질문 없이 PR 링크와 함께 작업을 끝냈다고 보고하고 `done` 이면 그대로 마지막 출력을 읽고 같은 명령으로 정리한다.
+- 정리한 뒤 사용자에게 결과 요약(PR, 남은 판단 거리)만 알린다. 오케스트레이터가 착수한 tab 만 정리한다.
 - 감시 tab(`watchdog <X.Y.Z>`)은 닫지 않는다. watchdog 이 완료(`DONE`)나 오류로 끝나면 셸도 끝나 tab 이 스스로 사라진다. 배치를 중단할 때만 `herdr tab close` 로 닫는다.
 - tab 이 "워크트리 전부 merge" 를 권해도 따르지 않는다. 닫힌 이슈의 워크트리까지 묶으려 한다(실측: #55). merge 대상은 5 의 판정으로만 정한다.
 
-## 5. merge 대상 판정 — tab 을 닫을 때마다 [검증: MERGE·HOLD(draft·UNKNOWN)·EXCLUDE(닫힌 이슈 워크트리)]
+## 5. merge 대상 판정 — tab 을 정리할 때마다 [검증: MERGE·HOLD(draft·UNKNOWN)·EXCLUDE(닫힌 이슈 워크트리)]
 
-tab 을 하나 닫을 때마다 실행한다. PR·이슈·워크트리는 읽기만 한다. 판정과 진행 상태는 저장소·base 별 scheduler(`<git-common-dir>/samsara/scheduler/`)에 남으므로 오케스트레이터가 바뀌거나 중단돼도 다음 실행이 이어 받는다(#215).
+tab 을 하나 정리할 때마다 실행한다. PR·이슈·워크트리는 읽기만 한다. 판정과 진행 상태는 저장소·base 별 scheduler(`<git-common-dir>/samsara/scheduler/`)에 남으므로 오케스트레이터가 바뀌거나 중단돼도 다음 실행이 이어 받는다(#215).
 
 ```bash
 cd <작업 저장소 루트>

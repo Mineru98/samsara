@@ -25,15 +25,16 @@ WORKTREE=<경로> scripts/start-tab.sh issue-<N> "#<N> start: <짧은 제목>" "
 이슈 tab 은 워크트리를 먼저 만들고 그 워크트리 workspace 에 연다(#590).
 
 - slug 는 이슈 제목을 영문 kebab-case 로 줄여 정한다(`issue-start` 의 `--slug` 와 같은 규칙). `--no-status` 는 진행 상태 라벨을 tab 안의 `/issue-start` 가 옮기게 둔다.
-- `start-tab.sh` 는 `WORKTREE` 가 있으면 `herdr worktree open --no-focus` 로 그 workspace 를 열고(이미 열려 있으면 같은 workspace) 그 안에 워크트리를 cwd 로 tab 을 만든다. 보던 화면의 포커스는 바뀌지 않는다.
+- `start-tab.sh` 는 `WORKTREE` 가 있으면 `herdr worktree open --no-focus` 로 그 workspace 를 열고(이미 열려 있으면 같은 workspace) 그 안에서 워크트리를 cwd 로 agent 를 띄운다. 보던 화면의 포커스는 바뀌지 않는다.
+- workspace 의 pane 이 하나뿐이고, agent 가 없고, 그 셸이 워크트리에서 다른 명령 없이 쉬고 있으면 그 tab 을 `<tab 이름>` 으로 바꿔 쓴다(#613). 입력 줄은 `ctrl+u` 로 비운 뒤 실행한다. 하나라도 어긋나거나 조회에 실패하면 새 tab 을 만든다. 갓 연 workspace 의 셸은 rc 를 읽는 중일 수 있어 약 3초까지 다시 확인한다. `read` 같은 셸 내장 명령은 쉬는 셸과 구분하지 못한다.
 - tab 안의 `/issue-start` 는 5단계에서 이 워크트리를 그대로 재사용한다. slug 가 달라도 새로 만들지 않는다.
 - `fetch`·`worktree` 가 0 이 아니면 워크트리를 만들지 않은 것이다(착수 게이트, 배치 미정, `RECOVERY_HOLD` 등). 마지막 오류 줄을 사용자 보고에 적고 `WORKTREE=` 없이 `start-tab.sh` 를 실행한다. tab 은 예전처럼 이 workspace 에 생기고, tab 안의 `/issue-start` 가 같은 사유를 사용자에게 묻는다.
 - `start-tab.sh` 가 `워크트리 workspace 를 열지 못해` 로 exit 1 이면 tab 은 만들지 않았다. 원인을 보고하고 `WORKTREE=` 없이 한 번 다시 실행한다. tab 생성 실패는 이번에 연 workspace 만 닫는다. 앞의 `worktree` 가 이미 연 workspace 는 남기고, 메시지에 그 id 와 `herdr workspace close <id>` 를 적는다. 남은 workspace 는 사용자에게 알리고 닫을지 묻는다.
 - 워크트리는 오케스트레이터가 이번 작업에서 만든 폴더다. 폴더 신뢰 화면(`TRUST_PROMPT`)이 뜨면 SKILL.md 의 규칙대로 묻지 않고 신뢰한다.
-- workspace 에는 herdr 가 열 때 만든 셸 tab 이 남는다. 그래서 이슈 tab 을 닫아도 workspace 는 닫히지 않는다(herdr 0.9.5 는 마지막 tab 을 닫으면 workspace 도 닫는다). workspace 는 자동으로 닫지 않고, 워크트리 정리 때 `herdr workspace close <id>` 안내만 한다.
+- herdr 0.9.5 는 마지막 tab 을 닫으면 workspace 도 닫는다. 그래서 워크트리 workspace 의 마지막 tab 은 닫지 않고 `end-tab.sh` 로 agent 만 종료해 빈 셸로 둔다(#613). workspace 는 자동으로 닫지 않고, 워크트리 정리 때 `herdr workspace close <id>` 안내만 한다.
 - 감시 tab·watchdog·merge tab 은 지금처럼 오케스트레이터 workspace 에 둔다. watchdog 은 이 저장소의 워크트리를 cwd 로 도는 agent 도 `[에이전트]` 에 센다.
 
-출력의 마지막 칸과 exit 로 결과를 가린다. `working` 이면 다시 보내지 않는다. 재기동이 필요하면 화면과 상태를 확인하고 실패한 tab 만 `herdr tab close <tab_id>` 로 닫은 뒤, 처음과 같은 환경(`ORCH`·`LAUNCH`)과 인자로 `start-tab.sh` 를 다시 실행한다. 기존 pane 에 첫 프롬프트나 제출용 Enter 를 직접 보내지 않는다. 그래야 재시도에도 중복 기동 방지, 긴 입력 분리, 차단 상태와 붙여넣기 표시 검사가 적용된다.
+출력의 마지막 칸과 exit 로 결과를 가린다. `working` 이면 다시 보내지 않는다. 재기동이 필요하면 화면과 상태를 확인하고 실패한 tab 만 `scripts/end-tab.sh --close <agent>` 로 정리한 뒤(워크트리 workspace 의 마지막 tab 이면 agent 만 종료하고, `start-tab.sh` 가 그 tab 을 다시 쓴다), 처음과 같은 환경(`ORCH`·`LAUNCH`)과 인자로 `start-tab.sh` 를 다시 실행한다. 기존 pane 에 첫 프롬프트나 제출용 Enter 를 직접 보내지 않는다. 그래야 재시도에도 중복 기동 방지, 긴 입력 분리, 차단 상태와 붙여넣기 표시 검사가 적용된다.
 
 ## 출력 상태·exit 표
 
@@ -43,14 +44,14 @@ WORKTREE=<경로> scripts/start-tab.sh issue-<N> "#<N> start: <짧은 제목>" "
 | `TRUST_PROMPT` | 2 | 폴더 신뢰 화면("Is this a project you created or one you trust?")이 떠 있다. 프롬프트는 보내지 않았거나 화면이 삼켰다 |
 | `HOOKS_REVIEW` | 2 | codex "hooks need review" 화면이 떠 있다. 6 통합의 "cx tab 동작" 항목대로 처리한다 |
 | `UPDATE_PROMPT` | 2 | codex "Update available" 화면이 떠 있다. 아래 "업데이트 화면 처리" 를 따른다 |
-| `BLOCKED` | 2 | 일반 프롬프트를 Herdr 가 `agent_blocked` 로 거절했거나, 슬래시 입력·첫 Enter 또는 재전송 직전에 agent 가 `blocked` 였다. 그 입력은 보내지 않았다. Enter 직전에 멈췄으면 보낸 명령 글자가 입력창에 남아 있으니, 첫 프롬프트를 다시 보내야 하면 tab 을 `herdr tab close <tab_id>` 로 닫고 다시 연다. 사용자 응답을 기다리는 화면이므로 답하지 않는다. `herdr pane read <pane> --source visible` 로 화면을 읽어 위 세 화면인지 가리고, 아니면 사용자에게 화면을 보여 주고 묻는다 |
+| `BLOCKED` | 2 | 일반 프롬프트를 Herdr 가 `agent_blocked` 로 거절했거나, 슬래시 입력·첫 Enter 또는 재전송 직전에 agent 가 `blocked` 였다. 그 입력은 보내지 않았다. Enter 직전에 멈췄으면 보낸 명령 글자가 입력창에 남아 있으니, 첫 프롬프트를 다시 보내야 하면 `scripts/end-tab.sh --close <agent>` 로 tab 을 정리하고 다시 연다. 사용자 응답을 기다리는 화면이므로 답하지 않는다. `herdr pane read <pane> --source visible` 로 화면을 읽어 위 세 화면인지 가리고, 아니면 사용자에게 화면을 보여 주고 묻는다 |
 | `NOT_STARTED:<status>` | 3 | 입력창에 원문이 남았다고 확인하지 못했거나 Enter 재전송 1회 뒤에도 착수를 확인하지 못했다. 상태 조회 실패는 `unknown` 이다. 화면과 작업 기록을 확인한다. 시작 여부가 불분명하면 tab 을 닫거나 다시 제출하지 않는다 |
 | `PASTED` | 3 | 입력창에 원문 대신 접힌 붙여넣기 표지가 있다. Enter 를 보내지 않았다. 접힌 채 제출하면 일반 텍스트로 실행될 수 있다 |
 | `SCREEN_UNREADABLE` | 3 | 첫 프롬프트 전, 슬래시 명령의 첫 Enter 전 또는 Enter 재전송 전에 `pane read` 가 실패했거나 화면에 공백만 있다. 빈 결과도 포함한다. 그 시점부터 아무 입력도 보내지 않는다. 이미 보낸 입력은 취소되지 않으므로 화면과 작업 기록을 확인하기 전에는 재제출하지 않는다 |
 | `SEND_FAILED` | 3 | 프롬프트나 Enter 전송에 실패했거나 슬래시 입력을 확인하지 못했다. 이후 `working` 만 보고 착수로 판단하거나 재전송하지 않는다 |
 | `ALREADY_WORKING` | 3 | 슬래시 입력 전송 또는 첫 Enter 전에 이미 `working` 이었다. 해당 입력을 보내지 않았다. 다른 작업일 수 있으니 tab 을 닫거나 다시 제출하지 않는다 |
 | `STATUS_UNKNOWN` | 3 | 슬래시 입력 전송·첫 Enter 또는 양쪽 경로의 재전송 직전에 상태가 없거나 알 수 없는 값이거나 조회에 실패했다. 해당 입력을 보내지 않았다. 화면과 상태를 확인한다 |
-| `ALREADY_RUNNING:<agent>@<pane>,…` | 4 | 같은 이슈에 같은 역할의 agent 가 이미 붙어 있다. tab 을 만들지 않았다. 그 agent 를 감시·대리하고 새로 띄우지 않는다. 오케스트레이터가 일부러 다시 여는 경우(exit 2·3 뒤 재기동)면 그 tab 을 먼저 닫고 다시 실행한다 |
+| `ALREADY_RUNNING:<agent>@<pane>,…` | 4 | 같은 이슈에 같은 역할의 agent 가 이미 붙어 있다. tab 을 만들지 않았다. 그 agent 를 감시·대리하고 새로 띄우지 않는다. 오케스트레이터가 일부러 다시 여는 경우(exit 2·3 뒤 재기동)면 그 tab 을 먼저 `end-tab.sh --close` 로 정리하고 다시 실행한다 |
 | `AGENT_LOOKUP_FAILED` | 4 | herdr agent 목록을 조회하지 못했다. tab 을 만들지 않았다. `herdr status` 를 확인한 뒤 다시 연다 |
 | `LAUNCH_IN_PROGRESS` | 4 | 같은 agent 이름을 다른 실행(issue-create 의 herdr 착수 등)이 지금 띄우는 중이다. tab 을 만들지 않았다. 다음 감시 주기에 `agents --issue <N>` 로 붙은 agent 를 확인하고, 없을 때만 다시 연다 |
 | `LAUNCH_LOCK_FAILED` | 4 | agent lock 을 잡거나 launch 기록을 남기지 못했다. tab 을 만들지 않았다. `issue-start.mjs doctor` 로 남은 lock 을 확인한다 |
@@ -114,4 +115,6 @@ agent 여러 개를 한 번에 넘길 수 있다. 하나라도 이벤트가 나�
 
 - "종료" 선택지 번호는 화면마다 다르다(3 또는 4). 번호로 옮기지 말고 `down` 을 하나씩 보내며 커서 줄에 `종료` 가 보일 때까지 옮긴다(실측: #89 는 3번).
 - 자동 처리: "여기서 종료" 로 커서를 옮겨 확인 → enter → `pane wait-output --match "User answered"` →
-  `agent wait --until idle --until done` → 마지막 출력(PR 번호, 남은 판단 거리)을 읽어 둔다 → `herdr tab close <tab_id>`.
+  `agent wait --until idle --until done` → tab 정리.
+- tab 정리: 연결 워크트리 workspace 의 tab 이 하나뿐이면 닫지 않는다. `ctrl+c` 를 최대 4번 보내 agent 를 끝내고(cc 는 입력 비우기·경고·종료로 최대 3번, cx 는 1번), pane 에 agent 가 없고 셸만 남았는지 확인한다. 확인하지 못하면 exit 1 이다. 그 밖의 tab 은 `herdr tab close <tab_id>` 로 닫는다. workspace 를 조회하지 못하면 아무것도 닫지 않고 exit 1 이다.
+- `--close` 는 질문에 답하지 않고 tab 정리만 한다. 착수에 실패한 tab 을 다시 열 때 쓴다. agent 가 `working` 이면 마지막 tab 의 agent 는 끝내지 않는다.

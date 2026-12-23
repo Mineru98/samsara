@@ -16,6 +16,9 @@ case "$1 $2" in
   "worktree open") [ -e "$STUB_FIX/open-fails" ] && exit 1; already=false; [ -e "$STUB_FIX/already-open" ] && already=true
     echo "{\\"result\\":{\\"already_open\\":$already,\\"workspace\\":{\\"workspace_id\\":\\"wWT\\"}}}";;
   "tab create") [ -e "$STUB_FIX/create-fails" ] && exit 1; echo '{"result":{"tab":{"tab_id":"w9:tNEW"},"root_pane":{"pane_id":"w9:pNEW"}}}';;
+  "tab rename") [ ! -e "$STUB_FIX/rename-fails" ];;
+  "pane list") cat "$STUB_FIX/panes.json" 2>/dev/null;;
+  "pane process-info") if [ -e "$STUB_FIX/process-once.json" ]; then cat "$STUB_FIX/process-once.json"; rm "$STUB_FIX/process-once.json"; else cat "$STUB_FIX/process.json" 2>/dev/null; fi;;
   "pane get") scroll=0; [ -e "$STUB_FIX/scrolled" ] && [ -e "$STUB_FIX/attempted" ] && scroll=4
     kind=claude; [ -f "$STUB_FIX/codex-screen" ] && kind=codex
     printf '{"result":{"pane":{"agent":"%s","agent_status":"idle","scroll":{"offset_from_bottom":%d}}}}\\n' "$kind" "$scroll";;
@@ -150,6 +153,70 @@ test('tab 생성이 실패하면 이번에 연 workspace 만 닫고, 원래 열�
   assert.deepEqual(lines(open.calls, 'herdr workspace close'), []);
   assert.match(open.stderr, /\(워크트리 workspace wWT 은 이번 실행 전부터 열려 있어 남겨 두었다\. 필요하면 직접 닫는다: herdr workspace close wWT\)/);
 });
+
+/** #613. 워크트리 workspace 의 유일한 tab 이 워크트리의 유휴 셸이면 새 tab 대신 그 tab 을 쓴다. */
+const WT = '/work/repo-issue-902';
+const onlyPane = (extra = {}) => ({ pane_id: 'wWT:p1', tab_id: 'wWT:t1', agent_status: 'unknown', foreground_cwd: WT, ...extra });
+const processInfo = (...processes) => ({ result: { process_info: { shell_pid: 10, foreground_processes: processes } } });
+const SHELL = { pid: 10, name: 'zsh' };
+const workspace = ({ panes = [onlyPane()], process = processInfo(SHELL), once = null } = {}) => (_, root) => {
+  if (panes) writeFileSync(path.join(root, 'panes.json'), JSON.stringify({ result: { panes } }));
+  if (process) writeFileSync(path.join(root, 'process.json'), JSON.stringify(process));
+  if (once) writeFileSync(path.join(root, 'process-once.json'), JSON.stringify(once));
+};
+const reuse = (t, opts = {}) => run(t, [], 'issue-902', { env: { WORKTREE: WT }, setup: workspace(opts.state), marks: opts.marks });
+
+test('워크트리 workspace 의 빈 tab 하나는 이름을 바꿔 재사용하고 새 tab 을 만들지 않는다', (t) => {
+  const r = reuse(t);
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.stdout.trim(), 'issue-902 wWT:t1 wWT:p1 working');
+  assert.equal(r.tabCreates, 0);
+  assert.deepEqual(lines(r.calls, 'herdr tab rename'), ['herdr tab rename wWT:t1 issue-902 label']);
+  assert.deepEqual(lines(r.calls, 'herdr pane rename'), ['herdr pane rename wWT:p1 issue-902 label']);
+  const order = lines(r.calls, 'herdr pane ').filter((line) => /^herdr pane (send-keys|run) /.test(line));
+  assert.deepEqual(order, ['herdr pane send-keys wWT:p1 ctrl+u', 'herdr pane run wWT:p1 cc --mode=dev --model=opus'], '반쯤 입력한 줄을 비운 뒤 실행한다');
+});
+
+test('갓 연 workspace 의 셸이 rc 를 읽는 중이면 다시 확인한 뒤 재사용한다', (t) => {
+  const r = reuse(t, { state: { once: processInfo(SHELL, { pid: 11, name: 'printf' }) } });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.tabCreates, 0);
+  assert.equal(lines(r.calls, 'herdr pane process-info').length, 2);
+});
+
+for (const [what, state] of [
+  ['pane 이 둘', { panes: [onlyPane(), onlyPane({ pane_id: 'wWT:p2' })] }],
+  ['tab 이 둘', { panes: [onlyPane(), onlyPane({ pane_id: 'wWT:p2', tab_id: 'wWT:t2' })] }],
+  ['agent 있음', { panes: [onlyPane({ agent: 'claude' })] }],
+  ['셸이 워크트리 밖', { panes: [onlyPane({ foreground_cwd: '/elsewhere' })] }],
+  ['명령 실행 중', { process: processInfo({ pid: 11, name: 'sleep' }) }],
+  ['셸이 아닌 프로세스', { process: processInfo({ pid: 10, name: 'vim' }) }],
+  ['pane 목록 조회 실패', { panes: null }],
+  ['프로세스 조회 실패', { process: null }],
+]) {
+  test(`${what}: 기존 tab 에 입력하지 않고 새 tab 을 만든다`, (t) => {
+    const r = reuse(t, { state });
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.stdout.trim(), 'issue-902 w9:tNEW w9:pNEW working');
+    assert.equal(r.tabCreates, 1);
+    assert.doesNotMatch(r.calls, /^herdr (tab rename|pane (run|send-keys|send-text|rename) wWT:)/m);
+  });
+}
+
+test('WORKTREE 가 없으면 기존 pane 을 조회하지 않는다', (t) => {
+  const r = run(t, [], 'merge-902', { setup: workspace() });
+  assert.equal(r.tabCreates, 1);
+  assert.deepEqual(lines(r.calls, 'herdr pane list'), []);
+});
+
+for (const [what, marks, status] of [['tab 이름 변경', ['rename-fails'], 1], ['첫 프롬프트 착수', ['pasted'], 3]]) {
+  test(`재사용한 tab 에서 ${what}이 실패해도 tab 과 workspace 를 닫지 않는다`, (t) => {
+    const r = reuse(t, { marks });
+    assert.equal(r.status, status, r.stderr);
+    assert.equal(r.tabCreates, 0);
+    assert.doesNotMatch(r.calls, /^herdr (tab|workspace) close/m);
+  });
+}
 
 test('merge tab 은 같은 이슈의 merge agent 와만 겹친다', (t) => {
   assert.equal(run(t, [agent('issue-901')], 'merge-901-902').status, 0);
