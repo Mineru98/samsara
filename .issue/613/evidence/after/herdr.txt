@@ -1,0 +1,41 @@
+# commit 4abe50f7. 착수 전 탭 1번 상태: 옛 Update available 문구 + 이어쓰기 프롬프트(echo DANGER \)
+## 착수 전
+tab  w1S4:t1  number=1  label='1'
+pane w1S4:p1  tab=w1S4:t1  agent=-  label='-'  cwd=/tmp/claude-1000/s/580479001568/scratchpad/probe/repo613-issue-9613
+## start-tab.sh (착수)
+issue-9613 w1S4:t1 w1S4:p1 working
+exit=0
+## 착수 후
+tab  w1S4:t1  number=1  label='#9613 start: probe'
+pane w1S4:p1  tab=w1S4:t1  agent=claude  label='#9613 start: probe'  cwd=/tmp/claude-1000/s/580479001568/scratchpad/probe/repo613-issue-9613
+## end-tab.sh 
+kept w1S4:t1 (issue-9613): agent 를 종료하고 tab 을 남겼다
+exit=0
+## 종료 후
+tab  w1S4:t1  number=1  label='#9613 start: probe'
+pane w1S4:p1  tab=w1S4:t1  agent=-  label='#9613 start: probe'  cwd=/tmp/claude-1000/s/580479001568/scratchpad/probe/repo613-issue-9613
+## start-tab.sh (재착수)
+issue-9613 w1S4:t1 w1S4:p1 working
+exit=0
+## 재착수 후
+tab  w1S4:t1  number=1  label='#9613 start: probe'
+pane w1S4:p1  tab=w1S4:t1  agent=claude  label='#9613 start: probe'  cwd=/tmp/claude-1000/s/580479001568/scratchpad/probe/repo613-issue-9613
+## end-tab.sh 
+kept w1S4:t1 (issue-9613): agent 를 종료하고 tab 을 남겼다
+exit=0
+## 종료 후
+tab  w1S4:t1  number=1  label='#9613 start: probe'
+pane w1S4:p1  tab=w1S4:t1  agent=-  label='#9613 start: probe'  cwd=/tmp/claude-1000/s/580479001568/scratchpad/probe/repo613-issue-9613
+## workspace 를 닫고 start-tab.sh 가 새로 여는 경우
+## start-tab.sh (새 workspace 착수)
+issue-9613 w1S6:t1 w1S6:p1 working
+exit=0
+## 새 workspace 착수 후
+tab  w1S6:t1  number=1  label='#9613 start: probe'
+pane w1S6:p1  tab=w1S6:t1  agent=claude  label='#9613 start: probe'  cwd=/tmp/claude-1000/s/580479001568/scratchpad/probe/repo613-issue-9613
+## end-tab.sh --close
+kept w1S6:t1 (issue-9613): agent 를 종료하고 tab 을 남겼다
+exit=0
+## 종료 후
+tab  w1S6:t1  number=1  label='#9613 start: probe'
+pane w1S6:p1  tab=w1S6:t1  agent=-  label='#9613 start: probe'  cwd=/tmp/claude-1000/s/580479001568/scratchpad/probe/repo613-issue-9613

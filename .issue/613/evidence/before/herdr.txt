@@ -1,0 +1,16 @@
+# commit 1dd36ab5 (수정 전)
+## 착수 전
+tab  w1RX:t1  number=1  label='1'
+pane w1RX:p1  tab=w1RX:t1  agent=-  label='-'  cwd=/tmp/claude-1000/s/580479001568/scratchpad/probe/repo613-issue-9613
+issue-9613 w1RX:t2 w1RX:p2 working
+## 착수 후
+tab  w1RX:t1  number=1  label='1'
+tab  w1RX:t2  number=2  label='#9613 start: probe'
+pane w1RX:p1  tab=w1RX:t1  agent=-  label='-'  cwd=/tmp/claude-1000/s/580479001568/scratchpad/probe/repo613-issue-9613
+pane w1RX:p2  tab=w1RX:t2  agent=claude  label='#9613 start: probe'  cwd=/tmp/claude-1000/s/580479001568/scratchpad/probe/repo613-issue-9613
+## end-tab.sh
+closed w1RX:t2 (issue-9613)
+exit=0
+## 종료 후
+tab  w1RX:t1  number=1  label='1'
+pane w1RX:p1  tab=w1RX:t1  agent=-  label='-'  cwd=/tmp/claude-1000/s/580479001568/scratchpad/probe/repo613-issue-9613
