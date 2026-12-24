@@ -97,7 +97,13 @@ export function sweepTargets(root, { issues = null } = {}) {
       targets.push({ ...item, reason: '정리 대상에서 빼는 브랜치' });
       continue;
     }
-    const missing = absent(at);
+    let missing;
+    try {
+      missing = absent(at);
+    } catch (error) {
+      targets.push({ ...item, reason: `경로를 읽지 못함(${error.code ?? error.message})` });
+      continue;
+    }
     if (missing) item.kind = 'missing';
     if (!issue) item.reason = '브랜치에서 이슈 번호를 읽을 수 없음';
     else {
@@ -125,7 +131,7 @@ function baseTreeBusy(root, target) {
     const status = git(['status', '--porcelain', '-uall'], { cwd: target.path });
     if (status.code !== 0) return '작업 트리 상태를 읽지 못함';
     if (status.out) return '미커밋 변경 있음';
-  }
+  } else if (missingWorktree(root, target.path)?.staged?.length !== 0) return STAGED;
   try {
     const prs = mergesInFlight(root);
     return prs.length ? `merge 진행 중(${prs.map((n) => `PR #${n}`).join(', ')}). 끝난 회차면 base-tree --remove 로 지운다` : null;
@@ -177,7 +183,17 @@ function sweepWorktree(script, target, dryRun) {
   if (facts.holdCode) return kept([`${facts.holdCode}: ${facts.reason ?? facts.hint}`]);
   const reasons = [...facts.askReasons, ...facts.remoteKeepReasons.filter((r) => !facts.askReasons.includes(r) && EXTRA_COMMITS.includes(r))];
   if (reasons.length) return kept(reasons);
-  if (dryRun) return { result: 'would-remove', reasons: facts.remoteKeepReasons.map((r) => `원격 브랜치를 남김: ${r}`) };
+  if (dryRun) {
+    // 이슈 작업 폴더의 사본은 늘 함께 지우므로 알리지 않는다. 전체 목록은 단건 cleanup --dry-run 의 ignoredFiles 에 있다.
+    const ignored = facts.ignoredFiles.filter((file) => !file.startsWith(`${WORKSPACE_DIR}/`));
+    return {
+      result: 'would-remove',
+      reasons: [
+        ...facts.remoteKeepReasons.map((r) => `원격 브랜치를 남김: ${r}`),
+        ...(ignored.length ? [`git 이 무시하는 파일도 함께 지움: ${ignored.slice(0, 5).join(' ')}${ignored.length > 5 ? ` 외 ${ignored.length - 5}개` : ''}`] : []),
+      ],
+    };
+  }
 
   const done = single(script, target, '--head', facts.headSha);
   if (done.error) return failed(done.error);

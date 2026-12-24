@@ -1,7 +1,7 @@
 import '../../../tests/isolate-git-env.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -167,6 +167,29 @@ exec git "$@"
   assert.ok(existsSync(w.wt(1)) && w.has('feat/1-x').every(Boolean));
 });
 
+test('경로를 읽을 수 없는 워크트리가 있어도 나머지를 정리한다', { skip: process.getuid?.() === 0 && 'root 는 권한 검사를 받지 않는다' }, (t) => {
+  const w = world(t);
+  w.merge(w.work(1));
+  const closed = path.join(w.tmp, 'closed');
+  mkdirSync(closed);
+  w.git(w.repo, 'worktree', 'add', '-q', '-b', 'feat/2-x', path.join(closed, 'wt'), 'main');
+  chmodSync(closed, 0o000);
+  const r = w.sweep();
+  chmodSync(closed, 0o755);
+  assert.deepEqual(r.result, { 'feat/1-x': 'removed', 'feat/2-x': 'kept' }, r.stderr);
+  assert.deepEqual(r.by['feat/2-x'].reasons, ['경로를 읽지 못함(EACCES)']);
+});
+
+test('dry-run 은 함께 지워질 gitignore 대상을 알린다', (t) => {
+  const w = world(t);
+  w.merge(w.work(1));
+  writeFileSync(path.join(w.repo, '.git', 'info', 'exclude'), '.env\n.issue/\n');
+  writeFileSync(path.join(w.wt(1), '.env'), 'X=1\n');
+  mkdirSync(path.join(w.wt(1), '.issue'));
+  writeFileSync(path.join(w.wt(1), '.issue', 'plan.md'), 'x\n');
+  assert.deepEqual(w.sweep('--dry-run').by['feat/1-x'].reasons, ['git 이 무시하는 파일도 함께 지움: .env']);
+});
+
 test('번호를 주면 그 이슈의 워크트리만 본다', (t) => {
   const w = world(t);
   for (const n of [1, 2]) w.merge(w.work(n));
@@ -263,6 +286,16 @@ test('남은 base-tree 는 정리하되 미커밋 변경이나 진행 중인 mer
   assert.ok(existsSync(base));
   assert.equal(w.sweep('1').result.base, 'removed', '번호로 한정해도 base-tree 는 본다');
   assert.deepEqual([existsSync(base), w.registered(base)], [false, false]);
+
+  assert.equal(w.cli(['base-tree']).code, 0);
+  writeFileSync(path.join(base, 'staged.txt'), 'only in index\n');
+  w.git(base, 'add', 'staged.txt');
+  rmSync(base, { recursive: true });
+  assert.deepEqual(w.sweep().by.base.reasons, ['stage 된 변경이 있거나 확인하지 못함']);
+  w.git(w.repo, 'worktree', 'prune');
+  assert.equal(w.cli(['base-tree']).code, 0);
+  rmSync(base, { recursive: true });
+  assert.equal(w.sweep().result.base, 'removed', '폴더만 사라진 base-tree 등록도 정리한다');
 });
 
 test('base-tree 를 안에 품은 워크트리는 dry-run 과 실제 실행에서 똑같이 남고 base-tree 만 지운다', (t) => {
