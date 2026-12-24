@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "issue": 617,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "afd90cd4b6bd8e1fadb96bef7b034d81a3160a18",
+  "reviewedSha": "f6b4635ad8df0ed7543e0b080047dd329bbb43fb",
+  "coverage": {
+    "total_files": 15,
+    "reviewed_files": 15,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "skills/issue-merge/scripts/issue-merge-sweep.mjs",
+      "start_line": 64,
+      "end_line": 70,
+      "category": "bug",
+      "severity": "medium",
+      "content": "폴더가 없는 등록을 지울 때 그 등록 안의 서브모듈 git 폴더를 확인하지 않아, 서브모듈에만 있는 커밋이 경고 없이 영구 삭제된다. 링크된 워크트리에서 초기화한 서브모듈의 저장소는 `.git/worktrees/<이름>/modules/` 에 있고, 폴더가 사라진 뒤의 `git worktree remove` 는 이 폴더까지 지운다. 폴더가 있을 때는 git 이 서브모듈이 든 워크트리의 제거를 거부하므로, 폴더가 없는 경로에서만 보호가 빠진다. `stagedOnly` 는 상위 저장소의 index 만 보고, 워크트리에서 서브모듈에 만든 미push 커밋은 상위 index 에 나타나지 않는다. 임시 저장소에서 재현했다: 서브모듈에 push 하지 않은 커밋을 만들고 워크트리 폴더만 지운 뒤 `cleanup-merged 2` 를 실행하면 결과가 사유 없는 `removed` 이고 modules 폴더가 사라진다. PR 이 merge 되지 않은 등록도 등록만 지우는 경로로 같은 함수를 탄다. 등록 폴더에 비어 있지 않은 `modules` 가 있으면 stage 된 변경처럼 사유와 함께 남기는 것이 안전하다. 단건 `cleanup` 의 missing 경로도 같은 판정이 필요하다."
+    },
+    {
+      "path": "skills/issue-merge/scripts/issue-merge.mjs",
+      "start_line": 1580,
+      "end_line": 1580,
+      "category": "bug",
+      "severity": "low",
+      "content": "`missingWorktree` 가 부르는 `lstatSync` 는 ENOENT 가 아닌 오류를 던지는데 여기서 잡지 않는다. 상위 폴더를 읽을 권한이 없는 경로로 단건 `cleanup --worktree <경로> --dry-run` 을 부르면 예전의 \"워크트리를 찾을 수 없다\" 한 줄 대신 처리되지 않은 EACCES 예외와 Node 스택이 나온다(임시 저장소에서 재현). 일괄 정리의 `sweepTargets` 는 같은 오류를 잡아 사유로 바꾸므로 단건도 오류 코드를 담은 한국어 사유로 멈추는 편이 맞다."
+    }
+  ]
+}

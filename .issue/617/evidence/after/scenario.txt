@@ -1,0 +1,48 @@
+준비: #1 merge commit, #2 squash+원격 삭제, #3 PR 열림, #4 PR 없음, #5 merge 뒤 미커밋 변경, #6 merge 뒤 추가 커밋, #7 merge 뒤 폴더 사라짐
+
+워크트리 등록: repo-issue-1 repo-issue-2 repo-issue-3 repo-issue-4 repo-issue-5 repo-issue-6 repo-issue-7
+폴더: #1 #2 #3 #4 #5 #6
+로컬 브랜치: feat/1-x feat/2-x feat/3-x feat/4-x feat/5-x feat/6-x feat/7-x main
+원격 브랜치: feat/1-x feat/3-x feat/4-x feat/5-x feat/6-x feat/7-x main
+
+$ issue-merge.mjs inventory
+exit 0
+후보 feat/2-x pr=MERGED ahead=1
+후보 feat/3-x pr=OPEN ahead=1
+후보 feat/4-x pr=없음 ahead=1
+후보 feat/6-x pr=MERGED ahead=2
+제외 feat/1-x: 기본 브랜치(main)보다 앞선 커밋이 없음 — 합칠 변경이 없다
+제외 feat/5-x: 기본 브랜치(main)보다 앞선 커밋이 없음 — 합칠 변경이 없다
+제외 feat/7-x: 기본 브랜치(main)보다 앞선 커밋이 없음 — 합칠 변경이 없다
+
+$ issue-merge.mjs cleanup-merged --dry-run
+exit 0
+| 워크트리 | 브랜치 | PR | 결과 | 내용 |
+| --- | --- | --- | --- | --- |
+| <tmp>/repo-issue-1 | feat/1-x | #101 | 정리 예정 | - |
+| <tmp>/repo-issue-2 | feat/2-x | #102 | 정리 예정 | - |
+| <tmp>/repo-issue-3 | feat/3-x | #103 | 남김 | PR 이 merge 되지 않음(OPEN) |
+| <tmp>/repo-issue-4 | feat/4-x | - | 남김 | PR 이 없음 |
+| <tmp>/repo-issue-5 | feat/5-x | #105 | 남김 | 미커밋 변경 있음 |
+| <tmp>/repo-issue-6 | feat/6-x | #106 | 남김 | 원격 브랜치 HEAD 가 merge 된 head 와 다름 |
+| <tmp>/repo-issue-7 | feat/7-x | #107 | 정리 예정 | - |
+워크트리 등록: repo-issue-1 repo-issue-2 repo-issue-3 repo-issue-4 repo-issue-5 repo-issue-6 repo-issue-7
+폴더: #1 #2 #3 #4 #5 #6
+로컬 브랜치: feat/1-x feat/2-x feat/3-x feat/4-x feat/5-x feat/6-x feat/7-x main
+원격 브랜치: feat/1-x feat/3-x feat/4-x feat/5-x feat/6-x feat/7-x main
+
+$ issue-merge.mjs cleanup-merged
+exit 0
+| 워크트리 | 브랜치 | PR | 결과 | 내용 |
+| --- | --- | --- | --- | --- |
+| <tmp>/repo-issue-1 | feat/1-x | #101 | 정리함 | - |
+| <tmp>/repo-issue-2 | feat/2-x | #102 | 정리함 | - |
+| <tmp>/repo-issue-3 | feat/3-x | #103 | 남김 | PR 이 merge 되지 않음(OPEN) |
+| <tmp>/repo-issue-4 | feat/4-x | - | 남김 | PR 이 없음 |
+| <tmp>/repo-issue-5 | feat/5-x | #105 | 남김 | 미커밋 변경 있음 |
+| <tmp>/repo-issue-6 | feat/6-x | #106 | 남김 | 원격 브랜치 HEAD 가 merge 된 head 와 다름 |
+| <tmp>/repo-issue-7 | feat/7-x | #107 | 정리함 | - |
+워크트리 등록: repo-issue-3 repo-issue-4 repo-issue-5 repo-issue-6
+폴더: #3 #4 #5 #6
+로컬 브랜치: feat/3-x feat/4-x feat/5-x feat/6-x main
+원격 브랜치: feat/3-x feat/4-x feat/5-x feat/6-x main
