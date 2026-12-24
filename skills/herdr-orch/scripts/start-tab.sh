@@ -73,7 +73,7 @@ SESSION="$(dirname "$0")/session-launch.mjs"
 ROLE=start CONFIGURED=
 case $NAME in merge-*) ROLE=merge;; esac
 [ -n "${LAUNCH:-}" ] || CONFIGURED=$(node "$SESSION" launch "$ROLE") || exit 1
-PROMPT=$(node "$SESSION" prompt "$CONFIGURED" "$PROMPT") || exit 1
+PROMPT=$(node "$SESSION" prompt "${LAUNCH:-$CONFIGURED}" "$PROMPT") || exit 1
 SEND=$PROMPT
 if [ "${PROMPT:0:1}" = / ] && [ ${#PROMPT} -gt 700 ]; then
   SEND=$(python3 -I "$(dirname "$0")/long-prompt.py" "$PROMPT" "$NAME")

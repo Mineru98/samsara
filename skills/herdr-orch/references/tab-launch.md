@@ -25,7 +25,7 @@ WORKTREE=<경로> scripts/start-tab.sh issue-<N> "#<N> start: <짧은 제목>" "
 실행 명령과 공통 지시(#621). 키와 값은 `docs/configuration.md` 의 `하위 세션 실행 설정` 에 있다.
 
 - 실행 명령은 `LAUNCH` → 저장소·사용자 설정 `session.start`(agent 이름이 `merge-` 로 시작하면 `session.merge`) → 기본값 순서다. 사용자가 이번에 도구나 모델을 지정했으면 `LAUNCH` 로 넘긴다. 저장된 설정과 같은 모드·모델을 프롬프트에 다시 적지 않는다.
-- 설정이 도구를 바꾸면 `/issue-…` 와 `$issue-…` 의 첫 글자도 그 도구에 맞게 바꾼다.
+- 설정이나 `LAUNCH` 가 도구를 정하면 `/issue-…` 와 `$issue-…` 의 첫 글자도 그 도구에 맞게 바꾼다.
 - 저장소 설정의 `session.instructions`(공통 지시 파일)·`git.baseBranch`·`merge.noCi` 는 `start-tab.sh` 가 첫 프롬프트 끝에 한 번 붙인다. 호출하는 쪽에서 같은 내용을 덧붙이지 않는다. 합친 프롬프트가 700자를 넘으면 아래 긴 슬래시 프롬프트 규칙을 그대로 따른다.
 - 설정값이 잘못됐거나 공통 지시 파일이 없거나 저장소 밖이면 workspace 와 tab 을 열지 않고 `✗ <원인>` 과 exit 1 로 끝난다. 원인을 사용자에게 알리고 설정이나 파일을 고친 뒤 다시 실행한다.
 

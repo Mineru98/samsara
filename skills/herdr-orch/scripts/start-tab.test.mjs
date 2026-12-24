@@ -299,6 +299,7 @@ for (const [what, settings, name, env, command, sent] of [
   ['cx 면 스킬 호출 글자도 $', { start: { runner: 'cx', model: 'sol' } }, 'issue-901', {}, 'cx --mode=dev --model sol -c model_reasoning_effort=high', '$issue-start #901'],
   ['ORCH=codex 의 runner 기본값은 cx', { start: { effort: 'low' } }, 'issue-901', { ORCH: 'codex' }, 'cx --mode=dev --model gpt-6.1-terra -c model_reasoning_effort=low', '$issue-start #901'],
   ['LAUNCH 우선', { start: START }, 'issue-901', { LAUNCH: 'cc --mode=dev --model=fable' }, 'cc --mode=dev --model=fable', '/issue-start #901'],
+  ['LAUNCH 가 cx 면 스킬 호출 글자도 $', {}, 'issue-901', { LAUNCH: 'cx --model sol' }, 'cx --model sol', '$issue-start #901'],
   ['LAUNCH 면 잘못된 실행 설정을 읽지 않음', { start: { model: 'a;b' } }, 'issue-901', { LAUNCH: 'cc' }, 'cc', '/issue-start #901'],
   ['merge agent 는 session.merge', { start: START, merge: { model: 'sol' } }, 'merge-901', {}, 'cc --mode=dev --model=sol --effort=high', '/issue-start #901'],
   ['merge 설정이 없으면 지금 기본값', { start: START }, 'merge-901', {}, 'cc --mode=dev --model=opus', '/issue-start #901'],
@@ -357,6 +358,12 @@ test('공통 지시를 붙여 700자를 넘으면 명령과 대상만 남기고 
 test('저장소 설정의 git.baseBranch 와 merge.noCi 를 새 키 없이 그대로 전달한다', (t) => {
   const r = run(t, [], 'issue-901', { prompt: '/issue-start #901', setup: configured({ git: { baseBranch: 'dev' }, merge: { noCi: true } }) });
   assert.equal(r.sent, '/issue-start #901 — 저장소 설정: 기준 브랜치 dev, GitHub CI 없음(merge.noCi=true).', r.stderr);
+});
+
+test('형식이 틀린 git.baseBranch 와 merge.noCi 는 전달하지 않고 tab 을 막지도 않는다', (t) => {
+  const r = run(t, [], 'issue-901', { prompt: '/issue-start #901', setup: configured({ git: { baseBranch: 5 }, merge: { noCi: 'true' } }) });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.sent, '/issue-start #901');
 });
 
 for (const [what, file, cause] of [

@@ -54,15 +54,19 @@ function launchCommand(role) {
   return words.map(quote).join(' ');
 }
 
-/** 저장소 설정에서만 읽는 값. 공통 지시 파일은 저장소마다 다르고, 기준 브랜치와 CI 유무도 저장소 설정이 정본이다. */
-function repoValue(repo, key) {
-  if (!repo) return undefined;
-  return resolveSettingValue(key, { sources: [{ source: 'repo', file: repo.file, settings: readSettingsFile(repo.file) }] }).value;
+/** 저장소 설정에 이미 있는 기준 브랜치와 CI 유무. 형식이 틀린 값은 다른 reader 처럼 없는 것으로 보고 tab 을 막지 않는다. */
+function repoFacts(repo) {
+  const { git, merge } = repo ? readSettingsFile(repo.file) : {};
+  return {
+    base: typeof git?.baseBranch === 'string' ? git.baseBranch : '',
+    noCi: typeof merge?.noCi === 'boolean' ? merge.noCi : null,
+  };
 }
 
-/** 저장소 안의 일반 파일이면 절대 경로. 링크를 푼 실제 위치가 밖이면 거절한다. */
+/** 저장소 안의 일반 파일이면 절대 경로. 파일은 저장소마다 다르므로 저장소 설정에서만 읽는다. 링크를 푼 실제 위치가 밖이면 거절한다. */
 function instructionsFile(repo) {
-  const relative = repoValue(repo, 'session.instructions');
+  if (!repo) return null;
+  const { value: relative } = resolveSettingValue('session.instructions', { sources: [{ source: 'repo', file: repo.file, settings: readSettingsFile(repo.file) }] });
   if (relative == null) return null;
   const fail = (why) => { throw new Error(`공통 지시 파일을 쓸 수 없다: ${relative} — ${why}. ${repo.file} 의 session.instructions 를 고친다`); };
   if (path.isAbsolute(relative)) fail('저장소 루트 기준 상대 경로여야 한다');
@@ -86,12 +90,11 @@ function instructionsFile(repo) {
 function sessionPrompt(command, prompt) {
   const repo = repoLocation();
   const facts = [];
-  const base = repoValue(repo, 'git.baseBranch');
+  const { base, noCi } = repoFacts(repo);
   if (base) facts.push(`기준 브랜치 ${base}`);
-  const noCi = repoValue(repo, 'merge.noCi');
   if (noCi != null) facts.push(noCi ? 'GitHub CI 없음(merge.noCi=true)' : 'GitHub CI 있음(merge.noCi=false)');
   const file = instructionsFile(repo);
-  // 설정이 도구를 바꾸면 스킬을 부르는 첫 글자도 그 도구에 맞춘다: cc 는 /, cx 는 $
+  // 설정이나 LAUNCH 가 도구를 바꾸면 스킬을 부르는 첫 글자도 그 도구에 맞춘다: cc 는 /, cx 는 $
   const sigil = { cc: '/', cx: '$' }[command.split(' ')[0]];
   const text = sigil ? prompt.replace(/^[/$](?=(?:samsara:)?issue-)/, () => sigil) : prompt;
   const notes = [
@@ -105,7 +108,7 @@ const [command, ...args] = process.argv.slice(2);
 try {
   if (command === 'launch' && Object.hasOwn(DEFAULTS, args[0] ?? '')) console.log(launchCommand(args[0]));
   else if (command === 'prompt' && args.length === 2) console.log(sessionPrompt(...args));
-  else if (command === 'no-ci') console.log(repoValue(repoLocation(), 'merge.noCi') ?? '');
+  else if (command === 'no-ci') console.log(repoFacts(repoLocation()).noCi ?? '');
   else throw new Error('사용법: session-launch.mjs launch <start|merge> | prompt <실행 명령> <프롬프트> | no-ci');
 } catch (error) {
   console.error(`✗ ${redact(error.message)}`);
