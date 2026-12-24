@@ -254,7 +254,7 @@ node <skill>/scripts/issue-merge.mjs inventory
 
 기본 브랜치보다 앞선 커밋이 없는 워크트리는 **자동으로 빠진다.** 합칠 변경이 없기 때문이다. `excluded` 의 사유를 회차 보고에 한 줄로 남긴다.
 
-`count` 가 0 이거나 남은 후보의 PR 이 모두 `MERGED` 면 합칠 것이 없다. 계획·서브에이전트 없이 `base-tree --remove` 와 `cleanup-merged` 만 실행하고(`references/verify-and-close.md` 6절) 표와 제외 사유를 보고한 뒤 끝낸다.
+`count` 가 0 이거나 남은 후보의 PR 이 모두 `MERGED` 면 합칠 것이 없다. 계획·서브에이전트 없이 `cleanup-merged` 만 실행하고(`references/verify-and-close.md` 6절) 표와 제외 사유를 보고한 뒤 끝낸다.
 
 세부는 `references/inventory.md`.
 
