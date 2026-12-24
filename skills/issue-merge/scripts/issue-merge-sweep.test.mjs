@@ -291,6 +291,41 @@ test('base-tree 에 서브모듈 저장소가 있으면 다른 로컬 브랜치�
   assert.equal(w.git(lib, 'log', '-1', '--format=%s', 'side'), 'only-here.txt');
 });
 
+test('base-tree 의 gitlink 경로에 직접 clone 한 저장소의 미푸시 커밋을 보존한다', (t) => {
+  const w = world(t);
+  const sub = path.join(w.tmp, 'sub');
+  w.git(w.tmp, 'init', '-q', '-b', 'main', sub);
+  w.commit(sub, 'lib.txt');
+  const pinned = w.git(sub, 'rev-parse', 'HEAD');
+  const gitlink = 'local lib';
+  w.git(w.repo, '-c', 'protocol.file.allow=always', 'submodule', '--quiet', 'add', sub, gitlink);
+  w.git(w.repo, 'commit', '-q', '-m', 'submodule');
+  w.git(w.repo, 'push', '-q', 'origin', 'main');
+  assert.equal(w.cli(['base-tree']).code, 0);
+  const base = path.join(w.repo, '.issue', 'merge', 'base');
+  const lib = path.join(base, gitlink);
+  assert.equal(w.git(base, 'ls-files', '--stage', '--', gitlink), `160000 ${pinned} 0\t${gitlink}`);
+  assert.equal(w.sweep('--dry-run').result.base, 'would-remove', '비어 있는 gitlink 경로는 정리할 수 있다');
+
+  w.git(base, 'clone', '-q', sub, lib);
+  w.git(lib, 'checkout', '-q', '-b', 'side');
+  w.commit(lib, 'only-here.txt');
+  const local = w.git(lib, 'rev-parse', 'HEAD');
+  w.git(lib, 'checkout', '-q', '--detach', pinned);
+  assert.equal(w.git(base, 'status', '--porcelain', '-uall'), '');
+  assert.equal(existsSync(w.git(base, 'rev-parse', '--path-format=absolute', '--git-path', 'modules')), false);
+  assert.equal(w.git(lib, 'ls-remote', 'origin', 'refs/heads/side'), '');
+
+  const check = (...args) => {
+    const { code, by, stderr } = w.sweep(...args);
+    assert.equal(code, 0, stderr);
+    const commit = existsSync(path.join(lib, '.git')) ? w.git(lib, 'rev-parse', 'refs/heads/side^{commit}') : null;
+    return { result: by.base.result, reasons: by.base.reasons, registered: w.registered(base), commit };
+  };
+  const kept = { result: 'kept', reasons: ['등록에 서브모듈 저장소가 남아 있음'], registered: true, commit: local };
+  assert.deepEqual({ dryRun: check('--dry-run'), run: check() }, { dryRun: kept, run: kept });
+});
+
 test('보호 브랜치와 이슈 번호를 읽을 수 없는 워크트리는 건드리지 않는다', (t) => {
   const w = world(t);
   for (const branch of ['dev', 'release/v1.2.3', 'evidence/issue-5', 'spike']) {

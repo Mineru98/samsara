@@ -151,6 +151,16 @@ function baseTreeBusy(root, target) {
     if (status.out) return '미커밋 변경 있음';
     // 서브모듈의 다른 로컬 브랜치에만 있는 커밋은 git status 에 나오지 않는다.
     if (registrationState(root, target.path).submodules) return SUBMODULES;
+    // 직접 clone 하면 modules 등록이 없다. gitlink 경로는 파일명 바이트 그대로 확인한다.
+    const index = git(['ls-files', '--stage', '-z'], { cwd: target.path, encoding: 'latin1' });
+    if (index.code !== 0) return '작업 트리 상태를 읽지 못함';
+    const prefix = Buffer.from(target.path + path.sep);
+    for (const row of index.out.split('\0')) {
+      if (!row.startsWith('160000 ')) continue;
+      const at = Buffer.concat([prefix, Buffer.from(row.slice(row.indexOf('\t') + 1), 'latin1')]);
+      const entry = lstatSync(at, { throwIfNoEntry: false });
+      if (entry && (!entry.isDirectory() || readdirSync(at).length)) return SUBMODULES;
+    }
   } else {
     const why = registrationKept(missingWorktree(root, target.path));
     if (why) return why;
