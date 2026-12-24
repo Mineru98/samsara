@@ -1,0 +1,6 @@
+herdr 0.9.5
+제거 전: [ '메인 체크아웃 workspace', '워크트리 workspace' ]
+결과: { worktreeRemoved: true, closed: true, reason: null }
+제거 뒤: [ '메인 체크아웃 workspace' ]
+다른 workspace 와 tab 수 그대로: true
+정리 뒤 남은 임시 workspace: 0
