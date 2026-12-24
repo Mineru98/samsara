@@ -1,0 +1,3 @@
+# samsara 0.4.12 로 fetch, worktree 를 마친 뒤 (코드 수정 전, 70cb48ad)
+$ gh api repos/Mineru98/samsara/issues/623 --jq "{state,status,labels}"
+{"labels":["enhancement","status:in-process","version:0.4.13"],"state":"open","status":{"category":"backlog","id":2,"name":"Backlog"}}
