@@ -1,0 +1,23 @@
+# 수정한 스크립트로 실제 #623 단계별 확인
+# Active 목록 = is:issue is:open (category:planned OR category:started) — GitHub 문서의 Active 필터 정의
+# 검색 색인은 늦게 갱신되므로 status:"<이름>" 검색에 #623 이 나온 뒤 Active 를 조회했다
+$ (준비) 재현 상태인 Backlog 로 되돌림
+  state=open status=Backlog label=status:in-process
+  색인된 상태가 Backlog: true / Active 목록에 #623: false
+$ issue-start.mjs fetch 623 --dry-run
+  exit 0
+  state=open status=Backlog label=status:in-process
+$ issue-start.mjs fetch 623 --no-status
+  exit 0
+  state=open status=Backlog label=status:in-process
+$ issue-start.mjs fetch 623
+  exit 0
+  state=open status=Todo label=status:plan
+  색인된 상태가 Todo: true / Active 목록에 #623: true
+$ issue-start.mjs worktree 623 --dry-run
+  exit 0
+  state=open status=Todo label=status:plan
+$ issue-start.mjs worktree 623  (이미 만든 워크트리에 다시 들어감)
+  exit 0
+  state=open status=In progress label=status:in-process
+  색인된 상태가 In progress: true / Active 목록에 #623: true
