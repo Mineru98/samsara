@@ -419,6 +419,35 @@ test('base-tree 의 무시 폴더 아래에 중첩 .git 파일 또는 bare 저�
   kept();
 });
 
+test('base-tree 최상위의 별도 bare 저장소에만 있는 커밋을 보존한다', (t) => {
+  const w = world(t);
+  writeFileSync(path.join(w.repo, '.git', 'info', 'exclude'), '/HEAD\n/config\n/objects/\n/refs/\n');
+  const created = w.cli(['base-tree']);
+  assert.equal(created.code, 0, created.stderr);
+  const base = created.json.path;
+  const dotGit = path.join(base, '.git');
+  const registration = readFileSync(dotGit, 'utf8');
+  w.git(w.tmp, 'init', '-q', '--bare', '--template=', '-b', 'main', base);
+  const bare = (...args) => w.git(base, `--git-dir=${base}`, ...args);
+  const tree = bare('mktree');
+  const local = bare('commit-tree', tree, '-m', 'only in the bare repository');
+  bare('update-ref', 'refs/heads/main', local);
+  assert.equal(bare('rev-parse', '--is-bare-repository'), 'true');
+  assert.equal(readFileSync(dotGit, 'utf8'), registration);
+  assert.equal(w.git(base, 'status', '--porcelain', '-uall'), '');
+  assert.equal(spawnSync('git', ['cat-file', '-t', local], { cwd: w.repo, env: w.env }).status, 128);
+
+  for (const args of [['--dry-run'], []]) {
+    const { code, by, stderr } = w.sweep(...args);
+    assert.equal(code, 0, stderr);
+    assert.deepEqual([by.base.result, by.base.reasons], ['kept', ['base-tree 안에 다른 Git 저장소가 있음']]);
+    assert.ok(w.registered(base));
+    assert.equal(readFileSync(dotGit, 'utf8'), registration);
+    assert.equal(bare('rev-parse', 'refs/heads/main^{commit}'), local);
+    assert.equal(bare('cat-file', '-t', local), 'commit');
+  }
+});
+
 test('base-tree 정리는 무시 폴더의 symlink 를 따라가지 않는다', { skip: process.platform === 'win32' && 'POSIX symlink 전용' }, (t) => {
   const w = world(t);
   const { base, modules } = baseWithIgnoredFiles(w);

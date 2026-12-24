@@ -166,13 +166,13 @@ function hasNestedRepository(top, expected) {
       if (!isTop) {
         const marker = lstatSync(child(dir, dotGit), { throwIfNoEntry: false });
         if (marker?.isDirectory() || marker?.isFile()) return true;
-        // bare 저장소는 .git 없이 자체 폴더에 HEAD, objects, refs 를 둔다.
-        const has = (name, type) => {
-          const key = Buffer.from(name);
-          return entries.some((e) => e.name.equals(key) && (e[type]() || e.isSymbolicLink()));
-        };
-        if (has('HEAD', 'isFile') && has('objects', 'isDirectory') && has('refs', 'isDirectory')) return true;
       }
+      // bare 저장소는 .git 없이 자체 폴더에 HEAD, objects, refs 를 둔다.
+      const has = (name, type) => {
+        const key = Buffer.from(name);
+        return entries.some((e) => e.name.equals(key) && (e[type]() || e.isSymbolicLink()));
+      };
+      if (has('HEAD', 'isFile') && has('objects', 'isDirectory') && has('refs', 'isDirectory')) return true;
       for (const entry of entries) {
         if (!entry.isDirectory() || (isTop && entry.name.equals(dotGit))) continue;
         const next = child(dir, entry.name);
