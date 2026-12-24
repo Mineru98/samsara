@@ -123,8 +123,11 @@ export function sweepTargets(root, { issues = null } = {}) {
 /** base-tree 를 지우면 안 되는 사유. 진행 중인 merge 가 쓰고 있을 수 있다. */
 function baseTreeBusy(root, target) {
   if (target.locked) return '잠긴 워크트리';
-  const head = nativeGitProvider.list({ repositoryRoot: root }).find((w) => w.path === target.path)?.head;
+  const all = nativeGitProvider.list({ repositoryRoot: root });
+  const head = all.find((w) => w.path === target.path)?.head;
   if (!head) return '등록이 이미 없음';
+  // 안쪽 워크트리는 gitignore 대상 폴더에 있어 바깥의 git status 에 나오지 않는다.
+  if (all.some((w) => w.path !== target.path && isWithin(target.path, w.path))) return '다른 워크트리를 안에 품고 있음';
   if (unreferenced(root, head)) return UNREFERENCED;
   if (!absent(target.path)) {
     if (isWithin(realpathSync(target.path), realpathSync(process.cwd()))) return '현재 작업 중인 워크트리';

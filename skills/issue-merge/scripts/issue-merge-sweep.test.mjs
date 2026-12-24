@@ -307,6 +307,20 @@ test('base-tree 를 안에 품은 워크트리는 dry-run 과 실제 실행에�
   assert.deepEqual(w.sweep().result, { 'feat/1-x': 'removed' });
 });
 
+test('base-tree 안에 다른 워크트리가 있으면 바깥 base-tree 를 지우지 않아 안쪽의 미커밋 변경이 남는다', (t) => {
+  const w = world(t);
+  writeFileSync(path.join(w.repo, '.git', 'info', 'exclude'), '.issue/\n');
+  assert.equal(w.cli(['base-tree']).code, 0);
+  const outer = path.join(w.repo, '.issue', 'merge', 'base');
+  assert.equal(w.cli(['base-tree'], outer).code, 0);
+  const inner = path.join(outer, '.issue', 'merge', 'base');
+  writeFileSync(path.join(inner, 'wip.txt'), 'wip\n');
+  const reasons = () => Object.fromEntries(w.cli(['cleanup-merged']).json.items.map((i) => [i.path, i.reasons]));
+  const expected = { [outer]: ['다른 워크트리를 안에 품고 있음'], [inner]: ['미커밋 변경 있음'] };
+  assert.deepEqual(reasons(), expected);
+  assert.ok(existsSync(path.join(inner, 'wip.txt')));
+});
+
 test('연결된 herdr workspace 에서 agent 가 작업 중이면 워크트리를 지우지 않는다', (t) => {
   const w = world(t);
   for (const n of [1, 2]) w.merge(w.work(n));
