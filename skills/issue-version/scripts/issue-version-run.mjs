@@ -121,11 +121,23 @@ function ghJson(root, args, what) {
   return hold('GITHUB_UNVERIFIED', `${what} 조회하지 못했다: ${r.err || '응답이 JSON 이 아니다'}`);
 }
 
-/** 이 저장소의 release 브랜치 PR. 포크의 같은 이름 브랜치는 뺀다. 열린 것이 없으면 가장 나중 것이다. */
+/** 이 저장소의 release 브랜치 PR 을 나중 것부터 돌려준다. 포크의 같은 이름 브랜치는 뺀다. */
+function releasePrs(root, base, branch) {
+  return ghJson(root, ['pr', 'list', '--head', branch, '--base', base, '--state', 'all', '--limit', '50', '--json', PR_FIELDS], 'bump PR 을')
+    .filter((pr) => pr.isCrossRepository === false && pr.headRefName === branch)
+    .sort((a, b) => b.number - a.number);
+}
+
+/** 이어 갈 PR. 열린 것이 없으면 가장 나중 것이다. */
 function findPr(root, base, branch) {
-  const list = ghJson(root, ['pr', 'list', '--head', branch, '--base', base, '--state', 'all', '--limit', '50', '--json', PR_FIELDS], 'bump PR 을')
-    .filter((pr) => pr.isCrossRepository === false && pr.headRefName === branch);
-  return list.find((pr) => pr.state === 'OPEN') ?? list.sort((a, b) => b.number - a.number)[0] ?? null;
+  const list = releasePrs(root, base, branch);
+  return list.find((pr) => pr.state === 'OPEN') ?? list[0] ?? null;
+}
+
+/** merge 된 PR. 그 뒤에 닫힌 PR 이 더 있어도 찾는다. 열린 PR 이 있으면 브랜치를 아직 쓰는 중이라 null 이다. */
+function findMergedPr(root, base, branch) {
+  const list = releasePrs(root, base, branch);
+  return list.some((pr) => pr.state === 'OPEN') ? null : list.find((pr) => pr.state === 'MERGED') ?? null;
 }
 
 function viewPr(root, number) {
@@ -200,7 +212,7 @@ function resolveTarget(root, context, level, { until, remoteHead }) {
     return { version: context.tagVersion, level, resumed: true };
   }
   // 태그가 없는 저장소에서는 방향만으로 bump PR 이 merge 됐는지 알 수 없다.
-  if (!tag && fileVersions.length === 1 && findPr(root, base, `release/v${fileVersions[0]}`)?.state === 'MERGED') {
+  if (!tag && fileVersions.length === 1 && findMergedPr(root, base, `release/v${fileVersions[0]}`)) {
     return { version: fileVersions[0], level, resumed: true };
   }
   const { next, unparseable } = computeNext(context, level);
@@ -436,8 +448,8 @@ function cleanupBranch(root, version) {
   const base = baseBranch(root);
   const branch = `release/v${version}`;
   const report = (where, result) => console.log(`BRANCH_${where}=${result}`);
-  const pr = findPr(root, base, branch);
-  if (pr?.state !== 'MERGED') {
+  const pr = findMergedPr(root, base, branch);
+  if (!pr) {
     report('LOCAL', 'kept');
     report('REMOTE', 'kept');
     console.error(`! ${branch} 의 merge 된 PR 이 없어 브랜치를 지우지 않았다.`);

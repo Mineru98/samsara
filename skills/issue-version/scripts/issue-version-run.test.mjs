@@ -458,3 +458,19 @@ test('#620 예전 PR 이 있어도 이번에 만든 PR 을 닫으면 새로 만�
   assert.equal(f.release().field('RUN_HOLD'), 'PR_NOT_OPEN');
   assert.equal(f.gh().prs.length, 2);
 });
+
+test('#620 merge 된 PR 뒤에 닫힌 PR 이 더 있어도 버전을 다시 올리지 않고 브랜치를 정리한다', (t) => {
+  for (const tagged of [true, false]) {
+    const f = fixture(t);
+    if (!tagged) {
+      f.git('push', '-q', 'origin', ':refs/tags/v0.3.2');
+      f.git('tag', '-d', 'v0.3.2');
+    }
+    f.cli('run', 'patch', '--until', 'merge');
+    const [merged] = f.gh().prs;
+    f.setGh({ prs: [merged, { ...merged, number: 2, state: 'CLOSED' }] });
+    const r = f.release();
+    assert.equal(r.code, 0, r.all);
+    assertReleased(f);
+  }
+});
