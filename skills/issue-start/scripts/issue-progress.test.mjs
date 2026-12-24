@@ -115,6 +115,10 @@ test('번호 목록으로 조회하고 버전과 함께 주면 합친다. 백분
   const f = fixture(t, batch());
   assert.equal(f.json('11', '#12', '17', '11').summary.percent, 66);
   assert.equal(f.json('--version', '1.2.3', '40', '11').summary.total, 9);
+  // (29 / 50) * 100 은 57.99… 라서 곱셈을 먼저 한다.
+  const many = Array.from({ length: 50 }, (_, i) => issue(i + 1, { state: i < 29 ? 'CLOSED' : 'OPEN', labels: [V] }));
+  f.set({ ...batch(), issues: Object.fromEntries(many) });
+  assert.equal(f.json('--version', '1.2.3').summary.percent, 58);
 });
 
 test('상태를 읽지 못한 이슈는 완료나 0 으로 세지 않고 확인 못 함으로 낸다', (t) => {
