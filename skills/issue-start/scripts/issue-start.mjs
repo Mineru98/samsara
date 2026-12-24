@@ -97,7 +97,7 @@ function usage(exitCode = 2, reason = '') {
   write(`사용법:
   node issue-start.mjs fetch <issue-number> [--repo <owner/name>] [--allow-pending-predecessors]
   node issue-start.mjs gate <issue-number> [--repo <owner/name>] [--allow-pending-predecessors]
-  node issue-start.mjs flow <issue-number> [--until pr|merge|release | --clear]
+  node issue-start.mjs flow <issue-number> [--until pr|merge|release | --clear] [--dry-run]
   node issue-start.mjs worktree <issue-number> [options]
   node issue-start.mjs guard [--issue <n>] [--message <커밋 메시지>]
   node issue-start.mjs commit-check [<issue-number>] [--scanner auto|builtin|gitleaks]
@@ -128,7 +128,7 @@ gate:
 flow:
   어디까지 묻지 않고 진행할지 정해 <git-common-dir>/samsara/flows/<번호>.json 에 기록한다.
   --until 이 없으면 저장소 설정 flow.until(pr|merge)을 쓰고, 둘 다 없으면 기록을 지운다(단계마다 묻는다).
-  --clear 는 기록을 지운다. 잘못된 값이면 아무것도 바꾸지 않고 exit 1.
+  --clear 는 기록을 지운다. --dry-run 은 정해질 값만 출력한다. 잘못된 값이면 아무것도 바꾸지 않고 exit 1.
 
 worktree options:
   --slug <slug>    브랜치 영문 slug (예: fab-tab-active-state). 생략 시 issue-<번호>
@@ -233,7 +233,7 @@ function cmdGate(number, root, opts) {
 function cmdFlow(number, root, opts) {
   if (opts.clear && opts.until !== undefined) usage(2, '--until 과 --clear 는 함께 쓰지 않는다');
   const flow = opts.clear ? { until: null, source: 'none' } : resolveFlowUntil(root, opts.until);
-  writeFlowRecord(root, number, flow);
+  if (!opts.dryRun) writeFlowRecord(root, number, flow);
   console.log(`FLOW_UNTIL=${flow.until ?? ''}`);
   console.log(`FLOW_SOURCE=${flow.source}`);
 }
@@ -1308,7 +1308,7 @@ const MODES = new Set([...NEEDS_NUMBER, 'guard', 'commit-check', 'branch-push', 
 const MODE_OPTIONS = {
   fetch: ['issue', 'repo', 'allow-pending-predecessors', 'no-status', 'dry-run'],
   gate: ['issue', 'repo', 'allow-pending-predecessors'],
-  flow: ['issue', 'until', 'clear'],
+  flow: ['issue', 'until', 'clear', 'dry-run'],
   worktree: ['issue', 'slug', 'prefix', 'branch', 'base', 'layout', 'path', 'allow-missing-paths', 'allow-pending-predecessors',
     'recover', 'dismiss', 'no-status', 'repo', 'dry-run'],
   environment: ['issue', 'check', 'teardown', 'approve-hook', 'timeout', 'approve-cache', 'revoke-hook', 'revoke-cache'],

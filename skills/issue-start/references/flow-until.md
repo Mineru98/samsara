@@ -14,18 +14,20 @@
 - 우선순위는 옵션 → 저장소 설정 `flow.until` → 없음이다. 없으면 기존 질문 흐름 그대로다.
 - 저장소 설정은 `pr`·`merge` 만 받는다. 릴리즈는 되돌리기 어려워 `release` 는 옵션으로만 받는다. 사용자 설정(`~/.issue/settings.json`)의 값은 읽지 않는다.
 
-## 시작할 때 — `fetch` 보다 먼저
+## 시작할 때
 
-인자에서 `--until <값>` 을 떼어 낸 나머지로 이슈 번호를 판별한다. 옵션이 없어도 아래 명령을 실행한다. 지난 착수의 기록을 지우고 저장소 설정을 반영하기 위해서다.
+인자에서 `--until <값>` 과 `— 이 tab 은 PR 까지만 한다` 문구를 떼어 낸 나머지로 이슈 번호를 판별한다. 옵션이 없어도 아래 명령을 실행한다. 지난 착수의 기록을 지우고 저장소 설정을 반영하기 위해서다.
 
 ```bash
-node <skill>/scripts/issue-start.mjs flow {issue_number} [--until <값>]   # FLOW_UNTIL= · FLOW_SOURCE=option|repo|none
+node <skill>/scripts/issue-start.mjs flow {issue_number} [--until <값>] --dry-run   # 값만 검사한다. 기록하지 않는다
+node <skill>/scripts/issue-start.mjs fetch {issue_number}                            # 착수 게이트와 중복 착수 검사
+node <skill>/scripts/issue-start.mjs flow {issue_number} [--until <값>]             # 기록. FLOW_UNTIL= · FLOW_SOURCE=option|repo|none
 ```
 
-- exit 가 0 이 아니면 값이 잘못된 것이다. `fetch` 로 넘어가지 않고 오류를 그대로 알린다.
+- 앞 명령의 exit 가 0 이 아니면 다음 명령을 실행하지 않는다. 값이 잘못됐으면 `fetch` 전에 오류를 그대로 알린다. `fetch` 가 보류한 착수는 진행 중인 다른 세션의 기록을 건드리지 않는다.
 - `FLOW_UNTIL` 이 비어 있으면 이 문서의 나머지를 적용하지 않는다.
 - 인자가 작업 설명이면 `issue-create` 로 넘길 때 값을 보관했다가, 등록된 번호로 착수할 때 이 명령에 넘긴다.
-- 한 이슈의 착수마다 한 번만 실행한다. 중간에 다시 실행하면 옵션으로 정한 값이 지워진다.
+- 한 이슈의 착수마다 한 번만 기록한다. 중간에 다시 실행하면 옵션으로 정한 값이 지워진다.
 
 기록은 `<git-common-dir>/samsara/flows/<번호>.json` 에 남고 모든 워크트리와 세션이 같은 값을 읽는다. 옵션이나 설정이 사용자의 승인이라는 근거다.
 issue-end 는 `context` 의 `flow.until`, issue-merge 는 `inventory` 의 `worktrees[].flow.until` 로 읽는다. 대화에 남은 값이 아니라 이 필드로 판단한다. 예외는 아래 `herdr tab` 의 문구뿐이고, 그 문구는 범위를 줄이기만 한다.
@@ -75,15 +77,18 @@ node <issue-merge>/scripts/issue-merge.mjs approve --operation pr-merge --batch-
 - 계획에 끝내지 못한 항목, 요구사항·설계 결정, 이미지 직접 업로드처럼 사람만 할 수 있는 일
 - 되돌릴 수 없는데 계획에 없던 작업
 
-답을 받아 문제가 풀리면 다시 묻지 않고 정한 단계까지 이어 간다. 사용자가 중단이나 종료를 고르면 기록을 지운다.
+답을 받아 문제가 풀리면 다시 묻지 않고 정한 단계까지 이어 간다. 사용자가 중단이나 종료를 고르면 어느 스킬에 있든 issue-start 의 스크립트로 기록을 지운다.
 
 ```bash
-node <skill>/scripts/issue-start.mjs flow {issue_number} --clear
+node <issue-start>/scripts/issue-start.mjs flow {issue_number} --clear
 ```
 
 ## herdr tab
 
-- 오케스트레이터는 받은 `--until` 값을, 없으면 저장소 설정 `flow.until` 값을 이슈 tab 의 첫 프롬프트에 넘긴다: `/issue-start #N --until <값> — 이 tab 은 PR 까지만 한다`. 둘 다 없으면 옵션과 문구를 붙이지 않는다. 설정 값도 넘기는 이유는 tab 이 설정만 읽으면 이 문구를 받지 못해 tab 마다 merge 하기 때문이다.
+- 오케스트레이터가 `--until` 을 받았으면 이슈 tab 의 첫 프롬프트에 그대로 넘긴다: `/issue-start #N --until <값> — 이 tab 은 PR 까지만 한다`.
+- 받은 값이 없고 저장소 설정 `flow.until` 이 있으면 문구만 붙인다: `/issue-start #N — 이 tab 은 PR 까지만 한다`. 값은 tab 이 설정에서 읽어 근거가 `repo` 로 남는다. 문구가 없으면 tab 마다 merge 하므로 빠뜨리지 않는다.
+- 둘 다 없으면 아무것도 붙이지 않는다. 기존 질문 대리와 merge 판정이 그대로다.
+- 배치에 정한 값(받은 옵션, 없으면 저장소 설정)이 `pr` 이면 오케스트레이터는 `schedule` 의 `action` 이 `merge` 여도 merge tab 을 열지 않는다. PR 목록을 알리고 끝낸다. 선행 PR 의 merge 를 기다리는 이슈가 남았으면 함께 알린다. 사용자가 merge 를 지시하면 그 지시가 우선한다.
 - 이 문구를 받은 tab 은 값이 `merge`·`release` 여도 PR 을 만들고 끝낸다. 여러 tab 이 같은 base 에 동시에 merge 하지 않게 하기 위해서다.
 - 질문 없이 끝난 이슈 tab 은 `issue-end 11단계` 질문을 띄우지 않고 `done`·`idle` 이 된다. 오케스트레이터는 PR 이 열렸는지 확인하고 `end-tab.sh --close <agent>` 로 정리한다. 중단 조건에 걸린 tab 은 평소처럼 질문으로 멈춘다.
 - 통합 tab 은 같은 기록을 `inventory` 로 읽어 묻지 않고 merge 한다. 첫 프롬프트가 승인을 물으라고 하면(`merge-launch.sh` 의 cx 프롬프트) 그대로 묻고, 오케스트레이터가 herdr-orch 6절의 확인을 거쳐 사용자 대신 답한다. 프롬프트에 `herdr 배치` 가 있으면 `release` 여도 merge 까지만 한다.

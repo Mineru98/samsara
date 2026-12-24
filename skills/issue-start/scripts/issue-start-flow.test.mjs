@@ -74,6 +74,16 @@ test('#618 잘못된 값은 기록을 바꾸지 않고 거절한다', (t) => {
   assert.equal(readFileSync(f.record, 'utf8'), before);
 });
 
+test('#618 --dry-run 은 값만 검사하고 진행 중인 기록을 바꾸지 않는다', (t) => {
+  const f = fixture(t);
+  f.flow('--until', 'pr');
+  const before = readFileSync(f.record, 'utf8');
+  f.repoUntil('merge');
+  assert.equal(f.flow('--dry-run').out, 'FLOW_UNTIL=merge\nFLOW_SOURCE=repo\n');
+  assert.equal(f.flow('--until', 'deploy', '--dry-run').code, 1);
+  assert.equal(readFileSync(f.record, 'utf8'), before);
+});
+
 test('#618 --clear 는 저장소 설정이 있어도 기록을 지우고, 손상된 기록은 없는 것으로 본다', (t) => {
   const f = fixture(t);
   f.repoUntil('merge');

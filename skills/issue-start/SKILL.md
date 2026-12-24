@@ -181,7 +181,7 @@ Codex 미등록: 기본 에이전트에 `<skill>/agents/roles/neji-verifier.toml
 
 ## 0단계 — 인자 분기와 전제 확인
 
-`$ARGUMENTS` 에서 `--until <값>` 을 떼고 분류한다.
+`$ARGUMENTS` 에서 `--until <값>` 과 `— 이 tab 은 …` 문구를 떼고 분류한다.
 
 ```text
 /(^|\D)(\d{1,6})\s*$/ 또는 /issues\/(\d+)/ 매치  →  이슈 번호 경로 (아래 1단계로)
@@ -210,8 +210,9 @@ TodoWrite 로 아래 14개를 만든다. **단계가 끝날 때마다 즉시 완
 ## 2단계 — 이슈 수집
 
 ```bash
-node <skill>/scripts/issue-start.mjs flow {issue_number} [--until <값>] \
-  && node <skill>/scripts/issue-start.mjs fetch {issue_number}
+node <skill>/scripts/issue-start.mjs flow {issue_number} [--until <값>] --dry-run \
+  && node <skill>/scripts/issue-start.mjs fetch {issue_number} \
+  && node <skill>/scripts/issue-start.mjs flow {issue_number} [--until <값>]
 ```
 
 `fetch`·`worktree`가 `DUPLICATE_START_HOLD`로 멈추면 새 작업을 만들지 않고 AskUserQuestion으로 기존 PR·브랜치에서 이어갈지, 중단할지 묻는다. 조회 실패면 연결을 확인하고 다시 실행한다.
@@ -346,8 +347,6 @@ exit 5 면 `errors` 대로 `comment.md` 를 고쳐 다시 검사하고, exit 6 �
 세부와 코멘트 형식은 `references/evidence-capture.md`.
 
 ## 12단계 — 메인 체크아웃 최신화
-
-사용자의 메인 폴더는 방금 올린 증거 커밋을 아직 모른다.
 
 ```bash
 node <skill>/scripts/issue-start.mjs sync-base

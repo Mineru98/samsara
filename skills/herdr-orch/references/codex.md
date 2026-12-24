@@ -59,7 +59,7 @@ node ../issue-start/scripts/issue-start.mjs worktree <N> --slug <영문-slug> --
 WORKTREE=<경로> ORCH=codex scripts/start-tab.sh issue-<N> "#<N> start[6.1 terra]: <짧은 제목>" '$issue-start #<N>'   # → <agent> <tab> <pane> <status>
 ```
 
-사용자가 `--until <값>` 을 줬거나 저장소 설정 `flow.until` 이 있으면 첫 프롬프트를 `'$issue-start #<N> --until <값> — 이 tab 은 PR 까지만 한다'` 로 보낸다. 규칙은 issue-start `references/flow-until.md` 의 `herdr tab`.
+사용자가 `--until <값>` 을 줬으면 첫 프롬프트를 `'$issue-start #<N> --until <값> — 이 tab 은 PR 까지만 한다'` 로 보낸다. 저장소 설정 `flow.until` 만 있을 때와 값이 `pr` 일 때(merge tab 을 열지 않는다)의 규칙은 issue-start `references/flow-until.md` 의 `herdr tab`.
 
 이슈 tab 은 워크트리를 먼저 만들고 그 워크트리 workspace 에 연다(#590). slug·실패 시 대체·정리는 `references/tab-launch.md` 의 `첫 프롬프트 기동·재시도` 를 따른다.
 
