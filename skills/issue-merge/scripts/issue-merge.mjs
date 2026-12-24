@@ -58,7 +58,7 @@ import {
 } from './issue-history.mjs';
 import { CandidatesError, cmdCandidates } from './issue-merge-candidates.mjs';
 import { cmdSchedule, integrationFailure, SchedulerError } from './issue-merge-scheduler.mjs';
-import { cmdCleanupMerged, missingWorktree, PR_UNREAD, REMOTE_MOVED, REMOTE_UNREAD, removeRegistration } from './issue-merge-sweep.mjs';
+import { cmdCleanupMerged, missingWorktree, PR_UNREAD, REMOTE_MOVED, REMOTE_UNREAD, removeRegistration, SUBMODULES } from './issue-merge-sweep.mjs';
 import { checkpoint, JournalError, listOperations, transition } from './issue-journal.mjs';
 import { GIT_ADMIN_TIMEOUT_MS, LockError, withLocks } from './issue-lock.mjs';
 import { redact } from './issue-redact.mjs';
@@ -1540,7 +1540,7 @@ function cleanupFacts(root, wt, branch, { provider, expectedHeadSha, missing = n
     !view && '이슈 상태를 확인하지 못함',
     view && view.state !== 'CLOSED' && '이슈가 열려 있음',
     pr?.state !== 'MERGED' && 'PR 이 merge 되지 않음',
-    dirty === null && '작업 트리 상태를 읽지 못함',
+    dirty === null && (missing?.submodules ? SUBMODULES : '작업 트리 상태를 읽지 못함'),
     !headSha && '작업 트리 HEAD 를 읽지 못함',
     dirty?.length && '미커밋 변경 있음',
     current && '현재 작업 중인 워크트리',

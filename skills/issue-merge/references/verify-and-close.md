@@ -466,7 +466,7 @@ node <skill>/scripts/issue-merge.mjs cleanup-merged [<이슈 번호>...]
 | 대상 | 처리 |
 | --- | --- |
 | PR 이 `MERGED` 인 워크트리 | 판정을 통과하면 워크트리·로컬 브랜치·원격 브랜치·herdr workspace 를 정리. 연결된 herdr workspace 나 그 워크트리를 작업 폴더로 쓰는 곳에 작업 중인 agent 가 있거나 herdr 상태를 읽지 못하면 워크트리도 남긴다. herdr 밖의 터미널은 알 수 없다 |
-| 폴더가 없는 등록 | PR 이 merge 됐고 판정을 통과하면 브랜치까지, 아니면 등록만 지우고 브랜치는 남긴다. 잠겼거나, 어느 브랜치에도 없는 커밋을 가리키거나, stage 된 변경이 있으면 남긴다. 폴더를 `mv` 로 옮겼거나 디스크 연결이 끊긴 것도 폴더가 없는 것으로 보니, 다시 쓸 워크트리는 먼저 `git worktree repair` 나 `git worktree lock` 을 한다 |
+| 폴더가 없는 등록 | PR 이 merge 됐고 판정을 통과하면 브랜치까지, 아니면 등록만 지우고 브랜치는 남긴다. 잠겼거나, 어느 브랜치에도 없는 커밋을 가리키거나, stage 된 변경이나 서브모듈 저장소가 등록에 남아 있으면 남긴다. 폴더를 `mv` 로 옮겼거나 디스크 연결이 끊긴 것도 폴더가 없는 것으로 보니, 다시 쓸 워크트리는 먼저 `git worktree repair` 나 `git worktree lock` 을 한다 |
 | 남은 `.issue/merge/base` | 번호로 한정해도 본다. 미커밋 변경이나 어느 브랜치에도 없는 커밋이 있거나, scheduler 에 끝나지 않은 merge(`recovery-required` 포함)가 있으면 남긴다. scheduler 를 거치지 않고 다른 세션이 직접 돌리는 `/issue-merge` 는 알 수 없으니, 그런 세션이 있으면 끝난 뒤 실행한다 |
 | `main`·`master`·`dev`·기본 브랜치·`release/*`·`evidence/issue-*`, PR 이 없거나 열린 것, 이슈 번호를 읽을 수 없는 것 | 건드리지 않고 목록에만 올린다 |
 

@@ -175,7 +175,9 @@ test('경로를 읽을 수 없는 워크트리가 있어도 나머지를 정리�
   w.git(w.repo, 'worktree', 'add', '-q', '-b', 'feat/2-x', path.join(closed, 'wt'), 'main');
   chmodSync(closed, 0o000);
   const r = w.sweep();
+  const one = w.cli(['cleanup', '--worktree', path.join(closed, 'wt'), '--dry-run']);
   chmodSync(closed, 0o755);
+  assert.deepEqual([one.code, one.stderr.split('\n')[0]], [1, `✗ 워크트리를 찾을 수 없다: ${path.join(closed, 'wt')}`]);
   assert.deepEqual(r.result, { 'feat/1-x': 'removed', 'feat/2-x': 'kept' }, r.stderr);
   assert.deepEqual(r.by['feat/2-x'].reasons, ['경로를 읽지 못함(EACCES)']);
 });
@@ -243,6 +245,29 @@ test('폴더가 없어도 stage 된 변경이 등록에 남아 있으면 PR 상�
   const one = w.cli(['cleanup', '--worktree', w.wt(1), '--branch', 'feat/1-x']);
   assert.deepEqual([one.code, one.json.askReasons], [3, ['미커밋 변경 있음']]);
   assert.ok(w.registered(w.wt(1)) && w.registered(w.wt(2)));
+});
+
+test('폴더가 없는 등록에 서브모듈 저장소가 남아 있으면 일괄·단건 정리 모두 지우지 않는다', (t) => {
+  const w = world(t);
+  const sub = path.join(w.tmp, 'sub');
+  w.git(w.tmp, 'init', '-q', '-b', 'main', sub);
+  w.commit(sub, 'lib.txt');
+  w.work(1);
+  w.git(w.wt(1), '-c', 'protocol.file.allow=always', 'submodule', '--quiet', 'add', sub, 'lib');
+  w.git(w.wt(1), 'commit', '-q', '-m', 'submodule');
+  w.git(w.wt(1), 'push', '-q', 'origin', 'feat/1-x');
+  w.merge('feat/1-x');
+  w.commit(path.join(w.wt(1), 'lib'), 'only-here.txt');
+  const lost = w.git(path.join(w.wt(1), 'lib'), 'rev-parse', 'HEAD');
+  const modules = w.git(path.join(w.wt(1), 'lib'), 'rev-parse', '--absolute-git-dir');
+  rmSync(w.wt(1), { recursive: true });
+  for (const args of [['--dry-run'], []]) {
+    assert.deepEqual(w.sweep(...args).by['feat/1-x'].reasons, ['등록에 서브모듈 저장소가 남아 있음']);
+  }
+  const one = w.cli(['cleanup', '--worktree', w.wt(1), '--branch', 'feat/1-x']);
+  assert.equal(one.code, 3);
+  assert.ok(one.json.askReasons.includes('등록에 서브모듈 저장소가 남아 있음'), JSON.stringify(one.json.askReasons));
+  assert.ok(existsSync(path.join(modules, 'objects', lost.slice(0, 2), lost.slice(2))), 'push 안 한 서브모듈 커밋이 남는다');
 });
 
 test('보호 브랜치와 이슈 번호를 읽을 수 없는 워크트리는 건드리지 않는다', (t) => {

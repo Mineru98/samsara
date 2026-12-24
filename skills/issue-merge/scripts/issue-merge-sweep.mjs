@@ -31,33 +31,47 @@ const PROTECTED = /^(?:main|master|dev)$|^release\/|^evidence\/issue-/;
 const unreferenced = (root, head) => !git(['for-each-ref', '--count=1', '--contains', head], { cwd: root }).out;
 const UNREFERENCED = '어느 브랜치에도 없는 커밋을 가리킴';
 
+export const SUBMODULES = '등록에 서브모듈 저장소가 남아 있음';
 const STAGED = 'stage 된 변경이 있거나 확인하지 못함';
 
 const absent = (p) => !lstatSync(p, { throwIfNoEntry: false });
 
 /**
- * 폴더가 사라진 워크트리의 index 에만 남은 stage 된 변경. `git status --porcelain` 과 같은 `X  경로` 줄 배열이고, 읽지 못하면 null 이다.
- * 등록을 지우면 index 도 함께 사라진다.
+ * 폴더가 사라진 워크트리의 등록에만 남아 있어 등록을 지우면 함께 사라지는 것.
+ * staged 는 index 에만 있는 변경으로 `git status --porcelain` 과 같은 `X  경로` 줄 배열이고, 확인하지 못하면 null 이다.
+ * 비어 있지 않은 서브모듈 저장소(modules)가 있으면 push 안 한 커밋이 있는지 여기서 가리지 않고 확인하지 못한 것으로 본다.
  */
-function stagedOnly(root, target) {
+function registrationState(root, target) {
   const dir = path.join(repoIdentity(root), 'worktrees');
   const admin = readdirSync(dir).map((name) => path.join(dir, name)).find((at) => {
     const link = path.join(at, 'gitdir');
     return existsSync(link) && path.resolve(at, readFileSync(link, 'utf8').trim()) === path.join(target, '.git');
   });
-  if (!admin) return null;
-  if (!existsSync(path.join(admin, 'index'))) return [];
+  if (!admin) return { staged: null, submodules: false };
+  const modules = path.join(admin, 'modules');
+  if (existsSync(modules) && readdirSync(modules).length) return { staged: null, submodules: true };
+  if (!existsSync(path.join(admin, 'index'))) return { staged: [], submodules: false };
   const r = git([`--git-dir=${admin}`, 'diff-index', '--cached', '--name-status', '--no-renames', 'HEAD'], { cwd: root });
-  return r.code === 0 ? r.out.split('\n').filter(Boolean).map((line) => line.replace('\t', '  ')) : null;
+  return { staged: r.code === 0 ? r.out.split('\n').filter(Boolean).map((line) => line.replace('\t', '  ')) : null, submodules: false };
 }
 
-/** 등록은 남았는데 폴더가 없는 워크트리의 등록 정보와 staged(위 stagedOnly). 폴더가 있거나 등록이 없으면 null 이다. */
+/** 등록은 남았는데 폴더가 없는 워크트리의 등록 정보와 registrationState. 폴더가 있거나, 등록이 없거나, 경로를 읽을 권한이 없으면 null 이다. */
 export function missingWorktree(root, target) {
-  if (!absent(target)) return null;
+  try {
+    if (!absent(target)) return null;
+  } catch {
+    return null;
+  }
   const parent = path.dirname(target);
   const real = path.join(existsSync(parent) ? realpathSync(parent) : parent, path.basename(target));
   const entry = nativeGitProvider.list({ repositoryRoot: root }).slice(1).find((w) => w.path === target || w.path === real);
-  return entry ? { ...entry, staged: stagedOnly(root, entry.path) } : null;
+  return entry ? { ...entry, ...registrationState(root, entry.path) } : null;
+}
+
+/** 폴더가 없는 워크트리의 등록을 지우면 잃는 것이 있으면 그 사유. entry 는 missingWorktree 의 결과다. */
+function registrationKept(entry) {
+  if (entry?.submodules) return SUBMODULES;
+  return entry?.staged?.length === 0 ? null : STAGED;
 }
 
 /** 폴더가 없는 워크트리의 등록만 지운다. 브랜치는 건드리지 않는다. reason 이 null 이면 지운 것이다. */
@@ -65,7 +79,8 @@ export function removeRegistration(root, target) {
   const reason = withLocks([{ scope: 'git-admin' }], () => {
     const entry = missingWorktree(root, target);
     if (!entry) return '폴더가 다시 생겼거나 등록이 이미 없음';
-    if (entry.staged?.length !== 0) return STAGED;
+    const why = registrationKept(entry);
+    if (why) return why;
     const r = git(['worktree', 'remove', '--', target], { cwd: root });
     return r.code === 0 ? null : r.err || r.out || `git worktree remove exit ${r.code}`;
   }, { cwd: root, operation: 'issue-merge cleanup-merged' });
@@ -134,7 +149,10 @@ function baseTreeBusy(root, target) {
     const status = git(['status', '--porcelain', '-uall'], { cwd: target.path });
     if (status.code !== 0) return '작업 트리 상태를 읽지 못함';
     if (status.out) return '미커밋 변경 있음';
-  } else if (missingWorktree(root, target.path)?.staged?.length !== 0) return STAGED;
+  } else {
+    const why = registrationKept(missingWorktree(root, target.path));
+    if (why) return why;
+  }
   try {
     const prs = mergesInFlight(root);
     return prs.length ? `merge 진행 중(${prs.map((n) => `PR #${n}`).join(', ')}). 끝난 회차면 base-tree --remove 로 지운다` : null;
@@ -213,7 +231,8 @@ function sweepWorktree(script, target, dryRun) {
 /** 폴더가 없는 등록. PR 이 merge 됐고 단건 판정을 통과하면 브랜치까지, 아니면 등록만 지우고 브랜치를 남긴다. */
 function sweepMissing(root, script, target, dryRun) {
   if (target.locked) return kept(['잠긴 워크트리']);
-  if (missingWorktree(root, target.path)?.staged?.length !== 0) return kept([STAGED]);
+  const only = registrationKept(missingWorktree(root, target.path));
+  if (only) return kept([only]);
   let why = [target.reason];
   if (!target.reason) {
     const whole = sweepWorktree(script, target, dryRun);
