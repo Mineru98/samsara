@@ -334,6 +334,8 @@ gh api -X DELETE /repos/<owner>/<repo>/git/refs/tags/<tag>
 
 ## 마무리 보고
 
+2단계를 끝냈으면 `node <skill>/../issue-merge/scripts/issue-merge.mjs cleanup-merged` 로 merge 된 워크트리를 정리하고 출력 표를 덧붙인다(herdr-orch 배치면 배치 이슈 번호를 붙인다).
+
 1단계를 끝냈을 때.
 
 | 항목 | 내용 |

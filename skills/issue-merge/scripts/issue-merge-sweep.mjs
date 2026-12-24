@@ -1,0 +1,217 @@
+/**
+ * issue-merge-sweep.mjs — merge 된 워크트리를 merge 한 주체와 상관없이 한 번에 정리한다(#617).
+ *
+ *   cleanup-merged [<n>...] [--dry-run]
+ *
+ * 지워도 되는지는 여기서 정하지 않는다. 건마다 단건 `cleanup` 을 자식 프로세스로 불러 같은 판정·lock·Journal 을 쓴다.
+ * 자식이 실패해도 나머지를 계속한다. 여기서 직접 지우는 것은 폴더가 없는 워크트리 등록과 남은 base-tree 뿐이다.
+ */
+import { existsSync, lstatSync, realpathSync } from 'node:fs';
+import path from 'node:path';
+import process from 'node:process';
+import {
+  detectBase, git, inferIssue, parseIssueNumber, removeTemporaryWorktree, run, WORKSPACE_DIR,
+} from './issue-common.mjs';
+import { closeHerdrWorkspace } from './herdr-worktree.mjs';
+import { withLocks } from './issue-lock.mjs';
+import { mergesInFlight, SchedulerError } from './issue-merge-scheduler.mjs';
+import { redact } from './issue-redact.mjs';
+import { gitHost } from './issue-tracker.mjs';
+import { isWithin, nativeGitProvider } from './worktree-provider.mjs';
+
+/** 단건 cleanup 의 원격 보존 사유 중 merge 뒤 추가 커밋이 있거나 없다고 확인하지 못한 것. 일괄 정리는 이때 로컬도 남긴다. */
+export const REMOTE_MOVED = '원격 브랜치 HEAD 가 merge 된 head 와 다름';
+export const REMOTE_UNREAD = '원격 브랜치를 조회하지 못함';
+export const PR_UNREAD = 'PR·이슈 본문을 확인하지 못해 원격 브랜치를 남김';
+const EXTRA_COMMITS = [REMOTE_MOVED, REMOTE_UNREAD, PR_UNREAD];
+
+const PROTECTED = /^(?:main|master|dev)$|^release\/|^evidence\/issue-/;
+
+const absent = (p) => !lstatSync(p, { throwIfNoEntry: false });
+
+/** 등록은 남았는데 폴더가 없는 워크트리의 등록 정보. 폴더가 있거나 등록이 없으면 null 이다. */
+export function missingWorktree(root, target) {
+  if (!absent(target)) return null;
+  const parent = path.dirname(target);
+  const real = path.join(existsSync(parent) ? realpathSync(parent) : parent, path.basename(target));
+  return nativeGitProvider.list({ repositoryRoot: root }).slice(1).find((w) => w.path === target || w.path === real) ?? null;
+}
+
+/** 폴더가 없는 워크트리의 등록만 지운다. 브랜치는 건드리지 않는다. reason 이 null 이면 지운 것이다. */
+export function removeRegistration(root, target) {
+  const reason = withLocks([{ scope: 'git-admin' }], () => {
+    if (!missingWorktree(root, target)) return '폴더가 다시 생겼거나 등록이 이미 없음';
+    const r = git(['worktree', 'remove', '--', target], { cwd: root });
+    return r.code === 0 ? null : r.err || r.out || `git worktree remove exit ${r.code}`;
+  }, { cwd: root, operation: 'issue-merge cleanup-merged' });
+  return { reason, herdrWorkspace: reason ? null : closeHerdrWorkspace(root, target) };
+}
+
+/**
+ * 주 체크아웃을 뺀 워크트리를 정리 관점으로 나눈다. 읽기만 한다. issues(번호 문자열 배열)를 주면 그 이슈와 base-tree 만 본다.
+ * 반환: `[{ path, branch, head, locked, issue, pr, kind, reason }]`. pr 은 `{ number, state, url }` 또는 null.
+ *   kind = 'merged'     PR 이 MERGED 다(merge 한 주체는 가리지 않는다)
+ *          'missing'    폴더가 사라지고 등록만 남았다
+ *          'base-tree'  issue-merge 가 만든 임시 워크트리
+ *          'kept'       대상이 아니다. 이유는 reason
+ */
+export function sweepTargets(root, { issues = null } = {}) {
+  const base = detectBase(root, 'origin', undefined, { persist: false });
+  const all = nativeGitProvider.list({ repositoryRoot: root });
+  const helperDirs = all.map((w) => path.join(w.path, WORKSPACE_DIR, 'merge'));
+  const targets = [];
+  for (const { path: at, branch, head, locked } of all.slice(1)) {
+    const issue = inferIssue(branch);
+    const item = { path: at, branch, head, locked, issue, pr: null, kind: 'kept', reason: null };
+    if (helperDirs.some((dir) => at === path.join(dir, 'base'))) {
+      targets.push({ ...item, kind: 'base-tree' });
+      continue;
+    }
+    if (issues && !issues.includes(issue)) continue;
+    if (branch && (branch === base || PROTECTED.test(branch))) {
+      targets.push({ ...item, reason: '정리 대상에서 빼는 브랜치' });
+      continue;
+    }
+    const missing = absent(at);
+    if (missing) item.kind = 'missing';
+    if (!issue) item.reason = '브랜치에서 이슈 번호를 읽을 수 없음';
+    else {
+      const found = gitHost.prLookup(branch, { cwd: root });
+      item.pr = found.pr && { number: found.pr.number, state: found.pr.state, url: found.pr.url ?? null };
+      if (found.error) item.reason = `PR 을 조회하지 못함(${found.error})`;
+      else if (!found.pr) item.reason = 'PR 이 없음';
+      else if (found.pr.state !== 'MERGED') item.reason = `PR 이 merge 되지 않음(${found.pr.state})`;
+      else if (!missing) item.kind = 'merged';
+    }
+    targets.push(item);
+  }
+  // base-tree 는 다른 워크트리 안에 있을 수 있어 먼저 치운다.
+  return targets.sort((a, b) => Number(b.kind === 'base-tree') - Number(a.kind === 'base-tree'));
+}
+
+/** base-tree 를 지우면 안 되는 사유. 진행 중인 merge 가 쓰고 있을 수 있다. */
+function baseTreeBusy(root, target) {
+  if (target.locked) return '잠긴 워크트리';
+  if (!absent(target.path)) {
+    if (isWithin(realpathSync(target.path), realpathSync(process.cwd()))) return '현재 작업 중인 워크트리';
+    const status = git(['status', '--porcelain'], { cwd: target.path });
+    if (status.code !== 0) return '작업 트리 상태를 읽지 못함';
+    if (status.out) return '미커밋 변경 있음';
+  }
+  try {
+    const prs = mergesInFlight(root, detectBase(root, 'origin', undefined, { persist: false }));
+    return prs.length ? `merge 진행 중(${prs.map((n) => `PR #${n}`).join(', ')}). 끝난 회차면 base-tree --remove 로 지운다` : null;
+  } catch (error) {
+    if (!(error instanceof SchedulerError)) throw error;
+    return 'merge 진행 상태를 읽지 못함';
+  }
+}
+
+const kept = (reasons) => ({ result: 'kept', reasons });
+const failed = (reason) => ({ result: 'failed', reasons: [reason] });
+
+function sweepBaseTree(root, target, dryRun) {
+  const busy = baseTreeBusy(root, target);
+  if (busy) return kept([busy]);
+  if (dryRun) return { result: 'would-remove', reasons: [] };
+  const error = withLocks([{ scope: 'git-admin' }], () => removeTemporaryWorktree(root, target.path), { cwd: root, operation: 'issue-merge cleanup-merged' });
+  return error ? failed(error) : { result: 'removed', reasons: [] };
+}
+
+/** 단건 cleanup 을 부른다. 결과 JSON 이 없으면 오류 첫 줄을 error 로 돌려준다. */
+function single(script, target, ...extra) {
+  const r = run(process.execPath, [script, 'cleanup', '--worktree', target.path, ...(target.branch ? ['--branch', target.branch] : []), ...extra]);
+  try {
+    return { json: JSON.parse(r.out) };
+  } catch {
+    return { error: (r.err || r.out).split('\n')[0] || `cleanup exit ${r.code}` };
+  }
+}
+
+/** 단건 결과에서 사용자가 알아야 할 남은 것. */
+function leftovers(json) {
+  return [
+    json.reason,
+    !json.remoteBranchDeleted && json.remoteBranchReason && json.remoteBranchReason !== '원격 브랜치가 없음' && `원격 브랜치를 남김: ${json.remoteBranchReason}`,
+    json.herdrWorkspace?.reason && `herdr workspace 를 닫지 않음: ${json.herdrWorkspace.reason}`,
+    json.evidencePreserved === false && '증거 브랜치가 남았는지 확인하지 못함',
+  ].filter(Boolean);
+}
+
+function sweepWorktree(script, target, dryRun) {
+  const { json: facts, error } = single(script, target, '--dry-run');
+  if (error) return failed(error);
+  if (facts.holdCode) return kept([`${facts.holdCode}: ${facts.reason ?? facts.hint}`]);
+  const reasons = [...facts.askReasons, ...facts.remoteKeepReasons.filter((r) => !facts.askReasons.includes(r) && EXTRA_COMMITS.includes(r))];
+  if (reasons.length) return kept(reasons);
+  if (dryRun) return { result: 'would-remove', reasons: facts.remoteKeepReasons.map((r) => `원격 브랜치를 남김: ${r}`) };
+
+  const done = single(script, target, '--head', facts.headSha);
+  if (done.error) return failed(done.error);
+  const { json } = done;
+  if (json.holdCode === 'CLEANUP_APPROVAL_REQUIRED') return kept(json.askReasons);
+  if (json.holdCode) return failed(`${json.holdCode}: ${json.reason ?? json.hint}`);
+  if (!json.worktreeRemoved || !json.verified) return failed(json.reason ?? '제거를 확인하지 못함');
+  return {
+    result: 'removed', reasons: leftovers(json), branchDeleted: json.branchDeleted, remoteBranchDeleted: json.remoteBranchDeleted,
+    herdrWorkspace: json.herdrWorkspace,
+  };
+}
+
+/** 폴더가 없는 등록. PR 이 merge 됐고 단건 판정을 통과하면 브랜치까지, 아니면 등록만 지우고 브랜치를 남긴다. */
+function sweepMissing(root, script, target, dryRun) {
+  if (target.locked) return kept(['잠긴 워크트리']);
+  let why = [target.reason];
+  if (!target.reason) {
+    const whole = sweepWorktree(script, target, dryRun);
+    if (whole.result !== 'kept') return whole;
+    why = whole.reasons;
+  }
+  // 브랜치가 없으면 이 등록이 커밋을 붙잡고 있는 유일한 ref 일 수 있다.
+  if (!target.branch && !git(['for-each-ref', '--count=1', '--contains', target.head], { cwd: root }).out) {
+    return kept(['어느 브랜치에도 없는 커밋을 가리킴']);
+  }
+  const note = target.branch ? [`등록만 정리하고 브랜치를 남김: ${why.join(', ')}`] : [];
+  if (dryRun) return { result: 'would-remove', reasons: note };
+  const { reason, herdrWorkspace } = removeRegistration(root, target.path);
+  return reason ? failed(reason) : { result: 'removed', reasons: [...note, ...leftovers({ herdrWorkspace })], herdrWorkspace };
+}
+
+const LABEL = { 'would-remove': '정리 예정', removed: '정리함', kept: '남김', failed: '실패' };
+
+function table(items) {
+  const cell = (text) => String(text).replace(/\s*\n\s*/g, ' ').replaceAll('|', '\\|');
+  return [
+    '| 워크트리 | 브랜치 | PR | 결과 | 내용 |',
+    '| --- | --- | --- | --- | --- |',
+    ...items.map((i) => `| ${[
+      i.path, i.branch ?? '-', i.pr ? `#${i.pr.number}` : '-', LABEL[i.result], i.reasons.join(', ') || '-',
+    ].map(cell).join(' | ')} |`),
+  ].join('\n');
+}
+
+/** JSON 은 stdout, 표는 stderr 로 낸다. 실패가 하나라도 있으면 끝까지 돈 뒤 exit 1 이다. */
+export function cmdCleanupMerged(root, args, { script, autoProceed }) {
+  const issues = args._.length ? args._.map((n) => String(parseIssueNumber(n))) : null;
+  const dryRun = Boolean(args.dryRun);
+  const items = sweepTargets(root, { issues }).map((target) => {
+    let outcome;
+    try {
+      if (target.kind === 'kept') outcome = kept([target.reason]);
+      else if (!autoProceed) outcome = kept(['merge.autoProceed 가 false']);
+      else if (target.kind === 'base-tree') outcome = sweepBaseTree(root, target, dryRun);
+      else if (target.kind === 'missing') outcome = sweepMissing(root, script, target, dryRun);
+      else outcome = sweepWorktree(script, target, dryRun);
+    } catch (error) {
+      outcome = failed(error.message);
+    }
+    const { path: at, branch, issue, pr, kind } = target;
+    return { path: at, branch, issue, pr, kind, ...outcome, reasons: outcome.reasons.map((r) => redact(String(r))) };
+  });
+  const count = (result) => items.filter((i) => i.result === result).length;
+  console.log(JSON.stringify({
+    dryRun, issues, wouldRemove: count('would-remove'), removed: count('removed'), kept: count('kept'), failed: count('failed'), items,
+  }, null, 2));
+  console.error(items.length ? table(items) : '정리할 워크트리가 없다.');
+  if (count('failed')) process.exitCode = 1;
+}

@@ -1,0 +1,250 @@
+import '../../../tests/isolate-git-env.mjs';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+import '../../../scripts/test-helpers/disable-herdr.mjs';
+import { repoIdentity, repositoryId } from './issue-lock.mjs';
+import { storeFileName } from './issue-scheduler-store.mjs';
+
+/*
+ * 이슈 #617. `cleanup-merged` 가 merge 한 주체와 상관없이 merge 된 워크트리를 정리하고, 나머지는 사유와 함께 남기는지
+ * bare origin 과 가짜 gh 로 확인한다. merge 는 다른 clone 에서 하므로 저장소는 `gh pr merge` 뒤와 같은 상태다.
+ */
+const SCRIPT = path.join(path.dirname(fileURLToPath(import.meta.url)), 'issue-merge.mjs');
+
+function world(t, settings = {}) {
+  const tmp = realpathSync(mkdtempSync(path.join(tmpdir(), 'issue-merge-sweep-')));
+  t.after(() => rmSync(tmp, { recursive: true, force: true }));
+  const [bin, origin, repo, merger] = ['bin', 'origin.git', 'repo', 'merger'].map((name) => path.join(tmp, name));
+  const env = {
+    ...process.env, HOME: tmp, PATH: `${bin}${path.delimiter}${process.env.PATH}`,
+    GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t',
+  };
+  const git = (cwd, ...args) => {
+    const r = spawnSync('git', args, { cwd, env, encoding: 'utf8' });
+    assert.equal(r.status, 0, `git ${args.join(' ')}: ${r.stderr}`);
+    return r.stdout.trim();
+  };
+  mkdirSync(bin);
+  mkdirSync(path.join(tmp, '.issue'));
+  writeFileSync(path.join(tmp, '.issue', 'settings.json'), JSON.stringify({ git: { provider: 'native' }, ...settings }));
+  git(tmp, 'init', '-q', '--bare', '-b', 'main', origin);
+  git(tmp, 'clone', '-q', origin, repo);
+  git(repo, 'commit', '-q', '--allow-empty', '-m', 'base');
+  git(repo, 'push', '-q', 'origin', 'main');
+  git(tmp, 'clone', '-q', origin, merger);
+
+  const prs = {};
+  const wt = (n) => path.join(tmp, `repo-issue-${n}`);
+  const commit = (cwd, file) => {
+    writeFileSync(path.join(cwd, file), `${file}\n`);
+    git(cwd, 'add', '-A');
+    git(cwd, 'commit', '-q', '-m', file);
+  };
+  const saveGh = () => writeFileSync(path.join(bin, 'gh'), `#!${process.execPath}
+const a = process.argv.slice(2);
+const prs = ${JSON.stringify(prs)};
+const out = (v) => console.log(JSON.stringify(v));
+const pr = (match) => Object.values(prs).find(match);
+if (a[0] === 'issue') out({ number: Number(a[2]), state: pr((p) => p.number === 100 + Number(a[2]))?.issue ?? 'CLOSED', title: 'x', body: '', labels: [], comments: [] });
+else if (a[1] === 'list') {
+  const p = prs[a[a.indexOf('--head') + 1]];
+  if (p?.fails) { console.error('HTTP 502'); process.exit(1); }
+  out(p ? [p] : []);
+} else if (a[1] === 'view') out({ ...pr((p) => String(p.number) === a[2]), body: '', comments: [] });
+`, { mode: 0o755 });
+  /** 워크트리를 만들고 push 한다. pr 이 null 이면 PR 이 없다. */
+  const work = (n, pr = {}) => {
+    const branch = `feat/${n}-x`;
+    git(repo, 'worktree', 'add', '-q', '--no-track', '-b', branch, wt(n), 'origin/main');
+    commit(wt(n), `f${n}.txt`);
+    git(wt(n), 'push', '-q', 'origin', branch);
+    if (pr) prs[branch] = { number: 100 + n, state: 'MERGED', headRefOid: git(wt(n), 'rev-parse', 'HEAD'), ...pr };
+    saveGh();
+    return branch;
+  };
+  /** 다른 clone 에서 merge 한다. squash 면 `gh pr merge --squash --delete-branch` 처럼 원격 브랜치도 지운다. */
+  const merge = (branch, how = 'merge') => {
+    git(merger, 'fetch', '-q');
+    if (how === 'squash') {
+      git(merger, 'merge', '-q', '--squash', `origin/${branch}`);
+      git(merger, 'commit', '-q', '-m', `squash ${branch}`);
+      git(merger, 'push', '-q', 'origin', '--delete', branch);
+    } else git(merger, 'merge', '-q', '--no-ff', '-m', `merge ${branch}`, `origin/${branch}`);
+    git(merger, 'push', '-q', 'origin', 'main');
+    git(repo, 'fetch', '-q', '--prune');
+  };
+  const cli = (args, cwd = repo) => {
+    const r = spawnSync('node', [SCRIPT, ...args], { cwd, env, encoding: 'utf8' });
+    let json = null;
+    try { json = JSON.parse(r.stdout); } catch { json = null; }
+    return { code: r.status, json, stderr: r.stderr };
+  };
+  const sweep = (...args) => {
+    const r = cli(['cleanup-merged', ...args]);
+    assert.ok(r.json, r.stderr);
+    const by = Object.fromEntries(r.json.items.map((i) => [i.branch ?? path.basename(i.path), i]));
+    return { ...r, by, result: Object.fromEntries(Object.entries(by).map(([k, i]) => [k, i.result])) };
+  };
+  const snapshot = () => [
+    git(repo, 'worktree', 'list', '--porcelain'), git(repo, 'for-each-ref'), git(repo, 'ls-remote', 'origin'),
+    existsSync(path.join(repo, '.issue')), existsSync(path.join(repo, '.git', 'samsara')),
+  ];
+  const has = (branch) => [
+    spawnSync('git', ['show-ref', '--verify', '--quiet', `refs/heads/${branch}`], { cwd: repo }).status === 0,
+    git(repo, 'ls-remote', 'origin', `refs/heads/${branch}`) !== '',
+  ];
+  const registered = (target) => git(repo, 'worktree', 'list', '--porcelain').split('\n').includes(`worktree ${target}`);
+  saveGh();
+  return { tmp, bin, repo, wt, git, commit, work, merge, cli, sweep, snapshot, has, registered };
+}
+
+test('merge commit·squash 로 밖에서 merge 된 워크트리를 정리하고 나머지는 사유와 함께 남긴다. dry-run 은 아무것도 바꾸지 않는다', (t) => {
+  const w = world(t);
+  w.merge(w.work(1));
+  w.merge(w.work(2), 'squash');
+  w.work(3, { state: 'OPEN' });
+  w.work(4, null);
+  w.merge(w.work(5));
+  writeFileSync(path.join(w.wt(5), 'wip.txt'), 'wip\n');
+  w.merge(w.work(6));
+  w.commit(w.wt(6), 'pushed-later.txt');
+  w.git(w.wt(6), 'push', '-q', 'origin', 'feat/6-x');
+  w.merge(w.work(7), 'squash');
+  w.commit(w.wt(7), 'local-later.txt');
+  w.work(8, { fails: true });
+  w.merge(w.work(9, { issue: 'OPEN' }));
+
+  const expected = (done) => ({
+    'feat/1-x': done, 'feat/2-x': done, 'feat/3-x': 'kept', 'feat/4-x': 'kept', 'feat/5-x': 'kept', 'feat/6-x': 'kept',
+    'feat/7-x': 'kept', 'feat/8-x': 'kept', 'feat/9-x': 'kept',
+  });
+  const before = w.snapshot();
+  const dry = w.sweep('--dry-run');
+  assert.equal(dry.code, 0, dry.stderr);
+  assert.deepEqual(dry.result, expected('would-remove'));
+  assert.deepEqual(w.snapshot(), before);
+
+  const r = w.sweep();
+  assert.equal(r.code, 0, r.stderr);
+  assert.deepEqual(r.result, expected('removed'));
+  const reasons = Object.fromEntries(Object.entries(r.by).filter(([, i]) => i.result === 'kept').map(([k, i]) => [k, i.reasons]));
+  assert.deepEqual(reasons, {
+    'feat/3-x': ['PR 이 merge 되지 않음(OPEN)'],
+    'feat/4-x': ['PR 이 없음'],
+    'feat/5-x': ['미커밋 변경 있음'],
+    'feat/6-x': ['원격 브랜치 HEAD 가 merge 된 head 와 다름'],
+    'feat/7-x': ['push 했는지 확인되지 않은 커밋 있음'],
+    'feat/8-x': ['PR 을 조회하지 못함(QUERY_FAILED)'],
+    'feat/9-x': ['이슈가 열려 있음'],
+  });
+  for (const n of [1, 2]) {
+    assert.equal(existsSync(w.wt(n)), false);
+    assert.deepEqual(w.has(`feat/${n}-x`), [false, false], `#${n} 로컬·원격 브랜치`);
+  }
+  for (const n of [3, 4, 5, 6, 7, 8, 9]) assert.ok(existsSync(w.wt(n)) && w.has(`feat/${n}-x`)[0], `#${n} 은 남는다`);
+  assert.match(r.stderr, /\| feat\/1-x \| #101 \| 정리함 \| - \|/);
+  assert.match(r.stderr, /\| feat\/3-x \| #103 \| 남김 \| PR 이 merge 되지 않음\(OPEN\) \|/);
+});
+
+test('한 건의 제거가 실패해도 나머지를 계속하고 표에 실패를 남긴 뒤 exit 1 이다', (t) => {
+  const w = world(t);
+  for (const n of [1, 2, 3]) w.merge(w.work(n));
+  writeFileSync(path.join(w.bin, 'git'), `#!/bin/sh
+export PATH="\${PATH#*:}"
+case "$*" in "worktree remove"*repo-issue-1) echo 'removal denied' >&2; exit 1;; esac
+exec git "$@"
+`, { mode: 0o755 });
+  const r = w.sweep();
+  assert.equal(r.code, 1);
+  assert.deepEqual(r.result, { 'feat/1-x': 'failed', 'feat/2-x': 'removed', 'feat/3-x': 'removed' });
+  assert.match(r.stderr, /\| feat\/1-x \| #101 \| 실패 \| .*removal denied/);
+  assert.ok(existsSync(w.wt(1)) && w.has('feat/1-x').every(Boolean));
+});
+
+test('번호를 주면 그 이슈의 워크트리만 본다', (t) => {
+  const w = world(t);
+  for (const n of [1, 2]) w.merge(w.work(n));
+  assert.deepEqual(w.sweep('#2').result, { 'feat/2-x': 'removed' });
+  assert.ok(existsSync(w.wt(1)));
+  const bad = w.cli(['cleanup-merged', 'abc']);
+  assert.equal(bad.code, 2);
+  assert.match(bad.stderr, /이슈 번호만 받는다: abc/);
+});
+
+test('폴더가 없는 등록은 merge 됐으면 브랜치까지, 아니면 등록만 정리하고 잠겼거나 유일한 커밋이면 남긴다', (t) => {
+  const w = world(t);
+  w.merge(w.work(1), 'squash');
+  w.work(2, { state: 'OPEN' });
+  w.work(3, null);
+  w.git(w.repo, 'worktree', 'lock', w.wt(3));
+  const lost = path.join(w.tmp, 'lost');
+  const safe = path.join(w.tmp, 'safe');
+  for (const dir of [lost, safe]) w.git(w.repo, 'worktree', 'add', '-q', '--detach', dir, 'main');
+  w.commit(lost, 'only-here.txt');
+  for (const dir of [w.wt(1), w.wt(2), w.wt(3), lost, safe]) rmSync(dir, { recursive: true });
+
+  const before = w.snapshot();
+  assert.deepEqual(w.sweep('--dry-run').result, {
+    'feat/1-x': 'would-remove', 'feat/2-x': 'would-remove', 'feat/3-x': 'kept', lost: 'kept', safe: 'would-remove',
+  });
+  assert.deepEqual(w.snapshot(), before);
+
+  const r = w.sweep();
+  assert.equal(r.code, 0, r.stderr);
+  assert.deepEqual(r.result, { 'feat/1-x': 'removed', 'feat/2-x': 'removed', 'feat/3-x': 'kept', lost: 'kept', safe: 'removed' });
+  assert.deepEqual([w.wt(1), w.wt(2), w.wt(3), lost, safe].map(w.registered), [false, false, true, true, false]);
+  assert.deepEqual(w.has('feat/1-x'), [false, false]);
+  assert.deepEqual(w.has('feat/2-x'), [true, true]);
+  assert.deepEqual(r.by['feat/2-x'].reasons, ['등록만 정리하고 브랜치를 남김: PR 이 merge 되지 않음(OPEN)']);
+});
+
+test('보호 브랜치와 이슈 번호를 읽을 수 없는 워크트리는 건드리지 않는다', (t) => {
+  const w = world(t);
+  for (const branch of ['dev', 'release/v1.2.3', 'evidence/issue-5', 'spike']) {
+    w.git(w.repo, 'worktree', 'add', '-q', '-b', branch, path.join(w.tmp, branch.replace('/', '-')), 'main');
+  }
+  const r = w.sweep();
+  assert.deepEqual(r.result, { dev: 'kept', 'release/v1.2.3': 'kept', 'evidence/issue-5': 'kept', spike: 'kept' });
+  assert.deepEqual(r.by.dev.reasons, ['정리 대상에서 빼는 브랜치']);
+  assert.deepEqual(r.by.spike.reasons, ['브랜치에서 이슈 번호를 읽을 수 없음']);
+});
+
+test('남은 base-tree 는 정리하되 미커밋 변경이나 진행 중인 merge 가 있으면 남긴다', (t) => {
+  const w = world(t);
+  assert.equal(w.cli(['base-tree']).code, 0);
+  const base = path.join(w.repo, '.issue', 'merge', 'base');
+  const store = path.join(w.repo, '.git', 'samsara', 'scheduler', storeFileName('main'));
+  mkdirSync(path.dirname(store), { recursive: true });
+  const save = (status) => writeFileSync(store, JSON.stringify({
+    schemaVersion: 1, repositoryId: repositoryId(repoIdentity(w.repo)), baseBranch: 'main',
+    entries: { 5: { prNumber: 5, issueId: 1, status, retryCount: 0, history: [], settledOperations: [] } },
+  }));
+
+  save('reviewing');
+  assert.match(w.sweep().by.base.reasons[0], /^merge 진행 중\(PR #5\)/);
+  save('completed');
+  writeFileSync(path.join(base, 'wip.txt'), 'wip\n');
+  assert.deepEqual(w.sweep().by.base.reasons, ['미커밋 변경 있음']);
+  rmSync(path.join(base, 'wip.txt'));
+  assert.equal(w.sweep('--dry-run').result.base, 'would-remove');
+  assert.ok(existsSync(base));
+  assert.equal(w.sweep('1').result.base, 'removed', '번호로 한정해도 base-tree 는 본다');
+  assert.deepEqual([existsSync(base), w.registered(base)], [false, false]);
+});
+
+test('merge.autoProceed 가 false 면 전부 남긴다', (t) => {
+  const w = world(t, { merge: { autoProceed: false } });
+  w.merge(w.work(1));
+  w.merge(w.work(2));
+  rmSync(w.wt(2), { recursive: true });
+  const r = w.sweep();
+  assert.deepEqual(r.result, { 'feat/1-x': 'kept', 'feat/2-x': 'kept' });
+  assert.deepEqual(r.by['feat/1-x'].reasons, ['merge.autoProceed 가 false']);
+  assert.ok(w.registered(w.wt(2)));
+});

@@ -100,6 +100,13 @@ function loadStore(root, base) {
   return { file, store };
 }
 
+/** 저장된 기록에서 merge 가 진행 중인 PR 번호. 다시 계산하지 않고 읽기만 한다. 기록을 읽지 못하면 SchedulerError 다. */
+export function mergesInFlight(root, base) {
+  return Object.values(loadStore(root, base).store.entries)
+    .filter((entry) => [...DISPATCHED, 'merging', 'verifying'].includes(entry.status))
+    .map((entry) => entry.prNumber);
+}
+
 function saveStore(file, store) {
   fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
   writeFileAtomic(file, `${JSON.stringify(store, null, 1)}\n`);

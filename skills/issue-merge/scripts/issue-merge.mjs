@@ -16,6 +16,7 @@
  *   candidates --base <b>  herdr-orch merge 후보 MERGE / HOLD / EXCLUDE 판정 (issue-merge-candidates.mjs)
  *   schedule --base <b>    판정과 진행 상태를 저장소·base 별로 영속화하는 scheduler (issue-merge-scheduler.mjs)
  *   cleanup                통합이 끝난 워크트리와 base-tree 를 정리
+ *   cleanup-merged [<n>...]  merge 된 워크트리를 merge 한 주체와 상관없이 한 번에 정리 (issue-merge-sweep.mjs)
  *   resolver <runner|ladder|run>  충돌 해소 서브에이전트의 실행 계열·모델 사다리·실행 (issue-merge-resolver.mjs)
  *
  * 이 스크립트는 판단하지 않는다. 사실 수집과 단일 동작 실행만 한다.
@@ -32,6 +33,7 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
+import { fileURLToPath } from 'node:url';
 import {
   git, run, fail, parseArgs, repoRoot, currentBranch, detectBase, resolveSetting, continueError,
   inferIssue, listWorktrees, evidenceSummary, evidenceRel, setTerminalTitle, unblockedSuccessors, WORKSPACE_DIR,
@@ -56,12 +58,13 @@ import {
 } from './issue-history.mjs';
 import { CandidatesError, cmdCandidates } from './issue-merge-candidates.mjs';
 import { cmdSchedule, integrationFailure, SchedulerError } from './issue-merge-scheduler.mjs';
+import { cmdCleanupMerged, missingWorktree, PR_UNREAD, REMOTE_MOVED, REMOTE_UNREAD, removeRegistration } from './issue-merge-sweep.mjs';
 import { checkpoint, JournalError, listOperations, transition } from './issue-journal.mjs';
 import { GIT_ADMIN_TIMEOUT_MS, LockError, withLocks } from './issue-lock.mjs';
 import { redact } from './issue-redact.mjs';
 import { pendingOperations, reconcileWorktreeCleanup, settleOperation } from './issue-recovery.mjs';
 
-const USAGE = `사용법: node issue-merge.mjs <inventory|base-tree|plan-dir|preflight|resolve|resolver|ci|approve|merge|close|unblocked|deps|candidates|schedule|status|cleanup|phase> [options]
+const USAGE = `사용법: node issue-merge.mjs <inventory|base-tree|plan-dir|preflight|resolve|resolver|ci|approve|merge|close|unblocked|deps|candidates|schedule|status|cleanup|cleanup-merged|phase> [options]
 
   inventory                    워크트리·이슈·PR·증거 상태를 JSON 으로
   base-tree [--remove]         base 전용 임시 워크트리 생성/정리
@@ -89,6 +92,8 @@ const USAGE = `사용법: node issue-merge.mjs <inventory|base-tree|plan-dir|pre
   cleanup --worktree <path> [--branch <name>] [--force] [--dry-run]       auto 가 아니면 승인 레코드 필요. --force 는 승인 레코드가 있을 때만
           [--head <sha>]  dry-run 이 판정한 HEAD 일 때만 지운다. 제거는 git.provider 의 Provider, 브랜치 삭제는 cleanup 이 한다
           [--recover]                                                       중단된 정리에서 워크트리만 지워졌으면 브랜치 정리를 이어서 한다
+  cleanup-merged [<n>...] [--dry-run]   PR 이 MERGED 인 워크트리, 폴더가 없는 등록, 남은 base-tree 를 cleanup 과 같은 판정으로 한 번에 정리.
+                               번호를 주면 그 이슈만. 결과 표는 stderr, 실패가 있으면 끝까지 돈 뒤 exit 1
   phase --request <절대 경로 JSON>     자동 오케스트레이터용 단계 API
 
   --base <branch>   기준 브랜치 고정`;
@@ -1461,7 +1466,7 @@ function remoteBranchFacts(root, branch, load) {
   if (branch.startsWith('evidence/issue-')) return { remoteHead: null, blockers: ['evidence/issue-* 브랜치는 지우지 않음'] };
   if (git(['remote', 'get-url', 'origin'], { cwd: root }).code !== 0) return { remoteHead: null, blockers: [] };
   const ls = git(['ls-remote', 'origin', `refs/heads/${branch}`], { cwd: root });
-  if (ls.code !== 0) return { remoteHead: null, blockers: ['원격 브랜치를 조회하지 못함'] };
+  if (ls.code !== 0) return { remoteHead: null, blockers: [REMOTE_UNREAD] };
   const remoteHead = ls.out.split(/\s/)[0] || null;
   if (!remoteHead) return { remoteHead, blockers: [] };
   const { pr, view } = load();
@@ -1469,7 +1474,7 @@ function remoteBranchFacts(root, branch, load) {
   const r = run('gh', ['pr', 'view', String(pr.number), '--json', 'headRefOid,body,comments'], { cwd: root });
   let merged = null;
   try { merged = r.code === 0 ? JSON.parse(r.out) : null; } catch { merged = null; }
-  if (!merged || !view) return { remoteHead, blockers: ['PR·이슈 본문을 확인하지 못해 원격 브랜치를 남김'] };
+  if (!merged || !view) return { remoteHead, blockers: [PR_UNREAD] };
   const escaped = [branch, encodeURIComponent(branch)]
     .map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/%2F/g, '%2[Ff]')).join('|');
   const ref = new RegExp(`(?:/|=|\\.\\.\\.)(?:${escaped})(?![\\w-]|\\.[\\w-])`);
@@ -1479,9 +1484,18 @@ function remoteBranchFacts(root, branch, load) {
     blockers: [
       texts.some((t) => ref.test(t ?? '')) && '증거 URL 이 원격 브랜치를 참조함',
       branchOnlyCommitUrl(root, branch, texts) && '증거 URL 이 원격 브랜치에만 있는 커밋을 참조함',
-      merged.headRefOid !== remoteHead && '원격 브랜치 HEAD 가 merge 된 head 와 다름',
+      merged.headRefOid !== remoteHead && REMOTE_MOVED,
     ].filter(Boolean),
   };
+}
+
+/** merge 된 PR 의 head 가 commit 을 담고 있는지. PR 이 MERGED 가 아니거나 조회하지 못하면 false 다. */
+function mergedPrContains(root, pr, commit) {
+  if (pr?.state !== 'MERGED') return false;
+  const r = run('gh', ['pr', 'view', String(pr.number), '--json', 'headRefOid'], { cwd: root });
+  let merged = null;
+  try { merged = r.code === 0 ? JSON.parse(r.out).headRefOid : null; } catch { merged = null; }
+  return Boolean(merged) && containsCommit(root, merged, commit);
 }
 
 /**
@@ -1494,34 +1508,32 @@ function unpushedReason(root, headSha, remoteHead, pr) {
   const hasOrigin = git(['remote', 'get-url', 'origin'], { cwd: root }).code === 0;
   const heads = [remoteHead, hasOrigin ? `refs/remotes/origin/${base}` : `refs/heads/${base}`].filter(Boolean);
   if (heads.some((head) => containsCommit(root, head, headSha))) return null;
-  if (pr?.state === 'MERGED') {
-    const r = run('gh', ['pr', 'view', String(pr.number), '--json', 'headRefOid'], { cwd: root });
-    let merged = null;
-    try { merged = r.code === 0 ? JSON.parse(r.out).headRefOid : null; } catch { merged = null; }
-    if (merged && containsCommit(root, merged, headSha)) return null;
-  }
+  if (mergedPrContains(root, pr, headSha)) return null;
   return remoteHead ? '워크트리 HEAD 가 원격 브랜치 HEAD 와 다름' : 'push 했는지 확인되지 않은 커밋 있음';
 }
 
 /**
  * 정리 판정. `askReasons` 는 로컬(워크트리·로컬 브랜치·herdr workspace)을 지우지 않고 물어야 할 사유이고 `auto` 는 이것만 본다.
  * `remoteKeepReasons` 는 원격 작업 브랜치를 남길 사유다. 원격 삭제만 막고 로컬 정리는 막지 않는다.
+ * `missing` 은 폴더가 사라진 워크트리의 등록 정보다. 폴더에서 읽을 값은 등록에서 읽고 나머지 판정은 같다.
  */
-function cleanupFacts(root, wt, branch, { provider, expectedHeadSha } = {}) {
+function cleanupFacts(root, wt, branch, { provider, expectedHeadSha, missing = null } = {}) {
   const issue = branch ? inferIssue(branch) : null;
   const tracker = createTracker(root);
   const view = issue && tracker.auth().ok ? tracker.issueView(issue) : null;
   const pr = branch && gitHost.auth().ok ? gitHost.prForBranch(branch) : null;
-  const status = git(['status', '--porcelain', '-uall'], { cwd: wt });
+  const status = missing ? { code: 0, out: '' } : git(['status', '--porcelain', '-uall'], { cwd: wt });
   const lines = status.code === 0 ? status.out.split('\n').filter(Boolean) : null;
   // issue-end 가 남긴 pr-body.md 같은 작업 파일은 워크트리와 함께 지운다(candidates 와 같은 규칙).
   const workFiles = lines ? issueWorkFiles(lines) : [];
   const dirty = lines && lines.filter((line) => !workFiles.includes(line.slice(3)));
-  const head = git(['rev-parse', 'HEAD'], { cwd: wt });
+  const head = missing ? { code: 0, out: missing.head } : git(['rev-parse', 'HEAD'], { cwd: wt });
   const headSha = head.code === 0 ? head.out.trim() : null;
-  const current = isWithin(realpathSync(wt), realpathSync(process.cwd()));
+  const current = !missing && isWithin(realpathSync(wt), realpathSync(process.cwd()));
   const proceed = autoProceed();
-  const { plan, invalidReasons } = cleanupPlan(root, wt, branch, { provider });
+  const { plan, invalidReasons } = missing
+    ? { plan: { provider: PROVIDER_NATIVE, locked: missing.locked, blockers: [], ignoredFiles: [] }, invalidReasons: [] }
+    : cleanupPlan(root, wt, branch, { provider });
   const remote = remoteBranchFacts(root, branch, () => ({ pr, view }));
   const askReasons = [
     !proceed && 'merge.autoProceed 가 false',
@@ -1533,14 +1545,14 @@ function cleanupFacts(root, wt, branch, { provider, expectedHeadSha } = {}) {
     dirty?.length && '미커밋 변경 있음',
     current && '현재 작업 중인 워크트리',
     // 판정은 branch 인자로 이슈·PR 을 고른다. 워크트리가 그 브랜치가 아니면 남의 판정을 빌리게 된다.
-    branch && currentBranch(wt) !== branch && '워크트리 브랜치가 --branch 와 다름',
+    branch && (missing ? missing.branch : currentBranch(wt)) !== branch && '워크트리 브랜치가 --branch 와 다름',
     plan.locked && '잠긴 워크트리',
     expectedHeadSha && headSha !== expectedHeadSha && '워크트리 HEAD 가 --head 와 다름',
     ...invalidReasons,
     unpushedReason(root, headSha, remote.remoteHead, pr),
   ].filter(Boolean);
   return {
-    dryRun: true, provider: plan.provider, worktree: wt, branch: branch ?? null, issue,
+    dryRun: true, ...(missing ? { missing: true } : {}), provider: plan.provider, worktree: wt, branch: branch ?? null, issue,
     issueState: view?.state ?? null, prState: pr?.state ?? null, dirty, workFiles,
     headSha, remoteHead: remote.remoteHead,
     autoProceed: proceed, auto: askReasons.length === 0, askReasons, remoteKeepReasons: remote.blockers,
@@ -1565,13 +1577,15 @@ function cmdCleanup(args) {
   }
   // auto(미설정 포함)가 실행 전에 native 로 대체했으면 그 사유를 결과에 남긴다(#438). 대체가 없으면 키를 넣지 않는다.
   const fallback = selection.fellBack ? { providerFallback: { errorCode: selection.errorCode, reason: redact(selection.reason) } } : {};
+  const missing = missingWorktree(root, wt);
   if (args.dryRun) {
-    if (!existsSync(wt)) fail(`워크트리를 찾을 수 없다: ${wt}`);
-    console.log(JSON.stringify({ ...cleanupFacts(root, wt, args.branch ?? currentBranch(wt), { provider, expectedHeadSha: args.head }), ...fallback }, null, 2));
+    if (!existsSync(wt) && !missing) fail(`워크트리를 찾을 수 없다: ${wt}`);
+    const branch = args.branch ?? (missing ? missing.branch : currentBranch(wt));
+    console.log(JSON.stringify({ ...cleanupFacts(root, wt, branch, { provider, expectedHeadSha: args.head, missing }), ...fallback }, null, 2));
     return;
   }
 
-  const branch = args.branch ?? (existsSync(wt) ? currentBranch(wt) : null);
+  const branch = args.branch ?? (existsSync(wt) ? currentBranch(wt) : missing?.branch ?? null);
   // 지워진 뒤에도 지우기 전과 같은 값이어야 중단된 정리 기록을 찾는다.
   const parent = path.dirname(wt);
   const real = existsSync(wt) ? realpathSync(wt) : path.join(existsSync(parent) ? realpathSync(parent) : parent, path.basename(wt));
@@ -1604,6 +1618,12 @@ function cmdCleanup(args) {
       const reason = cleanupBranchMismatch(root, branch, expectedHeadSha);
       return reason ? { holdCode: 'CLEANUP_RECOVERY_REQUIRED', facts: { reason } } : null;
     }
+    if (missing) {
+      const facts = cleanupFacts(root, wt, branch, { provider, expectedHeadSha: args.head, missing });
+      if (facts.askReasons.length) return { holdCode: 'CLEANUP_APPROVAL_REQUIRED', facts: { askReasons: facts.askReasons } };
+      expectedHeadSha = facts.headSha;
+      return null;
+    }
     const check = cleanupPlan(root, wt, branch, { expectedHeadSha: target?.expectedHeadSha ?? args.head, provider });
     if (check.invalid.length) return { holdCode: 'CLEANUP_TARGET_INVALID', facts: { blockers: check.invalidReasons } };
     if (target) {
@@ -1625,7 +1645,7 @@ function cmdCleanup(args) {
     expectedHeadSha = planned.headSha;
     return null;
   }, () => {
-    const result = resumed.length
+    const result = missing && !resumed.length ? removeMissing(root, missing, branch) : resumed.length
       ? {
           provider: resumed[0].provider ?? selection.provider, worktreeRemoved: true, reason: null, remainingFiles: [],
           verified: true, recoveryRequired: false, errorCode: null, herdrWorkspace: closeHerdrWorkspace(root, real),
@@ -1719,6 +1739,24 @@ function removeWorktree(root, provider, plan, branch, force) {
   };
 }
 
+/** 폴더가 없는 워크트리의 등록을 지우고 브랜치를 정리한다. 결과 형식은 removeWorktree 와 같다. */
+function removeMissing(root, entry, branch) {
+  const evidenceBefore = evidenceRefs(root, branch ? inferIssue(branch) : null);
+  const { reason, herdrWorkspace } = removeRegistration(root, entry.path);
+  const removed = !reason;
+  return {
+    provider: PROVIDER_NATIVE,
+    worktreeRemoved: removed,
+    reason,
+    ...deleteBranches(root, branch, evidenceBefore, { removed, expectedHeadSha: entry.head }),
+    remainingFiles: [],
+    verified: removed,
+    recoveryRequired: false,
+    errorCode: removed ? null : 'REMOVE_FAILED',
+    herdrWorkspace,
+  };
+}
+
 function cleanupBranchMismatch(root, branch, expectedHeadSha) {
   if (!branch) return null;
   const ref = `refs/heads/${branch}`;
@@ -1730,7 +1768,7 @@ function cleanupBranchMismatch(root, branch, expectedHeadSha) {
 
 /**
  * 워크트리를 지운 뒤의 단계. 원격 브랜치는 remoteBranchFacts 가 막지 않을 때만 지운다.
- * 로컬 브랜치는 merge 된 것(-d)과, 남겨 둘 원격 브랜치가 같은 커밋을 담고 있는 것(-D)만 지운다.
+ * 로컬 브랜치는 merge 된 것(-d)과, 남겨 둘 원격 브랜치나 merge 된 PR head 가 같은 커밋을 담고 있는 것(-D)만 지운다.
  * 워크트리를 지우지 못했으면(removed: false) 브랜치는 건드리지 않고 증거 ref 만 다시 확인한다.
  */
 function deleteBranches(root, branch, evidenceBefore, { removed = true, expectedHeadSha }) {
@@ -1745,15 +1783,15 @@ function deleteBranches(root, branch, evidenceBefore, { removed = true, expected
   let branchReason = null;
   if (removed && branch?.startsWith('evidence/issue-')) branchReason = 'evidence/issue-* 브랜치는 지우지 않음';
   else if (removed && branch) {
-    const local = gitAdmin(root, 'issue-merge cleanup', () => {
+    const drop = (flag) => gitAdmin(root, 'issue-merge cleanup', () => {
       const reason = cleanupBranchMismatch(root, branch, expectedHeadSha);
       if (reason) return { reason };
-      let deleted = git(['branch', '-d', '--', branch], { cwd: root });
-      if (deleted.code !== 0 && remote.remoteHead && remote.blockers.length && containsCommit(root, remote.remoteHead, expectedHeadSha)) {
-        deleted = git(['branch', '-D', '--', branch], { cwd: root });
-      }
+      const deleted = git(['branch', flag, '--', branch], { cwd: root });
       return { refused: deleted.code === 0 ? null : (deleted.err || deleted.out).split('\n')[0].replace(/\.$/, '') };
     });
+    let local = drop('-d');
+    if (local.refused && ((remote.remoteHead && remote.blockers.length && containsCommit(root, remote.remoteHead, expectedHeadSha))
+      || mergedPrContains(root, gitHost.prForBranch(branch, { cwd: root }), expectedHeadSha))) local = drop('-D');
     if (local.reason) return { holdCode: 'CLEANUP_RECOVERY_REQUIRED', reason: local.reason };
     // 중단 뒤 --recover 면 브랜치가 이미 없을 수 있다. 결과는 명령 성패가 아니라 지금 브랜치가 있는지로 정한다.
     branchDeleted = git(['show-ref', '--verify', '--quiet', `refs/heads/${branch}`], { cwd: root }).code !== 0;
@@ -1799,7 +1837,7 @@ if ([sub, ...rest].includes('--help') || [sub, ...rest].includes('-h')) {
   process.exit(0);
 }
 const COMMANDS = ['phase', 'inventory', 'base-tree', 'plan-dir', 'preflight', 'resolve', 'resolver', 'ci', 'approve', 'merge',
-  'close', 'unblocked', 'deps', 'candidates', 'schedule', 'status', 'cleanup'];
+  'close', 'unblocked', 'deps', 'candidates', 'schedule', 'status', 'cleanup', 'cleanup-merged'];
 if (!COMMANDS.includes(sub)) {
   console.error(`✗ ${sub ? `알 수 없는 명령: ${redact(sub)}` : '명령이 필요하다'}\n\n${USAGE}`);
   process.exit(2);
@@ -1819,6 +1857,7 @@ const ALLOWED_OPTIONS = {
   merge: ['pr', 'head', 'method'],
   close: ['issue', 'comment-file', 'no-status', 'integration'],
   cleanup: ['worktree', 'branch', 'head', 'force', 'dry-run', 'recover'],
+  'cleanup-merged': ['dry-run'],
   resolve: ['worktree', 'base', 'continue', 'abort', 'push'],
   resolver: ['set', 'runner', 'worktree', 'step', 'prompt-file', 'out', 'checks-file', 'dry-run'],
   ci: ['set'],
@@ -1869,5 +1908,11 @@ reportSettingsError(() => {
       break;
     }
     case 'cleanup': cmdCleanup(args); break;
+    case 'cleanup-merged': {
+      const bad = args._.filter((n) => !parseIssueNumber(n));
+      if (bad.length) usageError(`cleanup-merged 는 1 이상의 이슈 번호만 받는다: ${bad.join(' ')}`);
+      cmdCleanupMerged(repoRoot(), args, { script: fileURLToPath(import.meta.url), autoProceed: autoProceed() });
+      break;
+    }
   }
 });
