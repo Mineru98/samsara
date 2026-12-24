@@ -204,6 +204,24 @@ test('폴더가 없는 등록은 merge 됐으면 브랜치까지, 아니면 등�
   assert.deepEqual(r.by['feat/2-x'].reasons, ['등록만 정리하고 브랜치를 남김: PR 이 merge 되지 않음(OPEN)']);
 });
 
+test('폴더가 없어도 stage 된 변경이 등록에 남아 있으면 PR 상태와 상관없이 일괄·단건 정리 모두 지우지 않는다', (t) => {
+  const w = world(t);
+  w.merge(w.work(1));
+  w.work(2, { state: 'OPEN' });
+  for (const n of [1, 2]) {
+    writeFileSync(path.join(w.wt(n), 'staged.txt'), 'only in index\n');
+    w.git(w.wt(n), 'add', 'staged.txt');
+    rmSync(w.wt(n), { recursive: true });
+  }
+  assert.deepEqual(w.sweep('--dry-run').result, { 'feat/1-x': 'kept', 'feat/2-x': 'kept' });
+  const r = w.sweep();
+  assert.deepEqual(r.result, { 'feat/1-x': 'kept', 'feat/2-x': 'kept' }, r.stderr);
+  assert.deepEqual(r.by['feat/1-x'].reasons, ['stage 된 변경이 있거나 확인하지 못함']);
+  const one = w.cli(['cleanup', '--worktree', w.wt(1), '--branch', 'feat/1-x']);
+  assert.deepEqual([one.code, one.json.askReasons], [3, ['미커밋 변경 있음']]);
+  assert.ok(w.registered(w.wt(1)) && w.registered(w.wt(2)));
+});
+
 test('보호 브랜치와 이슈 번호를 읽을 수 없는 워크트리는 건드리지 않는다', (t) => {
   const w = world(t);
   for (const branch of ['dev', 'release/v1.2.3', 'evidence/issue-5', 'spike']) {

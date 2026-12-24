@@ -1522,7 +1522,7 @@ function cleanupFacts(root, wt, branch, { provider, expectedHeadSha, missing = n
   const tracker = createTracker(root);
   const view = issue && tracker.auth().ok ? tracker.issueView(issue) : null;
   const pr = branch && gitHost.auth().ok ? gitHost.prForBranch(branch) : null;
-  const status = missing ? { code: 0, out: '' } : git(['status', '--porcelain', '-uall'], { cwd: wt });
+  const status = missing ? { code: missing.staged ? 0 : 1, out: (missing.staged ?? []).join('\n') } : git(['status', '--porcelain', '-uall'], { cwd: wt });
   const lines = status.code === 0 ? status.out.split('\n').filter(Boolean) : null;
   // issue-end 가 남긴 pr-body.md 같은 작업 파일은 워크트리와 함께 지운다(candidates 와 같은 규칙).
   const workFiles = lines ? issueWorkFiles(lines) : [];
