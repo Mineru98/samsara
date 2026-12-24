@@ -45,5 +45,5 @@ squash merge 뒤 작업 브랜치에만 있는 증거 커밋 URL 이 이슈에 �
 
 - `release-check` 의 `platform-table` 이 실패합니다. `docs/platforms.md` 의 측정 행이 현재 코드와 달라 나는 실패이고, 릴리즈 PR 에서 갱신합니다.
 - workspace 를 닫을지는 agent 상태만 봅니다. 그 workspace 의 일반 셸에서 돌던 프로세스(개발 서버 등)는 함께 종료됩니다.
-- 원격 브랜치도 함께 지워지는 squash merge 에서는 지금처럼 로컬 브랜치가 남고 `reason` 에 사유가 나옵니다.
+- 원격 브랜치도 함께 지우는 squash merge 에서 로컬 브랜치에 upstream 기록이 없으면 지금처럼 로컬 브랜치가 남고 `reason` 에 사유가 나옵니다.
 - 실제 herdr 확인은 Linux 에서만 했습니다.
