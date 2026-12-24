@@ -312,19 +312,24 @@ test('연결된 herdr workspace 에서 agent 가 작업 중이면 워크트리�
   for (const n of [1, 2]) w.merge(w.work(n));
   w.work(3, { state: 'OPEN' });
   rmSync(w.wt(3), { recursive: true });
+  w.merge(w.work(4));
   const log = path.join(w.tmp, 'herdr.log');
   const workspaces = [1, 2, 3].map((n) => ({ workspace_id: `w${n}`, worktree: { is_linked_worktree: true, checkout_path: w.wt(n), repo_key: path.join(w.repo, '.git') } }));
   writeFileSync(path.join(w.bin, 'herdr'), `#!/bin/sh
 echo "$@" >> '${log}'
 case "$1 $2" in
-  "status --json") echo '{"server":{"running":true}}';;
+  "status --json") [ -e '${log}.down' ] && exit 1; echo '{"server":{"running":true}}';;
   "workspace list") echo '${JSON.stringify({ result: { workspaces } })}';;
-  "agent list") echo '{"result":{"agents":[{"workspace_id":"w1","agent_status":"working"},{"workspace_id":"w2","agent_status":"idle"},{"workspace_id":"w3","agent_status":"blocked"}]}}';;
+  "agent list") echo '{"result":{"agents":[{"workspace_id":"w1","agent_status":"working"},{"workspace_id":"w2","agent_status":"idle"},{"workspace_id":"w3","agent_status":"blocked"},{"workspace_id":"w9","agent_status":"working","cwd":"${w.repo}","foreground_cwd":"${w.wt(4)}/src"}]}}';;
 esac
 `, { mode: 0o755 });
   for (const key of ['SAMSARA_DISABLE_HERDR', 'NODE_TEST_CONTEXT', 'HERDR_WORKSPACE_ID']) delete w.env[key];
+  writeFileSync(`${log}.down`, '');
+  assert.deepEqual(w.sweep('2').by['feat/2-x'].reasons, ['herdr workspace: herdr 상태를 읽지 못함']);
+  rmSync(`${log}.down`);
   const r = w.sweep();
-  assert.deepEqual(r.result, { 'feat/1-x': 'kept', 'feat/2-x': 'removed', 'feat/3-x': 'kept' }, r.stderr);
+  assert.deepEqual(r.result, { 'feat/1-x': 'kept', 'feat/2-x': 'removed', 'feat/3-x': 'kept', 'feat/4-x': 'kept' }, r.stderr);
+  assert.deepEqual(r.by['feat/4-x'].reasons, ['herdr workspace: 이 워크트리에서 작업 중인 agent 가 있음(working)']);
   assert.ok(w.registered(w.wt(3)), '폴더가 없는 등록도 agent 가 끝나지 않았으면 남긴다');
   assert.deepEqual(r.by['feat/1-x'].reasons, ['herdr workspace: 작업 중인 agent 가 있음(working)']);
   assert.ok(existsSync(w.wt(1)));

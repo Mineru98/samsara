@@ -17,8 +17,10 @@ function response(result) {
   }
 }
 
+const disabled = () => process.env.SAMSARA_DISABLE_HERDR === '1' || Boolean(process.env.NODE_TEST_CONTEXT);
+
 function serverRunning(root) {
-  if (process.env.SAMSARA_DISABLE_HERDR === '1' || process.env.NODE_TEST_CONTEXT) return false;
+  if (disabled()) return false;
   return response(herdr(root, ['status', '--json']))?.server?.running === true;
 }
 
@@ -64,11 +66,26 @@ function busyReason(root, id) {
   return busy ? `작업 중인 agent 가 있음(${busy.agent_status ?? 'unknown'})` : null;
 }
 
-/** 지우기 전에 보는 사유. 워크트리에 연결된 workspace 에서 agent 가 작업 중이거나 그 상태를 읽지 못하면 사유, 아니면 null 이다. */
+/**
+ * 워크트리를 지우기 전에 보는 사유. 연결된 workspace 나 이 워크트리를 작업 폴더로 쓰는 다른 workspace 에서 agent 가 끝나지 않았거나,
+ * herdr 가 설치돼 있는데 상태를 읽지 못하면 사유다. herdr 가 없거나 서버가 꺼져 있으면 null 이다.
+ */
 export function herdrWorktreeBusy(root, worktree) {
-  if (!serverRunning(root)) return null;
+  if (disabled()) return null;
+  const status = herdr(root, ['status', '--json']);
+  if (status.missing) return null;
+  const server = response(status)?.server;
+  if (!server) return 'herdr 상태를 읽지 못함';
+  if (server.running !== true) return null;
   const found = linkedWorkspace(root, worktree);
-  return found.id ? busyReason(root, found.id) : found.reason;
+  const linked = found.id ? busyReason(root, found.id) : found.reason;
+  if (linked) return linked;
+  const agents = response(herdr(root, ['agent', 'list']))?.result?.agents;
+  if (!Array.isArray(agents)) return 'agent 상태를 읽지 못함';
+  const target = path.resolve(root, worktree);
+  const inside = (cwd) => typeof cwd === 'string' && (cwd === target || cwd.startsWith(`${target}${path.sep}`));
+  const busy = agents.find((agent) => !['idle', 'done'].includes(agent?.agent_status) && (inside(agent?.cwd) || inside(agent?.foreground_cwd)));
+  return busy ? `이 워크트리에서 작업 중인 agent 가 있음(${busy.agent_status ?? 'unknown'})` : null;
 }
 
 /**
