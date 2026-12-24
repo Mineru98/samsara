@@ -403,8 +403,15 @@ node <skill>/scripts/issue-merge.mjs cleanup --worktree <경로> --branch <브�
 
 | `--dry-run` 출력 | 행동 |
 | --- | --- |
-| `auto: true` | 묻지 않고 정리한다. PR 이 merge 됐고, 이슈가 닫혔고, 미커밋 변경이 없고, 워크트리 HEAD 가 원격 작업 브랜치 HEAD 와 같고(push 안 된 커밋 없음), 지금 작업 중인 워크트리가 아니고, `merge.autoProceed` 가 꺼져 있지 않고, 원격 작업 브랜치가 없거나 지워도 안전하다는 뜻이다 |
+| `auto: true` | 묻지 않고 정리한다. PR 이 merge 됐고, 이슈가 닫혔고, 미커밋 변경이 없고, push 안 된 커밋이 없고, 잠기지 않았고, 지금 작업 중인 워크트리가 아니고, `merge.autoProceed` 가 꺼져 있지 않다는 뜻이다. `remoteKeepReasons` 가 있어도 로컬은 정리하고 원격 브랜치만 남긴다 |
 | `auto: false` | `askReasons` 를 붙여 아래 정리 질문에 올린다. 사용자가 지우라고 답한 워크트리만 `approve --operation worktree-cleanup --worktree <경로> --branch <브랜치>` 로 기록한 뒤 지운다 |
+
+판정은 로컬과 원격을 나눈다. 두 목록은 서로 섞이지 않는다.
+
+- `askReasons` — 로컬(워크트리·로컬 브랜치·herdr workspace)을 지우지 않고 물어야 할 사유. `auto` 는 이것만 본다.
+- `remoteKeepReasons` — 원격 작업 브랜치를 남길 사유. 원격 삭제만 막는다.
+
+push 안 된 커밋은 워크트리 HEAD 를 원격 작업 브랜치, 원격 base, merge 된 PR 의 head 중 어느 것도 담고 있지 않을 때다. 원격 브랜치가 이미 지워졌어도 검사한다.
 
 `cleanup` 은 실행 직전에 판정을 다시 한다. 멈출 때는 모두 exit 3 이고 아무것도 지우지 않는다.
 
@@ -427,18 +434,19 @@ node <skill>/scripts/issue-merge.mjs base-tree --remove
 
 `.issue/merge/base`(base-tree)는 이번 회차의 임시 워크트리라 `autoProceed` 가 켜져 있으면 묻지 않고 지운다.
 워크트리는 issue-start 와 같은 `git.provider` 의 Provider 가 브랜치를 남긴 채 지운다. 브랜치 삭제는 Provider 와 무관하게 `cleanup` 이 그 뒤에 한다. phase 의 자동 정리는 dry-run 이 판정한 HEAD 를 `--head` 로 넘기고, 그 HEAD 가 아니면 지우지 않는다.
-`cleanup` 은 워크트리와 로컬 브랜치를 지운 뒤 원격 작업 브랜치도 `git push --force-with-lease=refs/heads/<브랜치>:<읽은 원격 SHA> origin --delete <브랜치>` 로 지운다. 읽은 뒤 원격이 움직였으면 git 이 거부하고 `remoteBranchReason` 에 `원격 삭제 실패: …` 로 남는다. 지우기 직전에 아래 조건을 다시 확인하고, 하나라도 걸리면 원격을 남긴다. 걸린 조건은 `--dry-run` 의 `askReasons` 에도 같은 문구로 실린다.
+`cleanup` 은 워크트리와 로컬 브랜치를 지운 뒤 원격 작업 브랜치도 `git push --force-with-lease=refs/heads/<브랜치>:<읽은 원격 SHA> origin --delete <브랜치>` 로 지운다. 읽은 뒤 원격이 움직였으면 git 이 거부하고 `remoteBranchReason` 에 `원격 삭제 실패: …` 로 남는다. 지우기 직전에 아래 조건을 다시 확인하고, 하나라도 걸리면 원격만 남긴다. 걸린 조건은 `--dry-run` 의 `remoteKeepReasons` 에도 같은 문구로 실린다.
 
 - PR 이 `MERGED` 다.
 - PR 본문·PR 코멘트·이슈 본문·이슈 코멘트의 URL 중 이 브랜치 이름을 가리키는 것이 없다. 원격에서 이 브랜치에만 있는 커밋의 SHA 를 가리키는 URL(`blob/<sha>/…` 등)도 없다. squash merge 뒤 그 커밋은 이 브랜치로만 닿는다. 증거는 기본 브랜치·`evidence/issue-*`·user-attachments 에 있어야 한다.
 - 원격 브랜치 HEAD 가 merge 된 PR 의 head SHA 와 같다. merge 뒤 추가 push 가 있으면 남긴다.
 - `evidence/issue-*` 브랜치가 아니다.
 
-로컬 브랜치는 `git branch -d` 로만 지운다. squash·rebase merge 처럼 base 에 그 커밋이 없으면 git 이 거부해 브랜치가 남고, `branchDeleted: false` 와 함께 `reason` 에 사유가 실린다. `branchDeleted` 는 실행 뒤 브랜치가 실제로 없는지다(`--recover` 로 이어 받은 정리에서 이미 지워진 브랜치도 `true`).
+로컬 브랜치는 `git branch -d` 로 지운다. squash·rebase merge 처럼 base 에 그 커밋이 없어 git 이 거부하면, 남겨 둘 원격 브랜치가 같은 커밋을 담고 있을 때만 `-D` 로 지운다. 그 밖에는 브랜치가 남고, `branchDeleted: false` 와 함께 `reason` 에 사유가 실린다. `branchDeleted` 는 실행 뒤 브랜치가 실제로 없는지다(`--recover` 로 이어 받은 정리에서 이미 지워진 브랜치도 `true`).
 결과는 출력의 `remoteBranchDeleted` 와 `remoteBranchReason` 에 있다. 원격 삭제 실패(권한, 이미 삭제됨)는 `remoteBranchReason` 에 사유만 남기고 정리를 계속한다. exit code 는 바뀌지 않는다.
+워크트리가 실제로 제거된 뒤에만 그 워크트리에 연결된 herdr workspace 를 닫는다(`--recover` 포함). 대상은 pane 의 cwd 가 아니라 herdr 가 기록한 연결 워크트리 경로와 저장소로 찾으므로, 메인 체크아웃 workspace 와 그 안의 tab 은 닫지 않는다. 결과의 `herdrWorkspace` 는 `{ id, closed, reason }` 이다. idle·done 이 아닌 agent 가 있거나, workspace 를 하나로 특정하지 못하거나, `cleanup` 을 그 workspace 에서 실행했으면 닫지 않고 `reason` 과 stderr 로 알린다. 이 사유는 정리 보고에 올린다. herdr 가 없거나 서버가 꺼져 있거나 연결된 workspace 가 없으면 `null` 이다. 닫지 못해도 정리는 성공이다.
 제거 뒤 상태도 다시 확인해 함께 낸다. `verified` 는 워크트리가 git 목록과 디스크에서 모두 사라졌는지, `remainingFiles` 는 경로에 남은 항목, `evidencePreserved` 는 `evidence/issue-<n>`(로컬·원격)과 증거 URL 때문에 남긴 원격 브랜치가 제거 뒤에도 있는지다. `evidencePreserved: false` 면 정리 보고에 그대로 올린다. 워크트리의 gitignore 대상(`.issue/<번호>/` 사본 등)은 예전처럼 함께 지워지고, dry-run 의 `ignoredFiles` 에 목록이 있다. issue-end 가 남긴 untracked `.issue/<번호>/evidence/pr-body.md` 는 candidates·`issue-end context` 와 같은 규칙으로 작업 파일로 보고 미커밋 변경으로 세지 않는다. dry-run 의 `workFiles` 에 목록이 있고 워크트리와 함께 지워진다. 커밋 안 된 다른 증거는 그대로 미커밋 변경이다.
 
-자동으로 지운 워크트리·로컬 브랜치·원격 브랜치·base-tree 는 정리 뒤 목록으로 보고한다. 자동 진행을 끄려면 `~/.issue/settings.json` 에 `"merge": { "autoProceed": false }` 를 둔다. 그러면 예전처럼 전부 아래 질문으로 묻는다.
+자동으로 지운 워크트리·로컬 브랜치·원격 브랜치·base-tree 와 닫은 workspace 는 정리 뒤 목록으로 보고한다. 자동 진행을 끄려면 `~/.issue/settings.json` 에 `"merge": { "autoProceed": false }` 를 둔다. 그러면 예전처럼 전부 아래 질문으로 묻는다.
 
 ### 지우지 않는 것
 

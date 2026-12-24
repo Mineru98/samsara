@@ -49,6 +49,7 @@ import { findAttribution } from './issue-media.mjs';
 import {
   cleanupPlan, cleanupProvider, cmdApprove, conflictPushState, findApproval, guarded, hold, mergeVerdict, readPr,
 } from './issue-merge-guard.mjs';
+import { closeHerdrWorkspace } from './herdr-worktree.mjs';
 import { isWithin, PROVIDER_NATIVE } from './worktree-provider.mjs';
 import {
   REWRITE_REVALIDATE, classifyCommits, historyRelation, pushTracked, revalidateFor,
@@ -1418,6 +1419,11 @@ function autoProceed() {
   }
 }
 
+/** head 가 commit 을 담고 있는지. 로컬에 없는 객체면 확인할 수 없어 false 다. */
+function containsCommit(root, head, commit) {
+  return git(['merge-base', '--is-ancestor', commit, head], { cwd: root }).code === 0;
+}
+
 /**
  * URL 안의 커밋 SHA 중 원격에서는 이 작업 브랜치에만 있는 커밋이 있는지. squash merge 뒤 그 브랜치를 지우면 이런 URL 은 깨진다.
  * 다른 원격 브랜치가 담고 있는지는 로컬 추적 ref 가 아니라 `ls-remote` 로 받은 지금의 원격 head 로 판정한다.
@@ -1438,8 +1444,7 @@ function branchOnlyCommitUrl(root, branch, texts) {
   const others = heads.out.split('\n').filter(Boolean).map((line) => line.split(/\s+/))
     .filter(([, ref]) => ref !== `refs/heads/${branch}`)
     .map(([sha]) => sha);
-  const holds = (head, commit) => git(['merge-base', '--is-ancestor', commit, head], { cwd: root }).code === 0;
-  return commits.some((commit) => !others.some((head) => holds(head, commit)));
+  return commits.some((commit) => !others.some((head) => containsCommit(root, head, commit)));
 }
 
 /**
@@ -1475,6 +1480,29 @@ function remoteBranchFacts(root, branch, load) {
   };
 }
 
+/**
+ * 워크트리 HEAD 에 push 하지 않은 커밋이 있으면 그 사유.
+ * 원격 작업 브랜치, 원격 base, merge 된 PR head 중 하나가 HEAD 를 담고 있으면 push 된 것이다. origin 이 없는 저장소는 로컬 base 로 본다.
+ */
+function unpushedReason(root, headSha, remoteHead, pr) {
+  if (!headSha) return null;
+  const base = detectBase(root, 'origin', undefined, { persist: false });
+  const hasOrigin = git(['remote', 'get-url', 'origin'], { cwd: root }).code === 0;
+  const heads = [remoteHead, hasOrigin ? `refs/remotes/origin/${base}` : `refs/heads/${base}`].filter(Boolean);
+  if (heads.some((head) => containsCommit(root, head, headSha))) return null;
+  if (pr?.state === 'MERGED') {
+    const r = run('gh', ['pr', 'view', String(pr.number), '--json', 'headRefOid'], { cwd: root });
+    let merged = null;
+    try { merged = r.code === 0 ? JSON.parse(r.out).headRefOid : null; } catch { merged = null; }
+    if (merged && containsCommit(root, merged, headSha)) return null;
+  }
+  return remoteHead ? '워크트리 HEAD 가 원격 브랜치 HEAD 와 다름' : 'push 했는지 확인되지 않은 커밋 있음';
+}
+
+/**
+ * 정리 판정. `askReasons` 는 로컬(워크트리·로컬 브랜치·herdr workspace)을 지우지 않고 물어야 할 사유이고 `auto` 는 이것만 본다.
+ * `remoteKeepReasons` 는 원격 작업 브랜치를 남길 사유다. 원격 삭제만 막고 로컬 정리는 막지 않는다.
+ */
 function cleanupFacts(root, wt, branch, { provider, expectedHeadSha } = {}) {
   const issue = branch ? inferIssue(branch) : null;
   const tracker = createTracker(root);
@@ -1490,6 +1518,7 @@ function cleanupFacts(root, wt, branch, { provider, expectedHeadSha } = {}) {
   const current = isWithin(realpathSync(wt), realpathSync(process.cwd()));
   const proceed = autoProceed();
   const { plan, invalidReasons } = cleanupPlan(root, wt, branch, { provider });
+  const remote = remoteBranchFacts(root, branch, () => ({ pr, view }));
   const askReasons = [
     !proceed && 'merge.autoProceed 가 false',
     !view && '이슈 상태를 확인하지 못함',
@@ -1504,15 +1533,13 @@ function cleanupFacts(root, wt, branch, { provider, expectedHeadSha } = {}) {
     plan.locked && '잠긴 워크트리',
     expectedHeadSha && headSha !== expectedHeadSha && '워크트리 HEAD 가 --head 와 다름',
     ...invalidReasons,
+    unpushedReason(root, headSha, remote.remoteHead, pr),
   ].filter(Boolean);
-  const remote = remoteBranchFacts(root, branch, () => ({ pr, view }));
-  askReasons.push(...remote.blockers.filter((reason) => !askReasons.includes(reason)));
-  if (remote.remoteHead && headSha && headSha !== remote.remoteHead) askReasons.push('워크트리 HEAD 가 원격 브랜치 HEAD 와 다름');
   return {
     dryRun: true, provider: plan.provider, worktree: wt, branch: branch ?? null, issue,
     issueState: view?.state ?? null, prState: pr?.state ?? null, dirty, workFiles,
     headSha, remoteHead: remote.remoteHead,
-    autoProceed: proceed, auto: askReasons.length === 0, askReasons,
+    autoProceed: proceed, auto: askReasons.length === 0, askReasons, remoteKeepReasons: remote.blockers,
     blockers: plan.blockers, ignoredFiles: plan.ignoredFiles,
   };
 }
@@ -1597,7 +1624,7 @@ function cmdCleanup(args) {
     const result = resumed.length
       ? {
           provider: resumed[0].provider ?? selection.provider, worktreeRemoved: true, reason: null, remainingFiles: [],
-          verified: true, recoveryRequired: false, errorCode: null,
+          verified: true, recoveryRequired: false, errorCode: null, herdrWorkspace: closeHerdrWorkspace(root, real),
           ...deleteBranches(root, branch, evidenceRefs(root, issue), { expectedHeadSha }),
         }
       : removeWorktree(root, provider, planned, branch, Boolean(approval.target && args.force));
@@ -1684,6 +1711,7 @@ function removeWorktree(root, provider, plan, branch, force) {
     verified: removal.verified,
     recoveryRequired: removal.recoveryRequired,
     errorCode: removal.errorCode,
+    herdrWorkspace: removal.herdrWorkspace ?? null,
   };
 }
 
@@ -1697,11 +1725,18 @@ function cleanupBranchMismatch(root, branch, expectedHeadSha) {
 }
 
 /**
- * 워크트리를 지운 뒤의 단계. 로컬 브랜치는 merge 된 것만(-d), 원격 브랜치는 remoteBranchFacts 가 막지 않을 때만 지운다.
+ * 워크트리를 지운 뒤의 단계. 원격 브랜치는 remoteBranchFacts 가 막지 않을 때만 지운다.
+ * 로컬 브랜치는 merge 된 것(-d)과, 남겨 둘 원격 브랜치가 같은 커밋을 담고 있는 것(-D)만 지운다.
  * 워크트리를 지우지 못했으면(removed: false) 브랜치는 건드리지 않고 증거 ref 만 다시 확인한다.
  */
 function deleteBranches(root, branch, evidenceBefore, { removed = true, expectedHeadSha }) {
   const issue = branch ? inferIssue(branch) : null;
+  const remote = removed && branch
+    ? remoteBranchFacts(root, branch, () => ({
+      pr: gitHost.prForBranch(branch, { cwd: root }),
+      view: issue ? createTracker(root).issueView(issue) : null,
+    }))
+    : null;
   let branchDeleted = false;
   let branchReason = null;
   if (removed && branch?.startsWith('evidence/issue-')) branchReason = 'evidence/issue-* 브랜치는 지우지 않음';
@@ -1709,7 +1744,10 @@ function deleteBranches(root, branch, evidenceBefore, { removed = true, expected
     const local = gitAdmin(root, 'issue-merge cleanup', () => {
       const reason = cleanupBranchMismatch(root, branch, expectedHeadSha);
       if (reason) return { reason };
-      const deleted = git(['branch', '-d', '--', branch], { cwd: root });
+      let deleted = git(['branch', '-d', '--', branch], { cwd: root });
+      if (deleted.code !== 0 && remote.remoteHead && remote.blockers.length && containsCommit(root, remote.remoteHead, expectedHeadSha)) {
+        deleted = git(['branch', '-D', '--', branch], { cwd: root });
+      }
       return { refused: deleted.code === 0 ? null : (deleted.err || deleted.out).split('\n')[0].replace(/\.$/, '') };
     });
     if (local.reason) return { holdCode: 'CLEANUP_RECOVERY_REQUIRED', reason: local.reason };
@@ -1721,11 +1759,7 @@ function deleteBranches(root, branch, evidenceBefore, { removed = true, expected
   let trackingError;
   let remoteBranchReason = removed ? null : '워크트리를 지우지 못해 원격 브랜치를 남김';
   const keptForEvidence = [];
-  if (removed && branch) {
-    const remote = remoteBranchFacts(root, branch, () => ({
-      pr: gitHost.prForBranch(branch, { cwd: root }),
-      view: issue ? createTracker(root).issueView(issue) : null,
-    }));
+  if (remote) {
     if (remote.remoteHead && remote.blockers.some((reason) => reason.startsWith('증거 URL'))) keptForEvidence.push(branch);
     if (!remote.remoteHead && !remote.blockers.length) {
       remoteBranchReason = '원격 브랜치가 없음';
