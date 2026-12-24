@@ -417,7 +417,7 @@ node "$CLI" sync "$PLAN"
 * **`.issue/<번호>/`**: 계획, 증거, 리뷰 결과가 쌓입니다. 증거 폴더 `evidence/` 는 커밋됩니다.
 * **`.issue/plan/<plan-id>/`**: `issue-plan` 의 계획, 본문 초안, 등록 기록 `ledger.json`, 프로젝트 연결 `project.json` 이 남습니다. `.gitignore` 의 `.issue` 블록이 커밋에서 빼므로 다른 컴퓨터에는 따라가지 않습니다. 블록은 `issue-create` 가 첫 이슈를 만들 때 넣습니다. 블록이 없는 저장소에서는 그 전에 초안을 커밋하지 않도록 확인합니다.
 * **워크트리**: `../<저장소>-issue-<번호>`(sibling) 또는 `<저장소>/.issue/worktrees/<번호>-<slug>`(children) 중 하나입니다. 처음 한 번 묻고 저장합니다.
-* **라벨**: 진행 상태는 `status:open` → `status:plan` → `status:in-process` → `status:review` → `status:close` 로 바뀝니다. 버전을 관리하는 저장소에는 `version:X.Y.Z` 도 붙습니다.
+* **라벨**: 진행 상태는 `status:open` → `status:plan` → `status:in-process` → `status:review` → `status:close` 로 바뀝니다. GitHub 이슈 상태도 [함께 맞춥니다](docs/configuration.md#github-이슈-상태). 버전을 관리하는 저장소에는 `version:X.Y.Z` 도 붙습니다.
 
 ---
 
