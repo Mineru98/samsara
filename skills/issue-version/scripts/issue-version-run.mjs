@@ -121,11 +121,11 @@ function ghJson(root, args, what) {
   return hold('GITHUB_UNVERIFIED', `${what} 조회하지 못했다: ${r.err || '응답이 JSON 이 아니다'}`);
 }
 
-/** 이 저장소의 release 브랜치 PR. 포크의 같은 이름 브랜치는 뺀다. 열린 것, merge 된 것, 닫힌 것 순서로 고른다. */
+/** 이 저장소의 release 브랜치 PR. 포크의 같은 이름 브랜치는 뺀다. 열린 것이 없으면 가장 나중 것이다. */
 function findPr(root, base, branch) {
   const list = ghJson(root, ['pr', 'list', '--head', branch, '--base', base, '--state', 'all', '--limit', '50', '--json', PR_FIELDS], 'bump PR 을')
     .filter((pr) => pr.isCrossRepository === false && pr.headRefName === branch);
-  return ['OPEN', 'MERGED', 'CLOSED'].map((state) => list.find((pr) => pr.state === state)).find(Boolean) ?? null;
+  return list.find((pr) => pr.state === 'OPEN') ?? list.sort((a, b) => b.number - a.number)[0] ?? null;
 }
 
 function viewPr(root, number) {
@@ -578,7 +578,11 @@ export function cmdRun(root, level, options) {
   console.log(`RUN_RESUMED=${target.resumed ? 1 : 0}`);
 
   let stage = 'merge';
-  if (versionAt(root, remoteHead) !== target.version) {
+  const landed = versionAt(root, remoteHead);
+  if (parseSemver(landed) && compareSemver(parseSemver(landed), parseSemver(target.version)) > 0) {
+    hold('VERSION_DRIFT', `origin/${base} 는 이미 ${landed} 다. ${target.version} 로 내리지 않는다. ${base} 를 최신으로 맞춘 뒤 거기서 다시 부른다.`);
+  }
+  if (landed !== target.version) {
     requireNoOtherRelease(root, base, branch);
     let pr = findPr(root, base, branch);
     // 닫혔거나 merge 뒤 되돌려진 PR 은 끝난 시도다. 이번에 새로 시작한 실행이면 그 PR 을 기억해 두고 새 PR 을 만든다.

@@ -39,7 +39,7 @@ if (cmd === 'pr merge') {
   const sha = git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit-tree', head + '^{tree}', '-p', 'refs/heads/main', '-m', 'chore(release): bump (#' + pr.number + ')');
   git('update-ref', 'refs/heads/main', sha); pr.state = 'MERGED'; pr.headRefOid = head; end('');
 }
-if (cmd === 'release view') { if (s.releases.includes(args[2])) end(args.includes('--jq') ? 'https://x/releases/' + args[2] : JSON.stringify({ url: 'https://x/releases/' + args[2], isDraft: false })); end('', 1, 'release not found'); }
+if (cmd === 'release view') { if (s.releases.includes(args[2])) end(args.includes('--jq') ? (s.draft ? 'draft' : 'https://x/releases/' + args[2]) : JSON.stringify({ url: 'https://x/releases/' + args[2], isDraft: false })); end('', 1, 'release not found'); }
 if (cmd === 'release create') { s.releases.push(args[2]); end('https://x/releases/' + args[2]); }
 end('', 1, 'unexpected gh ' + args.join(' '));
 `;
@@ -391,6 +391,15 @@ test('#620 이미 게시된 릴리즈의 태그는 되돌리지 않는다', (t) 
   f.setGh({ releases: ['v0.3.2', 'v0.3.3'], fail: { 'release create': 1 } });
   assert.equal(f.cli('release', 'v0.3.3').code, 0);
   assert.ok(f.remote('refs/tags/v0.3.3'));
+
+  // 초안이거나 릴리즈가 있는지 조회하지 못했으면 성공으로도, 없는 것으로도 보지 않는다.
+  for (const state of [{ draft: true, fail: { 'release create': 1 } }, { fail: { 'release create': 1, 'release view': 1 } }]) {
+    const g = fixture(t);
+    g.cli('run', 'patch', '--until', 'merge');
+    g.setGh({ releases: ['v0.3.2', 'v0.3.3'], ...state });
+    assert.equal(g.cli('release', 'v0.3.3').code, 3);
+    assert.ok(g.remote('refs/tags/v0.3.3'));
+  }
 });
 
 test('#620 origin 의 버전이 기록보다 높으면 기록을 버리고 버전을 내리지 않는다', (t) => {
@@ -425,4 +434,27 @@ test('#620 태그가 없는 저장소에서도 merge 뒤 이어 부르면 버전
   const r = f.release();
   assert.equal(r.code, 0, r.all);
   assertReleased(f);
+});
+
+test('#620 origin 이 이미 더 높은 버전이면 남은 release 브랜치에서 불러도 내리지 않는다', (t) => {
+  const f = fixture(t);
+  f.cli('run', 'patch', '--until', 'pr');
+  f.git('switch', '-q', 'main');
+  f.cli('set', '0.4.0');
+  f.git('commit', '-qam', 'bump');
+  f.git('push', '-q');
+  f.git('reset', '-q', '--hard', 'HEAD^');
+  f.git('switch', '-q', 'release/v0.3.3');
+  assert.equal(f.release().field('RUN_HOLD'), 'VERSION_DRIFT');
+  assert.equal(count(f, 'pr merge'), 0);
+});
+
+test('#620 예전 PR 이 있어도 이번에 만든 PR 을 닫으면 새로 만들지 않고 멈춘다', (t) => {
+  const f = fixture(t, { checks: [['fail']] });
+  f.setGh({ prs: [{ number: 1, state: 'MERGED', url: 'https://x/pull/1', headRefName: 'release/v0.3.3', headRefOid: 'f'.repeat(40), isCrossRepository: false }] });
+  assert.equal(f.release().field('RUN_HOLD'), 'CHECKS_FAILED');
+  const [old, mine] = f.gh().prs;
+  f.setGh({ prs: [old, { ...mine, state: 'CLOSED', headRefOid: 'e'.repeat(40) }], checks: [['pass']] });
+  assert.equal(f.release().field('RUN_HOLD'), 'PR_NOT_OPEN');
+  assert.equal(f.gh().prs.length, 2);
 });

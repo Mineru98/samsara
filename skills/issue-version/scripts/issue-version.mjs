@@ -937,8 +937,12 @@ export function cmdRelease(root, versionArg, options) {
   let released = createRelease(root, tag, body);
   if (released.code !== 0 && !released.uncertain) {
     // 겹쳐 실행한 쪽이 먼저 릴리즈를 냈을 수 있다. 게시된 릴리즈의 태그를 되돌리면 그 릴리즈가 깨진다.
-    const seen = run('gh', ['release', 'view', tag, '--json', 'url', '--jq', '.url'], { cwd: root });
-    if (seen.code === 0 && seen.out) released = seen;
+    const seen = run('gh', ['release', 'view', tag, '--json', 'url,isDraft', '--jq', 'if .isDraft then "draft" else .url end'], { cwd: root });
+    const exists = seen.code === 0 && seen.out !== '';
+    if (exists && seen.out !== 'draft') released = seen;
+    else if (exists || (seen.code !== 0 && !/release not found/i.test(seen.err))) {
+      fail(`릴리즈를 만들지 못했다: ${released.err}\n  ${exists ? `릴리즈 ${tag} 가 초안으로 남아 있다.` : `릴리즈가 생겼는지 확인하지 못했다: ${seen.err}`} 태그 ${tag} 는 그대로 두었다. gh release view ${tag} 로 확인한다.`, 3);
+    }
   }
   if (released.uncertain) {
     // 릴리즈가 서버에 이미 생겼을 수 있다. 태그를 되돌리면 그 릴리즈가 깨진다.
