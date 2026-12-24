@@ -1006,3 +1006,38 @@ test('#616 phase 자동 정리는 원격 보존 사유가 있는 dry-run 판정�
     t.cleanup();
   }
 });
+
+test('#616 워크트리만 지워지고 끊긴 정리를 --recover 로 이으면 연결된 herdr workspace 도 닫는다', () => {
+  const t = setupRemote();
+  try {
+    const bin = path.join(t.tmp, 'bin');
+    const log = path.join(t.tmp, 'herdr.log');
+    const workspace = { workspace_id: 'w7', worktree: { is_linked_worktree: true, checkout_path: realpathSync(t.wt), repo_key: realpathSync(path.join(t.repo, '.git')) } };
+    writeFileSync(path.join(bin, 'git'), `#!/bin/sh
+export PATH="\${PATH#*:}"
+if [ "$1 $2" = "worktree remove" ]; then git "$@"; exit 1; fi
+exec git "$@"
+`, { mode: 0o755 });
+    writeFileSync(path.join(bin, 'herdr'), `#!/bin/sh
+echo "$@" >> '${log}'
+case "$1 $2" in
+  "status --json") echo '{"server":{"running":true}}';;
+  "workspace list") echo '${JSON.stringify({ result: { workspaces: [workspace] } })}';;
+  "agent list") echo '{"result":{"agents":[]}}';;
+esac
+`, { mode: 0o755 });
+    const env = { ...process.env, HOME: t.tmp, PATH: `${bin}${path.delimiter}${process.env.PATH}` };
+    for (const key of ['SAMSARA_DISABLE_HERDR', 'NODE_TEST_CONTEXT', 'HERDR_WORKSPACE_ID']) delete env[key];
+    const cleanup = (...extra) => JSON.parse(spawnSync('node', [SCRIPT, 'cleanup', '--worktree', t.wt, '--branch', 'feat/185-x', ...extra], { cwd: t.repo, env, encoding: 'utf8' }).stdout);
+
+    const broken = cleanup();
+    assert.deepEqual([broken.recoveryRequired, broken.herdrWorkspace, existsSync(t.wt)], [true, null, false]);
+    assert.equal(existsSync(log), false, '제거를 확인하지 못했으면 herdr 를 부르지 않는다');
+
+    const recovered = cleanup('--recover');
+    assert.deepEqual(recovered.herdrWorkspace, { id: 'w7', closed: true, reason: null }, JSON.stringify(recovered));
+    assert.match(readFileSync(log, 'utf8'), /^workspace close w7$/m);
+  } finally {
+    t.cleanup();
+  }
+});

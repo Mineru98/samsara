@@ -583,7 +583,7 @@ export function cleanupPlan(root, worktree, branch, { expectedHeadSha, provider 
 
 /**
  * cleanup 이 워크트리를 지울 Provider. issue-start 와 같은 git.provider 설정으로 실행 전에 고른다(설계 14.8).
- * Provider 는 워크트리 제거만 한다. 브랜치 삭제(로컬 `git branch -d`, 원격 lease 삭제)는 어느 Provider 든 cleanup 이 따로 한다.
+ * Provider 는 워크트리 제거만 한다. 브랜치 삭제(로컬 `git branch -d`·원격에 같은 커밋이 남을 때만 `-D`, 원격 lease 삭제)는 어느 Provider 든 cleanup 이 따로 한다.
  */
 export function cleanupProvider(root) {
   const { value: mode, source } = resolveSetting('git.provider', { root });
