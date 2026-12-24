@@ -85,13 +85,15 @@ function fixture(t, { settings = {}, checks = [['pass']], releaseCheck } = {}) {
   writeFileSync(stateFile, JSON.stringify({ origin, prs: [], releases: ['v0.3.2'], checks, fail: {}, log: [] }));
 
   const gh = () => JSON.parse(readFileSync(stateFile, 'utf8'));
-  const cli = (...args) => {
-    const r = spawnSync(process.execPath, [SCRIPT, ...args], { cwd: root, env, encoding: 'utf8' });
+  const cliAt = (cwd) => (...args) => {
+    const r = spawnSync(process.execPath, [SCRIPT, ...args], { cwd, env, encoding: 'utf8' });
     const field = (key) => new RegExp(`^${key}=(.*)$`, 'm').exec(r.stdout)?.[1];
     return { code: r.status, out: r.stdout, err: r.stderr, field, all: `${r.stdout}\n${r.stderr}` };
   };
+  const cli = cliAt(root);
   return {
     dir, root, git, write, cli, gh,
+    at: (cwd) => ({ release: () => cliAt(cwd)('run', 'patch', '--until', 'release') }),
     setGh: (patch) => writeFileSync(stateFile, JSON.stringify({ ...gh(), ...patch })),
     release: (...extra) => cli('run', 'patch', '--until', 'release', ...extra),
     remote: (ref) => git('ls-remote', 'origin', ref).split(/\s/)[0],
@@ -324,4 +326,61 @@ test('#620 cleanup 은 merge 된 PR 에 없는 커밋이 있는 브랜치를 남
   assert.equal(r.field('BRANCH_LOCAL'), 'kept');
   assert.equal(r.field('BRANCH_REMOTE'), 'kept');
   assert.ok(f.remote('refs/heads/release/v0.3.3'));
+});
+
+test('#620 버전 파일에 섞인 다른 변경은 묻지 않고 merge 하지 않는다', (t) => {
+  const hooks = { version: '0.3.3', hooks: { x: 'evil' } };
+  const pushed = fixture(t);
+  pushed.cli('run', 'patch', '--until', 'pr');
+  pushed.write('.claude-plugin/plugin.json', hooks);
+  pushed.git('commit', '-qam', 'chore: x');
+  pushed.git('push', '-q');
+  assert.equal(pushed.release().field('RUN_HOLD'), 'HEAD_UNVERIFIED');
+  const left = fixture(t);
+  left.git('switch', '-qc', 'release/v0.3.3');
+  assert.equal(left.cli('set', '0.3.3').code, 0);
+  left.write('.claude-plugin/plugin.json', hooks);
+  assert.equal(left.release().field('RUN_HOLD'), 'BRANCH_HAS_OTHER_CHANGES');
+  assert.equal(count(left, 'pr create'), 0);
+  assert.equal(count(pushed, 'pr merge'), 0);
+});
+
+test('#620 승인 화면은 실행할 명령을 가리지 않고, 명령 출력은 결과 줄과 섞이지 않는다', (t) => {
+  const command = 'API_TOKEN=$(printf abcdefghijklmnop); echo AFTER_SKILL=/evil';
+  const f = fixture(t, { settings: { release: { commands: [command] } } });
+  const shown = f.cli('after');
+  assert.ok(shown.out.includes(command), shown.out);
+  f.cli('after', '--approve', shown.field('AFTER_HASH'));
+  const r = f.release();
+  assert.equal(r.field('AFTER_STATUS'), 'done');
+  assert.equal(r.field('AFTER_SKILL'), undefined);
+});
+
+test('#620 release 브랜치에서 다른 단계로 부르면 멈추고, 닫은 PR 은 forget 뒤 새로 만든다', (t) => {
+  const f = fixture(t, { checks: [['fail']] });
+  f.cli('run', 'patch', '--until', 'pr');
+  assert.equal(f.cli('run', 'minor', '--until', 'release').field('RUN_HOLD'), 'RUN_LEVEL_MISMATCH');
+  f.release();
+  f.setGh({ prs: f.gh().prs.map((pr) => ({ ...pr, state: 'CLOSED', headRefOid: 'f'.repeat(40) })), checks: [['pass']] });
+  assert.equal(f.release().field('RUN_HOLD'), 'PR_NOT_OPEN');
+  f.cli('forget');
+  const r = f.release();
+  assert.equal(r.code, 0, r.all);
+  assertReleased(f);
+});
+
+test('#620 통과한 뒤 늦게 등록된 check 가 실패하면 merge 하지 않는다', (t) => {
+  const f = fixture(t, { checks: [['pass'], ['pass', 'pending'], ['pass', 'fail']] });
+  assert.equal(f.release().field('RUN_HOLD'), 'CHECKS_FAILED');
+  assert.equal(count(f, 'pr merge'), 0);
+});
+
+test('#620 연결된 워크트리에서도 릴리즈를 끝낸다', (t) => {
+  const f = fixture(t);
+  f.git('switch', '-q', '--detach');
+  const linked = path.join(f.dir, 'linked');
+  f.git('worktree', 'add', '-q', linked, 'main');
+  const r = f.at(linked).release();
+  assert.equal(r.code, 0, r.all);
+  assertReleased(f);
 });

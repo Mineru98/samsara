@@ -20,7 +20,7 @@ import { flowReaches, readSettingsFile, repoSettingsLocation, resolveFlowUntil, 
 import {
   VERSION_SOURCES, baseBranch, cmdPr, cmdRelease, cmdSet, collectVersionState, compareSemver, computeNext, createRelease,
   fail, failUnparseable, formatVersion, git, gitOut, parseSemver, parseSourceVersion, pickLatestTag, printCurrent, readCommits,
-  remoteSlug, remoteState, renderNotes, requireClean, requireGh, requireLevel, requireVersion, resolveCurrent,
+  remoteSlug, remoteState, renderNotes, renderSourceVersion, requireClean, requireGh, requireLevel, requireVersion, resolveCurrent,
 } from './issue-version.mjs';
 
 const ms = (name, fallback) => (Number(process.env[name]) > 0 ? Number(process.env[name]) : fallback);
@@ -171,7 +171,7 @@ function resolveTarget(root, context, level, { until, remoteHead }) {
       if (record.level !== level) {
         hold('RUN_LEVEL_MISMATCH', `끝나지 않은 v${record.version} 릴리즈(${record.level})가 있다. ${record.level} 로 이어 가거나, 그만둘 릴리즈면 forget 으로 기록을 지운 뒤 다시 부른다.`);
       }
-      return { ...record, resumed: true };
+      return { ...record, resumed: true, recorded: true };
     }
   }
 
@@ -182,6 +182,8 @@ function resolveTarget(root, context, level, { until, remoteHead }) {
   const branch = gitOut(['branch', '--show-current'], root);
   const onRelease = /^release\/v(.+)$/.exec(branch)?.[1];
   if (onRelease && parseSemver(onRelease) && fileVersions.length === 1 && fileVersions[0] === onRelease) {
+    const wanted = tag && formatVersion(computeNext(context, level).next);
+    if (wanted && wanted !== onRelease) hold('RUN_LEVEL_MISMATCH', `${branch} 에 있는데 ${level} 로 올릴 버전은 ${wanted} 다. ${onRelease} 를 이어 가려면 그에 맞는 단계로, 그만두려면 PR 을 닫고 ${base} 에서 다시 부른다.`);
     return { version: onRelease, level, resumed: true };
   }
   if (branch !== base) hold('NOT_ON_BASE', `기본 브랜치(${base})에서 시작한다. 현재 브랜치: ${branch || '(없음)'}`);
@@ -219,6 +221,24 @@ function changedByCommits(root, from, to) {
   const r = git(['diff', '--name-only', `${from}...${to}`], root);
   if (r.status !== 0) hold('BRANCH_UNVERIFIED', `${to} 의 변경을 확인하지 못했다: ${r.stderr.trim()}`);
   return otherFiles(r.stdout);
+}
+
+/** 시작점에서 버전 값만 바꾼 결과와 다른 버전 소스. 같은 파일에 섞인 다른 변경(예: plugin.json 의 hooks)을 찾는다. */
+function editedBeyondVersion(root, from, version, read) {
+  const lines = (text) => text.replaceAll('\r\n', '\n');
+  return VERSION_SOURCES.filter((source) => {
+    try {
+      return lines(renderSourceVersion(source, showFile(root, from, source.file), version)) !== lines(read(source.file));
+    } catch {
+      return true;
+    }
+  }).map((source) => source.file);
+}
+
+function showFile(root, ref, file) {
+  const shown = git(['show', `${ref}:${file}`], root);
+  if (shown.status !== 0) throw new Error(shown.stderr);
+  return shown.stdout;
 }
 
 function requireOnlyVersionChanges(root) {
@@ -281,12 +301,14 @@ function openPr(root, base, branch, target, save) {
   if (others.length) hold('BRANCH_HAS_OTHER_CHANGES', `${branch} 에 버전 소스가 아닌 변경이 있다: ${others.join(', ')}`);
 
   cmdSet(root, target.version, {});
+  const edited = editedBeyondVersion(root, forkPoint, target.version, (file) => fs.readFileSync(path.join(root, file), 'utf8'));
+  if (edited.length) hold('BRANCH_HAS_OTHER_CHANGES', `버전 값이 아닌 변경이 섞여 있다: ${edited.join(', ')}`);
   cmdPr(root, target.version, { run: true });
   save({ head: gitOut(['rev-parse', 'HEAD'], root) });
   // 방금 만든 PR 이 목록에 늦게 나올 수 있다.
   for (let attempt = 0; attempt < 5; attempt += 1) {
     const pr = findPr(root, base, branch);
-    if (pr) return pr;
+    if (pr?.state === 'OPEN') return pr;
     sleep(Math.min(POLL_MS, 2_000));
   }
   return hold('PR_NOT_FOUND', `만든 PR 을 찾지 못했다. gh pr list --head ${branch} 로 확인한 뒤 다시 부른다.`);
@@ -305,8 +327,10 @@ function pinHead(root, base, branch, pr, target, approvedHead) {
   const fetched = git(['fetch', 'origin', `refs/heads/${branch}`], root);
   if (fetched.status !== 0) hold('REMOTE_UNVERIFIED', `${branch} 를 받아오지 못했다: ${fetched.stderr.trim()}`);
   if (approvedHead === undefined && !target.head) {
-    const others = changedByCommits(root, remoteHead, head);
-    if (others.length) hold('HEAD_UNVERIFIED', `PR 에 버전 소스가 아닌 변경이 있다: ${others.join(', ')}\n  변경을 확인한 뒤 --head ${head} 로 다시 부른다: ${pr.url}`);
+    const forkPoint = gitOut(['merge-base', remoteHead, head], root);
+    const others = [...changedByCommits(root, remoteHead, head),
+      ...editedBeyondVersion(root, forkPoint, target.version, (file) => showFile(root, head, file))];
+    if (others.length) hold('HEAD_UNVERIFIED', `PR 에 버전 값이 아닌 변경이 있다: ${others.join(', ')}\n  변경을 확인한 뒤 --head ${head} 로 다시 부른다: ${pr.url}`);
   }
   if (versionAt(root, head) !== target.version) hold('VERSION_SOURCES', `PR head 의 버전 소스가 모두 ${target.version} 가 아니다: ${pr.url}`);
   return head;
@@ -316,17 +340,21 @@ function waitForChecks(root, pr) {
   const started = Date.now();
   const noCi = readSettingsFile(repoSettingsLocation(root).file).merge?.noCi;
   let announced = false;
+  let passedRuns = null; // 직전 조회가 통과였을 때의 check 수
+  let undecidedSince = started; // 0개·조회 실패가 이어지기 시작한 때
   for (;;) {
-    const { summary } = prCheckRuns(pr.number, { cwd: root });
+    const { summary, runs } = prCheckRuns(pr.number, { cwd: root });
     const gate = ciGate(summary, noCi);
-    if (gate === 'pass' || gate === 'no-checks') {
+    // 늦게 등록되는 check 가 있어, 통과가 같은 수로 두 번 이어져야 끝난 것으로 본다.
+    if (gate === 'no-checks' || (gate === 'pass' && passedRuns === runs.length)) {
       console.log(`CHECKS=${gate}`);
       return;
     }
     if (summary === 'fail') hold('CHECKS_FAILED', `check 가 실패해 merge 하지 않았다: ${pr.url}`);
-    const waited = Date.now() - started;
-    if (summary === 'pending' && waited >= CHECK_WAIT_MS) hold('CHECKS_PENDING', `check 가 아직 끝나지 않았다. 다시 부르면 이어서 기다린다: ${pr.url}`);
-    if (summary !== 'pending' && waited >= CHECK_GRACE_MS) {
+    passedRuns = gate === 'pass' ? runs.length : null;
+    if (summary === 'pending' || gate === 'pass') undecidedSince = Date.now();
+    if (summary === 'pending' && Date.now() - started >= CHECK_WAIT_MS) hold('CHECKS_PENDING', `check 가 아직 끝나지 않았다. 다시 부르면 이어서 기다린다: ${pr.url}`);
+    if (Date.now() - undecidedSince >= CHECK_GRACE_MS) {
       if (summary === null) hold('CHECKS_UNVERIFIED', `check 결과를 조회하지 못해 merge 하지 않았다: ${pr.url}`);
       if (gate === 'ask') hold('CI_UNDECIDED', `check 가 0개이고 이 저장소에 CI 가 있는지 정해지지 않았다. issue-merge.mjs ci --set none|present 로 정한 뒤 다시 부른다: ${pr.url}`);
       hold('CHECKS_MISSING', `CI 가 있는 저장소인데 check 가 0개다. CI 가 돌지 않은 이유를 확인한다: ${pr.url}`);
@@ -445,10 +473,11 @@ function readAfter(root) {
   return { file, commands, skills, hash, empty: !commands.length && !skills.length, approved: readState(root, APPROVAL)?.hash === hash };
 }
 
+/** 승인은 원문의 해시에 걸리므로 가리지 않고 그대로 보여 준다. 일부를 가리면 보지 못한 명령을 승인하게 된다. */
 function printAfter(after) {
   console.log(`릴리즈 후속 작업 (${after.file})`);
-  for (const command of after.commands) console.log(`  명령  ${redact(command)}`);
-  for (const skill of after.skills) console.log(`  스킬  ${redact(skill)}`);
+  for (const command of after.commands) console.log(`  명령  ${command}`);
+  for (const skill of after.skills) console.log(`  스킬  ${skill}`);
   console.log(`AFTER_HASH=${after.hash}`);
   console.log(`AFTER_APPROVED=${after.approved ? 1 : 0}`);
 }
@@ -468,7 +497,8 @@ function runAfter(root, version, after) {
       env: { ...process.env, SAMSARA_RELEASE_VERSION: version, SAMSARA_RELEASE_TAG: `v${version}` },
     });
     const output = redact(`${result.stdout ?? ''}${result.stderr ?? ''}`.trim());
-    if (output) console.log(output);
+    // 명령 출력이 AFTER_* 결과 줄로 읽히지 않게 구분한다.
+    if (output) console.log(output.replace(/^/gm, '  | '));
     if (result.status !== 0) {
       console.error(`! 후속 명령이 실패했다(${result.error?.code ?? result.signal ?? `exit ${result.status}`}): ${redact(command)}`);
       for (const rest of [...after.commands.slice(index + 1), ...after.skills]) console.log(`AFTER_NOT_RUN=${redact(rest)}`);
@@ -544,11 +574,13 @@ export function cmdRun(root, level, options) {
   let stage = 'merge';
   if (versionAt(root, remoteHead) !== target.version) {
     requireNoOtherRelease(root, base, branch);
-    save({});
     let pr = findPr(root, base, branch);
+    // 닫힌 PR 은 그만둔 릴리즈다. 이번에 새로 시작한 실행이면 새 PR 을 만든다.
+    if (pr?.state === 'CLOSED' && !target.recorded) pr = null;
     if (pr && pr.state !== 'OPEN') {
-      hold('PR_NOT_OPEN', `${branch} PR 이 ${pr.state} 인데 origin/${base} 의 버전이 ${target.version} 가 아니다. PR 을 확인한다: ${pr.url}`);
+      hold('PR_NOT_OPEN', `${branch} PR 이 ${pr.state} 인데 origin/${base} 의 버전이 ${target.version} 가 아니다: ${pr.url}\n  닫힌 PR 을 이어 가려면 다시 열고, 새로 시작하려면 forget 으로 기록을 지운 뒤 다시 부른다.`);
     }
+    save({});
     pr ??= openPr(root, base, branch, target, save);
     console.log(`RUN_PR=${pr.url}`);
     if (flowReaches(until, 'merge')) {

@@ -21,7 +21,7 @@ node <skill>/scripts/issue-version.mjs after
 ```
 
 1번이면 `after --approve <AFTER_HASH 값>` 을 실행한다. 사용자가 고르기 전에는 승인하지 않는다.
-승인은 명령 문자열에 대한 것이다. 명령이 부르는 스크립트 파일의 내용까지 확인하지는 않는다.
+화면에 가리지 않고 나오므로 토큰 같은 비밀값은 명령에 적지 않는다. 승인은 명령 문자열에 대한 것이다. 명령이 부르는 스크립트 파일의 내용까지 확인하지는 않는다.
 
 ## 2. 실행
 
@@ -35,7 +35,7 @@ node <skill>/scripts/issue-version.mjs run <level> --until release
 | --- | --- | --- |
 | 검사 | 저장소에 `scripts/release-check.sh` 가 있으면 돌린다. 로그는 `<git-common-dir>/samsara/release-check.log` | 같은 커밋에서 통과했으면 건너뛴다 |
 | bump PR | `release/vX.Y.Z` 에서 버전 파일을 맞추고 PR 을 만든다 | 열린 PR 을 그대로 쓴다 |
-| merge | PR head 를 고정하고 check 통과를 기다려 squash merge 한다. 기본 브랜치를 fast-forward 한다 | merge 됐으면 건너뛴다 |
+| merge | PR head 를 고정하고 check 통과를 두 번 이어서 확인한 뒤 squash merge 한다. 기본 브랜치를 fast-forward 한다 | merge 됐으면 건너뛴다 |
 | 릴리즈 | 태그를 push 하고 릴리즈를 만든다 | 태그가 있으면 옮기지 않고 릴리즈만 만든다 |
 | 정리 | merge 된 PR 에 담긴 커밋만 있는 `release/vX.Y.Z` 를 로컬과 origin 에서 지운다 | 없으면 넘어간다 |
 | 후속 작업 | 승인된 명령을 차례로 실행한다 | 실행하던 중에 끊겼으면 건너뛰고 알린다 |
@@ -53,6 +53,8 @@ exit 3 이면 `RUN_HOLD=<코드>` 와 이유가 나온다. 끝낸 단계는 되�
 | `CHECKS_PENDING` | 다시 부르면 이어서 기다린다 |
 | `CI_UNDECIDED` | CI 가 있는 저장소인지 묻고 `issue-merge.mjs ci --set none\|present` 로 기록한다 |
 | `HEAD_CHANGED`, `HEAD_UNVERIFIED` | PR 의 변경을 보여 주고 묻는다. 사용자가 그 커밋을 확인했을 때만 `--head <sha>` 를 붙여 다시 부른다 |
+| `BRANCH_HAS_OTHER_CHANGES`, `DIRTY` | release 브랜치에 버전 값이 아닌 변경이 있다. 무엇인지 보여 주고 묻는다. 직접 지우지 않는다 |
+| `PR_NOT_OPEN` | 닫힌 PR 을 다시 열지, `forget` 으로 새로 시작할지 묻는다 |
 | `BASE_DIVERGED` | 로컬 기본 브랜치를 origin 과 맞춘다. 앞선 커밋을 지우지 않는다 |
 | `VERSION_DRIFT`, `VERSION_SOURCES` | `SKILL.md` 1단계의 `DRIFT_DIRECTION` 표를 따른다 |
 | `RUN_LEVEL_MISMATCH`, `OTHER_RELEASE_OPEN` | 끝나지 않은 다른 릴리즈가 있다. 이어 갈지 그만둘지 묻는다. 그만두면 그 PR 을 닫고 `forget` 으로 기록을 지운다 |

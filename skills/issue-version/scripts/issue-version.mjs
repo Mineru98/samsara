@@ -844,7 +844,7 @@ export function cmdPr(root, versionArg, options) {
 
 /** 이미 push 한 태그로 GitHub 릴리즈를 만든다. 결과 처리는 호출자가 한다. */
 export function createRelease(root, tag, body) {
-  const notesFile = path.join(root, '.git', `issue-version-notes-${tag}.md`);
+  const notesFile = path.join(gitOut(['rev-parse', '--absolute-git-dir'], root), `issue-version-notes-${tag}.md`);
   writeFileSync(notesFile, body.endsWith('\n') ? body : `${body}\n`);
   return run('gh', ['release', 'create', tag, '--title', tag, '--notes-file', notesFile], { cwd: root });
 }
