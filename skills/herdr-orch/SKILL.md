@@ -27,6 +27,7 @@ herdr status                  # server running, endpoint_compatible: yes
 - 선행 이슈가 없는 이슈만 지금 tab 으로 연다. 선행 이슈가 있으면 그 PR 이 merge 된 뒤에 연다. 사용자에게 묻지 않는다.
 - 예(이 저장소): 1파 #71 #66 #70 #67 #64 → #71 merge 후 #69 · #66·#70 merge 후 #65 → 마지막 #72.
 - 한 번에 열 tab 수는 독립 이슈 수만큼(실측 5개 동시 착수).
+- `--until` 이나 저장소 `flow.until` 이 있으면 tab 을 열기 전에 issue-start `references/flow-until.md` 의 `herdr tab` 을 읽는다.
 
 ### 감시 tab — 배치마다 하나 [검증: 실제 herdr 에서 STARTED · EXISTS · watchdog 종료 뒤 tab 소멸 실측 #234]
 
@@ -104,7 +105,6 @@ scripts/watch.sh --interval 15 issue-<N> [issue-<M> ...]   # run_in_background
 | issue-start 4 등 "도구 설치" | 이미 있으면 설치하지 않게 직접 입력 | 예: Go 는 `/home/mineru/.local/go/bin` 에 있다. 설치 선택지는 기존 설치를 덮어쓸 수 있으니 고르지 않는다(실측: #69) |
 | issue-end 10 PR 생성 | 만든다 | 대상 브랜치가 작업 기준 브랜치와 같을 때. 다르면 사용자에게 묻는다 |
 | issue-end 11 다음 행동 | 여기서 종료 → tab 정리 | 4 참조 |
-| `--until` 이나 저장소 `flow.until` 이 있음 | issue-start `references/flow-until.md` 의 `herdr tab` | `pr` 이면 merge tab 을 열지 않는다 |
 | issue-merge 3 후보 확정 · 6 PR merge · 7 정리 | 6 참조 | 6 참조 |
 
 issue-start 마지막 화면(메인 최신화 + 다음 행동)은 `scripts/start-finish.sh <agent> <메인 경로>` 로 한 번에 답한다. 동작은 `references/tab-launch.md` 의 `start-finish.sh 가 하는 일`.

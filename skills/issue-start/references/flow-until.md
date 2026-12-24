@@ -78,7 +78,7 @@ node <issue-merge>/scripts/issue-merge.mjs approve --operation pr-merge --batch-
 - 계획에 끝내지 못한 항목, 요구사항·설계 결정, 이미지 직접 업로드처럼 사람만 할 수 있는 일
 - 되돌릴 수 없는데 계획에 없던 작업
 
-답을 받아 문제가 풀리면 다시 묻지 않고 정한 단계까지 이어 간다. 사용자가 중단이나 종료를 고르면 어느 스킬에 있든 issue-start 의 스크립트로 기록을 지운다.
+답을 받아 문제가 풀리면 다시 묻지 않고 정한 단계까지 이어 간다. 사용자가 중단이나 종료를 고르면 어느 스킬에 있든 issue-start 의 스크립트로 기록을 지운다. 이번 착수가 기록하기 전에 `fetch` 에서 중단했으면 지우지 않는다. 그 기록은 다른 세션의 것일 수 있다.
 
 ```bash
 node <issue-start>/scripts/issue-start.mjs flow {issue_number} --clear

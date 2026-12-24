@@ -101,7 +101,7 @@ herdr merge tab 에서 요청한 경우에만, 위 승인표 대상이 확정된
 node <skill>/scripts/issue-merge.mjs approve --operation pr-merge --batch-file .issue/merge/16-21-53-64/approved-batch.txt
 ```
 
-- 후보 전부의 `flow.until` 이 `merge`·`release` 면 위 질문을 하지 않고 같은 명령에 `--flow` 를 붙인다. 이슈의 기록이 merge 를 포함하지 않으면 `FLOW_NOT_APPROVED` 로 거부된다. 그 PR 은 merge 하지 않고 묻는다. 규칙은 `<skill>/../issue-start/references/flow-until.md`.
+- 후보 전부의 `flow.until` 이 `merge`·`release` 면 위 질문을 하지 않고 같은 명령에 `--flow` 를 붙인다. 이때는 배치 파일에 `MERGE-BATCH integration=N/N` 줄도 남긴다. 이슈의 기록이 merge 를 포함하지 않으면 `FLOW_NOT_APPROVED` 로 거부된다. 그 PR 은 merge 하지 않고 묻는다. 규칙은 `<skill>/../issue-start/references/flow-until.md`.
 - `approve` 는 지금 상태를 다시 읽어 표와 같을 때만 기록한다. head 가 그새 바뀌었거나 CI·preflight·critic 이 통과가 아니면 그 PR 은 `refused` 에 사유(`STALE_HEAD` 등)와 함께 남고 exit 3 이다. 그 PR 만 다시 검사하고 다시 묻는다.
 - preflight 는 `approve` 가 기록하는 base 로 한 번 더 합쳐 본다. 표를 보는 사이 base 가 움직여 충돌하면 `PREFLIGHT_NOT_CLEAN`, 합쳐 보지 못하면 `STALE_BASE` 로 기록하지 않는다. 만료된 레코드는 `approve` 가 지운다.
 - 레코드는 12시간 뒤 만료된다. 하나의 레코드가 승인한 PR 전부의 merge 와, merge 된 뒤 그 이슈의 close 를 허가한다.
@@ -383,7 +383,7 @@ PR #103 이 `main` 에 merge 되었고, 통합 후 재검증을 통과했습니�
 
 | 통합 테스트 결과 | 처리 |
 | --- | --- |
-| 통과 | close 를 건너뛰고 재검증 결과 코멘트만 남긴다 |
+| 통과 | close 를 건너뛰고 재검증 결과 코멘트만 남긴다. 후보에 `flow` 가 있었으면 `flow <번호> --clear` 로 기록을 지운다(`<skill>/../issue-start/references/flow-until.md`) |
 | **실패** | **이슈를 다시 연다.** 검증되지 않은 채 닫혀 있으면 안 된다 |
 
 ```bash
