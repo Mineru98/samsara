@@ -31,17 +31,18 @@ dry-run 전후로 워크트리·로컬 브랜치·원격 브랜치 목록이 같
 
 ## 검증
 
-- 완료 기준 7개 가운데 "후보가 0개인 `/issue-merge` 도 정리한다"는 명령 동작을 테스트로, 스킬이 이 명령을 부르는 부분은 문서 변경으로 확인했습니다. `/issue-merge` 세션 전체를 실제로 돌려 보지는 않았습니다. 나머지 6개는 `issue-merge-sweep.test.mjs`(14건)가 확인합니다.
-- 전체 `scripts/release-check.sh`(`6fc5ec82`): 3,256건 중 통과 3,253, 실패 1, 건너뜀 2(pwsh 없음). 배포 검사 통과 12, 실패 0.
-  - 실패 1건은 사용법 문장을 비교하는 `scripts/cli-usage.test.mjs` 였고, 기대 문장을 고친 뒤 이 파일만 다시 돌려 24/24 통과했습니다. 그 뒤로 제품 코드는 바뀌지 않아 전체를 다시 돌리지 않았습니다.
+- 완료 기준 7개 가운데 "후보가 0개인 `/issue-merge` 도 정리한다"는 명령 동작을 테스트로, 스킬이 이 명령을 부르는 부분은 문서 변경으로 확인했습니다. `/issue-merge` 세션 전체를 실제로 돌려 보지는 않았습니다. 나머지 6개는 `issue-merge-sweep.test.mjs`(16건)가 확인합니다.
+- 전체 `scripts/release-check.sh` 는 `6fc5ec82` 에서 돌렸습니다: 3,256건 중 통과 3,253, 실패 1, 건너뜀 2(pwsh 없음). 배포 검사 통과 12, 실패 0.
+  - 실패 1건은 사용법 문장을 비교하는 `scripts/cli-usage.test.mjs` 였고, 기대 문장을 고쳐 해소했습니다.
   - `platform-table` 도 실패합니다. `docs/platforms.md` 의 측정값이 낡은 것으로, 릴리즈 PR 에서 갱신합니다.
+- 그 뒤 서브모듈 보호를 넣은 최종 코드(`2951f0d8`)에서는 전체를 다시 돌리지 않고 관련 테스트 114건(일괄·단건 정리, herdr 정리, `cli-usage`, `skill-size`, 공유 모듈, bundle)만 돌려 모두 통과했습니다. 전체 검사는 merge 단계에서 다시 돌립니다.
 - 이 저장소에서는 dry-run 만 실행했습니다. 실제 herdr 로는 확인하지 않았고 가짜 herdr 로 테스트했습니다.
-- 독립 코드 리뷰(`f6b4635a`): critical 0, high 0, medium 1, low 1. 앞선 리뷰의 high 2건은 고쳤습니다.
+- 독립 코드 리뷰: 전체 변경은 `f6b4635a` 까지, 그 뒤 수정분은 확인 리뷰로 `2951f0d8` 까지 봤습니다. 마지막 결과는 critical 0, high 0, medium 1, low 0 입니다. 앞선 리뷰의 high 2건은 고쳤습니다.
 
 ## 남은 이슈
 
-- (medium) 폴더가 사라진 워크트리의 등록을 지우면 그 워크트리의 서브모듈 저장소도 함께 지워집니다. 서브모듈에만 있고 push 하지 않은 커밋은 경고 없이 사라집니다.
-- (low) 상위 폴더를 읽을 권한이 없으면 단건 `cleanup --dry-run` 이 사유 대신 내부 오류를 출력합니다.
+- (medium) 임시 폴더 base-tree(`.issue/merge/base`)의 서브모듈 경로에 직접 `git clone` 하고 다른 로컬 브랜치에만 커밋해 두면, `cleanup-merged` 가 base-tree 를 지울 때 그 커밋이 사라집니다. `issue-merge` 흐름에는 이렇게 하는 단계가 없습니다. 보통의 서브모듈(`git submodule update`)은 사유와 함께 남깁니다.
+- (low) 상위 폴더를 읽을 권한이 없으면 `--dry-run` 없이 부른 단건 `cleanup` 이 사유 대신 내부 오류를 출력합니다.
 - (low) dry-run 이 실제 결과와 다른 경우가 있습니다: 전에 끊긴 정리, 지금 상태와 맞지 않는 기존 승인, `.git` 이 없는 base-tree.
 - (low) base-tree 와 함께 지워지는 gitignore 대상 파일은 dry-run 에 나오지 않습니다.
 - (low) `cmdCleanup` 에 중첩된 조건식이 1곳 있습니다.
