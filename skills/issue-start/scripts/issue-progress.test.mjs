@@ -30,6 +30,7 @@ if (group === 'issue' && verb === 'list') {
 if (group === 'issue' && verb === 'view') {
   if (issue === null) bad('GraphQL: Could not resolve to an issue or pull request with the number of ' + n + '.');
   if (!issue) bad('network down');
+  if (args.join(' ').includes('blockedBy') && data.relationsFail) bad('relations down');
   if (args.join(' ').includes('blockedBy')) out({ url: issue.url, parent: null, subIssues: none, blocking: none, blockedBy: none });
   out(issue);
 }
@@ -136,6 +137,24 @@ test('PR·herdr 를 읽지 못하면 없음이 아니라 확인 못 함이다', 
   assert.match(human, /답 필요 확인 못 함/);
   assert.match(human, /분석·계획 \| 확인 못 함 \| 확인 못 함 \|/);
   assert.match(human, /확인 못 함: PR, 담당 tab·질문/);
+});
+
+test('관계 조회가 실패해도 본문의 열린 선행은 막힌 이유로 남고, 읽지 못한 선행과 구분한다', (t) => {
+  const f = fixture(t, { ...batch(), relationsFail: true, issues: Object.fromEntries([issue(14, { preds: [15, 51] }), issue(15)]) });
+  const out = f.json('14');
+  assert.equal(out.summary.blocked, 1);
+  assert.deepEqual(out.issues[0].blockers.map((b) => [b.code, b.reason.split(':')[0]]), [
+    ['BLOCKED_BY', '선행 이슈 #15 미완료'], ['PREDECESSOR_UNKNOWN', '선행 이슈 #51 확인 못 함'], ['UNVERIFIED', '이슈 관계 확인 못 함'],
+  ]);
+});
+
+test('scheduler 폴더를 읽지 못해도 표를 내고 그 출처만 확인 못 함이다', (t) => {
+  const f = fixture(t, batch());
+  mkdirSync(path.join(f.repo, '.git', 'samsara'), { recursive: true });
+  writeFileSync(path.join(f.repo, '.git', 'samsara', 'scheduler'), '');
+  const out = f.json('17');
+  assert.equal(out.summary.open, 1);
+  assert.equal(out.sources.scheduler, 'unknown');
 });
 
 test('PR 목록이 상한까지 찼을 때 이슈보다 오래된 PR 까지 읽었으면 PR 없음, 아니면 확인 못 함이다', (t) => {

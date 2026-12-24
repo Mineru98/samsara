@@ -8,7 +8,7 @@
  * 읽기 전용이다. 수집은 issue-observe.mjs 의 함수를 쓰고 아무것도 저장하지 않는다. 저장소 하나만 본다.
  * JSON 구조는 references/observe.md 가 정본이고 issue-progress.test.mjs 가 대조한다.
  */
-import { analyzeDependencies, dependencyGraph, unknownOptionReason } from './issue-common.mjs';
+import { dependencyGraph, unknownOptionReason } from './issue-common.mjs';
 import {
   collectAgents, collectOperations, collectQueue, exitWith, isIssueNumber, ObserveError, PR_LIMIT, pullFor, safeLocks, SCHEMA,
 } from './issue-observe.mjs';
@@ -47,7 +47,8 @@ function attempt(read, complete) {
     const value = read();
     return { value, ok: complete(value) };
   } catch (error) {
-    if (!['JournalError', 'LockError'].includes(error?.name)) throw error;
+    // Journal·lock·파일 시스템 오류는 code 가 있다. code 가 없으면 이 코드의 버그라 숨기지 않는다.
+    if (typeof error?.code !== 'string') throw error;
     return { value: null, ok: false };
   }
 }
@@ -62,10 +63,13 @@ function pullOf(pulls, number, provider, readRollup) {
 const refs = (numbers) => numbers.map((n) => `#${n}`).join(' ');
 
 /** 열린 이슈가 막힌 이유와 풀 행동. 저장된 값과 조회 결과에 근거가 있는 것만 낸다. */
-function blockersOf(number, { node, graph, waitingOn, statusLabel, pr, operations, entries }) {
+function blockersOf(number, { graph, lookups, statusLabel, pr, operations, entries }) {
   const out = [];
   const add = (code, reason, action) => out.push({ code, reason: redact(reason), action: redact(action) });
-  const known = waitingOn.filter((n) => graph.get(n)?.status === 'open');
+  // 자기 관계 조회가 실패해도 본문의 선행은 남는다. 선행의 관계만 못 읽었으면 그 선행은 열린 것이 확인된 이슈다.
+  const node = graph.get(number);
+  const waitingOn = node.predecessors.filter((n) => graph.get(n)?.status !== 'done');
+  const known = waitingOn.filter((n) => lookups.get(n)?.issue);
   const unsure = waitingOn.filter((n) => !known.includes(n));
   if (known.length) add('BLOCKED_BY', `선행 이슈 ${refs(known)} 미완료`, '선행 이슈를 먼저 끝낸다');
   if (unsure.length) add('PREDECESSOR_UNKNOWN', `선행 이슈 ${refs(unsure)} ${UNKNOWN}`, '번호가 맞는지 확인하고 다시 조회한다');
@@ -130,7 +134,6 @@ export function progress(ctx, { issues: given = [], version = null }) {
     },
     issueRelations: (n) => base.issueRelations(n),
   }, numbers);
-  const waiting = new Map(analyzeDependencies(graph, numbers).blocked.map((b) => [b.number, b.waitingOn]));
 
   const agentList = collectAgents(ctx);
   const operations = attempt(() => {
@@ -151,7 +154,7 @@ export function progress(ctx, { issues: given = [], version = null }) {
     let blockers = [];
     if (tracker === 'open') {
       blockers = blockersOf(number, {
-        node: graph.get(number), graph, waitingOn: waiting.get(number) ?? [], statusLabel, pr,
+        graph, lookups, statusLabel, pr,
         operations: (operations.value?.operations ?? []).filter((op) => op.issueId === number),
         entries: (queue.value?.queues ?? []).flatMap((q) => q.entries)
           .filter((e) => Number(e.issueId) === number && pr?.state === 'OPEN' && e.prNumber === pr.number),
