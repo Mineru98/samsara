@@ -93,7 +93,7 @@ test('버전으로 조회하면 닫힌 이슈 수로만 완료율을 내고 질�
   f.set(batch(f.repo));
   const out = f.json('--version', '1.2.3');
   // status:close 라벨만 붙은 #13 은 GitHub 에서 열려 있으므로 완료로 세지 않는다.
-  assert.deepEqual(out.summary, { total: 8, closed: 2, open: 6, unverified: 0, percent: 25, questions: 1, blocked: 3 });
+  assert.deepEqual(out.summary, { total: 8, closed: 2, open: 6, unverified: 0, percent: 25, questions: 1, blocked: 3, blockedComplete: true });
   assert.deepEqual(out.issues.map((i) => [i.number, i.state]), [
     [16, 'question'], [13, 'blocked'], [14, 'blocked'], [15, 'blocked'], [17, 'active'], [18, 'waiting'], [11, 'done'], [12, 'done'],
   ]);
@@ -120,7 +120,7 @@ test('번호 목록으로 조회하고 버전과 함께 주면 합친다. 백분
 test('상태를 읽지 못한 이슈는 완료나 0 으로 세지 않고 확인 못 함으로 낸다', (t) => {
   const f = fixture(t, { ...batch(), issues: { ...batch().issues, 50: null } });
   const out = f.json('11', '17', '50', '51');
-  assert.deepEqual(out.summary, { total: 4, closed: 1, open: 1, unverified: 2, percent: null, questions: 0, blocked: 0 });
+  assert.deepEqual(out.summary, { total: 4, closed: 1, open: 1, unverified: 2, percent: null, questions: 0, blocked: 0, blockedComplete: true });
   assert.match(out.line, /^완료 1\/4 \(백분율 확인 못 함\) · 남음 1 · 확인 못 함 2/);
   const by = Object.fromEntries(out.issues.map((i) => [i.number, i]));
   assert.deepEqual([by[50].state, by[50].blockers[0].code], ['unverified', 'NOT_AN_ISSUE']);
@@ -134,7 +134,7 @@ test('PR·herdr 를 읽지 못하면 없음이 아니라 확인 못 함이다', 
   assert.equal(out.issues[0].pr.state, 'unknown');
   assert.deepEqual(out.sources, { pulls: 'unknown', agents: 'unknown', operations: 'ok', scheduler: 'ok' });
   const human = f.run('17').stdout;
-  assert.match(human, /답 필요 확인 못 함/);
+  assert.match(human, /답 필요 확인 못 함 · 막힘 확인 못 함\n/);
   assert.match(human, /분석·계획 \| 확인 못 함 \| 확인 못 함 \|/);
   assert.match(human, /확인 못 함: PR, 담당 tab·질문/);
 });
@@ -143,9 +143,15 @@ test('관계 조회가 실패해도 본문의 열린 선행은 막힌 이유로 
   const f = fixture(t, { ...batch(), relationsFail: true, issues: Object.fromEntries([issue(14, { preds: [15, 51] }), issue(15)]) });
   const out = f.json('14');
   assert.equal(out.summary.blocked, 1);
+  assert.match(out.line, /막힘 1 이상\(일부 확인 못 함\)$/);
   assert.deepEqual(out.issues[0].blockers.map((b) => [b.code, b.reason.split(':')[0]]), [
     ['BLOCKED_BY', '선행 이슈 #15 미완료'], ['PREDECESSOR_UNKNOWN', '선행 이슈 #51 확인 못 함'], ['UNVERIFIED', '이슈 관계 확인 못 함'],
   ]);
+});
+
+test('서로 선행인 이슈에는 먼저 끝내라고 하지 않고 순환을 풀라고 안내한다', (t) => {
+  const f = fixture(t, { ...batch(), issues: Object.fromEntries([issue(1, { preds: [2] }), issue(2, { preds: [1] })]) });
+  assert.deepEqual(f.json('1', '2').issues.map((i) => i.blockers.map((b) => b.code)), [['DEPENDENCY_CYCLE'], ['DEPENDENCY_CYCLE']]);
 });
 
 test('scheduler 폴더를 읽지 못해도 표를 내고 그 출처만 확인 못 함이다', (t) => {

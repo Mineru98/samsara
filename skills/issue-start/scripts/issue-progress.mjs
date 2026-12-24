@@ -8,7 +8,7 @@
  * 읽기 전용이다. 수집은 issue-observe.mjs 의 함수를 쓰고 아무것도 저장하지 않는다. 저장소 하나만 본다.
  * JSON 구조는 references/observe.md 가 정본이고 issue-progress.test.mjs 가 대조한다.
  */
-import { dependencyGraph, unknownOptionReason } from './issue-common.mjs';
+import { analyzeDependencies, dependencyGraph, unknownOptionReason } from './issue-common.mjs';
 import {
   collectAgents, collectOperations, collectQueue, exitWith, isIssueNumber, ObserveError, PR_LIMIT, pullFor, safeLocks, SCHEMA,
 } from './issue-observe.mjs';
@@ -63,14 +63,16 @@ function pullOf(pulls, number, provider, readRollup) {
 const refs = (numbers) => numbers.map((n) => `#${n}`).join(' ');
 
 /** 열린 이슈가 막힌 이유와 풀 행동. 저장된 값과 조회 결과에 근거가 있는 것만 낸다. */
-function blockersOf(number, { graph, lookups, statusLabel, pr, operations, entries }) {
+function blockersOf(number, { graph, cycles, lookups, statusLabel, pr, operations, entries }) {
   const out = [];
   const add = (code, reason, action) => out.push({ code, reason: redact(reason), action: redact(action) });
   // 자기 관계 조회가 실패해도 본문의 선행은 남는다. 선행의 관계만 못 읽었으면 그 선행은 열린 것이 확인된 이슈다.
   const node = graph.get(number);
   const waitingOn = node.predecessors.filter((n) => graph.get(n)?.status !== 'done');
-  const known = waitingOn.filter((n) => lookups.get(n)?.issue);
-  const unsure = waitingOn.filter((n) => !known.includes(n));
+  const cycle = cycles.find((c) => c.includes(number)) ?? [];
+  if (cycle.length) add('DEPENDENCY_CYCLE', `선행 관계가 순환한다: ${refs(cycle)}`, '순환에 든 선행 관계 하나를 지운다');
+  const known = waitingOn.filter((n) => lookups.get(n)?.issue && !cycle.includes(n));
+  const unsure = waitingOn.filter((n) => !lookups.get(n)?.issue);
   if (known.length) add('BLOCKED_BY', `선행 이슈 ${refs(known)} 미완료`, '선행 이슈를 먼저 끝낸다');
   if (unsure.length) add('PREDECESSOR_UNKNOWN', `선행 이슈 ${refs(unsure)} ${UNKNOWN}`, '번호가 맞는지 확인하고 다시 조회한다');
   for (const url of node.external ?? []) add('BLOCKED_BY', `다른 저장소의 선행 이슈 미완료: ${url}`, '그 이슈를 먼저 끝낸다');
@@ -111,13 +113,13 @@ function stateOf({ tracker, agents, blockers, statusLabel }) {
   return STARTED.includes(statusLabel) ? 'active' : 'waiting';
 }
 
-function summaryLine({ total, closed, open, unverified, percent, questions, blocked }, version) {
+function summaryLine({ total, closed, open, unverified, percent, questions, blocked, blockedComplete }, version) {
   return [
     `${version ? `v${version} ` : ''}완료 ${closed}/${total} (${percent === null ? `백분율 ${UNKNOWN}` : `${percent}%`})`,
     `남음 ${open}`,
     ...(unverified ? [`${UNKNOWN} ${unverified}`] : []),
     `답 필요 ${questions ?? UNKNOWN}`,
-    `막힘 ${blocked}`,
+    `막힘 ${blockedComplete ? blocked : blocked ? `${blocked} 이상(일부 ${UNKNOWN})` : UNKNOWN}`,
   ].join(' · ');
 }
 
@@ -134,6 +136,8 @@ export function progress(ctx, { issues: given = [], version = null }) {
     },
     issueRelations: (n) => base.issueRelations(n),
   }, numbers);
+
+  const { cycles } = analyzeDependencies(graph, numbers);
 
   const agentList = collectAgents(ctx);
   const operations = attempt(() => {
@@ -154,7 +158,7 @@ export function progress(ctx, { issues: given = [], version = null }) {
     let blockers = [];
     if (tracker === 'open') {
       blockers = blockersOf(number, {
-        graph, lookups, statusLabel, pr,
+        graph, cycles, lookups, statusLabel, pr,
         operations: (operations.value?.operations ?? []).filter((op) => op.issueId === number),
         entries: (queue.value?.queues ?? []).flatMap((q) => q.entries)
           .filter((e) => Number(e.issueId) === number && pr?.state === 'OPEN' && e.prNumber === pr.number),
@@ -192,6 +196,10 @@ export function progress(ctx, { issues: given = [], version = null }) {
     percent: unverified ? null : Math.floor((closed / total) * 100),
     questions: agentList.available ? questions.length : null,
     blocked: issues.filter((i) => i.state === 'blocked').length,
+    // 열린 이슈의 막힌 이유를 모두 읽었는가. 아니면 blocked 는 확인된 것만 센 하한이다.
+    blockedComplete: operations.ok && queue.ok && issues.filter((i) => i.tracker === 'open')
+      .every((i) => i.pr?.state !== 'unknown' && i.pr?.ci !== 'unknown'
+        && !i.blockers.some((b) => ['UNVERIFIED', 'PREDECESSOR_UNKNOWN'].includes(b.code))),
   };
   const order = Object.keys(STATES);
   const source = (ok) => (ok ? 'ok' : 'unknown');

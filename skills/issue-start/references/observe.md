@@ -58,9 +58,9 @@ v0.4.13 완료 3/8 (37%) · 남음 5 · 답 필요 1 · 막힘 2
 - 첫 줄이 요약이다. herdr-orch 가 tab 이 끝나거나 막힐 때 알리는 줄도 이 줄이다. JSON 에서는 `line` 이다.
 - 완료는 트래커에서 닫힌 이슈만 센다. `status:close` 라벨만 붙은 열린 이슈는 완료가 아니다. 백분율은 소수점 아래를 버리므로 전부 닫혀야 100% 다. 단계별 예상치는 넣지 않는다.
 - 상태를 읽지 못한 이슈, 없는 번호, PR 번호는 전체 수에 들지만 완료나 남음으로 세지 않고 `확인 못 함` 으로 센다. 하나라도 있으면 `percent` 는 `null` 이고 `백분율 확인 못 함` 으로 적는다. 버전 라벨 목록을 읽지 못하거나 500개 이상이거나 비었으면 표를 내지 않고 exit 1 이다.
-- PR·herdr·Journal·scheduler 를 읽지 못하면 그 칸만 `확인 못 함` 이고 `sources` 에 `unknown` 으로 남는다. herdr 를 못 읽으면 질문 수도 `null` 이다.
+- PR·herdr·Journal·scheduler 를 읽지 못하면 그 칸만 `확인 못 함` 이고 `sources` 에 `unknown` 으로 남는다. herdr 를 못 읽으면 질문 수도 `null` 이다. 열린 이슈의 막힌 이유를 일부라도 읽지 못하면 `blockedComplete` 가 `false` 이고 첫 줄에 `막힘 2 이상(일부 확인 못 함)`, 확인된 것이 없으면 `막힘 확인 못 함` 으로 적는다.
 - 표는 답 필요 → 막힘 → 확인 못 함 → 진행 중 → 대기 → 완료 순이다. `답 필요`(`question`)는 herdr agent 상태가 `blocked`(질문 대기)인 이슈다. agent 가 작업 중이면 막힌 이유가 있어도 `진행 중` 이고 이유는 칸에 남는다.
-- 막힌 이유는 끝나지 않은 선행·하위·상위 이슈, CI 실패, 초안·닫힌 PR, merge 됐지만 열린 이슈, scheduler 보류·실패, 중단된 작업이다. 이유마다 `action` 이 있다. scheduler 값은 저장된 것이라 다음 `issue-merge schedule` 에서 바뀔 수 있다.
+- 막힌 이유는 끝나지 않은 선행·하위·상위 이슈, 선행 관계의 순환, CI 실패, 초안·닫힌 PR, merge 됐지만 열린 이슈, scheduler 보류·실패, 중단된 작업이다. 이유마다 `action` 이 있다. scheduler 값은 저장된 것이라 다음 `issue-merge schedule` 에서 바뀔 수 있다.
 - PR 목록(최대 200개)이 다 찼어도 이슈 번호보다 작은 번호의 PR 까지 읽었으면 그 이슈의 PR 은 없다고 본다. GitHub 는 이슈와 PR 이 번호를 함께 쓴다. 닫힌 PR 의 CI 는 조회하지 않고 `null` 이다.
 - 저장소 하나만 지원한다. 여러 저장소에 걸친 배치는 저장소마다 따로 실행한다. 두 저장소의 수를 합치지 않는다.
 
@@ -307,7 +307,8 @@ herdr-orch `start-tab.sh` 는 tab 을 만들기 전에 이 조회를 부르고, 
     "unverified": "number",
     "percent": "number|null",
     "questions": "number|null",
-    "blocked": "number"
+    "blocked": "number",
+    "blockedComplete": "boolean"
   },
   "questions": [{ "agent": "string|null", "tabId": "string|null", "paneId": "string|null", "issueIds": ["number"] }],
   "issues": [
