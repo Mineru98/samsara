@@ -8,6 +8,7 @@ import { run } from './issue-exec.mjs';
 import { findAttribution, stripAttribution } from './issue-media.mjs';
 import { readSettingsFile, repoSettingsLocation, reportSettingsError } from './issue-settings.mjs';
 import { redact } from './issue-redact.mjs';
+import { cmdAfter, cmdCleanup, cmdForget, cmdRun } from './issue-version-run.mjs';
 
 // 버전이 박혀 있는 파일 전부. 하나라도 빠지면 태그와 매니페스트가 어긋난다.
 // path 의 '*' 는 배열 전체를 뜻한다 (marketplace 의 plugins[] 처럼 항목이 늘 수 있다).
@@ -87,12 +88,12 @@ export function pickLatestTag(tags) {
 
 // ── git ─────────────────────────────────────────────────────────────────────
 
-function git(args, cwd) {
+export function git(args, cwd) {
   const result = spawnSync('git', args, { cwd, encoding: 'utf8' });
   return { ...result, stderr: redact(result.stderr ?? '') };
 }
 
-function gitOut(args, cwd) {
+export function gitOut(args, cwd) {
   const result = git(args, cwd);
   return result.status === 0 ? result.stdout.trim() : '';
 }
@@ -194,7 +195,10 @@ function assign(node, segments, value) {
 export function readSourceVersion(root, source) {
   const absolute = path.join(root, source.file);
   if (!existsSync(absolute)) return { file: source.file, missing: true, versions: [] };
-  const raw = readFileSync(absolute, 'utf8');
+  return parseSourceVersion(source, readFileSync(absolute, 'utf8'));
+}
+
+export function parseSourceVersion(source, raw) {
   if (source.kind === 'text') {
     // 빈 파일은 "버전이 없는" 것이지 "빈 문자열이라는 버전" 이 아니다.
     // 세어 버리면 값이 하나 더 있는 것으로 보여 files-inconsistent 로 오판한다.
@@ -403,7 +407,7 @@ export function readCommits(root, from, to) {
 
 // ── 출력 ────────────────────────────────────────────────────────────────────
 
-function fail(message, code = 2) {
+export function fail(message, code = 2) {
   console.error(`✗ ${redact(message)}`);
   process.exit(code);
 }
@@ -430,11 +434,18 @@ function usage(exitCode = 2, reason = '') {
   release <vX.Y.Z> [opts]          태그를 달고 GitHub 릴리즈를 낸다
       --notes-file <file>          쓸 노트 파일 (없으면 그 자리에서 만든다)
       --dry-run                    실제로 태그·릴리즈를 만들지 않는다
+  run <major|minor|patch> [opts]   정한 단계까지 이어서 진행한다. 끊기면 다시 불러 남은 단계부터 잇는다
+      --until <pr|merge|release>   멈출 단계 (기본: 저장소 설정 flow.until)
+      --head <sha>                 바뀐 PR head 를 확인한 뒤 그 커밋으로 merge 한다
+  forget                           run 의 진행 기록만 지운다 (PR·태그·릴리즈는 그대로)
+  cleanup <vX.Y.Z>                 merge 된 release/vX.Y.Z 브랜치를 로컬과 origin 에서 지운다
+  after [vX.Y.Z]                   저장소 설정의 릴리즈 후속 작업을 보여 준다. 버전을 주면 실행한다
+      --approve <hash>             보여 준 내용을 승인한다 (내용이 바뀌면 다시 승인해야 한다)
 `);
   process.exit(exitCode);
 }
 
-function resolveCurrent(root) {
+export function resolveCurrent(root) {
   const base = baseBranch(root);
   const tag = latestTag(root, base);
   const state = collectVersionState(root);
@@ -455,7 +466,7 @@ const DRIFT_MEANING = {
   unparseable: '버전 문자열이 semver 가 아니다',
 };
 
-function printCurrent(context) {
+export function printCurrent(context) {
   const { base, tag, tagVersion, state, fileVersions, drift, direction } = context;
   console.log(`기본 브랜치 : ${base}`);
   console.log(`최신 태그   : ${tag ? tag.tag : '(없음)'}`);
@@ -490,7 +501,7 @@ function cmdCurrent(root) {
   return context;
 }
 
-function computeNext(context, level) {
+export function computeNext(context, level) {
   // 파일 버전이 둘 이상이면 "버전이 없는" 것이 아니라 "어느 것이 맞는지 모르는" 상태다.
   // 이걸 첫 릴리즈로 해석하면 0.3.2/0.3.3 이 섞인 저장소가 v0.1.0 으로 되돌아간다.
   const inconsistent = context.fileVersions.length > 1;
@@ -522,18 +533,18 @@ function computeNext(context, level) {
   return { first: false, inconsistent, current: baseVersion, next };
 }
 
-function failUnparseable(context) {
+export function failUnparseable(context) {
   console.error(`✗ 파일 버전(${context.fileVersions[0]})이 semver 가 아니다. 첫 릴리즈로 보고 v${FIRST_VERSION} 으로 되돌리지 않는다.`);
   console.error(`  맞는 값으로 맞춘 뒤 다시 부른다. 예: node ${path.basename(process.argv[1] ?? 'issue-version.mjs')} set <버전>`);
   process.exit(3);
 }
 
-function requireLevel(level) {
+export function requireLevel(level) {
   if (level === undefined) usage(2, `단계가 필요하다 (가능: ${LEVELS.join(' | ')})`);
   if (!LEVELS.includes(level)) usage(2, `단계는 ${LEVELS.join(' | ')} 중 하나여야 한다: ${level}`);
 }
 
-function requireVersion(versionArg, shape) {
+export function requireVersion(versionArg, shape) {
   if (versionArg === undefined) usage(2, `버전이 필요하다 (${shape})`);
   const version = parseSemver(versionArg);
   if (!version) usage(2, `버전은 ${shape} 형식이어야 한다 (각 자리는 선행 0 없는 안전 정수): ${versionArg}`);
@@ -688,7 +699,7 @@ function buildNotes(root, options) {
 
 // files-inconsistent 상태의 유일한 출구. bump 는 "올리는" 일이라 어느 값이 맞는지
 // 모르면 할 수 없지만, "맞추는" 일은 사용자가 값을 지정하면 할 수 있다.
-function cmdSet(root, versionArg, options) {
+export function cmdSet(root, versionArg, options) {
   const version = requireVersion(versionArg, 'X.Y.Z 또는 vX.Y.Z');
   const versionText = formatVersion(version);
   const state = collectVersionState(root);
@@ -763,13 +774,13 @@ function cmdNotes(root, options) {
   console.log(`NOTES_FILE=${options.out ?? ''}`);
 }
 
-function requireGh() {
+export function requireGh() {
   const result = run('gh', ['auth', 'status']);
   if (result.timedOut) fail(`${result.err} 네트워크와 gh 상태를 확인한 뒤 다시 실행한다.`, 4);
   if (result.code !== 0) fail('gh 인증이 필요하다. gh-setup 스킬로 먼저 끝낸다.', 4);
 }
 
-function requireClean(root) {
+export function requireClean(root) {
   const status = gitOut(['status', '--porcelain'], root);
   if (status) {
     console.error(status);
@@ -777,7 +788,7 @@ function requireClean(root) {
   }
 }
 
-function cmdPr(root, versionArg, options) {
+export function cmdPr(root, versionArg, options) {
   const version = requireVersion(versionArg, 'vX.Y.Z');
   const versionText = formatVersion(version);
   const base = baseBranch(root);
@@ -828,10 +839,17 @@ function cmdPr(root, versionArg, options) {
   console.log(`PR_URL=${url}`);
   console.log(`PR_BRANCH=${branch}`);
   console.log(`PR_BASE=${base}`);
-  console.log('NEXT=PR 이 merge 된 뒤 release 로 이어간다');
+  if (!options.run) console.log('NEXT=PR 이 merge 된 뒤 release 로 이어간다');
 }
 
-function cmdRelease(root, versionArg, options) {
+/** 이미 push 한 태그로 GitHub 릴리즈를 만든다. 결과 처리는 호출자가 한다. */
+export function createRelease(root, tag, body) {
+  const notesFile = path.join(root, '.git', `issue-version-notes-${tag}.md`);
+  writeFileSync(notesFile, body.endsWith('\n') ? body : `${body}\n`);
+  return run('gh', ['release', 'create', tag, '--title', tag, '--notes-file', notesFile], { cwd: root });
+}
+
+export function cmdRelease(root, versionArg, options) {
   const version = requireVersion(versionArg, 'vX.Y.Z');
   const versionText = formatVersion(version);
   const tag = `v${versionText}`;
@@ -916,9 +934,7 @@ function cmdRelease(root, versionArg, options) {
     fail(`태그를 push 하지 못했다: ${pushed.stderr.trim()}`, 3);
   }
 
-  const notesFile = path.join(root, '.git', `issue-version-notes-${tag}.md`);
-  writeFileSync(notesFile, body.endsWith('\n') ? body : `${body}\n`);
-  const released = run('gh', ['release', 'create', tag, '--title', tag, '--notes-file', notesFile], { cwd: root });
+  const released = createRelease(root, tag, body);
   if (released.uncertain) {
     // 릴리즈가 서버에 이미 생겼을 수 있다. 태그를 되돌리면 그 릴리즈가 깨진다.
     console.log('RELEASE_UNCERTAIN=1');
@@ -957,6 +973,7 @@ function cmdRelease(root, versionArg, options) {
 const COMMAND_OPTIONS = {
   current: [], plan: [], set: ['dry-run'], bump: ['dry-run', 'branch', 'force'],
   notes: ['from', 'to', 'version', 'out'], pr: ['dry-run'], release: ['notes-file', 'dry-run'],
+  run: ['until', 'head'], forget: [], cleanup: [], after: ['approve'],
 };
 
 /** 값 옵션 뒤의 값을 돌려준다. 값이 없거나 빈 문자열이거나 다음 옵션(`--…`)이면 그 옵션을 값으로 삼키지 않고 사용법으로 멈춘다. */
@@ -979,6 +996,9 @@ function parseArgs(argv) {
     else if (arg === '--version') options.version = optionValue(argv, ++index, arg);
     else if (arg === '--out') options.out = optionValue(argv, ++index, arg);
     else if (arg === '--notes-file') options.notesFile = optionValue(argv, ++index, arg);
+    else if (arg === '--until') options.until = optionValue(argv, ++index, arg);
+    else if (arg === '--head') options.head = optionValue(argv, ++index, arg);
+    else if (arg === '--approve') options.approve = optionValue(argv, ++index, arg);
     else if (arg === '--help' || arg === '-h') options.help = true;
     else if (arg.startsWith('--')) continue;
     else options.positional.push(arg);
@@ -1007,6 +1027,10 @@ function main(argv) {
   if (command === 'set') return cmdSet(root, rest[0], options);
   if (command === 'notes') return cmdNotes(root, options);
   if (command === 'pr') return cmdPr(root, rest[0], options);
+  if (command === 'run') return cmdRun(root, rest[0], options);
+  if (command === 'forget') return cmdForget(root);
+  if (command === 'cleanup') return cmdCleanup(root, rest[0]);
+  if (command === 'after') return cmdAfter(root, rest[0], options);
   return cmdRelease(root, rest[0], options);
 }
 

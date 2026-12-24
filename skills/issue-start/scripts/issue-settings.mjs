@@ -202,8 +202,8 @@ export function readFailureReason(error) {
 /* ---------------------------------------------------------------- schema */
 
 class Field {
-  constructor(type, { values, pattern, fallback, policy } = {}) {
-    Object.assign(this, { type, values, pattern, fallback, policy });
+  constructor(type, { values, pattern, items, fallback, policy } = {}) {
+    Object.assign(this, { type, values, pattern, items, fallback, policy });
   }
 
   /** 값이 이 필드에 맞지 않으면 사유, 맞으면 null. null 은 키를 비운 상태라 허용한다. */
@@ -216,6 +216,8 @@ class Field {
     if (!ok) return `${this.type} 이어야 한다`;
     if (this.values && !this.values.includes(value)) return `${JSON.stringify(value)} 는 허용되지 않는다 (가능: ${this.values.join(', ')})`;
     if (this.pattern && !this.pattern.test(value)) return `${JSON.stringify(value)} 는 허용되지 않는 형식이다`;
+    const bad = this.items && value.find((item) => typeof item !== 'string' || !this.items.test(item));
+    if (bad !== undefined) return `${JSON.stringify(bad)} 는 허용되지 않는 항목이다`;
     return null;
   }
 }
@@ -225,6 +227,8 @@ const list = new Field('array');
 const open = new Field('object');
 const oneOf = (values, opts) => new Field('string', { values, ...opts });
 const matching = (pattern) => new Field('string', { pattern });
+/** 확인받을 때 보인 글자와 실행되는 글자가 다르지 않도록 제어 문자와 보이지 않는 서식 문자를 받지 않는다. */
+const visibleLines = new Field('array', { items: /^(?=.*\S)[^\p{Cc}\p{Cf}\u2028\u2029]+$/u });
 /** 하위 세션 실행 명령에 들어가는 값(herdr-orch session-launch.mjs). 셸 명령이 되므로 허용 문자를 좁힌다. */
 const launch = {
   runner: oneOf(['cc', 'cx']),
@@ -284,6 +288,10 @@ export const SETTINGS_SCHEMA = {
   },
   flow: {
     until: oneOf(['pr', 'merge']),
+  },
+  release: {
+    commands: visibleLines,
+    skills: visibleLines,
   },
   provider: {
     type: oneOf(['github', 'jira'], { fallback: 'github' }),

@@ -37,6 +37,7 @@ import {
   resolveSetting, warnRepoOnlyKeys,
   isStatusLabel, resolveStatus, STATUS_LABELS, isPullRequestUrl, parseIssueNumber,
 } from './issue-common.mjs';
+import { prCheckRuns } from './issue-exec.mjs';
 import { codeIdentity, jiraTrackerId } from './issue-gate-contract.mjs';
 import { curlConfig } from './issue-media.mjs';
 import { redact } from './issue-redact.mjs';
@@ -330,23 +331,7 @@ export const gitHost = {
   },
 
   /** prChecks 의 요약과 그 근거가 된 check 목록. 목록은 승인 레코드의 checks digest 에 쓴다. 조회 실패면 runs 가 null 이다. */
-  prCheckRuns(number, opts = {}) {
-    const r = run('gh', ['pr', 'checks', String(number), '--json', 'name,bucket'], opts);
-    // gh 는 check 0개도 exit 1 로 알린다. 그 밖의 실패는 조회 실패라 "0개" 와 섞지 않는다.
-    if (r.code !== 0) return /no checks reported/.test(r.err) ? { summary: 'none', runs: [] } : { summary: null, runs: null };
-    let runs;
-    try {
-      runs = JSON.parse(r.out).map((c) => ({ name: c.name ?? null, bucket: c.bucket }));
-    } catch {
-      return { summary: null, runs: null };
-    }
-    // bucket 은 gh 가 state(TIMED_OUT·CANCELLED 등)를 pass/fail/pending/skipping/cancel 로 묶은 값이다.
-    const buckets = runs.map((c) => c.bucket);
-    if (buckets.some((b) => b === 'fail' || b === 'cancel')) return { summary: 'fail', runs };
-    if (buckets.some((b) => b === 'pending')) return { summary: 'pending', runs };
-    if (!buckets.every((b) => b === 'pass' || b === 'skipping')) return { summary: null, runs: null };
-    return { summary: buckets.length ? 'pass' : 'none', runs };
-  },
+  prCheckRuns,
 
   /** matchHead 를 주면 그 커밋이 PR head 일 때만 merge 된다. 다르면 gh 가 거부한다. */
   prMerge(number, method = 'squash', opts = {}) {

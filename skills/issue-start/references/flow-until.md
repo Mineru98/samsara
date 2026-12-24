@@ -9,7 +9,7 @@
 | --- | --- |
 | `pr` | issue-end 가 PR 을 만든 뒤 |
 | `merge` | issue-merge 가 merge, 통합 검증, 이슈 close, 정리를 끝낸 뒤 |
-| `release` | 위에 이어 `issue-version` 으로 넘어간다. 그다음 질문은 `issue-version` 의 규칙을 따른다 |
+| `release` | 위에 이어 `issue-version` 에 `--until release` 로 넘어가 태그와 릴리즈까지 낸다. 올릴 단계(`major`·`minor`·`patch`)와 확인받지 않은 후속 작업은 묻는다 |
 
 - 우선순위는 옵션 → 저장소 설정 `flow.until` → 없음이다. 없으면 기존 질문 흐름 그대로다.
 - 저장소 설정은 `pr`·`merge` 만 받는다. 릴리즈는 되돌리기 어려워 `release` 는 옵션으로만 받는다. 사용자 설정(`~/.issue/settings.json`)의 값은 읽지 않는다.
@@ -46,7 +46,7 @@ issue-end 는 `context` 의 `flow.until`, issue-merge 는 `inventory` 의 `workt
 | issue-end 9 · 10단계 | 리포트 승인, 작업 브랜치 push, PR 생성을 승인된 것으로 본다. 일치하는 열린 PR 이 있으면 새로 만들지 않고 그 PR 을 쓴다 |
 | issue-end 11단계 | `pr` 이면 완료 브리핑만 내고 끝낸다. `merge`·`release` 면 `/issue-merge #<이 이슈>` 로 이어 간다. 번호를 생략하지 않는다 |
 | issue-merge 3 · 6단계 | 아래 `merge 승인` 을 따른다 |
-| issue-merge 8단계 | 완료 브리핑만 내고 끝낸다. close 전에 `inventory` 로 읽은 값이 후보 전부 `release` 였으면 `issue-version` 으로 이어 간다. 하나라도 `merge` 면 릴리즈하지 않는다 |
+| issue-merge 8단계 | 완료 브리핑만 내고 끝낸다. close 전에 `inventory` 로 읽은 값이 후보 전부 `release` 였으면 `/issue-version <단계> --until release` 로 이어 간다. 하나라도 `merge` 면 릴리즈하지 않는다 |
 
 검사는 하나도 건너뛰지 않는다. `guard`, `commit-check`, `issue-review`, `report-check`, `ontology-guard`, preflight, CI, critic, 통합 테스트는 그대로 돈다.
 마무리 보고에 `승인 근거` 행을 더해 `--until merge 옵션` 또는 `저장소 설정 flow.until=pr` 처럼 적는다.
@@ -94,6 +94,6 @@ node <issue-start>/scripts/issue-start.mjs flow {issue_number} --clear
 - 이 문구를 받은 tab 은 값이 `merge`·`release` 여도 PR 을 만들고 끝낸다. 여러 tab 이 같은 base 에 동시에 merge 하지 않게 하기 위해서다.
 - 질문 없이 끝난 이슈 tab 은 `issue-end 11단계` 질문을 띄우지 않고 `done`·`idle` 이 된다. 오케스트레이터는 PR 이 열렸는지 확인하고 `end-tab.sh --close <agent>` 로 정리한다. 중단 조건에 걸린 tab 은 평소처럼 질문으로 멈춘다.
 - 통합 tab 은 같은 기록을 `inventory` 로 읽어 묻지 않고 merge 한다. 첫 프롬프트가 승인을 물으라고 하면(`merge-launch.sh` 의 cx 프롬프트) 그대로 묻고, 오케스트레이터가 herdr-orch 6절의 확인을 거쳐 사용자 대신 답한다. 프롬프트에 `herdr 배치` 가 있으면 `release` 여도 merge 까지만 한다.
-- `release` 면 배치의 이슈가 모두 merge 된 뒤 오케스트레이터가 `issue-version` 으로 한 번만 넘어간다.
+- `release` 면 배치의 이슈가 모두 merge 된 뒤 오케스트레이터가 `/issue-version <단계> --until release` 로 한 번만 넘어간다.
 - `pr`·`merge` 면 오케스트레이터는 그 범위에서 끝낼 때 감시 tab(`watchdog <X.Y.Z>`)을 `herdr tab close` 로 닫는다. 감시 tab 은 정한 범위를 모르고 릴리즈가 나올 때까지 배치를 깨우기 때문이다.
 - 감시 tab 이 띄운 교체 오케스트레이터는 첫 프롬프트가 릴리즈까지 진행하라고 해도 배치 이슈의 기록(`inventory` 의 `flow.until`)과 저장소 설정을 먼저 확인한다. 값이 `pr`·`merge` 면 그 범위를 넘지 않는다.

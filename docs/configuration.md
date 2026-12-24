@@ -9,7 +9,7 @@
 | 파일 | 범위 | 주로 담는 키 |
 | --- | --- | --- |
 | `~/.issue/settings.json` | 이 컴퓨터의 사용자 설정 | `worktree.layout`, `git.defaultBaseBranch`, `git.provider`, `merge.autoProceed`, `merge.resolverRunner`, `issue.createMode`, `provider.*`, `docs.*`, gh-setup 의 `platform`·`gh` 등, `cli` |
-| `<주 체크아웃>/.issue/settings.json` | 일반 저장소의 공유 설정(git 무시 대상) | `git.baseBranch`, `merge.noCi`, `flow.until`, `session.*`, 저장소에서만 바꿀 키 |
+| `<주 체크아웃>/.issue/settings.json` | 일반 저장소의 공유 설정(git 무시 대상) | `git.baseBranch`, `merge.noCi`, `flow.until`, `release.*`, `session.*`, 저장소에서만 바꿀 키 |
 | `<git-common-dir>/samsara/settings.json` | bare 저장소의 공유 설정 | 위 저장소 설정과 같은 키 |
 
 0.3.x 에서 쓰던 사용자 설정과 일반 저장소 설정은 그대로 읽힙니다. 새 경로가 없고 예전 사용자 설정 `~/.issue-plugin/settings.json` 만 있으면 새 경로로 한 번 복사하고 그 사실을 알립니다. 예전 파일은 지우지 않습니다. bare 저장소의 기존 워크트리별 `.issue/settings.json` 은 자동으로 이관하지 않습니다.
@@ -117,9 +117,31 @@
 | 없음 | 기본 | 기본 | 단계마다 묻습니다 |
 | `pr` | 가능 | 가능 | PR 을 만든 뒤 |
 | `merge` | 가능 | 가능 | merge, 통합 검증, 이슈 close, 정리를 끝낸 뒤 |
-| `release` | 거절 | 가능 | `issue-version` 으로 넘어갑니다 |
+| `release` | 거절 | 가능 | `issue-version` 으로 넘어가 태그와 릴리즈를 내고 후속 작업을 실행한 뒤 |
 
 옵션이 저장소 설정보다 우선합니다. 릴리즈는 되돌리기 어려워 `release` 는 실행할 때 옵션으로만 받습니다. 정한 값은 이슈마다 `<git-common-dir>/samsara/flows/<번호>.json` 에 승인 근거로 남습니다. 검사는 그대로 돌고, 실패하거나 사람의 결정이 필요하면 멈추고 묻습니다. 중단 조건은 [진행 범위 규칙](../skills/issue-start/references/flow-until.md)에 있습니다.
+
+`/issue-version` 도 같은 값을 따릅니다. `flow.until` 이 `merge` 면 버전 PR 을 묻지 않고 merge 하고 멈춥니다. 릴리즈까지 가려면 `/issue-version patch --until release` 처럼 옵션을 줍니다.
+
+## 릴리즈 뒤에 실행할 작업
+
+`/issue-version <단계> --until release` 가 릴리즈를 낸 뒤 실행할 명령과 스킬입니다. 저장소 설정에서만 읽습니다.
+
+```json
+{
+  "release": {
+    "commands": ["sh scripts/update-devices.sh"],
+    "skills": ["/announce-release"]
+  }
+}
+```
+
+| 키 | 값 | 비워 두면 |
+| --- | --- | --- |
+| `release.commands` | 셸 명령 목록. 저장소 루트에서 차례로 실행하고, 하나가 실패하면 나머지는 실행하지 않습니다. `SAMSARA_RELEASE_TAG`, `SAMSARA_RELEASE_VERSION` 환경변수를 받습니다 | 실행하지 않음 |
+| `release.skills` | 명령이 모두 성공한 뒤 에이전트가 부를 스킬 목록 | 부르지 않음 |
+
+처음 실행하거나 내용이 바뀌면 전체를 보여 주고 확인받습니다. 확인한 내용의 해시는 `<git-common-dir>/samsara/release-after-approval.json` 에만 남고 저장소에 올라가지 않습니다. 명령이 부르는 스크립트 파일의 내용이 바뀐 것은 알아채지 못합니다. 확인받지 않은 작업은 실행하지 않습니다. 후속 작업이 실패해도 릴리즈는 그대로 두고 실패를 따로 알립니다.
 
 ## 값 검사
 
@@ -135,6 +157,7 @@
 | `git.provider` | 세션 시작 점검은 `native` 로 봅니다 |
 | `merge.autoProceed` | `false` 로 봅니다 |
 | `flow.until` | 착수하기 전에 멈춥니다. `--until` 을 주면 설정을 읽지 않습니다 |
+| `release.*` | 릴리즈를 시작하기 전에 멈춥니다 |
 | `session.*` | tab 을 열기 전에 멈춥니다. `LAUNCH` 를 직접 넘기면 실행 설정은 읽지 않습니다 |
 
 플러그인이 모르는 키는 지우지 않고 남기며, 새로 생길 때 경고 한 줄을 냅니다.

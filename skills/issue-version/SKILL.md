@@ -1,6 +1,6 @@
 ---
 name: issue-version
-description: 현재 버전을 판정해 한 단계 올리고 GitHub 태그와 릴리즈까지 발행합니다. `/issue-version major|minor|patch`, "/issue-version", "$issue-version", "버전 올려줘", "패치 버전 올리고 릴리즈", "마이너 릴리즈 내줘", "태그 달고 릴리즈 발행" 요청에 사용. 1단계는 버전 소스 파일을 갱신한 bump PR 까지만 만들고 멈추며, 그 PR 이 merge 된 뒤 다시 호출하면 2단계로 태그와 릴리즈를 냅니다. 코드 변경 자체는 issue-create → issue-start → issue-end → issue-merge 의 몫이라 여기서 다루지 않습니다.
+description: 현재 버전을 판정해 한 단계 올리고 GitHub 태그와 릴리즈까지 발행합니다. `/issue-version major|minor|patch`, "/issue-version", "$issue-version", "버전 올려줘", "패치 버전 올리고 릴리즈", "마이너 릴리즈 내줘", "태그 달고 릴리즈 발행" 요청에 사용. 1단계는 버전 소스 파일을 갱신한 bump PR 까지만 만들고 멈추며, 그 PR 이 merge 된 뒤 다시 호출하면 2단계로 태그와 릴리즈를 냅니다. `--until release` 를 주면 PR merge, 태그, 릴리즈, 후속 작업까지 한 번에 진행합니다. 코드 변경 자체는 issue-create → issue-start → issue-end → issue-merge 의 몫이라 여기서 다루지 않습니다.
 ---
 
 <skill>
@@ -14,6 +14,7 @@ description: 현재 버전을 판정해 한 단계 올리고 GitHub 태그와 �
   <inputs>
     <arg name="level" required="true">`major` | `minor` | `patch`. 한글로 `메이저` · `마이너` · `패치` 도 같은 뜻으로 받는다</arg>
     <arg name="--dry-run" required="false">파일·태그·릴리즈를 만들지 않고 결과만 확인한다</arg>
+    <arg name="--until" required="false">`pr` | `merge` | `release`. 그 단계까지 묻지 않고 진행한다. 없으면 저장소 설정 `flow.until`, 그것도 없으면 PR 에서 멈춘다</arg>
   </inputs>
 
   <preconditions>
@@ -25,6 +26,7 @@ description: 현재 버전을 판정해 한 단계 올리고 GitHub 태그와 �
   <routing>
     <always>references/version-sources.md — 버전이 박힌 파일과 형식 규약</always>
     <always>references/release-notes.md — 커밋 type 매핑과 노트 형식</always>
+    <branch name="until" when="--until 을 받았거나 저장소 설정 flow.until 이 있음">references/until-release.md — 1~4단계 대신 따르는 절차</branch>
   </routing>
 
   <hard-rules>
@@ -35,7 +37,7 @@ description: 현재 버전을 판정해 한 단계 올리고 GitHub 태그와 �
     <rule>`set` 은 파일만 바꾼다. 커밋도 브랜치 생성도 하지 않으므로 기본 브랜치에서 부르면 그 자리가 dirty 해진다. 릴리즈 흐름 안에서 쓸 때는 `bump --branch` 가 만든 브랜치 위에서 부른다.</rule>
     <rule>태그와 파일 버전이 어긋났을 때는 `DRIFT_DIRECTION` 으로 갈린다. `tag-ahead` 와 `files-inconsistent` 는 사고이므로 사용자에게 알리고 판단을 받는다. `files-ahead` 는 bump PR 이 merge 된 정상 상태이므로 묻지 않고 2단계로 간다.</rule>
     <rule>저장소에 `scripts/release-check.sh` 가 있으면 bump 전에 돌리고, 실패하면 bump PR 을 만들지 않는다.</rule>
-    <rule>1단계는 PR 생성에서 멈춘다. PR 을 스스로 merge 하거나 그대로 태그로 넘어가지 않는다.</rule>
+    <rule>`--until` 도 저장소 설정 `flow.until` 도 없으면 1단계는 PR 생성에서 멈춘다. PR 을 스스로 merge 하거나 그대로 태그로 넘어가지 않는다. 릴리즈까지 가는 것은 `--until release` 를 받았을 때뿐이다.</rule>
     <rule>기본 브랜치에 직접 커밋하지 않는다. bump 는 항상 `release/vX.Y.Z` 브랜치에서 한다.</rule>
     <rule>2단계 진입 판정은 `current` 의 `DRIFT_DIRECTION=files-ahead` 하나로 한다. 2단계에서 발행할 버전은 `FILE_VERSIONS` 에 이미 들어 있는 값이며, 호출 인자로 다시 계산하지 않는다.</rule>
     <rule>이미 있는 태그를 덮어쓰지 않는다. 방금 자신이 만든 태그를 실패 복구로 되돌리는 것은 예외다.</rule>
@@ -126,6 +128,8 @@ gh auth status
 ```
 
 `gh` 인증이 없으면 `gh-setup` 스킬로 끝낸 뒤 이어서 진행한다.
+
+`--until` 을 받았거나 저장소 설정에 `flow.until` 이 있으면 `references/until-release.md` 를 읽고 그 절차로 끝낸다. 읽지 못하면 아래 단계대로 묻는다.
 
 ## 1단계 — 현재 상태 판정
 
@@ -269,7 +273,7 @@ https://claude.ai/code/session_<id>
 Co-Authored-By: Claude <...@anthropic.com>
 ```
 
-**PR 을 만들면 멈춘다.** merge 는 사람이 한다. 다음 안내만 남긴다.
+**PR 을 만들면 멈춘다.** 정한 단계(`--until`)가 없으면 merge 는 사람이 한다. 다음 안내만 남긴다.
 
 ```text
 [#42 chore(release): bump version to v0.3.3](<PR URL>) 을 merge 한 뒤
@@ -293,6 +297,8 @@ node <skill>/scripts/issue-version.mjs release v<VERSION> --dry-run
 ```bash
 node <skill>/scripts/issue-version.mjs release v<VERSION>
 ```
+
+릴리즈가 나오면 `issue-version.mjs cleanup v<VERSION>` 으로 `release/v<VERSION>` 브랜치를 정리한다.
 
 스크립트가 순서대로 확인한다. 하나라도 어긋나면 exit 3 으로 멈추고 아무것도 만들지 않는다.
 
@@ -367,10 +373,14 @@ bump <level> [--branch]        버전 소스 파일 갱신 (--dry-run · --force
 notes [--from --to --version]  릴리즈 노트 생성 (--out 으로 저장)
 pr <vX.Y.Z>                    커밋 · push · PR 생성 (--dry-run)
 release <vX.Y.Z>               태그 push + GitHub 릴리즈 (--dry-run · --notes-file)
+run <level> [--until <단계>]    정한 단계까지 이어서 진행 (--head · 끊기면 다시 부른다)
+forget                         run 의 진행 기록만 지운다
+cleanup <vX.Y.Z>               merge 된 release/vX.Y.Z 브랜치 정리
+after [vX.Y.Z]                 후속 작업 조회 · 승인(--approve) · 실행
 ```
 
 # 검증
 
 ```bash
-node --test <skill>/scripts/issue-version.test.mjs
+node --test <skill>/scripts/issue-version.test.mjs <skill>/scripts/issue-version-run.test.mjs
 ```

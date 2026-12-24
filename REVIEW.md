@@ -91,7 +91,7 @@
 
 - `scripts/verify-distribution.mjs` 와 `scripts/platform-table.mjs --check` 는 커밋된 `HEAD` 를 본다. 미커밋 수정은 검증하지 않는다.
 - 검사 기준은 Linux 다. macOS 실패는 `docs/platforms.md` 기록과 대조한다. Windows 저장소 검사는 미지원이다.
-- **임의 실행 금지**: `skills/issue-create/scripts/issue-create.mjs` 의 `create`, `skills/issue-plan/scripts/issue-plan.mjs` 의 `register`·`project`·`sync`, `skills/issue-merge/scripts/issue-merge.mjs` 의 `merge`·`close`·`cleanup`, `skills/issue-version/scripts/issue-version.mjs` 의 `pr`·`release`, `skills/gh-setup/scripts/gh-env.sh` 의 `install`. 실제 GitHub·사용자 환경을 바꾼다.
+- **임의 실행 금지**: `skills/issue-create/scripts/issue-create.mjs` 의 `create`, `skills/issue-plan/scripts/issue-plan.mjs` 의 `register`·`project`·`sync`, `skills/issue-merge/scripts/issue-merge.mjs` 의 `merge`·`close`·`cleanup`, `skills/issue-version/scripts/issue-version.mjs` 의 `pr`·`release`·`run`·`cleanup`·`after <버전>`, `skills/gh-setup/scripts/gh-env.sh` 의 `install`. 실제 GitHub·사용자 환경을 바꾼다.
 - `--check` 없는 `scripts/platform-table.mjs` 는 `docs/platforms.md` 를 덮어쓴다.
 - 유료·외부 환경이 필요하면 사용자에게 선택을 요청한다.
 

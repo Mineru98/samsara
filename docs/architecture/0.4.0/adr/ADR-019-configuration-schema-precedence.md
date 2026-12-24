@@ -24,6 +24,7 @@
   | `session.instructions` | 저장소 안 상대 경로 | 없음 | 저장소 설정에서만 읽는다(#621) |
   | `issue.createMode` | `issue-first` \| `direct` | `issue-first` | |
   | `flow.until` | `pr` \| `merge` | 없음(단계마다 묻는다) | 저장소 설정에서만. `release` 는 `--until` 옵션으로만(#618) |
+  | `release.commands`, `release.skills` | 보이지 않는 문자가 없는 문자열 배열 | 없음 | 저장소 설정에서만. 내용의 해시를 확인받은 뒤에만 실행한다(#620) |
   | `provider.type` | `github` \| `jira` | `github` | |
   | `docs.type` | `none` \| `confluence` | `none` | |
 

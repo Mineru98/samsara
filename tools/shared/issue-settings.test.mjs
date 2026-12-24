@@ -932,3 +932,11 @@ test('하네스는 설치 경로를 먼저 판별하고 모르면 agy 환경 변
   assert.equal(detectHarness('/project/skills/issue-start', { ANTIGRAVITY_AGENT: '1' }), 'agy');
   assert.equal(detectHarness('/project/skills/issue-start', {}), null);
 });
+
+test('#620 release.commands·skills 는 보이는 문자열 배열만 받는다', () => {
+  const problems = (release) => checkSettings({ release }).errors.map((e) => e.path);
+  assert.deepEqual(problems({ commands: ['make deploy'], skills: ['/deploy x'] }), []);
+  for (const bad of ['x', [1], [null], [''], ['  '], ['a\nb'], ['a\u202eb'], ['a\u200bb']]) {
+    assert.deepEqual(problems({ commands: bad }), ['release.commands'], JSON.stringify(bad));
+  }
+});

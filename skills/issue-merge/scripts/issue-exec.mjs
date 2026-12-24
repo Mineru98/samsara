@@ -47,3 +47,36 @@ export function run(cmd, args, opts = {}) {
   }
   return { code: r.status ?? 1, out: (r.stdout || '').trim(), err: redact((r.stderr || '').trim()), missing: r.error?.code === 'ENOENT' };
 }
+
+/** PR check 의 요약('pass' | 'fail' | 'pending' | 'none' | null 조회 실패)과 그 근거가 된 check 목록. 조회 실패면 runs 도 null 이다. */
+export function prCheckRuns(number, opts = {}) {
+  const r = run('gh', ['pr', 'checks', String(number), '--json', 'name,bucket'], opts);
+  // gh 는 check 0개도 exit 1 로 알린다. 그 밖의 실패는 조회 실패라 "0개" 와 섞지 않는다.
+  if (r.code !== 0) return /no checks reported/.test(r.err) ? { summary: 'none', runs: [] } : { summary: null, runs: null };
+  let runs;
+  try {
+    runs = JSON.parse(r.out).map((c) => ({ name: c.name ?? null, bucket: c.bucket }));
+  } catch {
+    return { summary: null, runs: null };
+  }
+  // bucket 은 gh 가 state(TIMED_OUT·CANCELLED 등)를 pass/fail/pending/skipping/cancel 로 묶은 값이다.
+  const buckets = runs.map((c) => c.bucket);
+  if (buckets.some((b) => b === 'fail' || b === 'cancel')) return { summary: 'fail', runs };
+  if (buckets.some((b) => b === 'pending')) return { summary: 'pending', runs };
+  if (!buckets.every((b) => b === 'pass' || b === 'skipping')) return { summary: null, runs: null };
+  return { summary: buckets.length ? 'pass' : 'none', runs };
+}
+
+/**
+ * pass        모든 check 통과
+ * no-checks   check 0개 + CI 없음 설정. base-tree 누적 검증과 이슈 증거가 merge 근거다
+ * ask         check 0개 + 설정 미정. 한 번 묻는다
+ * hold        실패·진행 중·조회 실패, 또는 CI 가 있어야 하는데 check 0개
+ */
+export function ciGate(checks, noCi) {
+  if (checks === 'pass') return 'pass';
+  if (checks !== 'none') return 'hold';
+  if (noCi === true) return 'no-checks';
+  if (noCi === false) return 'hold';
+  return 'ask';
+}
