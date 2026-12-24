@@ -89,8 +89,8 @@ export function sweepTargets(root, { issues = null } = {}) {
     }
     targets.push(item);
   }
-  // base-tree 는 다른 워크트리 안에 있을 수 있어 먼저 치운다.
-  return targets.sort((a, b) => Number(b.kind === 'base-tree') - Number(a.kind === 'base-tree'));
+  // base-tree 를 안에 품은 워크트리는 남는다. 먼저 치우면 dry-run 이 남긴다고 한 그 워크트리가 실제 실행에서 지워지므로 마지막에 둔다.
+  return targets.sort((a, b) => Number(a.kind === 'base-tree') - Number(b.kind === 'base-tree'));
 }
 
 /** base-tree 를 지우면 안 되는 사유. 진행 중인 merge 가 쓰고 있을 수 있다. */
@@ -101,7 +101,7 @@ function baseTreeBusy(root, target) {
   if (unreferenced(root, head)) return UNREFERENCED;
   if (!absent(target.path)) {
     if (isWithin(realpathSync(target.path), realpathSync(process.cwd()))) return '현재 작업 중인 워크트리';
-    const status = git(['status', '--porcelain'], { cwd: target.path });
+    const status = git(['status', '--porcelain', '-uall'], { cwd: target.path });
     if (status.code !== 0) return '작업 트리 상태를 읽지 못함';
     if (status.out) return '미커밋 변경 있음';
   }
@@ -150,9 +150,7 @@ function leftovers(json) {
   ].filter(Boolean);
 }
 
-function sweepWorktree(root, script, target, dryRun) {
-  const busy = herdrWorktreeBusy(root, target.path);
-  if (busy) return kept([`herdr workspace: ${busy}`]);
+function sweepWorktree(script, target, dryRun) {
   const { json: facts, error } = single(script, target, '--dry-run');
   if (error) return failed(error);
   if (facts.holdCode) return kept([`${facts.holdCode}: ${facts.reason ?? facts.hint}`]);
@@ -177,7 +175,7 @@ function sweepMissing(root, script, target, dryRun) {
   if (target.locked) return kept(['잠긴 워크트리']);
   let why = [target.reason];
   if (!target.reason) {
-    const whole = sweepWorktree(root, script, target, dryRun);
+    const whole = sweepWorktree(script, target, dryRun);
     // 전에 끊긴 정리면 등록만 지운다. 그 뒤에는 단건 cleanup --recover 가 브랜치 정리를 잇는다.
     const interrupted = whole.holdCode === 'CLEANUP_RECOVERY_REQUIRED';
     if (whole.result !== 'kept' && !interrupted) return whole;
@@ -211,11 +209,13 @@ export function cmdCleanupMerged(root, args, { script, autoProceed }) {
   const items = sweepTargets(root, { issues }).map((target) => {
     let outcome;
     try {
+      const busy = target.kind !== 'kept' && autoProceed && herdrWorktreeBusy(root, target.path);
       if (target.kind === 'kept') outcome = kept([target.reason]);
       else if (!autoProceed) outcome = kept(['merge.autoProceed 가 false']);
+      else if (busy) outcome = kept([`herdr workspace: ${busy}`]);
       else if (target.kind === 'base-tree') outcome = sweepBaseTree(root, target, dryRun);
       else if (target.kind === 'missing') outcome = sweepMissing(root, script, target, dryRun);
-      else outcome = sweepWorktree(root, script, target, dryRun);
+      else outcome = sweepWorktree(script, target, dryRun);
     } catch (error) {
       outcome = failed(error.message);
     }

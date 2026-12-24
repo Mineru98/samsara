@@ -237,6 +237,7 @@ test('남은 base-tree 는 정리하되 미커밋 변경이나 진행 중인 mer
   w.commit(base, 'revert.txt');
   assert.deepEqual(w.sweep().by.base.reasons, ['어느 브랜치에도 없는 커밋을 가리킴']);
   w.git(base, 'checkout', '-q', '--detach', 'origin/main');
+  w.git(w.repo, 'config', 'status.showUntrackedFiles', 'no');
   writeFileSync(path.join(base, 'wip.txt'), 'wip\n');
   assert.deepEqual(w.sweep().by.base.reasons, ['미커밋 변경 있음']);
   rmSync(path.join(base, 'wip.txt'));
@@ -246,22 +247,34 @@ test('남은 base-tree 는 정리하되 미커밋 변경이나 진행 중인 mer
   assert.deepEqual([existsSync(base), w.registered(base)], [false, false]);
 });
 
+test('base-tree 를 안에 품은 워크트리는 dry-run 과 실제 실행에서 똑같이 남고 base-tree 만 지운다', (t) => {
+  const w = world(t);
+  w.merge(w.work(1));
+  assert.equal(w.cli(['base-tree'], w.wt(1)).code, 0);
+  assert.deepEqual(w.sweep('--dry-run').result, { 'feat/1-x': 'kept', base: 'would-remove' });
+  assert.deepEqual(w.sweep().result, { 'feat/1-x': 'kept', base: 'removed' });
+  assert.deepEqual(w.sweep().result, { 'feat/1-x': 'removed' });
+});
+
 test('연결된 herdr workspace 에서 agent 가 작업 중이면 워크트리를 지우지 않는다', (t) => {
   const w = world(t);
   for (const n of [1, 2]) w.merge(w.work(n));
+  w.work(3, { state: 'OPEN' });
+  rmSync(w.wt(3), { recursive: true });
   const log = path.join(w.tmp, 'herdr.log');
-  const workspaces = [1, 2].map((n) => ({ workspace_id: `w${n}`, worktree: { is_linked_worktree: true, checkout_path: w.wt(n), repo_key: path.join(w.repo, '.git') } }));
+  const workspaces = [1, 2, 3].map((n) => ({ workspace_id: `w${n}`, worktree: { is_linked_worktree: true, checkout_path: w.wt(n), repo_key: path.join(w.repo, '.git') } }));
   writeFileSync(path.join(w.bin, 'herdr'), `#!/bin/sh
 echo "$@" >> '${log}'
 case "$1 $2" in
   "status --json") echo '{"server":{"running":true}}';;
   "workspace list") echo '${JSON.stringify({ result: { workspaces } })}';;
-  "agent list") echo '{"result":{"agents":[{"workspace_id":"w1","agent_status":"working"},{"workspace_id":"w2","agent_status":"idle"}]}}';;
+  "agent list") echo '{"result":{"agents":[{"workspace_id":"w1","agent_status":"working"},{"workspace_id":"w2","agent_status":"idle"},{"workspace_id":"w3","agent_status":"blocked"}]}}';;
 esac
 `, { mode: 0o755 });
   for (const key of ['SAMSARA_DISABLE_HERDR', 'NODE_TEST_CONTEXT', 'HERDR_WORKSPACE_ID']) delete w.env[key];
   const r = w.sweep();
-  assert.deepEqual(r.result, { 'feat/1-x': 'kept', 'feat/2-x': 'removed' }, r.stderr);
+  assert.deepEqual(r.result, { 'feat/1-x': 'kept', 'feat/2-x': 'removed', 'feat/3-x': 'kept' }, r.stderr);
+  assert.ok(w.registered(w.wt(3)), '폴더가 없는 등록도 agent 가 끝나지 않았으면 남긴다');
   assert.deepEqual(r.by['feat/1-x'].reasons, ['herdr workspace: 작업 중인 agent 가 있음(working)']);
   assert.ok(existsSync(w.wt(1)));
   assert.deepEqual(readFileSync(log, 'utf8').split('\n').filter((l) => l.startsWith('workspace close')), ['workspace close w2']);
