@@ -23,6 +23,7 @@
   | `session.start.*`, `session.merge.*` (`runner`·`mode`·`model`·`effort`) | `runner` 는 `cc` \| `cx`, 나머지는 셸에 안전한 허용 형식 | 없음(기존 실행 명령, #621) | |
   | `session.instructions` | 저장소 안 상대 경로 | 없음 | 저장소 설정에서만 읽는다(#621) |
   | `issue.createMode` | `issue-first` \| `direct` | `issue-first` | |
+  | `flow.until` | `pr` \| `merge` | 없음(단계마다 묻는다) | 저장소 설정에서만. `release` 는 `--until` 옵션으로만(#618) |
   | `provider.type` | `github` \| `jira` | `github` | |
   | `docs.type` | `none` \| `confluence` | `none` | |
 

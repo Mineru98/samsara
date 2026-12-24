@@ -1,0 +1,105 @@
+{
+  "schemaVersion": 1,
+  "issue": 618,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "70cb48ad78d2a313e186ac09b785f4503037aff4",
+  "reviewedSha": "50238779dd0794e7749af6dd05dcac06406635c6",
+  "coverage": {
+    "total_files": 21,
+    "reviewed_files": 3,
+    "skipped_files": [
+      {
+        "path": "skills/gh-setup/scripts/issue-settings.mjs",
+        "reason": "직전 리뷰(f4826c8e) 뒤 변경 없음"
+      },
+      {
+        "path": "skills/herdr-orch/scripts/issue-settings.mjs",
+        "reason": "직전 리뷰(f4826c8e) 뒤 변경 없음"
+      },
+      {
+        "path": "skills/issue-create/scripts/issue-settings.mjs",
+        "reason": "직전 리뷰(f4826c8e) 뒤 변경 없음"
+      },
+      {
+        "path": "skills/issue-end/scripts/issue-end-args.test.mjs",
+        "reason": "직전 리뷰(f4826c8e) 뒤 변경 없음"
+      },
+      {
+        "path": "skills/issue-end/scripts/issue-end.mjs",
+        "reason": "직전 리뷰(f4826c8e) 뒤 변경 없음"
+      },
+      {
+        "path": "skills/issue-end/scripts/issue-settings.mjs",
+        "reason": "직전 리뷰(f4826c8e) 뒤 변경 없음"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-merge-ci.test.mjs",
+        "reason": "직전 리뷰(f4826c8e) 뒤 변경 없음"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-merge-guard.mjs",
+        "reason": "직전 리뷰(f4826c8e) 뒤 변경 없음"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-merge-guard.test.mjs",
+        "reason": "직전 리뷰(f4826c8e) 뒤 변경 없음"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-merge.mjs",
+        "reason": "직전 리뷰(f4826c8e) 뒤 변경 없음"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-settings.mjs",
+        "reason": "직전 리뷰(f4826c8e) 뒤 변경 없음"
+      },
+      {
+        "path": "skills/issue-plan/scripts/issue-settings.mjs",
+        "reason": "직전 리뷰(f4826c8e) 뒤 변경 없음"
+      },
+      {
+        "path": "skills/issue-review/scripts/issue-settings.mjs",
+        "reason": "직전 리뷰(f4826c8e) 뒤 변경 없음"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-settings.mjs",
+        "reason": "직전 리뷰(f4826c8e) 뒤 변경 없음"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-start-flow.test.mjs",
+        "reason": "직전 리뷰(f4826c8e) 뒤 변경 없음"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-start.mjs",
+        "reason": "직전 리뷰(f4826c8e) 뒤 변경 없음"
+      },
+      {
+        "path": "skills/issue-version/scripts/issue-settings.mjs",
+        "reason": "직전 리뷰(f4826c8e) 뒤 변경 없음"
+      },
+      {
+        "path": "tools/shared/issue-settings.mjs",
+        "reason": "직전 리뷰(f4826c8e) 뒤 변경 없음"
+      }
+    ]
+  },
+  "findings": [
+    {
+      "path": "skills/issue-start/references/flow-until.md",
+      "start_line": 99,
+      "end_line": 99,
+      "category": "documentation",
+      "severity": "medium",
+      "content": "교체 오케스트레이터가 `inventory` 의 `flow.until` 만으로는 정한 범위를 알 수 없는 경우가 있다. `issue-merge close` 는 이슈를 닫으면서 기록을 지우고(issue-merge.mjs 1336행 `writeFlowRecord(root, issue, { until: null })`), `inventory` 는 남은 워크트리 중 base 보다 앞선 것에만 `flow` 를 싣는다(ahead 0 은 `flow` 없는 `excluded` 로 간다). 그래서 `--until merge` 옵션으로 시작한 배치에서 1파가 모두 닫힌 뒤 2파를 열기 전이거나, 전부 merge 한 뒤 감시 tab 을 닫기 전에 오케스트레이터가 사라지면 기록이 하나도 보이지 않는다. 저장소 설정도 없으면 이 문장은 아무것도 막지 못하고, watchdog.sh 의 교체 프롬프트(`merge 를 마치면 릴리즈까지 … 사용자에게 묻지 말고 진행한다`)가 그대로 남아 사용자가 정한 `merge` 를 넘어 릴리즈로 갈 수 있다. 기록과 설정이 모두 없을 때의 동작을 정해야 한다. 예: 범위를 확인할 수 없으면 릴리즈로 넘어가기 전에 사용자에게 묻는다."
+    },
+    {
+      "path": "skills/herdr-orch/SKILL.md",
+      "start_line": 122,
+      "end_line": 122,
+      "category": "documentation",
+      "severity": "low",
+      "content": "새 규칙(flow-until.md 98행)은 `pr`·`merge` 범위를 정상으로 끝낼 때 감시 tab 을 닫으라고 하는데, 이 줄은 `감시 tab 은 닫지 않는다 … 배치를 중단할 때만 herdr tab close 로 닫는다` 그대로다. 범위를 다 끝낸 것은 중단이 아니므로 두 문서가 어긋난다. 이 줄만 따르면 감시 tab 이 남아 릴리즈가 없다는 이유로 끝난 배치를 계속 깨운다. flow-until.md 가 정본이라고 적혀 있어 판단은 가능하지만, 이 줄에 `flow.until` 이 `pr`·`merge` 인 배치를 끝낼 때의 예외를 더하는 편이 안전하다. 같은 문장이 references/codex.md 139행에도 있다."
+    }
+  ]
+}

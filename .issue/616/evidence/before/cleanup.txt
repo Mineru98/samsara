@@ -1,0 +1,43 @@
+$ cleanup --dry-run
+exit 0
+{
+  "dryRun": true,
+  "provider": "native",
+  "branch": "feat/185-x",
+  "issue": "185",
+  "issueState": "CLOSED",
+  "prState": "MERGED",
+  "dirty": [],
+  "workFiles": [],
+  "headSha": "42079fa511230f80a8fe04164c71468a57dcf947",
+  "remoteHead": "42079fa511230f80a8fe04164c71468a57dcf947",
+  "autoProceed": true,
+  "auto": false,
+  "askReasons": [
+    "증거 URL 이 원격 브랜치에만 있는 커밋을 참조함"
+  ],
+  "blockers": [],
+  "ignoredFiles": []
+}
+
+$ cleanup
+exit 3
+{
+  "held": true,
+  "holdCode": "CLEANUP_APPROVAL_REQUIRED",
+  "hint": "cleanup --dry-run 이 auto 가 아니다. askReasons 를 사용자에게 묻고 승인받은 뒤 approve --operation worktree-cleanup 으로 기록한다.",
+  "worktreeRemoved": false,
+  "branch": "feat/185-x",
+  "rejected": [],
+  "askReasons": [
+    "증거 URL 이 원격 브랜치에만 있는 커밋을 참조함"
+  ]
+}
+
+$ 실행 뒤 상태
+{
+  "worktree": "남음",
+  "localBranch": "남음",
+  "remoteBranch": "남음",
+  "herdrCalls": []
+}

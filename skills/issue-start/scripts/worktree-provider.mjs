@@ -24,7 +24,7 @@ import path from 'node:path';
 import { git, issueWorkFiles, run, WORKSPACE_DIR } from './issue-common.mjs';
 import { readWorktreeList, withLocks } from './issue-lock.mjs';
 import { redact } from './issue-redact.mjs';
-import { suggestHerdrWorkspaceClose } from './herdr-worktree.mjs';
+import { closeHerdrWorkspace } from './herdr-worktree.mjs';
 
 export const PROVIDER_NATIVE = 'native';
 export const PROVIDER_WORKTRUNK = 'worktrunk';
@@ -467,7 +467,7 @@ function removeWith(provider, drop) {
       }
 
       const removed = gone();
-      if (removed) suggestHerdrWorkspaceClose(root, worktreePath);
+      const herdrWorkspace = removed ? closeHerdrWorkspace(root, worktreePath) : null;
       const lost = branchLost();
       const verified = removed && (preserveBranch ? !lost : (!branchDeleted || lost));
       return result({
@@ -480,6 +480,7 @@ function removeWith(provider, drop) {
         detail: verified ? null : `제거 뒤 상태가 기대와 다르다 (워크트리 제거 ${removed}, 브랜치 ${branch ?? '-'} ${lost ? '없음' : '있음'})`,
         recoveryRequired: !verified,
         warnings,
+        herdrWorkspace,
       });
     }, { cwd: root, operation: `${provider} remove` });
   };

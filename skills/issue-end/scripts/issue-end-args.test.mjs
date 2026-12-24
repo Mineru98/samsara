@@ -72,6 +72,11 @@ test('context 는 위치 인자를 이슈 번호로 착각하지 않고 gh 를 �
     assert.equal(ok.status, 0, ok.stderr);
     assert.equal(JSON.parse(ok.stdout).issue, '7');
     assert.ok(existsSync(log), '인자가 없으면 브랜치에서 추론한 번호로 진행한다');
+    assert.equal(JSON.parse(ok.stdout).flow, null, '#618 정한 범위가 없으면 null');
+    const flows = path.join(repo, '.git', 'samsara', 'flows');
+    mkdirSync(flows, { recursive: true });
+    writeFileSync(path.join(flows, '7.json'), JSON.stringify({ schemaVersion: 1, issue: 7, until: 'merge', source: 'option', recordedAt: 't' }));
+    assert.deepEqual(JSON.parse(context().stdout).flow, { until: 'merge', source: 'option', recordedAt: 't' });
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }

@@ -6,6 +6,7 @@
  * 승인을 기다리는 동안에는 lock 을 잡지 않는다. 레코드는 승인이 끝난 뒤에만 생긴다.
  *
  *   approve --operation pr-merge --batch-file <f>                     MERGE-BATCH 줄로 merge 승인을 기록
+ *     --flow  사람의 답 대신 issue-start 가 남긴 진행 범위(--until·flow.until)를 근거로 기록. merge 를 포함한 이슈의 PR 만 받는다
  *   approve --operation worktree-cleanup --worktree <p> [--branch <b>] cleanup 승인을 기록
  *   approve --operation conflict-push --worktree <p> --critic proceed  충돌 해소 push 승인을 기록
  *
@@ -31,7 +32,7 @@ import { codexGuard } from './issue-merge-codex-guard.mjs';
 import { codexExpected, withResolverHandoff } from './issue-merge-resolver.mjs';
 import { staleMergeCode, triggerIssues } from './issue-merge-phase.mjs';
 import { LEGAL_EXIT_CODES, canonicalJsonBytes, canonicalJsonSha256, hasExactKeys, phaseApprovalId } from './issue-phase-contract.mjs';
-import { readFailureReason } from './issue-settings.mjs';
+import { flowReaches, readFailureReason, readFlowRecord } from './issue-settings.mjs';
 import { gitHost } from './issue-tracker.mjs';
 import { nativeGitProvider, providerFor, selectProvider } from './worktree-provider.mjs';
 
@@ -237,7 +238,7 @@ function pruneExpired(root, now) {
   }
 }
 
-function recordApproval(root, kind, targets) {
+function recordApproval(root, kind, targets, approvalChannel = 'issue-merge approve') {
   const spec = APPROVALS[kind];
   const storeProblem = approvalStoreProblem(root);
   if (storeProblem) hold('APPROVAL_STORE_INVALID', { recorded: false, detail: storeProblem });
@@ -260,7 +261,7 @@ function recordApproval(root, kind, targets) {
     allowedOperations: spec.allows,
     targets,
     approvedBy: os.userInfo().username,
-    approvalChannel: 'issue-merge approve',
+    approvalChannel,
     approvedAt: approvedAt.toISOString(),
     expiresAt: new Date(approvedAt.getTime() + APPROVAL_TTL_MS).toISOString(),
     policyVersion: POLICY_VERSION,
@@ -468,6 +469,14 @@ function parseBatch(text) {
   return items;
 }
 
+/** --flow 는 표를 볼 사람이 없으므로 merge 전 통합 검사가 N/N 통과라는 줄을 요구한다. herdr-orch handle.sh 의 자동 승인과 같은 조건이다. */
+function requireIntegrationPass(text) {
+  const found = [...text.matchAll(/^\s*MERGE-BATCH integration=(\d+)\/(\d+)\s*$/gm)];
+  if (found.length !== 1 || Number(found[0][1]) !== Number(found[0][2]) || Number(found[0][2]) === 0) {
+    fail('--flow 는 MERGE-BATCH integration=<통과>/<전체> 줄이 하나이고 전부 통과일 때만 기록한다. 통합 검사 결과를 보고하고 사용자에게 묻는다.');
+  }
+}
+
 /** 승인 시점에 사용자가 본 값과 지금 상태가 같은지. 다르면 그 PR 은 기록하지 않는다. */
 function mergeTarget(root, item) {
   const live = readPr(root, item.pr);
@@ -583,7 +592,7 @@ export function cleanupPlan(root, worktree, branch, { expectedHeadSha, provider 
 
 /**
  * cleanup 이 워크트리를 지울 Provider. issue-start 와 같은 git.provider 설정으로 실행 전에 고른다(설계 14.8).
- * Provider 는 워크트리 제거만 한다. 브랜치 삭제(로컬 `git branch -d`, 원격 lease 삭제)는 어느 Provider 든 cleanup 이 따로 한다.
+ * Provider 는 워크트리 제거만 한다. 브랜치 삭제(로컬 `git branch -d`·원격에 같은 커밋이 남을 때만 `-D`, 원격 lease 삭제)는 어느 Provider 든 cleanup 이 따로 한다.
  */
 export function cleanupProvider(root) {
   const { value: mode, source } = resolveSetting('git.provider', { root });
@@ -603,7 +612,7 @@ function cleanupTarget(root, args) {
   return { target: { worktree: fs.realpathSync(wt), branch, expectedHeadSha: plan.headSha, expectedStateDigest: stateDigest } };
 }
 
-const APPROVE_USAGE = `사용법: node issue-merge.mjs approve --operation pr-merge --batch-file <MERGE-BATCH 줄 파일>
+const APPROVE_USAGE = `사용법: node issue-merge.mjs approve --operation pr-merge --batch-file <MERGE-BATCH 줄 파일> [--flow]
        node issue-merge.mjs approve --operation worktree-cleanup --worktree <path> [--branch <name>]
        node issue-merge.mjs approve --operation conflict-push --worktree <path> --critic proceed`;
 
@@ -619,6 +628,7 @@ export function cmdApprove(rootOrLookup, args) {
   if (!APPROVALS[kind]) {
     approveUsageError(`--operation 은 ${Object.keys(APPROVALS).join(' | ')} 중 하나여야 한다: ${kind ?? '(없음)'}`);
   }
+  if (args.flow && kind !== 'pr-merge') approveUsageError('--flow 는 approve --operation pr-merge 에만 쓴다');
   let checked;
   if (kind === 'pr-merge') {
     if (!args['batch-file']) approveUsageError('approve --operation pr-merge 에 --batch-file <MERGE-BATCH 줄이 담긴 파일> 이 필요하다');
@@ -628,20 +638,33 @@ export function cmdApprove(rootOrLookup, args) {
     } catch (error) {
       fail(`--batch-file ${args['batch-file']} 를 읽지 못했다: ${readFailureReason(error)}. MERGE-BATCH 줄을 저장한 파일 경로를 확인한다.`);
     }
+    if (args.flow) requireIntegrationPass(text);
     checked = parseBatch(text).map((item) => ({ pr: item.pr, ...mergeTarget(root ?? rootOrLookup(), item) }));
   } else {
     if (!args.worktree) approveUsageError(`approve --operation ${kind} 에 --worktree <경로> 가 필요하다`);
     const target = kind === 'conflict-push' ? conflictPushTarget(args) : cleanupTarget(root ?? rootOrLookup(), args);
     checked = [{ worktree: args.worktree, ...target }];
   }
+  const channels = [];
+  if (args.flow) {
+    checked = checked.map((item) => {
+      if (!item.target) return item;
+      const flow = readFlowRecord(root ?? rootOrLookup(), item.target.issue);
+      if (!flowReaches(flow?.until, 'merge')) return { pr: item.pr, refused: 'FLOW_NOT_APPROVED' };
+      channels.push(`#${item.target.issue} until=${flow.until} (${flow.source}, ${flow.recordedAt})`);
+      return item;
+    });
+  }
   const targets = checked.filter((c) => c.target).map((c) => c.target);
   const refused = checked.filter((c) => c.refused).map(({ target, ...rest }) => rest);
-  const recorded = targets.length ? recordApproval(root ?? rootOrLookup(), kind, targets) : null;
+  const recorded = targets.length ? recordApproval(root ?? rootOrLookup(), kind, targets,
+    args.flow ? `issue-merge approve --flow: ${channels.join(', ')}` : undefined) : null;
   console.log(JSON.stringify({
     recorded: Boolean(recorded),
     approvalId: recorded?.record.approvalId ?? null,
     expiresAt: recorded?.record.expiresAt ?? null,
     allowedOperations: APPROVALS[kind].allows,
+    approvalChannel: recorded?.record.approvalChannel ?? null,
     targets,
     refused,
   }, null, 2));

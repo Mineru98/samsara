@@ -1,0 +1,56 @@
+$ cleanup --dry-run
+exit 0
+{
+  "dryRun": true,
+  "provider": "native",
+  "branch": "feat/185-x",
+  "issue": "185",
+  "issueState": "CLOSED",
+  "prState": "MERGED",
+  "dirty": [],
+  "workFiles": [],
+  "headSha": "19bf240b2faee2859d5823ea9e5edbec56b37c2a",
+  "remoteHead": "19bf240b2faee2859d5823ea9e5edbec56b37c2a",
+  "autoProceed": true,
+  "auto": true,
+  "askReasons": [],
+  "remoteKeepReasons": [
+    "증거 URL 이 원격 브랜치에만 있는 커밋을 참조함"
+  ],
+  "blockers": [],
+  "ignoredFiles": []
+}
+
+$ cleanup
+exit 0
+{
+  "provider": "native",
+  "worktreeRemoved": true,
+  "reason": null,
+  "branchDeleted": true,
+  "remoteBranchDeleted": false,
+  "remoteBranchReason": "증거 URL 이 원격 브랜치에만 있는 커밋을 참조함",
+  "evidencePreserved": true,
+  "remainingFiles": [],
+  "verified": true,
+  "recoveryRequired": false,
+  "errorCode": null,
+  "herdrWorkspace": {
+    "id": "w7",
+    "closed": true,
+    "reason": null
+  }
+}
+
+$ 실행 뒤 상태
+{
+  "worktree": "제거됨",
+  "localBranch": "제거됨",
+  "remoteBranch": "남음",
+  "herdrCalls": [
+    "status --json",
+    "workspace list",
+    "agent list",
+    "workspace close w7"
+  ]
+}

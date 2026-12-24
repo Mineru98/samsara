@@ -5,6 +5,8 @@
 
 ## 선택지 (순서 고정)
 
+이슈의 `flow` 기록이 있으면 아래 선택지를 묻지 않는다. `references/flow-until.md` 를 따르고, 거기 적힌 중단 조건에서만 묻는다.
+
 AskUserQuestion 으로 제시한다. 마무리로 넘어가는 쪽이 기본값이다.
 호출 표기는 `/` 가 정본이다. Codex 계열에서는 `$` 접두도 같은 스킬을 가리키므로, 사용자가 쓰는 접두를 그대로 따라 적는다.
 
@@ -117,4 +119,4 @@ sh <migrate-skill-agent>/scripts/migrate-skill-agent.sh \
 - **PR 생성.** `issue-end` 의 몫이다.
 - **merge.** `issue-merge` 의 몫이다.
 - **워크트리·브랜치 삭제.** 증거 URL 이 브랜치에 의존할 수 있다. 정리는 `issue-merge` 가 통합을 마친 뒤에 한다.
-- **사용자에게 묻지 않고 다음 스킬로 넘어가기.** 이 선택은 반드시 사용자가 한다.
+- **사용자에게 묻지 않고 다음 스킬로 넘어가기.** 이 선택은 사용자가 한다. `FLOW_UNTIL` 이 있으면 착수할 때 이미 고른 것이므로 `references/flow-until.md` 를 따른다.

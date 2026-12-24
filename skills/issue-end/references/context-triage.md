@@ -17,6 +17,7 @@ openPrError       null이면 조회 성공. 문자열이면 PR을 확인하지 �
 isPrivate         true 면 raw URL 이 <img> 로 렌더링되지 않는다 → 7.5단계 필요
 dirty             커밋되지 않은 변경 개수
 upstream/ahead    push 필요 여부
+flow              착수할 때 정한 진행 범위 {until, source}. null 이면 단계마다 묻는다
 evidence          before/after 개수, comment.md 유무, 파일 목록
 evidenceComplete  before·after 가 둘 다 있거나, 둘 다 없고 comment.md 만 있는지 (ontology-guard·issue-merge 와 같은 판정)
 evidencePublished 로컬 증거가 원격 게시본과 같은지
@@ -79,7 +80,7 @@ pureTree ≠ null                          이전 실행이 정리하지 못했�
 - **질문 본문에 현재 단계를 적는다** — `issue-end <n>단계(<이름>)입니다.` SKILL.md 의 `# 현재 단계 밝히기` 를 따른다.
   이 문서의 분기표 질문은 전부 1~2단계에서 나온다.
 - 한 번에 하나의 결정만 묻는다. push 와 PR 생성을 묶어서 미리 승인받지 않는다.
-- 이미 확정된 것은 다시 묻지 않는다.
+- 이미 확정된 것은 다시 묻지 않는다. `flow` 가 있으면 이슈 확인·push·PR 생성은 착수할 때 확정됐다(`<skill>/../issue-start/references/flow-until.md`).
 - `evidencePublished: true`면 재게시 여부를 다시 묻지 않는다. 승인된 게시본을 그대로 쓴다.
 - `false`면 PR 전에 재게시해야 한다. 묻는 것은 작업 브랜치 push와 PR 생성이다.
 

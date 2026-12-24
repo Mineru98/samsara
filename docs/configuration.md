@@ -9,7 +9,7 @@
 | 파일 | 범위 | 주로 담는 키 |
 | --- | --- | --- |
 | `~/.issue/settings.json` | 이 컴퓨터의 사용자 설정 | `worktree.layout`, `git.defaultBaseBranch`, `git.provider`, `merge.autoProceed`, `merge.resolverRunner`, `issue.createMode`, `provider.*`, `docs.*`, gh-setup 의 `platform`·`gh` 등, `cli` |
-| `<주 체크아웃>/.issue/settings.json` | 일반 저장소의 공유 설정(git 무시 대상) | `git.baseBranch`, `merge.noCi`, `session.*`, 저장소에서만 바꿀 키 |
+| `<주 체크아웃>/.issue/settings.json` | 일반 저장소의 공유 설정(git 무시 대상) | `git.baseBranch`, `merge.noCi`, `flow.until`, `session.*`, 저장소에서만 바꿀 키 |
 | `<git-common-dir>/samsara/settings.json` | bare 저장소의 공유 설정 | 위 저장소 설정과 같은 키 |
 
 0.3.x 에서 쓰던 사용자 설정과 일반 저장소 설정은 그대로 읽힙니다. 새 경로가 없고 예전 사용자 설정 `~/.issue-plugin/settings.json` 만 있으면 새 경로로 한 번 복사하고 그 사실을 알립니다. 예전 파일은 지우지 않습니다. bare 저장소의 기존 워크트리별 `.issue/settings.json` 은 자동으로 이관하지 않습니다.
@@ -88,6 +88,23 @@
 
 `merge.autoProceed` 가 켜져 있어도 merge 와 이슈 close 는 승인 기록과 실행 직전 재검증을 거칩니다. 충돌 해소 push 는 비평 에이전트의 통과 판정을 기록한 뒤, 한쪽 경로를 고를 결정과 warnings 가 없고 fast-forward 일 때 묻지 않고 실행합니다. 워크트리 정리는 자동 판정을 통과하면 승인 기록 없이 지웁니다. 조건은 [통합 검증과 이슈 close 절차](../skills/issue-merge/references/verify-and-close.md)에 있습니다.
 
+## 묻지 않고 진행할 단계
+
+`flow.until` 은 `/issue-start` 가 다음 행동, push, PR 생성, merge 승인을 묻지 않고 어디까지 진행할지 정합니다. 저장소 설정에서만 읽습니다.
+
+```json
+{ "flow": { "until": "merge" } }
+```
+
+| 값 | 저장소 설정 | `--until` 옵션 | 멈추는 곳 |
+| --- | --- | --- | --- |
+| 없음 | 기본 | 기본 | 단계마다 묻습니다 |
+| `pr` | 가능 | 가능 | PR 을 만든 뒤 |
+| `merge` | 가능 | 가능 | merge, 통합 검증, 이슈 close, 정리를 끝낸 뒤 |
+| `release` | 거절 | 가능 | `issue-version` 으로 넘어갑니다 |
+
+옵션이 저장소 설정보다 우선합니다. 릴리즈는 되돌리기 어려워 `release` 는 실행할 때 옵션으로만 받습니다. 정한 값은 이슈마다 `<git-common-dir>/samsara/flows/<번호>.json` 에 승인 근거로 남습니다. 검사는 그대로 돌고, 실패하거나 사람의 결정이 필요하면 멈추고 묻습니다. 중단 조건은 [진행 범위 규칙](../skills/issue-start/references/flow-until.md)에 있습니다.
+
 ## 값 검사
 
 허용되지 않는 값(`"git": { "provider": "foo" }`, 문자열 `"false"` 같은 잘못된 형식)을 쓰려 하면 `SETTINGS_INVALID` 로 멈추고 파일은 그대로 둡니다. 파일에 이미 잘못된 값이 있으면 그 키를 읽을 때 처리합니다.
@@ -101,6 +118,7 @@
 | `merge.resolverRunner` | 경고한 뒤 설치 상태로 정합니다 |
 | `git.provider` | 세션 시작 점검은 `native` 로 봅니다 |
 | `merge.autoProceed` | `false` 로 봅니다 |
+| `flow.until` | 착수하기 전에 멈춥니다. `--until` 을 주면 설정을 읽지 않습니다 |
 | `session.*` | tab 을 열기 전에 멈춥니다. `LAUNCH` 를 직접 넘기면 실행 설정은 읽지 않습니다 |
 
 플러그인이 모르는 키는 지우지 않고 남기며, 새로 생길 때 경고 한 줄을 냅니다.

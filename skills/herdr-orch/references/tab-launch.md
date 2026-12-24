@@ -38,7 +38,7 @@ WORKTREE=<경로> scripts/start-tab.sh issue-<N> "#<N> start: <짧은 제목>" "
 - `fetch`·`worktree` 가 0 이 아니면 워크트리를 만들지 않은 것이다(착수 게이트, 배치 미정, `RECOVERY_HOLD` 등). 마지막 오류 줄을 사용자 보고에 적고 `WORKTREE=` 없이 `start-tab.sh` 를 실행한다. tab 은 예전처럼 이 workspace 에 생기고, tab 안의 `/issue-start` 가 같은 사유를 사용자에게 묻는다.
 - `start-tab.sh` 가 `워크트리 workspace 를 열지 못해` 로 exit 1 이면 tab 은 만들지 않았다. 원인을 보고하고 `WORKTREE=` 없이 한 번 다시 실행한다. tab 생성 실패는 이번에 연 workspace 만 닫는다. 앞의 `worktree` 가 이미 연 workspace 는 남기고, 메시지에 그 id 와 `herdr workspace close <id>` 를 적는다. 남은 workspace 는 사용자에게 알리고 닫을지 묻는다.
 - 워크트리는 오케스트레이터가 이번 작업에서 만든 폴더다. 폴더 신뢰 화면(`TRUST_PROMPT`)이 뜨면 SKILL.md 의 규칙대로 묻지 않고 신뢰한다.
-- herdr 0.9.5 는 마지막 tab 을 닫으면 workspace 도 닫는다. 그래서 워크트리 workspace 의 마지막 tab 은 닫지 않고 `end-tab.sh` 로 agent 만 종료해 빈 셸로 둔다(#613). workspace 는 자동으로 닫지 않고, 워크트리 정리 때 `herdr workspace close <id>` 안내만 한다.
+- herdr 0.9.5 는 마지막 tab 을 닫으면 workspace 도 닫는다. 그래서 워크트리 workspace 의 마지막 tab 은 닫지 않고 `end-tab.sh` 로 agent 만 종료해 빈 셸로 둔다(#613). workspace 는 `issue-merge cleanup` 이 워크트리를 실제로 제거한 뒤에 닫는다. 작업 중인 agent 가 있으면 닫지 않고 알린다.
 - 감시 tab·watchdog·merge tab 은 지금처럼 오케스트레이터 workspace 에 둔다. watchdog 은 이 저장소의 워크트리를 cwd 로 도는 agent 도 `[에이전트]` 에 센다.
 
 출력의 마지막 칸과 exit 로 결과를 가린다. `working` 이면 다시 보내지 않는다. 재기동이 필요하면 화면과 상태를 확인하고 실패한 tab 만 `scripts/end-tab.sh --close <agent>` 로 정리한 뒤(워크트리 workspace 의 마지막 tab 이면 agent 만 종료하고, `start-tab.sh` 가 그 tab 을 다시 쓴다), 처음과 같은 환경(`ORCH`·`LAUNCH`)과 인자로 `start-tab.sh` 를 다시 실행한다. 기존 pane 에 첫 프롬프트나 제출용 Enter 를 직접 보내지 않는다. 그래야 재시도에도 중복 기동 방지, 긴 입력 분리, 차단 상태와 붙여넣기 표시 검사가 적용된다.
