@@ -21,6 +21,7 @@
   | `git.worktrunk.hooksEnabled`, `git.worktrunk.autoSetup` | boolean | `false` | 안전값 `false`, `true` 는 사용자 설정에서만(#351) |
   | `merge.resolverRunner` | `codex` \| `claude` | 없음 | |
   | `issue.createMode` | `issue-first` \| `direct` | `issue-first` | |
+  | `flow.until` | `pr` \| `merge` | 없음(단계마다 묻는다) | 저장소 설정에서만. `release` 는 `--until` 옵션으로만(#618) |
   | `provider.type` | `github` \| `jira` | `github` | |
   | `docs.type` | `none` \| `confluence` | `none` | |
 

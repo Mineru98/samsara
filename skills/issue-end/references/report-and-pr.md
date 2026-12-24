@@ -349,7 +349,7 @@ gh api --hostname "$HOST" "repos/$NWO/issues/59/comments" --paginate --slurp |
 ## 9단계 — 검토 승인 확인
 
 `issue-start` 13단계에서 사용자가 “검토 승인하고 PR 만들기”를 선택해 인계됐는지 확인한다.
-그 선택으로 인계됐다면 다시 묻지 않는다. 직접 `issue-end`를 호출해 승인 여부가 불명확할 때만
+그 선택으로 인계됐거나 `context` 의 `flow` 가 있으면 다시 묻지 않는다. 직접 `issue-end`를 호출해 승인 여부가 불명확할 때만
 코멘트 URL을 보여주고 아래 질문을 한다. 승인 전에는 PR을 만들지 않는다.
 
 ```text
@@ -463,6 +463,7 @@ node <skill>/scripts/issue-end.mjs status 59 review
 이슈 참조는 `#59` 만 적어도 GitHub 이 알아서 링크로 만들지만, **제목까지 붙인 링크**로 쓰면 PR 목록에서 무엇을 고치는 PR 인지 바로 읽힌다.
 
 PR 생성은 push 와 **따로** AskUserQuestion 으로 확인받는다. 두 결정을 한 질문에 묶지 않는다.
+`context` 의 `flow` 가 있으면 push 와 PR 생성 모두 묻지 않는다(`<skill>/../issue-start/references/flow-until.md`).
 
 ```text
 질문: issue-end 10단계(PR 생성)입니다. PR 을 만들까요?

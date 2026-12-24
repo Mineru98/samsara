@@ -5,6 +5,7 @@
  * 서브커맨드
  *   fetch <n>            이슈 본문/코멘트/라벨/첨부 이미지를 .issue/<n>/ 로 수집 (착수 게이트를 먼저 통과해야 한다)
  *   gate <n>             착수 게이트 판정 (본문 선행 ∪ Blocked by · Parent · sub-issue). ready 가 아니면 exit 2
+ *   flow <n>             묻지 않고 진행할 단계(--until 또는 저장소 설정 flow.until)를 이슈별로 기록
  *   worktree <n>         이슈 번호 + 영문 slug 로 브랜치와 워크트리 생성
  *   guard                무확인 커밋 전 안전장치 3종 검사
  *   commit-check [<n>]   staged 변경의 이슈 범위 대조와 secret 검사 (보고 전용)
@@ -82,7 +83,7 @@ import { runBranchPushCli } from './issue-history.mjs';
 import {
   observeWorktreeCreate, pendingOperations, reconcileSettingsUpdate, reconcileWorktreeCreate, settleOperation,
 } from './issue-recovery.mjs';
-import { reportSettingsError } from './issue-settings.mjs';
+import { reportSettingsError, resolveFlowUntil, writeFlowRecord } from './issue-settings.mjs';
 import { COMMANDS as OBSERVE_COMMANDS, runObserveCli } from './issue-observe.mjs';
 import { runAgentLaunchCli } from './issue-agent-launch.mjs';
 import { redact } from './issue-redact.mjs';
@@ -96,6 +97,7 @@ function usage(exitCode = 2, reason = '') {
   write(`사용법:
   node issue-start.mjs fetch <issue-number> [--repo <owner/name>] [--allow-pending-predecessors]
   node issue-start.mjs gate <issue-number> [--repo <owner/name>] [--allow-pending-predecessors]
+  node issue-start.mjs flow <issue-number> [--until pr|merge|release | --clear] [--dry-run]
   node issue-start.mjs worktree <issue-number> [options]
   node issue-start.mjs guard [--issue <n>] [--message <커밋 메시지>]
   node issue-start.mjs commit-check [<issue-number>] [--scanner auto|builtin|gitleaks]
@@ -122,6 +124,11 @@ gate:
   중복 착수가 보류된 기록이 있으면 ready로 바꾸기 전에 원격 브랜치와 열린 PR을 다시 확인한다.
   GATE=ready|blocked|unverified, GATE_REASONS=${GATE_REASON_CODES.join(',')}
   ready 가 아니면 exit 2. stderr 의 GATE_RECORDED=true 는 검증된 원판정을 <git-common-dir>/samsara/gates/<번호>.json 에 기록했다는 뜻이다 (fetch·worktree 도 같다).
+
+flow:
+  어디까지 묻지 않고 진행할지 정해 <git-common-dir>/samsara/flows/<번호>.json 에 기록한다.
+  --until 이 없으면 저장소 설정 flow.until(pr|merge)을 쓰고, 둘 다 없으면 기록을 지운다(단계마다 묻는다).
+  --clear 는 기록을 지운다. --dry-run 은 정해질 값만 출력한다. 잘못된 값이면 아무것도 바꾸지 않고 exit 1.
 
 worktree options:
   --slug <slug>    브랜치 영문 slug (예: fab-tab-active-state). 생략 시 issue-<번호>
@@ -221,6 +228,14 @@ function cmdGate(number, root, opts) {
   console.log(`GATE_REASONS=${reasonCodes(result.reasons).join(',')}`);
   if (result.bypassed.length) console.log(`GATE_BYPASSED=${reasonCodes(result.bypassed).join(',')}`);
   if (result.gate !== 'ready') process.exit(2);
+}
+
+function cmdFlow(number, root, opts) {
+  if (opts.clear && opts.until !== undefined) usage(2, '--until 과 --clear 는 함께 쓰지 않는다');
+  const flow = opts.clear ? { until: null, source: 'none' } : resolveFlowUntil(root, opts.until);
+  if (!opts.dryRun) writeFlowRecord(root, number, flow);
+  console.log(`FLOW_UNTIL=${flow.until ?? ''}`);
+  console.log(`FLOW_SOURCE=${flow.source}`);
 }
 
 function cmdFetch(number, root, tracker, providedAuth, { allowPendingPredecessors = false, dryRun = false } = {}) {
@@ -1286,13 +1301,14 @@ function cmdMigrate(root, opts) {
 /* ------------------------------------------------------------------- main */
 
 const NEEDS_NUMBER = new Set([
-  'fetch', 'gate', 'worktree', 'evidence-init', 'evidence-commit', 'evidence-mirror', 'evidence-urls', 'report-check', 'environment',
+  'fetch', 'gate', 'flow', 'worktree', 'evidence-init', 'evidence-commit', 'evidence-mirror', 'evidence-urls', 'report-check', 'environment',
 ]);
 const MODES = new Set([...NEEDS_NUMBER, 'guard', 'commit-check', 'branch-push', 'migrate', 'sync-base', 'status', 'base']);
 // 명령마다 받는 옵션. 한 옵션 루프를 공유하므로 다른 명령의 옵션이나 오타가 조용히 무시되지 않게 여기서 거른다.
 const MODE_OPTIONS = {
   fetch: ['issue', 'repo', 'allow-pending-predecessors', 'no-status', 'dry-run'],
   gate: ['issue', 'repo', 'allow-pending-predecessors'],
+  flow: ['issue', 'until', 'clear', 'dry-run'],
   worktree: ['issue', 'slug', 'prefix', 'branch', 'base', 'layout', 'path', 'allow-missing-paths', 'allow-pending-predecessors',
     'recover', 'dismiss', 'no-status', 'repo', 'dry-run'],
   environment: ['issue', 'check', 'teardown', 'approve-hook', 'timeout', 'approve-cache', 'revoke-hook', 'revoke-cache'],
@@ -1369,6 +1385,8 @@ function main() {
     else if (arg === '--base') opts.base = optionValue(argv, ++i, arg);
     else if (arg === '--path') opts.path = optionValue(argv, ++i, arg);
     else if (arg === '--layout') opts.layout = optionValue(argv, ++i, arg);
+    else if (arg === '--until') opts.until = optionValue(argv, ++i, arg);
+    else if (arg === '--clear') opts.clear = true;
     else if (arg === '--set') opts.set = optionValue(argv, ++i, arg);
     else if (arg === '--default') opts.setDefault = optionValue(argv, ++i, arg);
     else if (arg === '--allow-missing-paths') opts.allowMissingPaths = true;
@@ -1428,6 +1446,7 @@ function main() {
       break;
     }
     case 'gate': cmdGate(number, root, opts); break;
+    case 'flow': cmdFlow(number, root, opts); break;
     case 'worktree': {
       const target = reentryTarget(number, root, opts);
       const worktree = cmdWorktree(number, target.root, target.opts);

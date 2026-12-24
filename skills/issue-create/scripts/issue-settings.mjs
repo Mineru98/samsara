@@ -14,7 +14,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
-import { readWorktreeList, withLocks, writeFileAtomic, writeTempFile } from './issue-lock.mjs';
+import { readWorktreeList, repoIdentity, withLocks, writeFileAtomic, writeTempFile } from './issue-lock.mjs';
 
 export function detectHarness(skillPath, env = process.env) {
   const parts = skillPath.replaceAll('\\', '/').split('/');
@@ -268,6 +268,9 @@ export const SETTINGS_SCHEMA = {
     createMode: oneOf(['issue-first', 'direct'], { fallback: 'issue-first' }),
     subagentModel: open,
   },
+  flow: {
+    until: oneOf(['pr', 'merge']),
+  },
   provider: {
     type: oneOf(['github', 'jira'], { fallback: 'github' }),
     github: open,
@@ -394,6 +397,67 @@ export function resolveSettingValue(key, { override, sources = [] } = {}) {
   }
   const chosen = (spec.policy && trusted.find((s) => s.value === spec.policy.safe)) || trusted[0];
   return chosen ?? { value: spec.fallback, source: 'default' };
+}
+
+/* ------------------------------------------------------------------ flow */
+
+/** `--until` 이 받는 단계. 뒤로 갈수록 더 멀리 간다. 저장소 설정 flow.until 은 release 를 받지 않는다. */
+export const FLOW_STAGES = ['pr', 'merge', 'release'];
+
+/** until 로 정한 범위가 stage 를 포함하는지. 정한 범위가 없으면(null) 늘 false 다. */
+export function flowReaches(until, stage) {
+  return FLOW_STAGES.includes(stage) && FLOW_STAGES.indexOf(until) >= FLOW_STAGES.indexOf(stage);
+}
+
+/**
+ * 어디까지 묻지 않고 갈지 정한다: --until 옵션 → 저장소 설정 flow.until → 없음(null, 단계마다 묻는다).
+ * 승인을 대신하는 값이라 모든 저장소에 걸리는 사용자 설정에서는 읽지 않는다(merge.noCi 와 같다).
+ */
+export function resolveFlowUntil(root, option) {
+  if (option !== undefined) {
+    if (!FLOW_STAGES.includes(option)) {
+      throw new SettingsError('FLOW_UNTIL_INVALID', '--until', `${JSON.stringify(option)} 는 허용되지 않는다 (가능: ${FLOW_STAGES.join(', ')})`,
+        '값을 고친 뒤 다시 실행한다');
+    }
+    return { until: option, source: 'option' };
+  }
+  const { file } = repoSettingsLocation(root);
+  const settings = readSettingsFile(file);
+  if (valueAt(settings, 'flow.until') === 'release') {
+    throw new SettingsError('SETTINGS_INVALID', file,
+      'flow.until: release 는 저장소 기본값으로 둘 수 없다. 태그와 릴리즈는 되돌리기 어려워 실행할 때 --until release 로만 받는다', FIX_SETTING);
+  }
+  const { value, source } = resolveSettingValue('flow.until', { sources: [{ source: 'repo', file, settings }] });
+  return value ? { until: value, source } : { until: null, source: 'none' };
+}
+
+function flowRecordPath(root, issue) {
+  return path.join(repoIdentity(root), 'samsara', 'flows', `${Number(issue)}.json`);
+}
+
+/** 이 이슈에 정한 범위를 승인 근거로 남긴다. until 이 null 이면 지난 착수의 기록을 지운다. 기록 경로 또는 null 을 돌려준다. */
+export function writeFlowRecord(root, issue, { until, source }) {
+  const file = flowRecordPath(root, issue);
+  if (until === null) {
+    fs.rmSync(file, { force: true });
+    return null;
+  }
+  fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
+  writeFileAtomic(file, `${JSON.stringify({ schemaVersion: 1, issue: Number(issue), until, source, recordedAt: new Date().toISOString() }, null, 2)}\n`);
+  return file;
+}
+
+/** 이 이슈에 정한 범위 { until, source, recordedAt }. 없거나 읽을 수 없으면 null 이고, 호출부는 지금처럼 묻는다. */
+export function readFlowRecord(root, issue) {
+  let record;
+  try {
+    record = JSON.parse(fs.readFileSync(flowRecordPath(root, issue), 'utf8'));
+  } catch {
+    return null;
+  }
+  if (record?.schemaVersion !== 1 || record.issue !== Number(issue) || !FLOW_STAGES.includes(record.until)
+    || !['option', 'repo'].includes(record.source)) return null;
+  return { until: record.until, source: record.source, recordedAt: record.recordedAt };
 }
 
 /**

@@ -27,6 +27,7 @@ description: issue-start 작업을 마무리해 증거를 확정하고 PR 을 �
     <branch name="리뷰 없음·낡음" when="2단계 `issue-review check` 가 exit 3 또는 4">`issue-review` 스킬 — 현재 코드를 다시 리뷰</branch>
     <always>references/report-and-pr.md — 게시 상태 확인·조건부 보강·PR</always>
     <always>references/next-actions.md — 다음 행동 4지선다와 issue-merge 위임</always>
+    <branch name="정한 단계까지 진행" when="`context` 의 `flow` 가 있음">`<skill>/../issue-start/references/flow-until.md`</branch>
     <always>references/visual-decision.md — 시각적 결정이 걸린 질문 직전에 읽는다: 시안 → 링크 본문 → AskUserQuestion</always>
   </routing>
 
@@ -45,7 +46,7 @@ description: issue-start 작업을 마무리해 증거를 확정하고 PR 을 �
     <rule>merge 를 실행하지 않는다. 요청받으면 `issue-merge` 로 위임한다.</rule>
     <rule>워크트리를 삭제하지 않는다. 정리는 `issue-merge` 가 통합 후에 한다.</rule>
     <rule>사용자가 정해야 할 것은 전부 AskUserQuestion 으로 묻는다. 평문 질문으로 끝내지 않는다.</rule>
-    <rule>push 와 PR 생성은 각각 따로 AskUserQuestion 으로 확인받는다. 묶어서 승인받지 않는다.</rule>
+    <rule>push 와 PR 생성은 각각 따로 AskUserQuestion 으로 확인받는다. `context` 의 `flow` 가 있으면 그 기록이 승인이므로 묻지 않고, flow-until.md 의 중단 조건에서만 묻는다.</rule>
     <rule>현재 워크트리에서 브랜치를 갈아타지 않는다. 기본 브랜치 작업은 임시 워크트리에서 한다.</rule>
     <rule>이슈 번호를 확정하지 못한 상태에서 임의의 이슈에 코멘트하지 않는다.</rule>
     <rule>측정값과 캡처를 지어내지 않는다. 악화된 지표도 그대로 적는다.</rule>
@@ -78,7 +79,7 @@ description: issue-start 작업을 마무리해 증거를 확정하고 PR 을 �
   </reporting>
 
   <next>
-    끝날 때는 항상 다음에 무엇을 할지 골라 준다. references/next-actions.md 의 4지선다를 그대로 쓴다.
+    끝나면 references/next-actions.md 의 4지선다로 다음 행동을 고르게 한다. `flow` 가 있으면 묻지 않는다.
   </next>
 </skill>
 
@@ -384,10 +385,9 @@ node <skill>/scripts/issue-end.mjs status {issue_number} review
 
 ## 11단계 — 다음 행동
 
-`references/next-actions.md` 를 따른다. **4지선다 AskUserQuestion 을 묻기 직전에, 방금 마친 작업의
-전모를 항목/내용 2열 완료 브리핑 요약표로 먼저 렌더링한다.** 표 값은 새로 조회하지 않고 `context` /
-`urls` 출력과 status 라벨·PR 정보를 그대로 쓴다. 브리핑표는 선택지를 대체하지 않는다 — 표를 낸 뒤
-이어서 4지선다를 제시한다. 표 구성은 `references/next-actions.md` 의 `완료 브리핑` 을 따른다.
+`references/next-actions.md` 를 따른다. **4지선다를 묻기 직전에, 방금 마친 작업의
+전모를 그 문서의 `완료 브리핑` 표로 먼저 렌더링한다.** 표 값은 새로 조회하지 않고 `context` /
+`urls` 출력과 status 라벨·PR 정보를 그대로 쓴다. 표를 낸 뒤 이어서 4지선다를 제시한다.
 
 ## 마무리 보고
 
