@@ -270,6 +270,27 @@ test('폴더가 없는 등록에 서브모듈 저장소가 남아 있으면 일�
   assert.ok(existsSync(path.join(modules, 'objects', lost.slice(0, 2), lost.slice(2))), 'push 안 한 서브모듈 커밋이 남는다');
 });
 
+test('base-tree 에 서브모듈 저장소가 있으면 다른 로컬 브랜치의 커밋을 잃지 않게 남긴다', (t) => {
+  const w = world(t);
+  const sub = path.join(w.tmp, 'sub');
+  w.git(w.tmp, 'init', '-q', '-b', 'main', sub);
+  w.commit(sub, 'lib.txt');
+  w.git(w.repo, '-c', 'protocol.file.allow=always', 'submodule', '--quiet', 'add', sub, 'lib');
+  w.git(w.repo, 'commit', '-q', '-m', 'submodule');
+  w.git(w.repo, 'push', '-q', 'origin', 'main');
+  assert.equal(w.cli(['base-tree']).code, 0);
+  const base = path.join(w.repo, '.issue', 'merge', 'base');
+  const lib = path.join(base, 'lib');
+  w.git(base, '-c', 'protocol.file.allow=always', 'submodule', '--quiet', 'update', '--init');
+  const pinned = w.git(lib, 'rev-parse', 'HEAD');
+  w.git(lib, 'checkout', '-q', '-b', 'side');
+  w.commit(lib, 'only-here.txt');
+  w.git(lib, 'checkout', '-q', '--detach', pinned);
+  assert.equal(w.git(base, 'status', '--porcelain'), '');
+  for (const args of [['--dry-run'], []]) assert.deepEqual(w.sweep(...args).by.base.reasons, ['등록에 서브모듈 저장소가 남아 있음']);
+  assert.equal(w.git(lib, 'log', '-1', '--format=%s', 'side'), 'only-here.txt');
+});
+
 test('보호 브랜치와 이슈 번호를 읽을 수 없는 워크트리는 건드리지 않는다', (t) => {
   const w = world(t);
   for (const branch of ['dev', 'release/v1.2.3', 'evidence/issue-5', 'spike']) {

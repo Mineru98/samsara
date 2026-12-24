@@ -37,7 +37,7 @@ const STAGED = 'stage 된 변경이 있거나 확인하지 못함';
 const absent = (p) => !lstatSync(p, { throwIfNoEntry: false });
 
 /**
- * 폴더가 사라진 워크트리의 등록에만 남아 있어 등록을 지우면 함께 사라지는 것.
+ * 워크트리의 등록(`<git-common-dir>/worktrees/<이름>`)에만 있어 등록을 지우면 함께 사라지는 것.
  * staged 는 index 에만 있는 변경으로 `git status --porcelain` 과 같은 `X  경로` 줄 배열이고, 확인하지 못하면 null 이다.
  * 비어 있지 않은 서브모듈 저장소(modules)가 있으면 push 안 한 커밋이 있는지 여기서 가리지 않고 확인하지 못한 것으로 본다.
  */
@@ -149,6 +149,8 @@ function baseTreeBusy(root, target) {
     const status = git(['status', '--porcelain', '-uall'], { cwd: target.path });
     if (status.code !== 0) return '작업 트리 상태를 읽지 못함';
     if (status.out) return '미커밋 변경 있음';
+    // 서브모듈의 다른 로컬 브랜치에만 있는 커밋은 git status 에 나오지 않는다.
+    if (registrationState(root, target.path).submodules) return SUBMODULES;
   } else {
     const why = registrationKept(missingWorktree(root, target.path));
     if (why) return why;
