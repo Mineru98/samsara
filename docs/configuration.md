@@ -50,6 +50,22 @@
 
 저장소 설정과 일회성 `--repo`는 연결을 바꾸지 않습니다. 연결을 바꾸거나 삭제하면 이전 대상의 판정으로 편집할 수 없습니다. 새 대상에 대해 `gate`를 다시 실행하세요.
 
+## GitHub 이슈 상태
+
+진행 상태 라벨을 옮기면 GitHub 이슈 상태도 맞춥니다. 그래서 착수한 이슈가 이슈 목록의 Active 에 나옵니다. 설정 키는 없습니다.
+
+| 라벨 | GitHub 이슈 상태 |
+| --- | --- |
+| `status:plan` | Todo |
+| `status:in-process` | In progress |
+| `status:review` | In review |
+| `status:open`, `status:close` | 바꾸지 않음 |
+
+* 이슈를 닫으면 GitHub 가 Done 으로 바꿉니다. 닫힌 이슈의 상태는 바꾸지 않습니다.
+* 상태 이름은 저장소의 상태 목록에서 category(`planned`, `started`)로 찾습니다. GitHub 의 이슈 상태는 public preview 라 바뀔 수 있습니다.
+* 상태 기능이 없는 서버이거나 triage 이상의 권한이 없으면 경고만 남기고 라벨 전환과 작업을 계속합니다. Jira 는 건너뜁니다.
+* `--no-status` 와 `--dry-run` 에서는 라벨과 GitHub 이슈 상태를 모두 바꾸지 않습니다.
+
 ## 승인 정책 키
 
 `merge.autoProceed` 는 실행 중 명시적 값으로 켤 수 없습니다. 저장소 설정과 사용자 설정 중 한 곳이라도 `false` 면 `false` 가 이깁니다. 값을 읽지 못하면 `false` 로 보고 매번 묻습니다. `merge.noCi` 는 저장소 설정에서만 읽습니다.

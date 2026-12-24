@@ -472,6 +472,12 @@ export function validRelations(r) {
     && ['subIssues', 'blockedBy', 'blocking'].every((key) => relationList(r[key]));
 }
 
+/**
+ * 진행 상태 라벨에 맞는 GitHub 이슈 상태의 category. 상태 이름은 바뀔 수 있어 저장소의 상태 목록에서 고른다.
+ * open 과 close 는 두지 않는다. Done 으로 바꾸면 이슈가 닫혀 통합 검증 뒤 close 순서가 깨지고, 이슈를 닫으면 GitHub 가 Done 으로 바꾼다.
+ */
+const PLANNING_CATEGORY = { 'status:plan': 'planned', 'status:in-process': 'started', 'status:review': 'started' };
+
 function githubTracker(root, cfg) {
   const { opts, repoArgs, restTarget, restGet, ghOrRest } = githubRequests(root, cfg.repo);
   const rest = (t, method, endpoint, ...fields) => run('gh', ['api', ...t.host, '-X', method, `${t.path}/issues/${endpoint}`, ...fields], opts);
@@ -741,6 +747,30 @@ function githubTracker(root, cfg) {
       for (const label of remove) args.push('--remove-label', label);
       const r = ghOrRest(args, (t) => restLabels(t, number, add, remove));
       return { ok: r.code === 0, err: r.err };
+    },
+
+    /**
+     * GitHub 이슈 상태(Todo·In progress·In review, public preview)를 진행 상태 라벨에 맞춘다. 반환: { ok, err? }
+     * 상태를 쓰면 닫힌 이슈가 다시 열리므로 쓰기 직전에 읽은 이슈가 열려 있을 때만 보낸다.
+     * GraphQL setIssueStatus 는 소유자 종류마다 목록 조회가 다르고 rate limit 도 이슈 조회와 함께 쓰므로 REST 로 보낸다.
+     */
+    issueSyncPlanningStatus(number, label) {
+      const category = PLANNING_CATEGORY[label];
+      if (!category) return { ok: true };
+      const t = restTarget();
+      if (!t) return { ok: false, err: '대상 저장소를 확인하지 못함' };
+      const list = listResult(restGet(t, 'planning-statuses'), (s) => typeof s.name === 'string');
+      if (list.error) return { ok: false, err: `상태 목록 조회 실패: ${list.error}` };
+      const candidates = list.items.filter((s) => s.category === category);
+      const target = candidates.find((s) => /review/i.test(s.name) === (label === 'status:review')) ?? candidates[0];
+      if (!target) return { ok: false, err: `상태 목록에 ${category} 상태가 없음` };
+      const { row, error } = restIssueRow(t, number);
+      if (error) return { ok: false, err: error };
+      if (row.state !== 'open' || row.status?.name === target.name) return { ok: true };
+      const r = rest(t, 'PATCH', `${row.number}`, '-f', `status=${target.name}`);
+      if (r.code !== 0) return { ok: false, err: r.err || `gh exit ${r.code}` };
+      // 상태 기능을 쓸 수 없으면 GitHub 가 값을 무시하고 200 을 줄 수 있다.
+      return jsonOut(r)?.status?.name === target.name ? { ok: true } : { ok: false, err: `${target.name} 로 바뀌지 않음` };
     },
 
     issueComment(number, bodyFile, { markAttempt = false } = {}) {
@@ -1182,10 +1212,15 @@ function lookupFailure(tracker, number) {
 
 /**
  * 진행 상태 라벨을 트래커 안에서만 교체한다. Jira도 labels 필드로 같은 메타데이터를 유지한다.
+ * GitHub 는 이슈 상태도 라벨에 맞춘다. 라벨이 정본이라 이슈 상태를 맞추지 못해도 경고만 남기고 결과는 바꾸지 않는다.
  * 실패 원인(err)은 트래커 CLI 의 오류 문장과 받은 값을 담고 출력·기록으로 나가므로 가려서 돌려준다.
  */
 export function setTrackerStatus(tracker, raw, status, opts) {
   const result = applyTrackerStatus(tracker, raw, status, opts);
+  if (result.ok && !opts?.dryRun) {
+    const synced = tracker.issueSyncPlanningStatus?.(parseIssueNumber(raw), result.status);
+    if (synced && !synced.ok) console.error(`! GitHub 이슈 상태를 맞추지 못했다. 라벨 전환과 작업은 계속한다: ${redact(synced.err)}`);
+  }
   return result.err ? { ...result, err: redact(result.err) } : result;
 }
 

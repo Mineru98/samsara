@@ -39,6 +39,8 @@ status:review        PR 이 열려 리뷰·merge 대기    issue-end    — PR �
 status:close         merge 되어 종료              issue-merge  — 이슈 close 직전 자동
 ```
 
+GitHub 에서는 이슈 상태(Todo·In progress·In review)도 라벨에 맞춘다. 대응 관계와 실패 처리는 저장소의 `docs/configuration.md` `GitHub 이슈 상태` 절에 있다.
+
 전환은 전용 명령 하나로 한다. 기존 `status:*` 를 떼고 새 것을 붙이는 동작이 한 번에 일어난다.
 
 ```bash
