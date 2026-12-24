@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "issue": 618,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "70cb48ad78d2a313e186ac09b785f4503037aff4",
+  "reviewedSha": "f4826c8ebdfd7b60b4f1b664ba1ae97cc76b1934",
+  "coverage": {
+    "total_files": 21,
+    "reviewed_files": 21,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "skills/issue-start/references/flow-until.md",
+      "start_line": 92,
+      "end_line": 96,
+      "category": "bug",
+      "severity": "medium",
+      "content": "버전 배치의 감시 tab(watchdog)이 정한 범위를 모른다. 이 절은 값이 pr 이면 오케스트레이터가 PR 목록만 알리고 끝내고, release 일 때만 issue-version 으로 넘어간다고 정한다. 그런데 herdr-orch 는 버전 배치마다 감시 tab 을 먼저 열고, issue-watch 의 watchdog.sh 는 이슈 전부 닫힘·열린 PR 0·워크트리 0·릴리즈 존재를 모두 만족해야 끝난다(check_completion). 그래서 pr·merge 로 정상 종료한 배치도 정체로 보고 계속 깨운다. 오케스트레이터가 사라졌거나 깨우기가 연속 실패하면 spawn_now 가 '끝까지 진행하라(merge 를 마치면 릴리즈까지). 사용자에게 묻지 말고 진행한다'(607행)로 교체 세션을 띄운다. watch-tab.sh 는 --spawn-prompt·--plan 을 넘기지 않아 배치에 준 --until 옵션도 교체 세션에 전달되지 않는다. 결과적으로 pr 까지만 승인한 배치가 merge 와 릴리즈까지 진행될 수 있다. 이 절에 값이 pr·merge 인 배치에서 감시 tab 을 언제 닫을지(또는 열지 않을지)와, 교체 세션에 배치의 값을 전하는 방법을 정해야 한다."
+    },
+    {
+      "path": "tools/shared/issue-settings.mjs",
+      "start_line": 451,
+      "end_line": 460,
+      "category": "security",
+      "severity": "low",
+      "content": "진행 범위 기록은 merge 승인을 대신하지만 만료가 없다. readFlowRecord 는 형식만 확인하고 recordedAt 의 나이를 보지 않으며, 기록은 issue-merge close 나 flow --clear, 다음 착수에서만 바뀐다. 중단 질문에 답하지 않고 세션이 끝나면 merge·release 기록이 그대로 남아, 오래 뒤 사용자가 `/issue-merge #N` 을 부르면 후보 확정과 일괄 승인 질문 없이 approve --flow 가 통과한다. 저장소 설정 flow.until 을 지운 뒤에도 source=repo 기록은 계속 유효하다. 일반 승인 레코드가 12시간 뒤 만료되는 것과 어긋난다. 이슈 번호 지정·검사 통과·head 고정이 필요해 영향은 작다. 기록 나이에 상한을 두거나, 만료가 없다는 점과 --clear 사용을 문서에 적는 편이 안전하다."
+    }
+  ]
+}
