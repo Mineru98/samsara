@@ -99,9 +99,10 @@ node "$I" fetch <번호>
 node "$I" worktree <번호> --slug <영문-slug> --no-status   # → WORKTREE_PATH=<경로>
 export WORKTREE=<경로>
 S=<skill>/../herdr-orch/scripts/start-tab.sh
-# claude 계열 — 실행 명령은 start-tab 기본값 cc --mode=dev --model=opus
+# claude 계열 — 실행 명령은 저장소 설정 session.start, 없으면 start-tab 기본값 cc --mode=dev --model=opus
+# 사용자가 이번에 도구·모델을 지정했으면 앞에 LAUNCH="<명령>" 을 붙인다. 설정보다 우선한다
 "$S" issue-<번호> "#<번호> start: <짧은 제목>" "/issue-start #<번호>"
-# codex 계열 — ORCH=codex 면 start-tab 의 cx 기본값으로 뜬다. $ 가 풀리지 않게 작은따옴표로 감싼다
+# codex 계열 — ORCH=codex 면 설정이 없을 때 start-tab 의 cx 기본값으로 뜬다. $ 가 풀리지 않게 작은따옴표로 감싼다
 ORCH=codex "$S" issue-<번호> "#<번호> start: <짧은 제목>" '$issue-start #<번호>'
 ```
 

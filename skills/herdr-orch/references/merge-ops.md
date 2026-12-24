@@ -26,6 +26,8 @@ tab 을 하나 닫을 때마다 실행한다. PR·이슈·워크트리는 읽기
 
 merge tab 은 아래 사다리의 1단계부터 띄운다. 어느 사다리를 쓸지는 Codex 남은 사용량으로 정한다.
 
+설정에 `session.merge` 가 있으면 `merge-launch.sh` 가 사용량과 관계없이 그 명령 하나만 `RUNG=1/1` 로 낸다(#621). 2단계는 `EXHAUSTED=1` 이므로 더 올리지 않고 사용자에게 묻는다. 사용자가 이번에 다른 모델을 지정했으면 `LAUNCH` 에 그 명령을 넣는다. `merge.noCi=false` 면 cx 첫 프롬프트에 CI 없음 안내를 붙이지 않는다.
+
 ### 참고 리뷰 신뢰 계정 준비
 
 merge tab 을 열기 전에 작업 저장소의 실제 repo 를 `gh api 'repos/{owner}/{repo}' --hostname github.com --jq .full_name` 으로 확인하고, 메인 체크아웃의 `.issue/review-trust.json` 을 읽는다. 파일의 `repo` 가 일치하고 `trustedAuthorId` 가 양의 안전한 정수면 그대로 쓴다.
@@ -72,7 +74,7 @@ merge tab 도 `start-tab.sh` 의 출력 상태·exit 로 기동 결과를 가린
 | 20% 미만 · 알 수 없음 | `cc --mode=dev --model=opus --effort=high` → `cc --mode=dev --model=fable` | `/issue-merge #N #M …` |
 
 - `cx` 실행 형식: `cx --model gpt-6.1-terra -c model_reasoning_effort=high` (`--tmux` 를 붙이지 않는다 — 붙이면 herdr pane 이 아니라 tmux 세션으로 빠진다). herdr 는 `codex` agent 로 인식한다.
-- merge tab 을 손으로 열 때도 `LAUNCH` 를 반드시 넘긴다. 빠뜨리면 `start-tab.sh` 기본값(`cc --mode=dev --model=opus`, effort medium)으로 뜬다(실측: 한 번 빠뜨려 다시 띄움).
+- merge tab 을 손으로 열 때도 `LAUNCH` 를 반드시 넘긴다. 빠뜨리면 `session.merge` 설정, 없으면 `start-tab.sh` 기본값(`cc --mode=dev --model=opus`, effort medium)으로 뜬다(실측: 한 번 빠뜨려 다시 띄움).
 - 기록값은 마지막 codex 세션 시점 값이다. cx tab 을 띄운 뒤 화면 하단 `weekly <n>% left` 가 실시간 값이니, 다음 단계로 올라갈 때는 그 값을 우선한다(실측: 기록 74% / 화면 72%).
 
 - 단계를 올릴 때마다 사용량을 다시 확인한다. cx 사다리 도중 20% 아래로 내려가면 cc 사다리 1단계로 넘어간다.

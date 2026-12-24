@@ -1,0 +1,54 @@
+## 설정 없음
+exit 0
+tab 생성: 1
+실행 명령: cc --mode=dev --model=opus
+첫 프롬프트: /issue-start #59
+
+## session.start 와 session.instructions 설정
+exit 0
+tab 생성: 1
+실행 명령: cc --mode=fe '--model=claude-opus-5-6[1m]' --effort=high
+첫 프롬프트: /issue-start #59 — 저장소 설정: 기준 브랜치 main, GitHub CI 없음(merge.noCi=true). 착수 전에 공통 지시 파일 <tmp>/repo/docs/rules.md 을 끝까지 읽고 따른다.
+
+## LAUNCH 를 직접 줌
+exit 0
+tab 생성: 1
+실행 명령: cc --mode=dev --model=fable
+첫 프롬프트: /issue-start #59 — 착수 전에 공통 지시 파일 <tmp>/repo/docs/rules.md 을 끝까지 읽고 따른다.
+
+## 공통 지시 파일 없음
+exit 1
+tab 생성: 0
+실행 명령: -
+첫 프롬프트: -
+stderr: ✗ 공통 지시 파일을 쓸 수 없다: docs/none.md — 파일이 없다. <tmp>/repo/.issue/settings.json 의 session.instructions 를 고친다
+
+## 공통 지시 파일이 저장소 밖
+exit 1
+tab 생성: 0
+실행 명령: -
+첫 프롬프트: -
+stderr: ✗ 공통 지시 파일을 쓸 수 없다: ../outside.md — 저장소 밖이다. <tmp>/repo/.issue/settings.json 의 session.instructions 를 고친다
+
+## 공통 지시 파일이 밖을 가리키는 심볼릭 링크
+exit 1
+tab 생성: 0
+실행 명령: -
+첫 프롬프트: -
+stderr: ✗ 공통 지시 파일을 쓸 수 없다: docs/link.md — 심볼릭 링크가 저장소 밖을 가리킨다. <tmp>/repo/.issue/settings.json 의 session.instructions 를 고친다
+
+## model 에 셸 명령을 넣음
+exit 1
+tab 생성: 0
+실행 명령: -
+첫 프롬프트: -
+stderr: ✗ SETTINGS_INVALID: <tmp>/repo/.issue/settings.json — session.start.model: "opus; touch pwned" 는 허용되지 않는 형식이다 — 설정 파일에서 그 값을 고치거나 지운 뒤 다시 실행한다
+
+## merge-launch: session.merge 설정
+exit 0
+LADDER=cc
+RUNG=1/1
+CODEX_REMAINING=unknown
+LAUNCH=cc --mode=dev --model=sol --effort=high
+PROMPT=/issue-merge #59 #61 — herdr 배치 참고 리뷰 표는 issue-merge references/verify-and-close.md의 herdr 배치 참고 표시 절차를 따른다. claim 응답이 전달되지 않아 승인표 밖 배치 PR 범위는 미확인이다.
+

@@ -84,6 +84,17 @@ test('설정이 없으면 check 0개는 ask 로 한 번 묻게 한다', () => {
   } finally { ctx.cleanup(); }
 });
 
+test('#618 inventory 는 후보마다 정한 진행 범위를 싣고, 없으면 null 이다', () => {
+  const ctx = setup();
+  try {
+    assert.equal(candidate(ctx).flow, null);
+    const flows = path.join(ctx.root, '.git', 'samsara', 'flows');
+    mkdirSync(flows, { recursive: true });
+    writeFileSync(path.join(flows, '7.json'), JSON.stringify({ schemaVersion: 1, issue: 7, until: 'merge', source: 'option', recordedAt: 't' }));
+    assert.deepEqual(candidate(ctx).flow, { until: 'merge', source: 'option', recordedAt: 't' });
+  } finally { ctx.cleanup(); }
+});
+
 test('ci --set none 을 기록하면 check 0개 PR 은 검사 없음으로 후보에 남는다', () => {
   const ctx = setup();
   try {

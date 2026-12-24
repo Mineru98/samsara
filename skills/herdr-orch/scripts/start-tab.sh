@@ -5,8 +5,9 @@
 #     unset, the tab goes to $HERDR_WORKSPACE_ID with $PWD as cwd
 #     The workspace's only tab is reused (renamed to <tab-label>) when it is one pane with no agent, an idle shell
 #     in the worktree; otherwise, or when that cannot be checked, a new tab is created (#613).
-#   LAUNCH defaults to "cc --mode=dev --model=opus"
+#   LAUNCH defaults to the session.start setting (session.merge for a merge-* agent), then "cc --mode=dev --model=opus"
 #   (ORCH=codex: "cx --mode=dev --model gpt-6.1-terra -c model_reasoning_effort=high"); merge tabs pass merge-launch.sh output.
+#   The prompt gets the repo settings session.instructions, git.baseBranch and merge.noCi appended once, LAUNCH or not (session-launch.mjs, #621).
 # prints: <agent-name> <tab_id> <pane_id> <status>
 #   exit 0  working        working after submission (plain or slash), even after a failed wait; no retry Enter once working
 #   exit 2  TRUST_PROMPT   folder trust screen is up; the prompt was not (or may not have been) taken
@@ -24,7 +25,8 @@
 #   exit 4  AGENT_LOOKUP_FAILED  could not list herdr agents (issue-start agents --for); nothing created
 #   exit 4  LAUNCH_IN_PROGRESS   another launcher holds this agent name's lock right now; nothing created
 #   exit 4  LAUNCH_LOCK_FAILED   could not take the agent lock or write the launch record; nothing created
-#   exit 1  ✗ <cause> on stderr   the long prompt file could not be written (no tab was created), or herdr tab create failed or its reply had no tab/pane id; a tab it created is closed again
+#   exit 1  ✗ <cause> on stderr   a session.* setting is invalid or its instructions file is missing or outside the repo (nothing was opened),
+#                                 the long prompt file could not be written (no tab was created), or herdr tab create failed or its reply had no tab/pane id; a tab it created is closed again
 #                                 with WORKTREE: the workspace could not be opened (no tab was created), or after a failed tab creation the workspace is closed
 #                                 only if this run opened it; the message says which
 #   The check and the tab creation run under issue-start agent-launch <agent-name> (one lock per agent name, #257),
@@ -67,6 +69,11 @@ case "$D" in
   *) echo "$NAME - - ALREADY_RUNNING:$D"; exit 4;;
 esac
 TO=${START_TIMEOUT_MS:-15000}
+SESSION="$(dirname "$0")/session-launch.mjs"
+ROLE=start CONFIGURED=
+case $NAME in merge-*) ROLE=merge;; esac
+[ -n "${LAUNCH:-}" ] || CONFIGURED=$(node "$SESSION" launch "$ROLE") || exit 1
+PROMPT=$(node "$SESSION" prompt "${LAUNCH:-$CONFIGURED}" "$PROMPT") || exit 1
 SEND=$PROMPT
 if [ "${PROMPT:0:1}" = / ] && [ ${#PROMPT} -gt 700 ]; then
   SEND=$(python3 -I "$(dirname "$0")/long-prompt.py" "$PROMPT" "$NAME")
@@ -117,7 +124,7 @@ else
 fi
 herdr pane rename "$P" "$LABEL" >/dev/null
 if [ "${ORCH:-}" = codex ]; then DEF="cx --mode=dev --model gpt-6.1-terra -c model_reasoning_effort=high"; else DEF="cc --mode=dev --model=opus"; fi
-RUN=${LAUNCH:-$DEF}
+RUN=${LAUNCH:-${CONFIGURED:-$DEF}}
 # clear old output of a reused tab, which the startup check below would read as a trust, hooks or update screen
 [ -z "$REUSED" ] || RUN="printf '\\033[H\\033[2J'; $RUN"
 herdr pane run "$P" "$RUN" >/dev/null

@@ -59,9 +59,11 @@ node ../issue-start/scripts/issue-start.mjs worktree <N> --slug <영문-slug> --
 WORKTREE=<경로> ORCH=codex scripts/start-tab.sh issue-<N> "#<N> start[6.1 terra]: <짧은 제목>" '$issue-start #<N>'   # → <agent> <tab> <pane> <status>
 ```
 
+사용자가 `--until <값>` 을 줬으면 첫 프롬프트를 `'$issue-start #<N> --until <값> — 이 tab 은 PR 까지만 한다'` 로 보낸다. 저장소 설정 `flow.until` 만 있을 때와 값이 `pr` 일 때(merge tab 을 열지 않는다)의 규칙은 issue-start `references/flow-until.md` 의 `herdr tab`.
+
 이슈 tab 은 워크트리를 먼저 만들고 그 워크트리 workspace 에 연다(#590). slug·실패 시 대체·정리는 `references/tab-launch.md` 의 `첫 프롬프트 기동·재시도` 를 따른다.
 
-`ORCH=codex` 일 때 `start-tab.sh` 의 기본 실행 명령은 `cx --mode=dev --model gpt-6.1-terra -c model_reasoning_effort=high` 다. 다른 모델로 띄울 때만 `LAUNCH="<명령>"` 을 앞에 붙인다.
+`ORCH=codex` 일 때 `start-tab.sh` 의 기본 실행 명령은 `cx --mode=dev --model gpt-6.1-terra -c model_reasoning_effort=high` 다. 저장소 설정 `session.start` 가 있으면 그 값이 기본값보다 우선하고, `runner` 를 비우면 `cx` 로 본다(#621, 세부는 `references/tab-launch.md`). 이번만 다른 모델로 띄울 때는 `LAUNCH="<명령>"` 을 앞에 붙인다.
 
 - 출력 상태·exit, 이름 lock, 첫 프롬프트 재시도는 `references/tab-launch.md` 를 따른다. `$issue-start` 제출은 성공하고 `working` 대기만 실패했을 때, 입력창에 원문이 남아 있어야 Enter 를 한 번 더 보낸다. 구분선이 없는 화면에서는 `›` 입력란의 배경과 하단 상태줄로 입력창을 식별한다. 출력 기록에 남은 `›` 줄만으로는 제출하지 않는다. 시작 여부가 불분명하면 tab 을 닫거나 직접 재제출하지 않는다.
 - `working` 판정 대기는 기본 15초이고 `START_TIMEOUT_MS=<ms>` 로 바꾼다. 근거는 `references/tab-launch.md`.
@@ -187,7 +189,7 @@ merge 를 띄울지는 오케스트레이터가 스크립트의 `action` 으로 
 
 ### merge 실행 사다리 [검증: 각 단계 기동·모델 표시 실측]
 
-merge tab 을 열기 전에 `references/merge-ops.md` 의 참고 리뷰 신뢰 계정 준비를 따른다. 사용자의 선택이 없으면 미판정으로 계속한다. merge tab 은 아래 `cx` 사다리의 1단계(6.1 terra high)부터 띄운다. `cc` 사다리는 쓰지 않는다.
+merge tab 을 열기 전에 `references/merge-ops.md` 의 참고 리뷰 신뢰 계정 준비를 따른다. 사용자의 선택이 없으면 미판정으로 계속한다. merge tab 은 아래 `cx` 사다리의 1단계(6.1 terra high)부터 띄운다. `cc` 사다리는 쓰지 않는다. 설정에 `session.merge` 가 있으면 사다리 대신 그 명령 하나만 나온다(#621).
 
 ```bash
 python3 scripts/codex-usage.py            # REMAINING=<n> (최근 codex 세션의 rate_limits 기록. 지난 resets_at 은 초기화로 본다)

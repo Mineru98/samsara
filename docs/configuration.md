@@ -9,7 +9,7 @@
 | 파일 | 범위 | 주로 담는 키 |
 | --- | --- | --- |
 | `~/.issue/settings.json` | 이 컴퓨터의 사용자 설정 | `worktree.layout`, `git.defaultBaseBranch`, `git.provider`, `merge.autoProceed`, `merge.resolverRunner`, `issue.createMode`, `provider.*`, `docs.*`, gh-setup 의 `platform`·`gh` 등, `cli` |
-| `<주 체크아웃>/.issue/settings.json` | 일반 저장소의 공유 설정(git 무시 대상) | `git.baseBranch`, `merge.noCi`, 저장소에서만 바꿀 키 |
+| `<주 체크아웃>/.issue/settings.json` | 일반 저장소의 공유 설정(git 무시 대상) | `git.baseBranch`, `merge.noCi`, `flow.until`, `session.*`, 저장소에서만 바꿀 키 |
 | `<git-common-dir>/samsara/settings.json` | bare 저장소의 공유 설정 | 위 저장소 설정과 같은 키 |
 
 0.3.x 에서 쓰던 사용자 설정과 일반 저장소 설정은 그대로 읽힙니다. 새 경로가 없고 예전 사용자 설정 `~/.issue-plugin/settings.json` 만 있으면 새 경로로 한 번 복사하고 그 사실을 알립니다. 예전 파일은 지우지 않습니다. bare 저장소의 기존 워크트리별 `.issue/settings.json` 은 자동으로 이관하지 않습니다.
@@ -25,9 +25,41 @@
 3. 사용자 설정
 4. 안전한 기본값
 
-`worktree.layout`(`--layout`), `git.provider`(세션 시작 CLI 점검 포함), `merge.autoProceed`, `merge.resolverRunner`, `issue.createMode`, `provider.type`, `docs.type` 을 이 규칙으로 읽습니다. `provider.jira` 와 `docs.confluence` 같은 접속 설정은 사용자 설정에서 읽습니다. 기준 브랜치는 따로 정한 순서(`--base` → `git.baseBranch` → 원격 판별 → `git.defaultBaseBranch`)를 씁니다.
+`worktree.layout`(`--layout`), `git.provider`(세션 시작 CLI 점검 포함), `merge.autoProceed`, `merge.resolverRunner`, `issue.createMode`, `provider.type`, `docs.type`, `session.start.*`, `session.merge.*` 를 이 규칙으로 읽습니다. `provider.jira` 와 `docs.confluence` 같은 접속 설정은 사용자 설정에서 읽습니다. 기준 브랜치는 따로 정한 순서(`--base` → `git.baseBranch` → 원격 판별 → `git.defaultBaseBranch`)를 씁니다.
 
 `git.worktrunk.autoSetup` 과 `git.worktrunk.hooksEnabled` 의 `true` 는 사용자 설정에서만 받습니다. 저장소 설정은 끄는 값만 반영합니다.
+
+## 하위 세션 실행 설정
+
+`herdr-orch`, `issue-create` 의 tab 착수, merge tab 이 새 세션을 띄울 때 쓰는 값입니다. 저장소 설정에 한 번 적으면 새 tab 과 다시 연 tab 에 똑같이 적용됩니다.
+
+```json
+{
+  "session": {
+    "start": { "runner": "cc", "mode": "dev", "model": "opus", "effort": "medium" },
+    "merge": { "runner": "cc", "mode": "dev", "model": "opus", "effort": "high" },
+    "instructions": "docs/agent-rules.md"
+  }
+}
+```
+
+| 키 | 값 | 비워 두면 |
+| --- | --- | --- |
+| `session.start.runner`, `session.merge.runner` | `cc` 또는 `cx` | `cc`. Codex 오케스트레이터(`ORCH=codex`)면 `cx` |
+| `session.start.mode`, `session.merge.mode` | 영문·숫자·`-`·`_` | `dev`. merge 의 `cx` 는 모드 없이 실행 |
+| `session.start.model`, `session.merge.model` | 모델 이름이나 별칭. `claude-opus-5-6[1m]` 같은 형태도 됩니다 | `cc` 는 `opus`, `cx` 는 `gpt-6.1-terra` |
+| `session.start.effort`, `session.merge.effort` | `low`, `medium`, `high`, `xhigh`, `max` | 착수용 `cc` 는 지정하지 않음, 나머지는 `high` |
+| `session.instructions` | 저장소 루트 기준 상대 경로 | 붙이지 않음 |
+
+실행 명령은 `LAUNCH` 로 직접 넘긴 명령, 저장소 설정, 사용자 설정, 기본값 순서로 정합니다. 이번에만 다른 모델을 쓰라는 지시는 `LAUNCH` 로 전달합니다. 네 키는 하나씩 따로 정해집니다. 사용자 설정의 `model` 이 저장소 설정의 `runner` 와 섞이지 않도록, `runner` 나 `model` 을 적을 때는 둘을 같은 파일에 함께 적으세요. 한 역할의 키를 모두 비우면 그 역할은 설정이 생기기 전과 같은 명령으로 뜹니다.
+
+`session.merge` 를 적으면 merge tab 은 사용량에 따른 모델 사다리 대신 그 명령 하나만 씁니다. 그 세션이 실패하면 다음 모델로 올리지 않고 사용자에게 묻습니다.
+
+`session.instructions` 는 모든 하위 세션이 따를 공통 지시 파일입니다. 첫 프롬프트 끝에 파일 경로를 한 번 붙이고, `LAUNCH` 를 직접 넘겨도 붙입니다. 파일은 주 체크아웃(bare 저장소는 현재 워크트리)에서 찾습니다. 파일이 없거나, 절대 경로이거나, 저장소 밖이거나, 심볼릭 링크가 밖을 가리키면 tab 을 열기 전에 원인을 알리고 멈춥니다. 이 키는 저장소 설정에서만 읽습니다.
+
+`.issue/settings.json` 은 git 무시 대상이라 다른 장비와 공유되지 않습니다. 공통 지시 파일은 저장소에 커밋해 공유할 수 있습니다. 배포 방법처럼 저장소마다 다른 규칙도 이 파일에 적습니다.
+
+저장소 설정에 `git.baseBranch` 나 `merge.noCi` 가 있으면 그 값도 첫 프롬프트에 함께 적습니다.
 
 ## 다른 GitHub 저장소의 이슈 사용
 
@@ -56,6 +88,23 @@
 
 `merge.autoProceed` 가 켜져 있어도 merge 와 이슈 close 는 승인 기록과 실행 직전 재검증을 거칩니다. 충돌 해소 push 는 비평 에이전트의 통과 판정을 기록한 뒤, 한쪽 경로를 고를 결정과 warnings 가 없고 fast-forward 일 때 묻지 않고 실행합니다. 워크트리 정리는 자동 판정을 통과하면 승인 기록 없이 지웁니다. 조건은 [통합 검증과 이슈 close 절차](../skills/issue-merge/references/verify-and-close.md)에 있습니다.
 
+## 묻지 않고 진행할 단계
+
+`flow.until` 은 `/issue-start` 가 다음 행동, push, PR 생성, merge 승인을 묻지 않고 어디까지 진행할지 정합니다. 저장소 설정에서만 읽습니다.
+
+```json
+{ "flow": { "until": "merge" } }
+```
+
+| 값 | 저장소 설정 | `--until` 옵션 | 멈추는 곳 |
+| --- | --- | --- | --- |
+| 없음 | 기본 | 기본 | 단계마다 묻습니다 |
+| `pr` | 가능 | 가능 | PR 을 만든 뒤 |
+| `merge` | 가능 | 가능 | merge, 통합 검증, 이슈 close, 정리를 끝낸 뒤 |
+| `release` | 거절 | 가능 | `issue-version` 으로 넘어갑니다 |
+
+옵션이 저장소 설정보다 우선합니다. 릴리즈는 되돌리기 어려워 `release` 는 실행할 때 옵션으로만 받습니다. 정한 값은 이슈마다 `<git-common-dir>/samsara/flows/<번호>.json` 에 승인 근거로 남습니다. 검사는 그대로 돌고, 실패하거나 사람의 결정이 필요하면 멈추고 묻습니다. 중단 조건은 [진행 범위 규칙](../skills/issue-start/references/flow-until.md)에 있습니다.
+
 ## 값 검사
 
 허용되지 않는 값(`"git": { "provider": "foo" }`, 문자열 `"false"` 같은 잘못된 형식)을 쓰려 하면 `SETTINGS_INVALID` 로 멈추고 파일은 그대로 둡니다. 파일에 이미 잘못된 값이 있으면 그 키를 읽을 때 처리합니다.
@@ -69,6 +118,8 @@
 | `merge.resolverRunner` | 경고한 뒤 설치 상태로 정합니다 |
 | `git.provider` | 세션 시작 점검은 `native` 로 봅니다 |
 | `merge.autoProceed` | `false` 로 봅니다 |
+| `flow.until` | 착수하기 전에 멈춥니다. `--until` 을 주면 설정을 읽지 않습니다 |
+| `session.*` | tab 을 열기 전에 멈춥니다. `LAUNCH` 를 직접 넘기면 실행 설정은 읽지 않습니다 |
 
 플러그인이 모르는 키는 지우지 않고 남기며, 새로 생길 때 경고 한 줄을 냅니다.
 

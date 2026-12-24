@@ -14,7 +14,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
-import { readWorktreeList, withLocks, writeFileAtomic, writeTempFile } from './issue-lock.mjs';
+import { readWorktreeList, repoIdentity, withLocks, writeFileAtomic, writeTempFile } from './issue-lock.mjs';
 
 export function detectHarness(skillPath, env = process.env) {
   const parts = skillPath.replaceAll('\\', '/').split('/');
@@ -202,8 +202,8 @@ export function readFailureReason(error) {
 /* ---------------------------------------------------------------- schema */
 
 class Field {
-  constructor(type, { values, fallback, policy } = {}) {
-    Object.assign(this, { type, values, fallback, policy });
+  constructor(type, { values, pattern, fallback, policy } = {}) {
+    Object.assign(this, { type, values, pattern, fallback, policy });
   }
 
   /** 값이 이 필드에 맞지 않으면 사유, 맞으면 null. null 은 키를 비운 상태라 허용한다. */
@@ -215,6 +215,7 @@ class Field {
           : typeof value === this.type;
     if (!ok) return `${this.type} 이어야 한다`;
     if (this.values && !this.values.includes(value)) return `${JSON.stringify(value)} 는 허용되지 않는다 (가능: ${this.values.join(', ')})`;
+    if (this.pattern && !this.pattern.test(value)) return `${JSON.stringify(value)} 는 허용되지 않는 형식이다`;
     return null;
   }
 }
@@ -223,6 +224,14 @@ const text = new Field('string');
 const list = new Field('array');
 const open = new Field('object');
 const oneOf = (values, opts) => new Field('string', { values, ...opts });
+const matching = (pattern) => new Field('string', { pattern });
+/** 하위 세션 실행 명령에 들어가는 값(herdr-orch session-launch.mjs). 셸 명령이 되므로 허용 문자를 좁힌다. */
+const launch = {
+  runner: oneOf(['cc', 'cx']),
+  mode: matching(/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/),
+  model: matching(/^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}(\[[A-Za-z0-9]{1,16}\])?$/),
+  effort: oneOf(['low', 'medium', 'high', 'xhigh', 'max']),
+};
 
 /**
  * 0.4.0 이 읽거나 쓰는 키. 사용자 설정과 저장소 설정이 같은 트리를 쓴다.
@@ -264,9 +273,17 @@ export const SETTINGS_SCHEMA = {
     resolverRunner: oneOf(['codex', 'claude', 'agy']),
     decidedAt: text,
   },
+  session: {
+    start: launch,
+    merge: launch,
+    instructions: matching(/^[^\p{Cc}\u2028\u2029]+$/u),
+  },
   issue: {
     createMode: oneOf(['issue-first', 'direct'], { fallback: 'issue-first' }),
     subagentModel: open,
+  },
+  flow: {
+    until: oneOf(['pr', 'merge']),
   },
   provider: {
     type: oneOf(['github', 'jira'], { fallback: 'github' }),
@@ -394,6 +411,67 @@ export function resolveSettingValue(key, { override, sources = [] } = {}) {
   }
   const chosen = (spec.policy && trusted.find((s) => s.value === spec.policy.safe)) || trusted[0];
   return chosen ?? { value: spec.fallback, source: 'default' };
+}
+
+/* ------------------------------------------------------------------ flow */
+
+/** `--until` 이 받는 단계. 뒤로 갈수록 더 멀리 간다. 저장소 설정 flow.until 은 release 를 받지 않는다. */
+export const FLOW_STAGES = ['pr', 'merge', 'release'];
+
+/** until 로 정한 범위가 stage 를 포함하는지. 정한 범위가 없으면(null) 늘 false 다. */
+export function flowReaches(until, stage) {
+  return FLOW_STAGES.includes(stage) && FLOW_STAGES.indexOf(until) >= FLOW_STAGES.indexOf(stage);
+}
+
+/**
+ * 어디까지 묻지 않고 갈지 정한다: --until 옵션 → 저장소 설정 flow.until → 없음(null, 단계마다 묻는다).
+ * 승인을 대신하는 값이라 모든 저장소에 걸리는 사용자 설정에서는 읽지 않는다(merge.noCi 와 같다).
+ */
+export function resolveFlowUntil(root, option) {
+  if (option !== undefined) {
+    if (!FLOW_STAGES.includes(option)) {
+      throw new SettingsError('FLOW_UNTIL_INVALID', '--until', `${JSON.stringify(option)} 는 허용되지 않는다 (가능: ${FLOW_STAGES.join(', ')})`,
+        '값을 고친 뒤 다시 실행한다');
+    }
+    return { until: option, source: 'option' };
+  }
+  const { file } = repoSettingsLocation(root);
+  const settings = readSettingsFile(file);
+  if (valueAt(settings, 'flow.until') === 'release') {
+    throw new SettingsError('SETTINGS_INVALID', file,
+      'flow.until: release 는 저장소 기본값으로 둘 수 없다. 태그와 릴리즈는 되돌리기 어려워 실행할 때 --until release 로만 받는다', FIX_SETTING);
+  }
+  const { value, source } = resolveSettingValue('flow.until', { sources: [{ source: 'repo', file, settings }] });
+  return value ? { until: value, source } : { until: null, source: 'none' };
+}
+
+function flowRecordPath(root, issue) {
+  return path.join(repoIdentity(root), 'samsara', 'flows', `${Number(issue)}.json`);
+}
+
+/** 이 이슈에 정한 범위를 승인 근거로 남긴다. until 이 null 이면 지난 착수의 기록을 지운다. 기록 경로 또는 null 을 돌려준다. */
+export function writeFlowRecord(root, issue, { until, source }) {
+  const file = flowRecordPath(root, issue);
+  if (until === null) {
+    fs.rmSync(file, { force: true });
+    return null;
+  }
+  fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
+  writeFileAtomic(file, `${JSON.stringify({ schemaVersion: 1, issue: Number(issue), until, source, recordedAt: new Date().toISOString() }, null, 2)}\n`);
+  return file;
+}
+
+/** 이 이슈에 정한 범위 { until, source, recordedAt }. 없거나 읽을 수 없으면 null 이고, 호출부는 지금처럼 묻는다. */
+export function readFlowRecord(root, issue) {
+  let record;
+  try {
+    record = JSON.parse(fs.readFileSync(flowRecordPath(root, issue), 'utf8'));
+  } catch {
+    return null;
+  }
+  if (record?.schemaVersion !== 1 || record.issue !== Number(issue) || !FLOW_STAGES.includes(record.until)
+    || !['option', 'repo'].includes(record.source)) return null;
+  return { until: record.until, source: record.source, recordedAt: record.recordedAt };
 }
 
 /**
