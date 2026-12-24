@@ -93,7 +93,7 @@ function run(t, agents, name, { listFails = false, worktree = null, prompt = '/i
   const r = spawnSync('bash', [SCRIPT, name, `${name} label`, prompt], {
     cwd: repo,
     encoding: 'utf8',
-    env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, STUB_FIX: root, HERDR_WORKSPACE_ID: 'w9', START_TIMEOUT_MS: '100', ...env },
+    env: { ...process.env, HOME: root, LAUNCH: '', ORCH: '', PATH: `${bin}:${process.env.PATH}`, STUB_FIX: root, HERDR_WORKSPACE_ID: 'w9', START_TIMEOUT_MS: '100', ...env },
   });
   const calls = existsSync(path.join(root, 'calls.log')) ? readFileSync(path.join(root, 'calls.log'), 'utf8') : '';
   const read = (file) => (existsSync(file) ? readFileSync(file, 'utf8') : null);
@@ -282,6 +282,114 @@ test('이슈 워크트리 안에서 도는 이름 없는 agent 와 겹치면 그
   assert.equal(r.stderr, '');
   assert.equal(r.tabCreates, 0);
 });
+
+/** #621. 저장소 설정의 session.* 로 실행 명령을 정하고 공통 지시를 첫 프롬프트에 붙인다. */
+const configured = (settings, files = {}) => (repo) => {
+  for (const [file, body] of Object.entries({ '.issue/settings.json': JSON.stringify(settings), ...files })) {
+    mkdirSync(path.dirname(path.join(repo, file)), { recursive: true });
+    writeFileSync(path.join(repo, file), body);
+  }
+};
+const launched = (r) => lines(r.calls, 'herdr pane run')[0]?.replace('herdr pane run w9:pNEW ', '');
+const START = { runner: 'cc', mode: 'fe', model: 'claude-opus-5-6[1m]', effort: 'high' };
+
+for (const [what, settings, name, env, command, sent] of [
+  ['모드·모델·effort', { start: START }, 'issue-901', {}, "cc --mode=fe '--model=claude-opus-5-6[1m]' --effort=high", '/issue-start #901'],
+  ['비운 값은 기본값', { start: { effort: 'low' } }, 'issue-901', {}, 'cc --mode=dev --model=opus --effort=low', '/issue-start #901'],
+  ['cx 면 스킬 호출 글자도 $', { start: { runner: 'cx', model: 'sol' } }, 'issue-901', {}, 'cx --mode=dev --model sol -c model_reasoning_effort=high', '$issue-start #901'],
+  ['ORCH=codex 의 runner 기본값은 cx', { start: { effort: 'low' } }, 'issue-901', { ORCH: 'codex' }, 'cx --mode=dev --model gpt-6.1-terra -c model_reasoning_effort=low', '$issue-start #901'],
+  ['LAUNCH 우선', { start: START }, 'issue-901', { LAUNCH: 'cc --mode=dev --model=fable' }, 'cc --mode=dev --model=fable', '/issue-start #901'],
+  ['LAUNCH 가 cx 면 스킬 호출 글자도 $', {}, 'issue-901', { LAUNCH: 'cx --model sol' }, 'cx --model sol', '$issue-start #901'],
+  ['LAUNCH 면 잘못된 실행 설정을 읽지 않음', { start: { model: 'a;b' } }, 'issue-901', { LAUNCH: 'cc' }, 'cc', '/issue-start #901'],
+  ['merge agent 는 session.merge', { start: START, merge: { model: 'sol' } }, 'merge-901', {}, 'cc --mode=dev --model=sol --effort=high', '/issue-start #901'],
+  ['merge 설정이 없으면 지금 기본값', { start: START }, 'merge-901', {}, 'cc --mode=dev --model=opus', '/issue-start #901'],
+]) {
+  test(`session 설정: ${what}`, (t) => {
+    const r = run(t, [], name, { prompt: '/issue-start #901', env, setup: configured({ session: settings }) });
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(launched(r), command);
+    assert.equal(r.sent, sent);
+  });
+}
+
+test('사용자 설정의 session.start 도 쓰고, 저장소 설정이 키마다 우선한다', (t) => {
+  const r = run(t, [], 'issue-901', {
+    setup: (repo, root) => {
+      configured({ session: { start: { model: 'sonnet' } } })(repo);
+      configured({ session: { start: { model: 'haiku', mode: 'arch' }, instructions: '없는파일.md' } })(root);
+    },
+  });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(launched(r), 'cc --mode=arch --model=sonnet');
+});
+
+for (const [key, value] of [
+  ['runner', 'bash'], ['mode', 'dev --x'], ['mode', '-x'], ['effort', 'high;id'],
+  ['model', 'opus; touch pwned'], ['model', '$(id)'], ['model', "a'b"], ['model', '`id`'], ['model', 'a\nid'], ['model', '--x'], ['model', ''], ['model', 5],
+]) {
+  test(`session.start.${key} = ${JSON.stringify(value)} 는 실행하지 않고 tab 을 열기 전에 알린다`, (t) => {
+    const r = run(t, [], 'issue-901', { env: { WORKTREE: WT }, setup: configured({ session: { start: { [key]: value } } }) });
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, new RegExp(`^✗ SETTINGS_INVALID: .*session\\.start\\.${key}: `));
+    assert.doesNotMatch(r.calls, /herdr (worktree open|tab|pane)/);
+  });
+}
+
+const RULES = { session: { instructions: 'docs/rules.md' } };
+const noted = (repo) => `착수 전에 공통 지시 파일 ${repo}/docs/rules.md 을 끝까지 읽고 따른다.`;
+
+for (const [what, env] of [['기본', {}], ['LAUNCH', { LAUNCH: 'cc --mode=dev --model=fable' }]]) {
+  test(`공통 지시 파일은 슬래시 명령 뒤에 한 번만 붙는다 (${what})`, (t) => {
+    const r = run(t, [], 'issue-901', { prompt: '/issue-start #901', env, setup: configured(RULES, { 'docs/rules.md': 'x' }) });
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.sent, `/issue-start #901 — ${noted(r.repo)}`);
+    assert.equal(enters(r), 1);
+  });
+}
+
+test('공통 지시를 붙여 700자를 넘으면 명령과 대상만 남기고 지시는 파일에 한 번 담는다 (#530)', (t) => {
+  const body = '가'.repeat(670);
+  const r = run(t, [], 'issue-901', { prompt: `/issue-start #901 ${body}`, setup: configured(RULES, { 'docs/rules.md': 'x' }) });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.sent, `/issue-start #901 ${r.prompts[0].path} 의 지시를 Read 로 읽고 그대로 따른다`);
+  assert.equal(r.prompts[0].body, `${body} — ${noted(r.repo)}\n`);
+});
+
+test('저장소 설정의 git.baseBranch 와 merge.noCi 를 새 키 없이 그대로 전달한다', (t) => {
+  const r = run(t, [], 'issue-901', { prompt: '/issue-start #901', setup: configured({ git: { baseBranch: 'dev' }, merge: { noCi: true } }) });
+  assert.equal(r.sent, '/issue-start #901 — 저장소 설정: 기준 브랜치 dev, GitHub CI 없음(merge.noCi=true).', r.stderr);
+});
+
+test('형식이 틀린 git.baseBranch 와 merge.noCi 는 전달하지 않고 tab 을 막지도 않는다', (t) => {
+  const r = run(t, [], 'issue-901', { prompt: '/issue-start #901', setup: configured({ git: { baseBranch: 5 }, merge: { noCi: 'true' } }) });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.sent, '/issue-start #901');
+});
+
+for (const [what, file, cause] of [
+  ['없는 파일', 'docs/none.md', '파일이 없다'],
+  ['절대 경로', '/etc/hostname', '상대 경로여야 한다'],
+  ['저장소 밖', '../outside.md', '저장소 밖이다'],
+  ['이름이 비슷한 형제 폴더', '../repo-x/a.md', '저장소 밖이다'],
+  ['밖을 가리키는 링크', 'link.md', '심볼릭 링크가 저장소 밖을 가리킨다'],
+  ['밖을 가리키는 폴더 링크', 'linkdir/outside.md', '심볼릭 링크가 저장소 밖을 가리킨다'],
+  ['폴더', '.issue', '일반 파일이 아니다'],
+]) {
+  test(`공통 지시 파일이 ${what}이면 workspace 와 tab 을 열지 않고 원인을 알린다`, (t) => {
+    const r = run(t, [], 'issue-901', {
+      env: { WORKTREE: WT },
+      setup: (repo, root) => {
+        configured({ session: { instructions: file } })(repo);
+        writeFileSync(path.join(root, 'outside.md'), 'x');
+        symlinkSync(path.join(root, 'outside.md'), path.join(repo, 'link.md'));
+        symlinkSync(root, path.join(repo, 'linkdir'));
+      },
+    });
+    assert.equal(r.status, 1);
+    assert.ok(r.stderr.startsWith(`✗ 공통 지시 파일을 쓸 수 없다: ${file} — `) && r.stderr.includes(cause), r.stderr);
+    assert.doesNotMatch(r.calls, /herdr (worktree open|tab|pane)/);
+  });
+}
 
 test('700자를 넘는 슬래시 프롬프트는 본문을 파일로 옮기고 짧은 슬래시 명령만 보낸다 (#530)', (t) => {
   const body = `목표: ${'가'.repeat(900)}\n둘째 줄`;
