@@ -210,8 +210,8 @@ TodoWrite 로 아래 14개를 만든다. **단계가 끝날 때마다 즉시 완
 ## 2단계 — 이슈 수집
 
 ```bash
-node <skill>/scripts/issue-start.mjs flow {issue_number} [--until <값>]   # exit ≠ 0 이면 중단
-node <skill>/scripts/issue-start.mjs fetch {issue_number}
+node <skill>/scripts/issue-start.mjs flow {issue_number} [--until <값>] \
+  && node <skill>/scripts/issue-start.mjs fetch {issue_number}
 ```
 
 `fetch`·`worktree`가 `DUPLICATE_START_HOLD`로 멈추면 새 작업을 만들지 않고 AskUserQuestion으로 기존 PR·브랜치에서 이어갈지, 중단할지 묻는다. 조회 실패면 연결을 확인하고 다시 실행한다.

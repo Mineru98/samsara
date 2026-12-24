@@ -104,7 +104,7 @@ scripts/watch.sh --interval 15 issue-<N> [issue-<M> ...]   # run_in_background
 | issue-start 4 등 "도구 설치" | 이미 있으면 설치하지 않게 직접 입력 | 예: Go 는 `/home/mineru/.local/go/bin` 에 있다. 설치 선택지는 기존 설치를 덮어쓸 수 있으니 고르지 않는다(실측: #69) |
 | issue-end 10 PR 생성 | 만든다 | 대상 브랜치가 작업 기준 브랜치와 같을 때. 다르면 사용자에게 묻는다 |
 | issue-end 11 다음 행동 | 여기서 종료 → tab 정리 | 4 참조 |
-| `--until <값>` 을 받음 | 첫 프롬프트로 넘긴다 | issue-start `references/flow-until.md` 의 `herdr tab` |
+| `--until <값>` 이나 저장소 `flow.until` 이 있음 | 첫 프롬프트로 넘긴다 | issue-start `references/flow-until.md` 의 `herdr tab` |
 | issue-merge 3 후보 확정 · 6 PR merge · 7 정리 | 6 참조 | 6 참조 |
 
 issue-start 마지막 화면(메인 최신화 + 다음 행동)은 `scripts/start-finish.sh <agent> <메인 경로>` 로 한 번에 답한다. 동작은 `references/tab-launch.md` 의 `start-finish.sh 가 하는 일`.

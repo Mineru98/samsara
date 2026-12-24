@@ -60,7 +60,7 @@ description: 여러 워크트리를 이슈별 증거 판정·충돌 해소·누�
     <rule>원격 작업 브랜치는 `cleanup` 으로만 지운다. PR 이 merge 됐고, 증거 URL 이 그 브랜치나 그 브랜치에만 있는 커밋을 참조하지 않고, 원격 HEAD 가 merge 된 head 와 같을 때만 지운다. 걸리면 `askReasons` 와 `remoteBranchReason` 의 사유를 보고하고 남긴다.</rule>
     <rule>사용자가 정해야 할 것은 전부 `references/ask.md` 의 질문 블록으로 묻는다. 형식을 즉석에서 만들지 않는다.</rule>
     <rule>merge 는 승인받은 뒤에 한다. 6단계 merge 승인은 후보 전체를 표 한 장으로 보여 주고 한 번에 받는다. 재승인은 `head-changed` 가 난 PR 만 받는다.</rule>
-    <rule>후보 전부의 inventory `flow.until` 이 `merge`·`release` 면 그 기록이 승인이다. `<skill>/../issue-start/references/flow-until.md` 대로 3·6·8단계를 묻지 않고 `approve … --flow` 로 기록한다. 중단 조건에서는 묻는다.</rule>
+    <rule>인자로 받은 후보 전부의 inventory `flow.until` 이 `merge`·`release` 면 그 기록이 승인이다. `<skill>/../issue-start/references/flow-until.md` 대로 3·6·8단계를 묻지 않고 `approve … --flow` 로 기록한다. 중단 조건에서는 묻는다.</rule>
     <rule>사용자가 승인하면 그 답을 `approve` 로 기록한 뒤에 실행한다. merge 는 `approve --operation pr-merge --batch-file <승인한 MERGE-BATCH 줄>`, 묻고 지운 cleanup 은 `approve --operation worktree-cleanup`, 해소 push 는 critic PASS 나 승인 뒤 `approve --operation conflict-push --critic proceed`. 레코드 없이 부른 merge·close·cleanup·`resolve --continue --push` 는 exit 3(held)으로 멈춘다. 사용자가 승인하지 않은 대상을 approve 하지 않는다.</rule>
     <rule>merge 는 승인받은 head 로 고정한다(`merge --pr <n> --head <sha>`). 스크립트 merge 가 실패하면 `gh pr merge` 를 직접 호출하지 않는다. `head-changed` 면 새 head 로 재검사하고 그 PR 승인을 다시 받는다.</rule>
     <rule>사용자에게 말을 걸 때는 — 전이 보고든 질문이든 — 현재 단계를 반드시 함께 밝힌다. `references/ask.md` 를 따른다.</rule>

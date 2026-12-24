@@ -252,6 +252,10 @@ test('#618 approve --flow 는 merge 까지 정한 이슈의 PR 만 기록하고 
       assert.equal(a.json.approvalChannel, `issue-merge approve --flow: #7 until=${until} (option, t)`);
     }
     assert.equal(w.merge().json.merged, true);
+    assert.equal(w.cli('close', '--issue', '7', '--integration', 'failed').code, 0);
+    assert.ok(existsSync(path.join(flows, '7.json')), '이슈를 닫지 않으면 범위도 끝나지 않는다');
+    assert.equal(w.cli('close', '--issue', '7', '--integration', 'passed', '--no-status').json.closed, true);
+    assert.equal(existsSync(path.join(flows, '7.json')), false, '닫은 이슈의 범위는 다음 PR 을 승인하지 않는다');
     assert.equal(w.cli('approve', '--operation', 'worktree-cleanup', '--worktree', w.wt, '--flow').code, 2);
   } finally {
     w.done();

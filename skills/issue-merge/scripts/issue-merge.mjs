@@ -39,7 +39,7 @@ import {
 } from './issue-common.mjs';
 import { createTracker, gitHost, reportStatusFailure, setTrackerStatus, validRelations } from './issue-tracker.mjs';
 import { cmdPhase, triggerIssues } from './issue-merge-phase.mjs';
-import { readFlowRecord, reportSettingsError, SettingsError } from './issue-settings.mjs';
+import { readFlowRecord, reportSettingsError, SettingsError, writeFlowRecord } from './issue-settings.mjs';
 import { codexGuard, nestedRepo, trackedPaths } from './issue-merge-codex-guard.mjs';
 import { cmdResolver, codexExpected, handoffAction, recordResolverPass, resolverHandoff, withResolverHandoff } from './issue-merge-resolver.mjs';
 import { clearMergeConflictEvidence, recordMergeConflictEvidence } from './merge-conflict-evidence.mjs';
@@ -1332,6 +1332,8 @@ function cmdClose(args) {
     }, null, 2));
     return;
   }
+  // 진행 범위는 이번 착수의 승인이다. 이슈를 다시 열어 만든 PR 까지 승인하지 않게 여기서 끝낸다.
+  writeFlowRecord(root, issue, { until: null });
   console.log(JSON.stringify({
     closed: true,
     provider: tracker.provider,

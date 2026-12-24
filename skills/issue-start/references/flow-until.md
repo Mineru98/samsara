@@ -28,7 +28,8 @@ node <skill>/scripts/issue-start.mjs flow {issue_number} [--until <값>]   # FLO
 - 한 이슈의 착수마다 한 번만 실행한다. 중간에 다시 실행하면 옵션으로 정한 값이 지워진다.
 
 기록은 `<git-common-dir>/samsara/flows/<번호>.json` 에 남고 모든 워크트리와 세션이 같은 값을 읽는다. 옵션이나 설정이 사용자의 승인이라는 근거다.
-issue-end 는 `context` 의 `flow.until`, issue-merge 는 `inventory` 의 `worktrees[].flow.until` 로 읽는다. 대화에 남은 값이 아니라 이 필드로 판단한다.
+issue-end 는 `context` 의 `flow.until`, issue-merge 는 `inventory` 의 `worktrees[].flow.until` 로 읽는다. 대화에 남은 값이 아니라 이 필드로 판단한다. 예외는 아래 `herdr tab` 의 문구뿐이고, 그 문구는 범위를 줄이기만 한다.
+`issue-merge close` 가 이슈를 닫으면 기록도 지운다. 이슈를 다시 열어 만든 PR 에는 지난 승인이 이어지지 않는다.
 
 ## 묻지 않는 것
 
@@ -36,19 +37,20 @@ issue-end 는 `context` 의 `flow.until`, issue-merge 는 `inventory` 의 `workt
 | --- | --- |
 | issue-start 13단계 | 4지선다 없이 같은 워크트리에서 `issue-end` 로 이어 간다 |
 | issue-start 12 · issue-end 7단계 메인 최신화가 막힘 | 메인 폴더를 건드리지 않고 사유만 마무리 보고에 적는다 |
+| issue-start 11단계 이미지 렌더링 확인 | 코멘트의 이미지 URL 이 모두 HTTP 200 이고 내려받아 연 after 이미지가 주장과 맞으면 묻지 않는다. 아니면 묻는다 |
 | issue-end 1단계 이슈 확인 | 브랜치에서 추론한 이슈에 기록이 있으면 그 이슈로 진행한다 |
 | issue-end 9 · 10단계 | 리포트 승인, 작업 브랜치 push, PR 생성을 승인된 것으로 본다. 일치하는 열린 PR 이 있으면 새로 만들지 않고 그 PR 을 쓴다 |
 | issue-end 11단계 | `pr` 이면 완료 브리핑만 내고 끝낸다. `merge`·`release` 면 `/issue-merge #<이 이슈>` 로 이어 간다. 번호를 생략하지 않는다 |
 | issue-merge 3 · 6단계 | 아래 `merge 승인` 을 따른다 |
-| issue-merge 8단계 | `merge` 면 완료 브리핑만 내고 끝낸다. `release` 면 `issue-version` 으로 이어 간다 |
+| issue-merge 8단계 | 완료 브리핑만 내고 끝낸다. close 전에 `inventory` 로 읽은 값이 후보 전부 `release` 였으면 `issue-version` 으로 이어 간다. 하나라도 `merge` 면 릴리즈하지 않는다 |
 
 검사는 하나도 건너뛰지 않는다. `guard`, `commit-check`, `issue-review`, `report-check`, `ontology-guard`, preflight, CI, critic, 통합 테스트는 그대로 돈다.
 마무리 보고에 `승인 근거` 행을 더해 `--until merge 옵션` 또는 `저장소 설정 flow.until=pr` 처럼 적는다.
 
 ## merge 승인
 
-- 이번 회차의 후보 **전부**의 `flow.until` 이 `merge`·`release` 일 때만 묻지 않는다. 하나라도 아니면 기존처럼 후보 확정과 일괄 승인을 묻는다.
-- 후보는 인자로 받은 이슈뿐이다. 다른 워크트리의 PR 을 더하지 않는다.
+- 인자로 이슈 번호를 받았고, 그 후보 **전부**의 `flow.until` 이 `merge`·`release` 일 때만 묻지 않는다. 번호 없이 부른 `/issue-merge` 이거나 하나라도 아니면 기존처럼 후보 확정과 일괄 승인을 묻는다.
+- 다른 워크트리의 PR 을 후보에 더하지 않는다.
 - 승인표와 `MERGE-BATCH` 줄은 그대로 출력하고, 질문 대신 아래로 기록한다. merge 전 누적 트리 검사가 전부 통과했을 때만 실행한다.
 
 ```bash
@@ -81,8 +83,8 @@ node <skill>/scripts/issue-start.mjs flow {issue_number} --clear
 
 ## herdr tab
 
-- 오케스트레이터가 받은 값을 이슈 tab 의 첫 프롬프트에 그대로 넘긴다: `/issue-start #N --until <값> — 이 tab 은 PR 까지만 한다`. 받은 값이 없으면 옵션을 붙이지 않는다. 저장소 설정은 tab 이 스스로 읽는다.
+- 오케스트레이터는 받은 `--until` 값을, 없으면 저장소 설정 `flow.until` 값을 이슈 tab 의 첫 프롬프트에 넘긴다: `/issue-start #N --until <값> — 이 tab 은 PR 까지만 한다`. 둘 다 없으면 옵션과 문구를 붙이지 않는다. 설정 값도 넘기는 이유는 tab 이 설정만 읽으면 이 문구를 받지 못해 tab 마다 merge 하기 때문이다.
 - 이 문구를 받은 tab 은 값이 `merge`·`release` 여도 PR 을 만들고 끝낸다. 여러 tab 이 같은 base 에 동시에 merge 하지 않게 하기 위해서다.
 - 질문 없이 끝난 이슈 tab 은 `issue-end 11단계` 질문을 띄우지 않고 `done`·`idle` 이 된다. 오케스트레이터는 PR 이 열렸는지 확인하고 `end-tab.sh --close <agent>` 로 정리한다. 중단 조건에 걸린 tab 은 평소처럼 질문으로 멈춘다.
-- 통합 tab 은 같은 기록을 `inventory` 로 읽어 묻지 않고 merge 한다. 프롬프트에 `herdr 배치` 가 있으면 `release` 여도 merge 까지만 한다.
+- 통합 tab 은 같은 기록을 `inventory` 로 읽어 묻지 않고 merge 한다. 첫 프롬프트가 승인을 물으라고 하면(`merge-launch.sh` 의 cx 프롬프트) 그대로 묻고, 오케스트레이터가 herdr-orch 6절의 확인을 거쳐 사용자 대신 답한다. 프롬프트에 `herdr 배치` 가 있으면 `release` 여도 merge 까지만 한다.
 - `release` 면 배치의 이슈가 모두 merge 된 뒤 오케스트레이터가 `issue-version` 으로 한 번만 넘어간다.
