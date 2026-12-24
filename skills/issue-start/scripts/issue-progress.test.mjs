@@ -7,6 +7,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { beginOperation, transition } from './issue-journal.mjs';
+import { withLocks } from './issue-lock.mjs';
 
 process.env.GIT_CEILING_DIRECTORIES = tmpdir();
 const SCRIPT = fileURLToPath(new URL('./issue-start.mjs', import.meta.url));
@@ -201,6 +202,35 @@ test('통합 검증 실패는 이유와 다시 닫는 순서를 내고 바로 cl
   }]);
   assert.deepEqual(by[2].map((b) => b.code), ['CLOSE_PENDING', 'RECOVERY_REQUIRED']);
   assert.equal(by[2][1].reason, '중단된 작업 issue-close (CLOSE_UNKNOWN)');
+});
+
+test('통합 검증 실패는 이번 PR 의 merge 뒤 마지막 close 기록일 때만 낸다', (t) => {
+  const f = fixture(t, batch());
+  const setPull = (number, state) => f.set({ ...batch(), issues: Object.fromEntries([issue(1)]), pulls: [pull(number, 'feat/1-a', { state })] });
+  const journal = (operationType, idempotencyKey, status, errorCode = null) => {
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 3); // 기록 순서가 시각으로 갈리게 한다
+    const op = beginOperation({ cwd: f.repo, operationType, idempotencyKey, issueId: '1' });
+    transition(transition(transition(op, 'prepared'), 'running'), status, { errorCode });
+  };
+  const failClose = () => journal('issue-close', 'issue-close:1', 'recovery-required', 'INTEGRATION_FAILED');
+  const codes = () => f.json('1').issues[0].blockers.map((b) => b.code);
+
+  setPull(10, 'MERGED');
+  journal('pr-merge', 'pr-merge:10:aaa', 'completed');
+  failClose();
+  failClose();
+  assert.deepEqual(codes(), ['INTEGRATION_FAILED'], '같은 실패를 두 번 기록해도 한 번만 낸다');
+  withLocks([{ scope: 'issue', id: 1 }], () => {
+    assert.deepEqual(codes(), ['INTEGRATION_FAILED'], '다른 명령이 이슈 lock 을 쥐어도 바로 close 하라고 하지 않는다');
+  }, { cwd: f.repo, operation: 'test' });
+  setPull(11, 'OPEN');
+  assert.deepEqual(codes(), [], '새 PR 이 열려 있으면 지난 회차의 실패다');
+  setPull(11, 'MERGED');
+  journal('pr-merge', 'pr-merge:11:bbb', 'completed');
+  assert.deepEqual(codes(), ['CLOSE_PENDING'], '새 PR 이 merge 되면 지난 회차의 실패를 세지 않는다');
+  failClose();
+  journal('issue-close', 'issue-close:1', 'recovery-required', 'COMMENT_FAILED');
+  assert.deepEqual(codes(), ['CLOSE_PENDING', 'RECOVERY_REQUIRED'], '검증을 통과시킨 뒤의 close 가 다른 이유로 멈췄다');
 });
 
 test('버전 목록 조회 실패와 빈 버전은 0% 가 아니라 exit 1 이다', (t) => {
