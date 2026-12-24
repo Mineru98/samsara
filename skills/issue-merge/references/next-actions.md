@@ -12,6 +12,8 @@
 
 ## 선택지 (순서 고정)
 
+후보 전부의 `flow.until` 이 `merge`·`release` 면 아래 선택지를 묻지 않고 `<skill>/../issue-start/references/flow-until.md` 를 따른다.
+
 형식은 `references/ask.md` 3절을 따른다.
 호출 표기는 `/` 가 정본이다. Codex 계열에서는 `$` 접두도 같은 스킬을 가리키므로, 사용자가 쓰는 접두를 그대로 따라 적는다.
 
@@ -106,4 +108,4 @@ node <skill>/scripts/issue-merge.mjs unblocked --issue <닫은 번호>   # 본�
 - **`evidence/issue-*` 브랜치 삭제.** 증거 URL 이 의존한다. 영구 보존 대상이다.
 - **통합되지 않은 워크트리 삭제.** 다음 회차 대상이다.
 - **안전 조건 없이 원격 브랜치 삭제.** 원격 작업 브랜치는 `cleanup` 이 조건(PR merge, 증거 URL 비참조, HEAD 일치)을 확인했을 때만 지운다.
-- **사용자에게 묻지 않고 다음 스킬로 넘어가기.** 이 선택은 반드시 사용자가 한다.
+- **사용자에게 묻지 않고 다음 스킬로 넘어가기.** 이 선택은 사용자가 한다. 후보 전부의 `flow.until` 이 `merge`·`release` 면 착수할 때 이미 고른 것이므로 `<skill>/../issue-start/references/flow-until.md` 를 따른다.

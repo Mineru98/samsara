@@ -39,7 +39,7 @@ import {
 } from './issue-common.mjs';
 import { createTracker, gitHost, reportStatusFailure, setTrackerStatus, validRelations } from './issue-tracker.mjs';
 import { cmdPhase, triggerIssues } from './issue-merge-phase.mjs';
-import { reportSettingsError, SettingsError } from './issue-settings.mjs';
+import { readFlowRecord, reportSettingsError, SettingsError } from './issue-settings.mjs';
 import { codexGuard, nestedRepo, trackedPaths } from './issue-merge-codex-guard.mjs';
 import { cmdResolver, codexExpected, handoffAction, recordResolverPass, resolverHandoff, withResolverHandoff } from './issue-merge-resolver.mjs';
 import { clearMergeConflictEvidence, recordMergeConflictEvidence } from './merge-conflict-evidence.mjs';
@@ -71,7 +71,7 @@ const USAGE = `사용법: node issue-merge.mjs <inventory|base-tree|plan-dir|pre
   resolver runner [--set codex|claude]
   resolver ladder [--runner codex|claude]
   resolver run --worktree <path> --step <n> --prompt-file <f> --out <f> [--runner codex|claude] [--dry-run]
-  approve --operation pr-merge --batch-file <MERGE-BATCH 줄 파일>
+  approve --operation pr-merge --batch-file <MERGE-BATCH 줄 파일> [--flow]
   approve --operation worktree-cleanup --worktree <path> [--branch <name>]
   approve --operation conflict-push --worktree <path> --critic proceed
   merge --pr <n> --head <검사한 head sha> [--method squash|merge|rebase]   승인 레코드 필요
@@ -169,6 +169,8 @@ function cmdInventory(args) {
         branch: w.branch,
         detached: w.detached,
         issue,
+        // issue-start 가 기록한 진행 범위(--until). null 이면 단계마다 묻는다.
+        flow: issue ? readFlowRecord(root, issue) : null,
         issueState: null,
         issueTitle: null,
         issueUrl: null,
@@ -1767,7 +1769,7 @@ if (!COMMANDS.includes(sub)) {
   process.exit(2);
 }
 
-const args = parseArgs(rest, ['json', 'dry-run', 'remove', 'force', 'no-status', 'continue', 'abort', 'push', 'recover']);
+const args = parseArgs(rest, ['json', 'dry-run', 'remove', 'force', 'no-status', 'continue', 'abort', 'push', 'recover', 'flow']);
 
 // 서브커맨드는 받는 옵션만 허용한다. 오타 옵션이 조용히 무시된 채 실행되지 않게 한다.
 const ALLOWED_OPTIONS = {
@@ -1777,7 +1779,7 @@ const ALLOWED_OPTIONS = {
   preflight: ['branch', 'onto', 'base'],
   unblocked: ['issue'],
   deps: ['facts'],
-  approve: ['operation', 'batch-file', 'worktree', 'branch', 'critic'],
+  approve: ['operation', 'batch-file', 'worktree', 'branch', 'critic', 'flow'],
   merge: ['pr', 'head', 'method'],
   close: ['issue', 'comment-file', 'no-status', 'integration'],
   cleanup: ['worktree', 'branch', 'head', 'force', 'dry-run', 'recover'],

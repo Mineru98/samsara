@@ -59,6 +59,8 @@ node ../issue-start/scripts/issue-start.mjs worktree <N> --slug <영문-slug> --
 WORKTREE=<경로> ORCH=codex scripts/start-tab.sh issue-<N> "#<N> start[6.1 terra]: <짧은 제목>" '$issue-start #<N>'   # → <agent> <tab> <pane> <status>
 ```
 
+사용자가 `--until <값>` 을 줬으면 첫 프롬프트를 `'$issue-start #<N> --until <값> — 이 tab 은 PR 까지만 한다'` 로 보낸다. 규칙은 issue-start `references/flow-until.md` 의 `herdr tab`.
+
 이슈 tab 은 워크트리를 먼저 만들고 그 워크트리 workspace 에 연다(#590). slug·실패 시 대체·정리는 `references/tab-launch.md` 의 `첫 프롬프트 기동·재시도` 를 따른다.
 
 `ORCH=codex` 일 때 `start-tab.sh` 의 기본 실행 명령은 `cx --mode=dev --model gpt-6.1-terra -c model_reasoning_effort=high` 다. 다른 모델로 띄울 때만 `LAUNCH="<명령>"` 을 앞에 붙인다.

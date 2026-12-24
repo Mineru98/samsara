@@ -219,6 +219,45 @@ test('승인한 PR·head 는 lock·Journal 을 거쳐 merge 되고 postcondition
   }
 });
 
+test('#618 approve --flow 는 merge 까지 정한 이슈의 PR 만 기록하고 근거를 승인 레코드에 남긴다', () => {
+  const w = world();
+  try {
+    const file = path.join(w.tmp, 'flow-batch.txt');
+    writeFileSync(file, `MERGE-BATCH pr=#42 head=${w.head()} preflight=clean ci=success critic=proceed\n`);
+    const approve = () => w.cli('approve', '--operation', 'pr-merge', '--batch-file', file, '--flow');
+    const flows = path.join(w.commonDir, 'samsara', 'flows');
+    const record = (issue, until, body = issue) => {
+      mkdirSync(flows, { recursive: true });
+      writeFileSync(path.join(flows, `${issue}.json`), JSON.stringify({ schemaVersion: 1, issue: body, until, source: 'option', recordedAt: 't' }));
+    };
+    const refused = (why) => {
+      const r = approve();
+      assert.equal(r.code, HELD, why);
+      assert.equal(r.json.recorded, false, why);
+      assert.deepEqual(r.json.refused, [{ pr: 42, refused: 'FLOW_NOT_APPROVED' }], why);
+    };
+    refused('기록 없음');
+    record(8, 'merge');
+    refused('다른 이슈의 기록');
+    record(7, 'pr');
+    refused('pr 까지만 정함');
+    record(7, 'merge', 8);
+    refused('내용이 다른 이슈를 가리키는 기록');
+    assert.equal(w.merge().json.holdCode, 'MERGE_APPROVAL_REQUIRED');
+
+    for (const until of ['release', 'merge']) {
+      record(7, until);
+      const a = approve();
+      assert.equal(a.code, 0, a.stderr);
+      assert.equal(a.json.approvalChannel, `issue-merge approve --flow: #7 until=${until} (option, t)`);
+    }
+    assert.equal(w.merge().json.merged, true);
+    assert.equal(w.cli('approve', '--operation', 'worktree-cleanup', '--worktree', w.wt, '--flow').code, 2);
+  } finally {
+    w.done();
+  }
+});
+
 test('T32 merge 뒤 통합 검증이 실패하면 close 가 이슈를 닫지 않고 recovery-required 로 남기며, 재검증 통과 뒤에만 닫는다', () => {
   const w = world();
   try {

@@ -60,7 +60,7 @@ import { gateAction } from './issue-ontology.mjs';
 import { runCommitCheckCli, scanMirror, SCANNERS } from './commit-check.mjs';
 import { runBranchPushCli } from './issue-history.mjs';
 import { withLocks } from './issue-lock.mjs';
-import { reportSettingsError } from './issue-settings.mjs';
+import { readFlowRecord, reportSettingsError } from './issue-settings.mjs';
 import { redact } from './issue-redact.mjs';
 
 const USAGE = `사용법: node issue-end.mjs <context|init|commit|mirror|urls|report-check|pr-body-check|ontology-guard|commit-check|branch-push|pure-tree|sync-base|status> [options]
@@ -211,6 +211,8 @@ function cmdContext(args) {
     baseBranch: base,
     onBaseBranch: branch === base,
     issue,
+    // issue-start 가 기록한 진행 범위(--until). null 이면 단계마다 묻는다.
+    flow: issue ? readFlowRecord(root, issue) : null,
     issueSource: args.issue ? 'argument' : issue ? 'branch-name' : null,
     evidenceKey: key,
     evidenceDir: evidenceRel(root, key),
