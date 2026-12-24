@@ -15,8 +15,10 @@ const providerCli = `
   console.log(JSON.stringify(p.remove(p.planRemove(args))));
 `;
 const lookupCalls = [['status', '--json'], ['workspace', 'list']];
+const agentCalls = [...lookupCalls, ['agent', 'list']];
+const closeCalls = [...agentCalls, ['workspace', 'close', 'w7']];
 
-function fixture(t, { kind = 'provider', running = true, matchingIds = ['w7'] } = {}) {
+function fixture(t, { kind = 'provider', running = true, matchingIds = ['w7'], agents = [], closeFails = false } = {}) {
   const dir = mkdtempSync(path.join(realpathSync(tmpdir()), 'worktree-herdr-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const repo = path.join(dir, 'repo');
@@ -35,6 +37,7 @@ function fixture(t, { kind = 'provider', running = true, matchingIds = ['w7'] } 
     worktree('w3', target, false),
     { workspace_id: 'w4', name: path.basename(target) },
     worktree('w8', target, true, path.join(dir, 'other-repo', '.git')),
+    worktree('w1', repo, false),
     ...matchingIds.map((id) => worktree(id, target)),
   ];
   writeFileSync(path.join(bin, 'herdr'), `#!${process.execPath}
@@ -45,6 +48,10 @@ if (args.join(' ') === 'status --json') {
   console.log(${JSON.stringify(JSON.stringify({ server: { running } }))});
 } else if (args.join(' ') === 'workspace list' && !existsSync(${JSON.stringify(target)})) {
   console.log(${JSON.stringify(JSON.stringify({ result: { workspaces } }))});
+} else if (args.join(' ') === 'agent list' && ${JSON.stringify(agents)}) {
+  console.log(${JSON.stringify(JSON.stringify({ result: { agents: agents?.map((agent) => ({ cwd: target, ...agent })) } }))});
+} else if (args.join(' ') === 'workspace close w7' && !${closeFails} && !existsSync(${JSON.stringify(target)})) {
+  console.log('{}');
 } else {
   console.error('unexpected Herdr command or worktree still exists');
   process.exitCode = 1;
@@ -78,22 +85,22 @@ if (args.join(' ') === 'status --json') {
 }
 
 for (const kind of ['provider', 'pure', 'base']) {
-  test(`${kind} 제거 뒤 연결 Herdr workspace를 닫지 않고 수동 종료를 stderr로 안내한다`, (t) => {
+  test(`${kind} 제거 뒤 연결 Herdr workspace만 닫는다`, (t) => {
     const f = fixture(t, { kind });
-    if (kind === 'pure') f.env.HERDR_WORKSPACE_ID = 'w7';
     const result = f.remove();
     assert.equal(result.status, 0, result.stderr);
     const output = JSON.parse(result.stdout);
     if (kind === 'provider') {
       assert.equal(output.status, 'ok');
       assert.equal(output.worktreeRemoved, true);
+      assert.deepEqual(output.herdrWorkspace, { id: 'w7', closed: true, reason: null });
     } else {
       assert.deepEqual(output, { removed: true, path: f.target });
     }
     assert.equal(f.registered(), false);
     assert.equal(existsSync(f.target), false);
-    assert.deepEqual(f.calls(), lookupCalls, result.stderr);
-    assert.deepEqual(result.stderr.match(/herdr workspace close [^\r\n]+/g), ['herdr workspace close w7']);
+    assert.deepEqual(f.calls(), closeCalls, result.stderr);
+    assert.doesNotMatch(result.stderr, /Herdr/);
   });
 }
 
@@ -108,23 +115,56 @@ test('Git이 pure-tree 제거를 거부하면 워크트리를 보존하고 Herdr
   assert.doesNotMatch(result.stderr, /herdr workspace close/);
 });
 
+for (const [name, options, reason, expectedCalls = agentCalls] of [
+  ['작업 중인 agent', { agents: [{ workspace_id: 'w7', agent_status: 'working' }] }, '작업 중인 agent 가 있음(working)'],
+  ['질문에서 멈춘 agent', { agents: [{ workspace_id: 'w7', agent_status: 'idle' }, { workspace_id: 'w7', agent_status: 'blocked' }] }, '작업 중인 agent 가 있음(blocked)'],
+  ['상태를 모르는 agent', { agents: [{ workspace_id: 'w7', agent_status: 'unknown' }] }, '작업 중인 agent 가 있음(unknown)'],
+  ['agent 조회 실패', { agents: null }, 'agent 상태를 읽지 못함'],
+  ['정리를 실행한 workspace', { own: 'w7' }, '지금 이 명령을 실행한 workspace 임', lookupCalls],
+  ['일치하는 연결 workspace가 여러 개', { matchingIds: ['w7', 'w9'] }, '연결된 workspace 가 2개라 하나로 특정하지 못함', lookupCalls],
+  ['닫기 실패', { closeFails: true }, /^닫기 실패: /, closeCalls],
+  ['셸 구문이 섞인 ID', { matchingIds: ['w7;id'] }, 'workspace ID 형식을 알 수 없음', lookupCalls],
+  ['옵션처럼 보이는 ID', { matchingIds: ['--help'] }, 'workspace ID 형식을 알 수 없음', lookupCalls],
+  ['개행이 포함된 ID', { matchingIds: ['w7\n'] }, 'workspace ID 형식을 알 수 없음', lookupCalls],
+]) {
+  test(`${name}: 워크트리는 제거하고 workspace는 닫지 않고 알린다`, (t) => {
+    const f = fixture(t, options);
+    if (options.own) f.env.HERDR_WORKSPACE_ID = options.own;
+    const result = f.remove();
+    assert.equal(result.status, 0, result.stderr);
+    const output = JSON.parse(result.stdout);
+    assert.equal(output.status, 'ok');
+    assert.equal(f.registered(), false);
+    assert.equal(output.herdrWorkspace.closed, false);
+    if (reason instanceof RegExp) assert.match(output.herdrWorkspace.reason, reason);
+    else assert.equal(output.herdrWorkspace.reason, reason);
+    assert.deepEqual(f.calls(), expectedCalls, result.stderr);
+    assert.match(result.stderr, /! Herdr workspace를 닫지 않았다: /);
+  });
+}
+
+test('workspace의 agent가 끝났으면 닫고, 다른 workspace에서 이 워크트리를 cwd로 도는 agent는 막지 않는다', (t) => {
+  const f = fixture(t, { agents: [{ workspace_id: 'w7', agent_status: 'done' }, { workspace_id: 'w1', agent_status: 'working' }] });
+  const result = f.remove();
+  assert.equal(JSON.parse(result.stdout).herdrWorkspace.closed, true, result.stderr);
+  assert.deepEqual(f.calls(), closeCalls);
+});
+
 for (const [name, options, expectedCalls = lookupCalls] of [
-  ['경로, 연결 여부 또는 저장소가 다른 workspace만 있음', { matchingIds: [] }],
-  ['일치하는 연결 workspace가 여러 개', { matchingIds: ['w7', 'w9'] }],
-  ['셸 구문이 섞인 ID', { matchingIds: ['w7;id'] }],
-  ['옵션처럼 보이는 ID', { matchingIds: ['--help'] }],
-  ['개행이 포함된 ID', { matchingIds: ['w7\n'] }],
+  // 이슈 tab 이 메인 체크아웃 workspace(w1) 안에서 워크트리를 cwd 로 도는 경우다.
+  ['메인 체크아웃·다른 경로·다른 저장소의 workspace만 있음', { matchingIds: [], agents: [{ workspace_id: 'w1', agent_status: 'done' }] }],
   ['서버 중지', { running: false }, [['status', '--json']]],
   ['비활성 환경', { disabled: true }, []],
 ]) {
-  test(`${name}: 수동 종료를 안내하지 않는다`, (t) => {
+  test(`${name}: 아무 workspace도 닫지 않는다`, (t) => {
     const f = fixture(t, options);
     if (options.disabled) f.env.SAMSARA_DISABLE_HERDR = '1';
     const result = f.remove();
     assert.equal(result.status, 0, result.stderr);
     assert.equal(JSON.parse(result.stdout).status, 'ok');
+    assert.equal(JSON.parse(result.stdout).herdrWorkspace, null);
     assert.equal(f.registered(), false);
     assert.deepEqual(f.calls(), expectedCalls, result.stderr);
-    assert.doesNotMatch(result.stderr, /Herdr|herdr workspace close/);
+    assert.doesNotMatch(result.stderr, /Herdr/);
   });
 }

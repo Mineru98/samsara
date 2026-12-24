@@ -724,10 +724,11 @@ function githubTracker(root, cfg) {
       return { ok: r.code === 0, err: r.code === 0 ? null : redact(r.err || r.out || `gh exit ${r.code}`) };
     },
 
-    issueList({ state = 'open', limit = 50, search, fields } = {}) {
+    issueList({ state = 'open', limit = 50, search, label, fields } = {}) {
       const f = fields ?? 'number,title,labels,url,createdAt';
       const args = repoArgs(['issue', 'list', '--state', state, '--limit', String(limit), '--json', f]);
       if (search) args.push('--search', search);
+      if (label) args.push('--label', label);
       const j = ghJson(args, opts);
       const list = Array.isArray(j) ? j.map(normalize) : null;
       return list?.every(Boolean) ? list : null;
@@ -1091,11 +1092,12 @@ function jiraTracker(cfg) {
       return { unsupported: true, provider: 'jira' };
     },
 
-    issueList({ state = 'open', limit = 50, search } = {}) {
+    issueList({ state = 'open', limit = 50, search, label } = {}) {
       const clauses = [`project = ${projectKey}`];
       if (state === 'open') clauses.push('statusCategory != Done');
       else if (state === 'closed') clauses.push('statusCategory = Done');
       if (search) clauses.push(`text ~ ${JSON.stringify(search)}`);
+      if (label) clauses.push(`labels = ${JSON.stringify(sanitizeJiraLabel(label).label)}`);
       const jql = `${clauses.join(' AND ')} ORDER BY created DESC`;
       const r = call(
         'GET',

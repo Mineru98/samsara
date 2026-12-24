@@ -1,0 +1,56 @@
+## 설정·옵션 없음
+$ issue-start flow 59
+✗ 알 수 없는 명령: flow
+
+사용법:
+  node issue-start.mjs fetch <issue-number> [--repo <owner/name>] [--allow-pending-predecessors]
+exit=2
+
+## 옵션 merge
+$ issue-start flow 59 --until merge
+✗ 알 수 없는 명령: flow
+
+사용법:
+  node issue-start.mjs fetch <issue-number> [--repo <owner/name>] [--allow-pending-predecessors]
+exit=2
+
+## 잘못된 값
+$ issue-start flow 59 --until deploy
+✗ 알 수 없는 명령: flow
+
+사용법:
+  node issue-start.mjs fetch <issue-number> [--repo <owner/name>] [--allow-pending-predecessors]
+exit=2
+
+## 저장소 설정 pr
+$ issue-start flow 60
+✗ 알 수 없는 명령: flow
+
+사용법:
+  node issue-start.mjs fetch <issue-number> [--repo <owner/name>] [--allow-pending-predecessors]
+exit=2
+
+## 저장소 설정 pr + 옵션 release
+$ issue-start flow 60 --until release
+✗ 알 수 없는 명령: flow
+
+사용법:
+  node issue-start.mjs fetch <issue-number> [--repo <owner/name>] [--allow-pending-predecessors]
+exit=2
+
+## 저장소 설정 release
+$ issue-start flow 61
+✗ 알 수 없는 명령: flow
+
+사용법:
+  node issue-start.mjs fetch <issue-number> [--repo <owner/name>] [--allow-pending-predecessors]
+exit=2
+
+## 승인 근거 옵션
+$ issue-merge approve --operation pr-merge --flow
+✗ approve 가 받지 않는 옵션이다: --flow (받는 옵션: --operation --batch-file --worktree --branch --critic)
+
+사용법: node issue-merge.mjs <inventory|base-tree|plan-dir|preflight|resolve|resolver|ci|approve|merge|close|unblocked|deps|candidates|schedule|status|cleanup|phase> [options]
+
+exit=2
+

@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "issue": 622,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "70cb48ad78d2a313e186ac09b785f4503037aff4",
+  "reviewedSha": "e2cbdf0309dff806f2ec582c4c1a95731cefc5ba",
+  "coverage": {
+    "total_files": 13,
+    "reviewed_files": 5,
+    "skipped_files": [
+      {
+        "path": "skills/issue-create/scripts/issue-tracker.mjs",
+        "reason": "69fdf7fe 에서 리뷰했고 이후 변경 없음"
+      },
+      {
+        "path": "skills/issue-end/scripts/issue-tracker.mjs",
+        "reason": "69fdf7fe 에서 리뷰했고 이후 변경 없음"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-tracker.mjs",
+        "reason": "69fdf7fe 에서 리뷰했고 이후 변경 없음"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-observe.mjs",
+        "reason": "69fdf7fe 에서 리뷰했고 이후 변경 없음"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-observe.test.mjs",
+        "reason": "69fdf7fe 에서 리뷰했고 이후 변경 없음"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-start.mjs",
+        "reason": "69fdf7fe 에서 리뷰했고 이후 변경 없음"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-tracker.mjs",
+        "reason": "69fdf7fe 에서 리뷰했고 이후 변경 없음"
+      },
+      {
+        "path": "tools/shared/issue-tracker.mjs",
+        "reason": "69fdf7fe 에서 리뷰했고 이후 변경 없음"
+      }
+    ]
+  },
+  "findings": [
+    {
+      "path": "skills/issue-start/scripts/issue-progress.mjs",
+      "start_line": 71,
+      "end_line": 75,
+      "category": "bug",
+      "severity": "low",
+      "content": "PR 목록을 읽지 못하면 지난 회차의 통합 검증 실패를 이번 실패로 단정한다. 이때 pullFor 는 { number: null, state: 'unknown' } 을 돌려주므로 OPEN 검사를 지나고, `pr-merge:null:` 기록이 없어 '이 이슈의 마지막 close 기록' 판정으로 넘어간다. scheduler 의 integrationFailure 는 항상 PR 번호를 아는 상태에서 불리므로 이 경우가 없다. 재현: PR #10 merge → INTEGRATION_FAILED 기록 → 새 PR #11 이 열려 있거나 pr-merge:11 기록과 함께 merge 된 상태에서 PR 목록 조회만 실패시키면, 정상 조회 때는 나오지 않던 INTEGRATION_FAILED 와 `close --integration passed` 안내가 나온다. sources.pulls 는 unknown 으로 표시되고 close 명령이 승인·회차를 다시 검사하므로 잘못 닫히지는 않지만 안내가 틀린다. PR 상태가 unknown 이면 어느 회차의 실패인지 확인하지 못했다고 적고, PR 을 다시 조회하라고 안내하는 편이 맞다."
+    },
+    {
+      "path": "skills/issue-start/scripts/issue-progress.test.mjs",
+      "start_line": 207,
+      "end_line": 233,
+      "category": "test",
+      "severity": "low",
+      "content": "scheduler 와 일부러 중복한 규칙 가운데 '기준은 그 PR 의 가장 이른 merge 기록' 을 확인하는 단언이 없다. 이 테스트에는 PR 마다 pr-merge 기록이 하나뿐이라, 구현의 find 를 findLast 로 바꿔도 통과한다. 그러면 실패 기록 뒤에 같은 PR 의 merge 를 다시 실행해 기록이 하나 더 생겼을 때 실패가 사라지고 CLOSE_PENDING 이 나온다(현재 구현은 이 경우를 올바르게 처리하는 것을 실행해 확인했다). 실패 기록 뒤 `pr-merge:10:` 기록을 하나 더 남기고도 INTEGRATION_FAILED 가 유지되는지 단언을 추가한다. PR 목록 조회 실패(unknown)와 merge 없이 닫힌 새 PR(CLOSED) 경우도 다루지 않는다."
+    }
+  ]
+}

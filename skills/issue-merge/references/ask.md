@@ -294,5 +294,5 @@ issue-merge.mjs inventory  출력의 worktrees[].display / excluded[].display
 ## 완료 브리핑 — 8단계 선택지 앞에 먼저 낸다
 
 8단계에서 다음 행동 4지선다(3절 질문 블록)를 묻기 **직전에**, 방금 끝낸 통합의 전모를 위 표로 한 번 렌더링한다.
-브리핑 표는 질문을 대체하지 않는다 — 표를 낸 다음 곧바로 4지선다를 제시한다.
+브리핑 표는 질문을 대체하지 않는다 — 표를 낸 다음 곧바로 4지선다를 제시한다. 묻지 않는 경우는 `references/next-actions.md` 에 있다.
 표 값은 새로 조회하지 않고 `inventory` 출력(`issueUrl` / `display`)과 이번 회차의 merge · close · 통합 테스트 결과를 그대로 쓴다.

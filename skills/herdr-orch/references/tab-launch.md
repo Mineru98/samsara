@@ -22,6 +22,13 @@ node ../issue-start/scripts/issue-start.mjs worktree <N> --slug <영문-slug> --
 WORKTREE=<경로> scripts/start-tab.sh issue-<N> "#<N> start: <짧은 제목>" "/issue-start #<N>"
 ```
 
+실행 명령과 공통 지시(#621). 키와 값은 `docs/configuration.md` 의 `하위 세션 실행 설정` 에 있다.
+
+- 실행 명령은 `LAUNCH` → 저장소·사용자 설정 `session.start`(agent 이름이 `merge-` 로 시작하면 `session.merge`) → 기본값 순서다. 사용자가 이번에 도구나 모델을 지정했으면 `LAUNCH` 로 넘긴다. 저장된 설정과 같은 모드·모델을 프롬프트에 다시 적지 않는다.
+- 설정이나 `LAUNCH` 가 도구를 정하면 `/issue-…` 와 `$issue-…` 의 첫 글자도 그 도구에 맞게 바꾼다.
+- 저장소 설정의 `session.instructions`(공통 지시 파일)·`git.baseBranch`·`merge.noCi` 는 `start-tab.sh` 가 첫 프롬프트 끝에 한 번 붙인다. 호출하는 쪽에서 같은 내용을 덧붙이지 않는다. 합친 프롬프트가 700자를 넘으면 아래 긴 슬래시 프롬프트 규칙을 그대로 따른다.
+- 설정값이 잘못됐거나 공통 지시 파일이 없거나 저장소 밖이면 workspace 와 tab 을 열지 않고 `✗ <원인>` 과 exit 1 로 끝난다. 원인을 사용자에게 알리고 설정이나 파일을 고친 뒤 다시 실행한다.
+
 이슈 tab 은 워크트리를 먼저 만들고 그 워크트리 workspace 에 연다(#590).
 
 - slug 는 이슈 제목을 영문 kebab-case 로 줄여 정한다(`issue-start` 의 `--slug` 와 같은 규칙). `--no-status` 는 진행 상태 라벨을 tab 안의 `/issue-start` 가 옮기게 둔다.
@@ -31,7 +38,7 @@ WORKTREE=<경로> scripts/start-tab.sh issue-<N> "#<N> start: <짧은 제목>" "
 - `fetch`·`worktree` 가 0 이 아니면 워크트리를 만들지 않은 것이다(착수 게이트, 배치 미정, `RECOVERY_HOLD` 등). 마지막 오류 줄을 사용자 보고에 적고 `WORKTREE=` 없이 `start-tab.sh` 를 실행한다. tab 은 예전처럼 이 workspace 에 생기고, tab 안의 `/issue-start` 가 같은 사유를 사용자에게 묻는다.
 - `start-tab.sh` 가 `워크트리 workspace 를 열지 못해` 로 exit 1 이면 tab 은 만들지 않았다. 원인을 보고하고 `WORKTREE=` 없이 한 번 다시 실행한다. tab 생성 실패는 이번에 연 workspace 만 닫는다. 앞의 `worktree` 가 이미 연 workspace 는 남기고, 메시지에 그 id 와 `herdr workspace close <id>` 를 적는다. 남은 workspace 는 사용자에게 알리고 닫을지 묻는다.
 - 워크트리는 오케스트레이터가 이번 작업에서 만든 폴더다. 폴더 신뢰 화면(`TRUST_PROMPT`)이 뜨면 SKILL.md 의 규칙대로 묻지 않고 신뢰한다.
-- herdr 0.9.5 는 마지막 tab 을 닫으면 workspace 도 닫는다. 그래서 워크트리 workspace 의 마지막 tab 은 닫지 않고 `end-tab.sh` 로 agent 만 종료해 빈 셸로 둔다(#613). workspace 는 자동으로 닫지 않고, 워크트리 정리 때 `herdr workspace close <id>` 안내만 한다.
+- herdr 0.9.5 는 마지막 tab 을 닫으면 workspace 도 닫는다. 그래서 워크트리 workspace 의 마지막 tab 은 닫지 않고 `end-tab.sh` 로 agent 만 종료해 빈 셸로 둔다(#613). workspace 는 `issue-merge cleanup` 이 워크트리를 실제로 제거한 뒤에 닫는다. 작업 중인 agent 가 있으면 닫지 않고 알린다.
 - 감시 tab·watchdog·merge tab 은 지금처럼 오케스트레이터 workspace 에 둔다. watchdog 은 이 저장소의 워크트리를 cwd 로 도는 agent 도 `[에이전트]` 에 센다.
 
 출력의 마지막 칸과 exit 로 결과를 가린다. `working` 이면 다시 보내지 않는다. 재기동이 필요하면 화면과 상태를 확인하고 실패한 tab 만 `scripts/end-tab.sh --close <agent>` 로 정리한 뒤(워크트리 workspace 의 마지막 tab 이면 agent 만 종료하고, `start-tab.sh` 가 그 tab 을 다시 쓴다), 처음과 같은 환경(`ORCH`·`LAUNCH`)과 인자로 `start-tab.sh` 를 다시 실행한다. 기존 pane 에 첫 프롬프트나 제출용 Enter 를 직접 보내지 않는다. 그래야 재시도에도 중복 기동 방지, 긴 입력 분리, 차단 상태와 붙여넣기 표시 검사가 적용된다.
@@ -86,6 +93,8 @@ agent 여러 개를 한 번에 넘길 수 있다. 하나라도 이벤트가 나�
 15초마다 상태를 찍고 `blocked | idle | done | gone` 이 되면 `EVENT <agent> <state>` 를 남기고 끝난다.
 알림을 받으면 아래 3·4 로 처리하고, 계속 돌아야 하면 감시기를 다시 띄운다.
 ## 15초 감시
+
+`EVENT` 가 나올 때마다(blocked·idle·done·gone) `node ../issue-start/scripts/issue-start.mjs progress --version <X.Y.Z>`(버전이 없는 묶음이면 이슈 번호 목록)를 실행해 출력 첫 줄을 그대로 사용자에게 알린다. 실패하면 완료율을 짐작하지 않고 `확인 못 함` 이라고 알린다.
 
 이 pane 이 멈추거나 사라지는 경우는 0 에서 연 감시 tab(`/issue-watch`)이 맡는다. 감시 결과는 `.issue/watchdog/status.txt` 로 읽는다.
 

@@ -1,0 +1,39 @@
+## 설정·옵션 없음
+$ issue-start flow 59
+FLOW_UNTIL=
+FLOW_SOURCE=none
+exit=0
+
+## 옵션 merge
+$ issue-start flow 59 --until merge
+FLOW_UNTIL=merge
+FLOW_SOURCE=option
+exit=0
+
+## 잘못된 값
+$ issue-start flow 59 --until deploy
+✗ FLOW_UNTIL_INVALID: --until — "deploy" 는 허용되지 않는다 (가능: pr, merge, release) — 값을 고친 뒤 다시 실행한다
+exit=1
+
+## 저장소 설정 pr
+$ issue-start flow 60
+FLOW_UNTIL=pr
+FLOW_SOURCE=repo
+exit=0
+
+## 저장소 설정 pr + 옵션 release
+$ issue-start flow 60 --until release
+FLOW_UNTIL=release
+FLOW_SOURCE=option
+exit=0
+
+## 저장소 설정 release
+$ issue-start flow 61
+✗ SETTINGS_INVALID: <tmp>/repo/.issue/settings.json — flow.until: release 는 저장소 기본값으로 둘 수 없다. 태그와 릴리즈는 되돌리기 어려워 실행할 때 --until release 로만 받는다 — 설정 파일에서 그 값을 고치거나 지운 뒤 다시 실행한다
+exit=1
+
+## 승인 근거 옵션
+$ issue-merge approve --operation pr-merge --flow
+✗ --batch-file none 를 읽지 못했다: 파일이 없다. MERGE-BATCH 줄을 저장한 파일 경로를 확인한다.
+exit=1
+

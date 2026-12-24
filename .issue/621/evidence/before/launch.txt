@@ -1,0 +1,50 @@
+## 설정 없음
+exit 0
+tab 생성: 1
+실행 명령: cc --mode=dev --model=opus
+첫 프롬프트: /issue-start #59
+
+## session.start 와 session.instructions 설정
+exit 0
+tab 생성: 1
+실행 명령: cc --mode=dev --model=opus
+첫 프롬프트: /issue-start #59
+
+## LAUNCH 를 직접 줌
+exit 0
+tab 생성: 1
+실행 명령: cc --mode=dev --model=fable
+첫 프롬프트: /issue-start #59
+
+## 공통 지시 파일 없음
+exit 0
+tab 생성: 1
+실행 명령: cc --mode=dev --model=opus
+첫 프롬프트: /issue-start #59
+
+## 공통 지시 파일이 저장소 밖
+exit 0
+tab 생성: 1
+실행 명령: cc --mode=dev --model=opus
+첫 프롬프트: /issue-start #59
+
+## 공통 지시 파일이 밖을 가리키는 심볼릭 링크
+exit 0
+tab 생성: 1
+실행 명령: cc --mode=dev --model=opus
+첫 프롬프트: /issue-start #59
+
+## model 에 셸 명령을 넣음
+exit 0
+tab 생성: 1
+실행 명령: cc --mode=dev --model=opus
+첫 프롬프트: /issue-start #59
+
+## merge-launch: session.merge 설정
+exit 0
+LADDER=cc
+RUNG=1/2
+CODEX_REMAINING=unknown
+LAUNCH=cc --mode=dev --model=opus --effort=high
+PROMPT=/issue-merge #59 #61 — herdr 배치 참고 리뷰 표는 issue-merge references/verify-and-close.md의 herdr 배치 참고 표시 절차를 따른다. claim 응답이 전달되지 않아 승인표 밖 배치 PR 범위는 미확인이다.
+

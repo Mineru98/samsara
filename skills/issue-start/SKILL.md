@@ -36,6 +36,7 @@ description: GitHub 이슈 번호로 착수해 워크트리에서 구현·커밋
     <always>references/implementation.md — 구현과 무확인 커밋 규칙</always>
     <always>`issue-review` 스킬 — 8.5단계 코드 리뷰. 구현 커밋 뒤, after 캡처 전에 부른다</always>
     <always>references/evidence-capture.md — 전후 캡처·바운딩 박스·미러 커밋·이슈 코멘트</always>
+    <always>references/flow-until.md — `--until`: 정한 단계까지 묻지 않고 진행</always>
     <always>references/next-actions.md — 마무리 뒤 다음 행동 4지선다</always>
     <always>references/visual-decision.md — 시각적 결정이 걸린 질문 직전에 읽는다: 시안 → 링크 본문 → AskUserQuestion</always>
   </routing>
@@ -85,7 +86,7 @@ description: GitHub 이슈 번호로 착수해 워크트리에서 구현·커밋
   </reporting>
 
   <next>
-    끝날 때는 항상 다음에 무엇을 할지 골라 준다. references/next-actions.md 의 4지선다를 그대로 쓴다.
+    끝나면 references/next-actions.md 의 4지선다로 다음 행동을 고르게 한다. `FLOW_UNTIL` 이 있으면 묻지 않고 flow-until.md 를 따른다.
   </next>
 </skill>
 
@@ -180,7 +181,7 @@ Codex 미등록: 기본 에이전트에 `<skill>/agents/roles/neji-verifier.toml
 
 ## 0단계 — 인자 분기와 전제 확인
 
-`$ARGUMENTS` 를 먼저 분류한다.
+`$ARGUMENTS` 에서 `--until <값>` 과 `— 이 tab 은 …` 문구를 떼고 분류한다.
 
 ```text
 /(^|\D)(\d{1,6})\s*$/ 또는 /issues\/(\d+)/ 매치  →  이슈 번호 경로 (아래 1단계로)
@@ -200,21 +201,21 @@ git rev-parse --show-toplevel
 
 provider 별 메모: `references/operations.md`.
 
-
 ## 1단계 — 체크리스트 생성
 
 TodoWrite 로 아래 14개를 만든다. **단계가 끝날 때마다 즉시 완료로 갱신한다.**
 
 **항목 원문은 먼저 `references/operations.md` 에서 읽는다.**
 
-
 ## 2단계 — 이슈 수집
 
 ```bash
-node <skill>/scripts/issue-start.mjs fetch {issue_number}
+node <skill>/scripts/issue-start.mjs flow {issue_number} [--until <값>] --dry-run \
+  && node <skill>/scripts/issue-start.mjs fetch {issue_number} \
+  && node <skill>/scripts/issue-start.mjs flow {issue_number} [--until <값>]
 ```
 
-`fetch` 또는 `worktree`가 `DUPLICATE_START_HOLD`로 멈추면 새 작업을 만들지 않는다. AskUserQuestion으로 기존 PR·브랜치에서 이어갈지, 착수를 중단할지 묻는다. 조회 실패면 연결을 확인하고 다시 실행한다.
+`fetch`·`worktree`가 `DUPLICATE_START_HOLD`로 멈추면 새 작업을 만들지 않고 AskUserQuestion으로 기존 PR·브랜치에서 이어갈지, 중단할지 묻는다. 조회 실패면 연결을 확인하고 다시 실행한다.
 
 세부는 `references/issue-collection.md`.
 
@@ -247,7 +248,7 @@ node <skill>/scripts/issue-start.mjs fetch {issue_number}
 
 `references/worktree.md` 를 따른다. 배치 방식이 정해지지 않았으면 여기서 딱 한 번 묻고 고정한다.
 
-워크트리가 서면 스크립트가 진행 상태를 `status:in-process` 로 옮긴다. 코드가 돌아가기 시작했다는 뜻이다.
+워크트리가 서면 스크립트가 진행 상태를 `status:in-process` 로 옮긴다.
 
 `worktree` 가 exit 5(`BASE_PATHS_MISSING=`)로 빠지면 기준 브랜치 기록이 낡은 것이다. `references/worktree.md` 의 `기록이 낡았을 때` 대로 묻고 다시 실행한다.
 
@@ -259,7 +260,7 @@ node <skill>/scripts/issue-start.mjs fetch {issue_number}
 
 ## 6단계 — before 캡처
 
-**워크트리를 만든 직후, 파일을 하나도 고치기 전에** 찍는다. 이 순간의 워크트리는 정의상 pure 하다.
+**워크트리를 만든 직후, 파일을 하나도 고치기 전에** 찍는다.
 환경 준비를 켠 저장소면 준비가 completed 로 끝난 뒤에 찍는다. `capture.mjs` 는 그 전이면 `BEFORE_BLOCKED=<코드>` · exit 9 로 찍지 않는다.
 화면이 아닌 before 증거(측정 원본)는 먼저 `issue-start.mjs environment {issue_number} --check` 가 `BEFORE_GATE=ok` 인지 본다.
 세부는 `references/evidence-capture.md`.
@@ -347,8 +348,6 @@ exit 5 면 `errors` 대로 `comment.md` 를 고쳐 다시 검사하고, exit 6 �
 
 ## 12단계 — 메인 체크아웃 최신화
 
-증거는 임시 워크트리에서 기본 브랜치로 곧장 올라갔다. 사용자의 메인 폴더는 그 커밋을 아직 모른다.
-
 ```bash
 node <skill>/scripts/issue-start.mjs sync-base
 ```
@@ -357,7 +356,7 @@ node <skill>/scripts/issue-start.mjs sync-base
 
 ## 13단계 — 다음 행동
 
-`references/next-actions.md` 의 4지선다를 그대로 제시한다.
+`<next>` 를 따른다.
 
 ## 마무리 보고
 

@@ -1,0 +1,10 @@
+버전      progress(닫힘/전체 백분율)   gh issue list(닫힘/전체)   일치
+0.4.13    0/8 0%    0/8    True
+0.4.12    2/2 100%    2/2    True
+0.4.11    4/4 100%    4/4    True
+0.4.10    3/3 100%    3/3    True
+
+사람용 조회 3회 전후 비교(다른 세션이 동시에 바꾼 값도 차이로 잡힌다)
+이슈 state·라벨·updatedAt: 그대로
+PR state·updatedAt: 그대로
+git status: 그대로

@@ -27,6 +27,7 @@ herdr status                  # server running, endpoint_compatible: yes
 - 선행 이슈가 없는 이슈만 지금 tab 으로 연다. 선행 이슈가 있으면 그 PR 이 merge 된 뒤에 연다. 사용자에게 묻지 않는다.
 - 예(이 저장소): 1파 #71 #66 #70 #67 #64 → #71 merge 후 #69 · #66·#70 merge 후 #65 → 마지막 #72.
 - 한 번에 열 tab 수는 독립 이슈 수만큼(실측 5개 동시 착수).
+- `--until`·flow 기록·저장소 `flow.until` 이 있으면 먼저 issue-start `references/flow-until.md` 의 `herdr tab` 을 읽는다.
 
 ### 감시 tab — 배치마다 하나 [검증: 실제 herdr 에서 STARTED · EXISTS · watchdog 종료 뒤 tab 소멸 실측 #234]
 
@@ -81,7 +82,7 @@ codex 새 버전이 나오면 `cx` 가 시작할 때 "Update available! <현재>
 scripts/watch.sh --interval 15 issue-<N> [issue-<M> ...]   # run_in_background
 ```
 
-감시기 동작(이벤트·재기동·감시 tab)은 `references/tab-launch.md` 의 `15초 감시`.
+세부는 `references/tab-launch.md` 의 `15초 감시`. `EVENT` 마다 `issue-start.mjs progress` 첫 줄을 알린다.
 
 
 ## 3. 질문 대리 [검증]
@@ -90,8 +91,8 @@ scripts/watch.sh --interval 15 issue-<N> [issue-<M> ...]   # run_in_background
 
 - 화면의 질문·선택지·tab 의 진행 요약을 그대로 옮겨 AskUserQuestion 으로 사용자에게 묻는다.
   질문 제목에 `[#<N> tab 질문 대리]` 를 붙이고 `header` 도 `#<N>` 으로 둬 어느 이슈의 질문인지 드러낸다. 오케스트레이터의 권장 판단이 있으면 함께 적는다.
-  선택지에는 tab 화면의 선택지 번호(`1.`, `tab 2번` 등)를 적지 않고 선택지 문구만 옮긴다. 사용자는 그 번호가 무엇을 가리키는지 알 수 없다.
-  여러 tab 의 질문을 한 번에 물을 때도 질문마다 이슈 번호를 붙여 구분한다. 선택지와 tab 화면 번호의 대응은 오케스트레이터만 기억한다.
+  선택지에는 tab 화면의 번호(`1.`, `tab 2번` 등)를 적지 않고 문구만 옮긴다. 번호 대응은 오케스트레이터만 기억한다.
+  여러 tab 의 질문을 한 번에 물을 때도 질문마다 이슈 번호를 붙인다.
 - 사용자가 항상 같은 답을 고르는 질문은 해당 스킬 쪽을 고치는 이슈로 올린다(예: #82). 다만 tab 세션은 설치된 플러그인 버전의 스킬을 읽으므로, 고친 스킬이 배포되기 전까지는 오케스트레이터가 아래 "자동 응답" 표대로 답한다.
 
 ### 자동 응답 — 묻지 않고 답하는 질문 [검증]
@@ -99,7 +100,7 @@ scripts/watch.sh --interval 15 issue-<N> [issue-<M> ...]   # run_in_background
 | 질문 | 답 | 확인할 것 |
 | --- | --- | --- |
 | issue-start 12 · issue-end 7 메인 최신화 `dirty` | 잠시 치워두고 받아오기 | 여러 tab 이 동시에 이 질문에 있으면 **하나씩** 답한다. 옛 스킬은 맨 위 stash 를 꺼내므로, 메인 폴더 `git stash list` 에 `issue-sync` 가 사라진 뒤 다음 tab 에 답한다 |
-| issue-start 13 다음 행동 | 검토 승인하고 PR 만들기 (tab 이 "검토 후 issue-end" / "바로 issue-end" 로 띄우면 "바로 issue-end". "검토 후" 는 고르지 않는다) | 화면의 검증 결과가 통과(실패는 환경 원인으로 설명됨)일 때. 실패가 남아 있으면 사용자에게 묻는다. 두 문구 어느 것도 없으면 사용자에게 묻는다 |
+| issue-start 13 다음 행동 | 검토 승인하고 PR 만들기 (tab 이 "검토 후 issue-end" / "바로 issue-end" 로 띄우면 "바로 issue-end". "검토 후" 는 고르지 않는다) | 검증이 통과(실패는 환경 원인으로 설명됨)일 때. 실패가 남았거나 두 문구가 모두 없으면 사용자에게 묻는다 |
 | issue-start 11 증거 이미지 렌더링 | 잘 보인다 | 코멘트 본문의 이미지 URL 이 모두 HTTP 200 이고, 내려받아 열어 본 after 이미지가 주장과 맞을 때. 아니면 "깨져 보인다" |
 | issue-start 4 등 "도구 설치" | 이미 있으면 설치하지 않게 직접 입력 | 예: Go 는 `/home/mineru/.local/go/bin` 에 있다. 설치 선택지는 기존 설치를 덮어쓸 수 있으니 고르지 않는다(실측: #69) |
 | issue-end 10 PR 생성 | 만든다 | 대상 브랜치가 작업 기준 브랜치와 같을 때. 다르면 사용자에게 묻는다 |
@@ -117,7 +118,7 @@ issue-start 마지막 화면(메인 최신화 + 다음 행동)은 `scripts/start
   이 질문은 사용자에게 묻지 않는다. merge 는 그 tab 에서 하지 않는다.
 - 실행: `scripts/end-tab.sh <agent>`(실측: #103). 워크트리의 마지막 tab 은 남긴다(#613). exit 1 은 종료가 아니다.
   동작은 `references/tab-launch.md` 의 `end-tab.sh 가 하는 일`.
-- 정리한 뒤 사용자에게 결과 요약(PR, 남은 판단 거리)만 알린다. 착수한 tab 만 정리한다.
+- 정리 뒤 `progress` 첫 줄과 PR·남은 판단만 알린다. 착수한 tab 만 정리한다.
 - 감시 tab(`watchdog <X.Y.Z>`)은 닫지 않는다. watchdog 이 완료(`DONE`)나 오류로 끝나면 셸도 끝나 tab 이 스스로 사라진다. 배치를 중단할 때만 `herdr tab close` 로 닫는다.
 - tab 이 "워크트리 전부 merge" 를 권해도 따르지 않는다. 닫힌 이슈의 워크트리까지 묶으려 한다(실측: #55). merge 대상은 5 의 판정으로만 정한다.
 
