@@ -41,7 +41,7 @@ const MERGE = path.resolve(HERE, '..', '..', 'issue-merge', 'scripts', 'issue-me
 const LIVE_OWNER = ['alive', 'child-alive'];
 const CLOSED_LABEL = 'status:close';
 const TRACKER_LIMIT = 200;
-const PR_LIMIT = 200;
+export const PR_LIMIT = 200;
 
 /* ------------------------------------------------------------------ 수집 */
 
@@ -57,7 +57,7 @@ function collectLocks(ctx, { checkWritable = false } = {}) {
   return ctx.locks;
 }
 
-function safeLocks(ctx) {
+export function safeLocks(ctx) {
   const locks = collectLocks(ctx);
   if (ctx.unsafeLocks.length > 0) throw ctx.unsafeLocks[0].error;
   return locks;
@@ -79,7 +79,7 @@ function collectWorktrees(ctx) {
   return ctx.worktrees;
 }
 
-function collectAgents(ctx) {
+export function collectAgents(ctx) {
   if (ctx.agents) return ctx.agents;
   const r = run('herdr', ['agent', 'list']);
   let list = null;
@@ -154,7 +154,7 @@ export function conflictingAgents(agents, name) {
     || (want.issueIds.some((id) => a.issueIds.includes(id)) && sameRole(a)));
 }
 
-function collectQueue(ctx) {
+export function collectQueue(ctx) {
   if (ctx.queue) return ctx.queue;
   const common = repoIdentity(ctx.root);
   const dir = path.join(common, 'samsara', 'scheduler');
@@ -208,7 +208,7 @@ function collectQueue(ctx) {
  * 끝나지 않은 Journal 작업. active 는 그 이슈 lock 을 살아 있는 프로세스가 쥐고 있다는 뜻이다(작업이 실제로 도는 중).
  * 멈춘 워크트리 생성은 issue-recovery 의 처리기로 실제 상태를 분류한다. 분류는 관측만 하고 Journal 을 쓰지 않는다.
  */
-function collectOperations(ctx) {
+export function collectOperations(ctx) {
   if (ctx.operations) return ctx.operations;
   const held = collectLocks(ctx).filter((l) => l.kind === 'lock' && LIVE_OWNER.includes(l.ownerState));
   const heldIssues = new Set(held.filter((l) => l.scope === 'issue').map((l) => String(l.id)));
@@ -541,7 +541,7 @@ function ciSummary(rollup) {
 }
 
 /** 목록이 상한까지 찼는데 이 이슈의 PR 이 없으면, 상한 밖에 있을 수 있어 없다고 하지 않고 unknown 이다. */
-function pullFor(pulls, number, readRollup) {
+export function pullFor(pulls, number, readRollup) {
   const unknown = { number: null, state: 'unknown', url: null, isDraft: null, ci: 'unknown' };
   if (pulls === null) return unknown;
   const mine = pulls.filter((p) => Number(inferIssue(p.headRefName)) === number);
@@ -901,7 +901,7 @@ const OBSERVE_USAGE = `사용법:
   node issue-start.mjs overview <issue-number>... [--offline] [--mermaid] [--json]`;
 
 /** `59`·`#59` 처럼 1 이상의 안전 정수인 이슈 번호인지. 0 과 거대수는 gh 를 부르기 전에 거른다. */
-const isIssueNumber = (value) => /^#?\d+$/.test(value ?? '') && Number(value.replace('#', '')) > 0 && Number.isSafeInteger(Number(value.replace('#', '')));
+export const isIssueNumber = (value) => /^#?\d+$/.test(value ?? '') && Number(value.replace('#', '')) > 0 && Number.isSafeInteger(Number(value.replace('#', '')));
 
 const OPTIONS = {
   operations: ['json'], worktrees: ['json'], locks: ['json'], queue: ['json'],
@@ -948,13 +948,13 @@ export function runObserveCli(command, argv, ctx) {
   return 0;
 }
 
-function exitWith(opts, command, error, code) {
+export function exitWith(opts, command, error, code, usage = OBSERVE_USAGE) {
   const { severity, ...body } = finding('error', error.code ?? 'INTERNAL_ERROR', redact(error.message), {
     suggestedAction: code === 2 ? `references/observe.md 의 ${command} 옵션을 확인한다` : error.suggestedAction ?? null,
   });
   if (opts.json) console.log(JSON.stringify({ schema: SCHEMA, command, error: body }, null, 2));
   // Journal·lock·fs 오류의 메시지는 이미 코드로 시작한다.
-  else console.error(`✗ ${body.message.startsWith(`${body.code}:`) ? body.message : `${body.code}: ${body.message}`}${code === 2 ? `\n\n${OBSERVE_USAGE}` : ''}`);
+  else console.error(`✗ ${body.message.startsWith(`${body.code}:`) ? body.message : `${body.code}: ${body.message}`}${code === 2 ? `\n\n${usage}` : ''}`);
   process.exitCode = code;
   return code;
 }

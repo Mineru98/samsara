@@ -14,9 +14,10 @@ node <플러그인>/skills/issue-start/scripts/issue-start.mjs queue        # me
 node <플러그인>/skills/issue-start/scripts/issue-start.mjs agents       # herdr agent 와 이슈 대응
 node <플러그인>/skills/issue-start/scripts/issue-start.mjs doctor [--offline]
 node <플러그인>/skills/issue-start/scripts/issue-start.mjs overview <번호>   # 이슈 묶음의 의존 그래프와 진행 상태
+node <플러그인>/skills/issue-start/scripts/issue-start.mjs progress --version <X.Y.Z>   # 완료율과 이슈별 막힌 이유. 이슈 번호 목록도 받는다
 ```
 
-`doctor` 는 `overview` 를 뺀 위 조회와 node·git·저장소 점검을 한 번에 돌려 문제를 모읍니다. `--offline` 을 빼면 트래커의 열린 이슈를 한 번 조회해 라벨 불일치도 찾습니다. GitHub 로그인 상태는 `gh auth status` 로 따로 확인합니다. 모든 명령은 `--json` 을 받습니다. 출력과 판정은 [상태 조회와 doctor](../skills/issue-start/references/observe.md) 에 있습니다.
+`doctor` 는 `overview`·`progress` 를 뺀 위 조회와 node·git·저장소 점검을 한 번에 돌려 문제를 모읍니다. `--offline` 을 빼면 트래커의 열린 이슈를 한 번 조회해 라벨 불일치도 찾습니다. GitHub 로그인 상태는 `gh auth status` 로 따로 확인합니다. 모든 명령은 `--json` 을 받습니다. 출력과 판정은 [상태 조회와 doctor](../skills/issue-start/references/observe.md) 에 있습니다.
 
 ## 중단된 작업 이어 가기
 
