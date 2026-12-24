@@ -469,6 +469,14 @@ function parseBatch(text) {
   return items;
 }
 
+/** --flow 는 표를 볼 사람이 없으므로 merge 전 통합 검사가 N/N 통과라는 줄을 요구한다. herdr-orch handle.sh 의 자동 승인과 같은 조건이다. */
+function requireIntegrationPass(text) {
+  const found = [...text.matchAll(/^\s*MERGE-BATCH integration=(\d+)\/(\d+)\s*$/gm)];
+  if (found.length !== 1 || Number(found[0][1]) !== Number(found[0][2]) || Number(found[0][2]) === 0) {
+    fail('--flow 는 MERGE-BATCH integration=<통과>/<전체> 줄이 하나이고 전부 통과일 때만 기록한다. 통합 검사 결과를 보고하고 사용자에게 묻는다.');
+  }
+}
+
 /** 승인 시점에 사용자가 본 값과 지금 상태가 같은지. 다르면 그 PR 은 기록하지 않는다. */
 function mergeTarget(root, item) {
   const live = readPr(root, item.pr);
@@ -630,6 +638,7 @@ export function cmdApprove(rootOrLookup, args) {
     } catch (error) {
       fail(`--batch-file ${args['batch-file']} 를 읽지 못했다: ${readFailureReason(error)}. MERGE-BATCH 줄을 저장한 파일 경로를 확인한다.`);
     }
+    if (args.flow) requireIntegrationPass(text);
     checked = parseBatch(text).map((item) => ({ pr: item.pr, ...mergeTarget(root ?? rootOrLookup(), item) }));
   } else {
     if (!args.worktree) approveUsageError(`approve --operation ${kind} 에 --worktree <경로> 가 필요하다`);

@@ -87,7 +87,7 @@ description: 여러 워크트리를 이슈별 증거 판정·충돌 해소·누�
   </reporting>
 
   <next>
-    끝나면 references/next-actions.md 의 4지선다로 다음 행동을 고르게 한다.
+    끝나면 references/next-actions.md 를 따라 다음 행동을 정한다.
   </next>
 </skill>
 
@@ -288,7 +288,7 @@ node <skill>/scripts/issue-merge.mjs preflight --branch <브랜치> --onto <comm
 
 ## 8단계
 
-**`references/ask.md` 6절의 완료 브리핑 표를 먼저 렌더링한다.** 이어서 `references/next-actions.md` 의 4지선다를 그대로 제시한다.
+**`references/ask.md` 6절의 완료 브리핑 표를 먼저 렌더링한다.** 이어서 `references/next-actions.md` 를 따른다.
 
 ## 마무리 보고
 

@@ -223,7 +223,8 @@ test('#618 approve --flow 는 merge 까지 정한 이슈의 PR 만 기록하고 
   const w = world();
   try {
     const file = path.join(w.tmp, 'flow-batch.txt');
-    writeFileSync(file, `MERGE-BATCH pr=#42 head=${w.head()} preflight=clean ci=success critic=proceed\n`);
+    const lines = (...integration) => writeFileSync(file, [`MERGE-BATCH pr=#42 head=${w.head()} preflight=clean ci=success critic=proceed`, ...integration, ''].join('\n'));
+    lines('MERGE-BATCH integration=2/2');
     const approve = () => w.cli('approve', '--operation', 'pr-merge', '--batch-file', file, '--flow');
     const flows = path.join(w.commonDir, 'samsara', 'flows');
     const record = (issue, until, body = issue) => {
@@ -244,6 +245,16 @@ test('#618 approve --flow 는 merge 까지 정한 이슈의 PR 만 기록하고 
     record(7, 'merge', 8);
     refused('내용이 다른 이슈를 가리키는 기록');
     assert.equal(w.merge().json.holdCode, 'MERGE_APPROVAL_REQUIRED');
+
+    record(7, 'merge');
+    for (const bad of [[], ['MERGE-BATCH integration=0/0'], ['MERGE-BATCH integration=1/2'], ['MERGE-BATCH integration=2/2', 'MERGE-BATCH integration=2/2']]) {
+      lines(...bad);
+      const r = approve();
+      assert.equal(r.code, 1, bad.join());
+      assert.match(r.stderr, /전부 통과일 때만 기록한다/);
+    }
+    assert.equal(w.merge().json.holdCode, 'MERGE_APPROVAL_REQUIRED');
+    lines('MERGE-BATCH integration=2/2');
 
     for (const until of ['release', 'merge']) {
       record(7, until);

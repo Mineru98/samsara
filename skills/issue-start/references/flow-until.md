@@ -25,6 +25,7 @@ node <skill>/scripts/issue-start.mjs flow {issue_number} [--until <값>]        
 ```
 
 - 앞 명령의 exit 가 0 이 아니면 다음 명령을 실행하지 않는다. 값이 잘못됐으면 `fetch` 전에 오류를 그대로 알린다. `fetch` 가 보류한 착수는 진행 중인 다른 세션의 기록을 건드리지 않는다.
+- `fetch` 가 보류한 뒤 사용자가 기존 PR·브랜치에서 이어 가거나 병행 착수하기로 답하면, 작업을 잇기 전에 세 번째 명령을 실행해 이번 값으로 기록을 바꾼다. 빠뜨리면 지난 착수의 기록이 이번 승인으로 쓰인다.
 - `FLOW_UNTIL` 이 비어 있으면 이 문서의 나머지를 적용하지 않는다.
 - 인자가 작업 설명이면 `issue-create` 로 넘길 때 값을 보관했다가, 등록된 번호로 착수할 때 이 명령에 넘긴다.
 - 한 이슈의 착수마다 한 번만 기록한다. 중간에 다시 실행하면 옵션으로 정한 값이 지워진다.
@@ -53,7 +54,7 @@ issue-end 는 `context` 의 `flow.until`, issue-merge 는 `inventory` 의 `workt
 
 - 인자로 이슈 번호를 받았고, 그 후보 **전부**의 `flow.until` 이 `merge`·`release` 일 때만 묻지 않는다. 번호 없이 부른 `/issue-merge` 이거나 하나라도 아니면 기존처럼 후보 확정과 일괄 승인을 묻는다.
 - 다른 워크트리의 PR 을 후보에 더하지 않는다.
-- 승인표와 `MERGE-BATCH` 줄은 그대로 출력하고, 질문 대신 아래로 기록한다. merge 전 누적 트리 검사가 전부 통과했을 때만 실행한다.
+- 승인표와 `MERGE-BATCH` 줄은 그대로 출력하고, 질문 대신 아래로 기록한다. 배치 파일에 `MERGE-BATCH integration=<통과>/<전체>` 줄도 넣는다. 이 줄이 하나이고 전부 통과가 아니면 `--flow` 는 기록하지 않고 멈춘다.
 
 ```bash
 node <issue-merge>/scripts/issue-merge.mjs approve --operation pr-merge --batch-file <파일> --flow
