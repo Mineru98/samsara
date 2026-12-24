@@ -118,6 +118,46 @@ test('merge-launch.sh 는 올바른 인자에 지금처럼 LADDER·RUNG·LAUNCH 
   assert.match(r.stdout, /PROMPT=.*herdr 배치 참고 리뷰 표.*verify-and-close\.md/);
 });
 
+// #621. run 의 HOME 은 임시 폴더라 사용자 설정으로 준다
+const withSettings = (t, settings, args, env = {}) => {
+  const home = mkdtempSync(path.join(tmpdir(), 'merge-home-'));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  mkdirSync(path.join(home, '.issue'));
+  writeFileSync(path.join(home, '.issue/settings.json'), JSON.stringify(settings));
+  return run(t, 'merge-launch.sh', args, { env: { HOME: home, ORCH: '', ...env } });
+};
+
+test('session.merge 설정이 있으면 merge-launch 는 그 명령 하나만 쓰고 다음 단계는 EXHAUSTED 다', (t) => {
+  const cc = { session: { merge: { runner: 'cc', model: 'sol' } } };
+  const first = withSettings(t, cc, ['1', '850']);
+  assert.equal(first.status, 0, first.stderr);
+  assert.match(first.stdout, /^LADDER=cc\nRUNG=1\/1\n.*\nLAUNCH=cc --mode=dev --model=sol --effort=high\nPROMPT=\/issue-merge #850 /);
+  assert.match(withSettings(t, cc, ['2', '850']).stdout, /^EXHAUSTED=1 LADDER=cc /);
+  const cx = { session: { merge: { runner: 'cx' } } };
+  assert.match(withSettings(t, cx, ['1', '850']).stdout, /\nLAUNCH=cx --model gpt-6\.1-terra -c model_reasoning_effort=high\nPROMPT=\$issue-merge #850 — 이 저장소는 GitHub CI 가 없다/);
+  assert.match(withSettings(t, cx, ['1', '850'], { ORCH: 'codex' }).stdout, /^LOW_USAGE=1 LADDER=cx /, 'Codex 오케스트레이터의 사용량 확인은 그대로다');
+});
+
+test('session.merge 값이 잘못되면 merge-launch 는 LAUNCH 를 내지 않고 exit 1 이다', (t) => {
+  const r = withSettings(t, { session: { merge: { model: 'x;id' } } }, ['1', '850']);
+  assert.equal(r.status, 1);
+  assert.equal(r.stdout, '');
+  assert.match(r.stderr, /^✗ SETTINGS_INVALID: .*session\.merge\.model/);
+});
+
+test('merge.noCi=false 인 저장소의 cx merge 프롬프트에는 CI 없음 안내를 붙이지 않는다', (t) => {
+  const repo = mkdtempSync(path.join(tmpdir(), 'merge-repo-'));
+  t.after(() => rmSync(repo, { recursive: true, force: true }));
+  spawnSync('git', ['init', '-q', repo]);
+  mkdirSync(path.join(repo, '.issue'));
+  const prompt = (noCi) => {
+    writeFileSync(path.join(repo, '.issue/settings.json'), JSON.stringify({ merge: { noCi }, session: { merge: { runner: 'cx' } } }));
+    return spawnSync('bash', [path.join(DIR, 'merge-launch.sh'), '1', '850'], { cwd: repo, encoding: 'utf8', env: { ...process.env, HOME: repo, ORCH: '' } }).stdout;
+  };
+  assert.match(prompt(false), /PROMPT=\$issue-merge #850 — 보정 push/);
+  assert.match(prompt(true), /GitHub CI 가 없다/);
+});
+
 test('merge-launch 는 claim 응답 경로를 참고 전용으로 전달한다', (t) => {
   const dir = mkdtempSync(path.join(tmpdir(), 'claim-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));

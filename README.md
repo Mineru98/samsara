@@ -464,6 +464,8 @@ node "$CLI" sync "$PLAN"
 | `worktree.layout` | 처음 한 번 질문 | `sibling` 또는 `children` |
 | `git.baseBranch` | 원격에서 판별 | 작업 브랜치를 떼어 낼 기준 브랜치 |
 | `git.provider` | 미설정(`auto` 로 동작) | `native`, `auto`, `worktrunk`. 미설정이면 `wt` 를 쓸 수 있을 때 Worktrunk, 없으면 안내 없이 `git worktree`. `wt` 가 있어도 `git worktree` 만 쓰려면 `native` |
+| `session.start`, `session.merge` | `cc --mode=dev --model=opus`, 모델 사다리 | 착수·merge tab 의 도구·모드·모델·effort. [하위 세션 실행 설정](docs/configuration.md#하위-세션-실행-설정) |
+| `session.instructions` | 없음 | 모든 하위 세션이 따를 공통 지시 파일. 저장소 안 상대 경로 |
 | `provider.type` | `github` | 이슈 트래커. `github` 또는 `jira` |
 | `docs.type` | `none` | `confluence` 면 증거 리포트를 Confluence 에도 게시합니다 |
 

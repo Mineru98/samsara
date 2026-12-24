@@ -202,8 +202,8 @@ export function readFailureReason(error) {
 /* ---------------------------------------------------------------- schema */
 
 class Field {
-  constructor(type, { values, fallback, policy } = {}) {
-    Object.assign(this, { type, values, fallback, policy });
+  constructor(type, { values, pattern, fallback, policy } = {}) {
+    Object.assign(this, { type, values, pattern, fallback, policy });
   }
 
   /** 값이 이 필드에 맞지 않으면 사유, 맞으면 null. null 은 키를 비운 상태라 허용한다. */
@@ -215,6 +215,7 @@ class Field {
           : typeof value === this.type;
     if (!ok) return `${this.type} 이어야 한다`;
     if (this.values && !this.values.includes(value)) return `${JSON.stringify(value)} 는 허용되지 않는다 (가능: ${this.values.join(', ')})`;
+    if (this.pattern && !this.pattern.test(value)) return `${JSON.stringify(value)} 는 허용되지 않는 형식이다`;
     return null;
   }
 }
@@ -223,6 +224,14 @@ const text = new Field('string');
 const list = new Field('array');
 const open = new Field('object');
 const oneOf = (values, opts) => new Field('string', { values, ...opts });
+const matching = (pattern) => new Field('string', { pattern });
+/** 하위 세션 실행 명령에 들어가는 값(herdr-orch session-launch.mjs). 셸 명령이 되므로 허용 문자를 좁힌다. */
+const launch = {
+  runner: oneOf(['cc', 'cx']),
+  mode: matching(/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/),
+  model: matching(/^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}(\[[A-Za-z0-9]{1,16}\])?$/),
+  effort: oneOf(['low', 'medium', 'high', 'xhigh', 'max']),
+};
 
 /**
  * 0.4.0 이 읽거나 쓰는 키. 사용자 설정과 저장소 설정이 같은 트리를 쓴다.
@@ -263,6 +272,11 @@ export const SETTINGS_SCHEMA = {
     noCi: new Field('boolean', { policy: { safe: false } }),
     resolverRunner: oneOf(['codex', 'claude', 'agy']),
     decidedAt: text,
+  },
+  session: {
+    start: launch,
+    merge: launch,
+    instructions: matching(/^[^\p{Cc}\u2028\u2029]+$/u),
   },
   issue: {
     createMode: oneOf(['issue-first', 'direct'], { fallback: 'issue-first' }),
