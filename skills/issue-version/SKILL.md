@@ -129,7 +129,7 @@ gh auth status
 
 `gh` 인증이 없으면 `gh-setup` 스킬로 끝낸 뒤 이어서 진행한다.
 
-`--until` 을 받았거나 저장소 설정에 `flow.until` 이 있으면 `references/until-release.md` 를 읽고 그 절차로 끝낸다. 읽지 못하면 아래 단계대로 묻는다.
+`--until` 을 받았거나 저장소 설정에 `flow.until` 이 있으면(`--dry-run` 제외) `references/until-release.md` 를 읽고 그 절차로 끝낸다. 읽지 못하면 아래 단계대로 묻는다.
 
 ## 1단계 — 현재 상태 판정
 

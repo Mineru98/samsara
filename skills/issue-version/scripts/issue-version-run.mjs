@@ -166,8 +166,9 @@ function resolveTarget(root, context, level, { until, remoteHead }) {
   if (record) {
     const recorded = parseSemver(record.version);
     if (!recorded) hold('RECORD_UNREADABLE', `기록의 버전이 잘못됐다: ${statePath(root, RUN)}`);
-    // 기록보다 새 버전이 나갔으면 그 실행은 다른 길로 끝난 것이다.
-    if (!tag || compareSemver(tag.version, recorded) <= 0) {
+    // 기록보다 새 버전이 나갔거나 origin 에 올라갔으면 그 실행은 다른 길로 끝난 것이다. 이어 가면 버전이 내려간다.
+    const landed = parseSemver(versionAt(root, remoteHead));
+    if (![tag?.version, landed].some((version) => version && compareSemver(version, recorded) > 0)) {
       if (record.level !== level) {
         hold('RUN_LEVEL_MISMATCH', `끝나지 않은 v${record.version} 릴리즈(${record.level})가 있다. ${record.level} 로 이어 가거나, 그만둘 릴리즈면 forget 으로 기록을 지운 뒤 다시 부른다.`);
       }
@@ -197,6 +198,10 @@ function resolveTarget(root, context, level, { until, remoteHead }) {
   }
   if (tag && flowReaches(until, 'release') && findRelease(root, tag.tag) === null) {
     return { version: context.tagVersion, level, resumed: true };
+  }
+  // 태그가 없는 저장소에서는 방향만으로 bump PR 이 merge 됐는지 알 수 없다.
+  if (!tag && fileVersions.length === 1 && findPr(root, base, `release/v${fileVersions[0]}`)?.state === 'MERGED') {
+    return { version: fileVersions[0], level, resumed: true };
   }
   const { next, unparseable } = computeNext(context, level);
   if (unparseable) failUnparseable(context);
@@ -301,7 +306,8 @@ function openPr(root, base, branch, target, save) {
   if (others.length) hold('BRANCH_HAS_OTHER_CHANGES', `${branch} 에 버전 소스가 아닌 변경이 있다: ${others.join(', ')}`);
 
   cmdSet(root, target.version, {});
-  const edited = editedBeyondVersion(root, forkPoint, target.version, (file) => fs.readFileSync(path.join(root, file), 'utf8'));
+  const start = gitOut(['merge-base', 'HEAD', remoteHead], root);
+  const edited = editedBeyondVersion(root, start, target.version, (file) => fs.readFileSync(path.join(root, file), 'utf8'));
   if (edited.length) hold('BRANCH_HAS_OTHER_CHANGES', `버전 값이 아닌 변경이 섞여 있다: ${edited.join(', ')}`);
   cmdPr(root, target.version, { run: true });
   save({ head: gitOut(['rev-parse', 'HEAD'], root) });
@@ -563,8 +569,8 @@ export function cmdRun(root, level, options) {
   const branch = `release/v${target.version}`;
   const save = (patch) => {
     Object.assign(target, patch);
-    const { version, checkedCommit, head, afterStartedAt } = target;
-    writeState(root, RUN, { version, level, checkedCommit, head, afterStartedAt });
+    const { version, checkedCommit, head, pastPr, afterStartedAt } = target;
+    writeState(root, RUN, { version, level, checkedCommit, head, pastPr, afterStartedAt });
   };
   console.log(`RUN_VERSION=${target.version}`);
   console.log(`RUN_UNTIL=${until}`);
@@ -575,10 +581,11 @@ export function cmdRun(root, level, options) {
   if (versionAt(root, remoteHead) !== target.version) {
     requireNoOtherRelease(root, base, branch);
     let pr = findPr(root, base, branch);
-    // 닫힌 PR 은 그만둔 릴리즈다. 이번에 새로 시작한 실행이면 새 PR 을 만든다.
-    if (pr?.state === 'CLOSED' && !target.recorded) pr = null;
+    // 닫혔거나 merge 뒤 되돌려진 PR 은 끝난 시도다. 이번에 새로 시작한 실행이면 그 PR 을 기억해 두고 새 PR 을 만든다.
+    if (pr && pr.state !== 'OPEN' && !target.recorded) target.pastPr = pr.number;
+    if (pr && pr.state !== 'OPEN' && pr.number === target.pastPr) pr = null;
     if (pr && pr.state !== 'OPEN') {
-      hold('PR_NOT_OPEN', `${branch} PR 이 ${pr.state} 인데 origin/${base} 의 버전이 ${target.version} 가 아니다: ${pr.url}\n  닫힌 PR 을 이어 가려면 다시 열고, 새로 시작하려면 forget 으로 기록을 지운 뒤 다시 부른다.`);
+      hold('PR_NOT_OPEN', `${branch} PR 이 ${pr.state} 인데 origin/${base} 의 버전이 ${target.version} 가 아니다: ${pr.url}\n  닫힌 PR 은 다시 열면 이어 간다. 새로 시작하려면 forget 으로 기록을 지운 뒤 다시 부른다.`);
     }
     save({});
     pr ??= openPr(root, base, branch, target, save);

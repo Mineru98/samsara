@@ -934,7 +934,12 @@ export function cmdRelease(root, versionArg, options) {
     fail(`태그를 push 하지 못했다: ${pushed.stderr.trim()}`, 3);
   }
 
-  const released = createRelease(root, tag, body);
+  let released = createRelease(root, tag, body);
+  if (released.code !== 0 && !released.uncertain) {
+    // 겹쳐 실행한 쪽이 먼저 릴리즈를 냈을 수 있다. 게시된 릴리즈의 태그를 되돌리면 그 릴리즈가 깨진다.
+    const seen = run('gh', ['release', 'view', tag, '--json', 'url', '--jq', '.url'], { cwd: root });
+    if (seen.code === 0 && seen.out) released = seen;
+  }
   if (released.uncertain) {
     // 릴리즈가 서버에 이미 생겼을 수 있다. 태그를 되돌리면 그 릴리즈가 깨진다.
     console.log('RELEASE_UNCERTAIN=1');

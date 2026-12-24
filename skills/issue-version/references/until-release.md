@@ -2,6 +2,7 @@
 
 `--until pr|merge|release` 를 받았거나 저장소 설정 `flow.until` 이 있을 때 `SKILL.md` 1~4단계 대신 쓴다.
 값과 우선순위는 `--until` 공통 규칙(issue-start `references/flow-until.md`)과 같다. 저장소 설정은 `pr`·`merge` 만 받으므로, 릴리즈까지 가는 것은 사용자가 `--until release` 를 직접 줬거나 issue-merge·herdr-orch 가 `release` 범위로 넘겨줬을 때뿐이다.
+`--dry-run` 을 함께 받았으면 이 절차를 쓰지 않는다. `run` 은 `--dry-run` 을 받지 않으므로 `SKILL.md` 의 `bump --dry-run` 으로 결과만 보여 주고 끝낸다.
 이 값이 bump 승인, merge 승인, 릴리즈 노트 승인을 대신한다. 검사는 하나도 건너뛰지 않는다.
 
 ## 1. 후속 작업 확인 — `release` 일 때만, 시작하기 전에
@@ -29,7 +30,7 @@ node <skill>/scripts/issue-version.mjs after
 node <skill>/scripts/issue-version.mjs run <level> --until release
 ```
 
-저장소 설정의 값을 쓸 때는 `--until` 을 붙이지 않는다. 기본 브랜치의 깨끗한 체크아웃에서 부른다. `scripts/release-check.sh` 와 check 대기가 오래 걸릴 수 있으므로 백그라운드로 돌린다.
+저장소 설정의 값을 쓸 때는 `--until` 을 붙이지 않는다. 같은 저장소에서 동시에 두 번 부르지 않는다. 앞서 부른 것이 끝났는지 먼저 확인한다. 기본 브랜치의 깨끗한 체크아웃에서 부른다. `scripts/release-check.sh` 와 check 대기가 오래 걸릴 수 있으므로 백그라운드로 돌린다.
 
 | 순서 | 하는 일 | 다시 부르면 |
 | --- | --- | --- |

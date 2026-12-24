@@ -29,7 +29,7 @@ const view = (pr) => ({ ...pr, headRefOid: pr.state === 'OPEN' ? headOf(pr) : pr
 const end = (out, code = 0, err = '') => { s.log.push(cmd); fs.writeFileSync(file, JSON.stringify(s)); if (out) console.log(out); if (err) console.error(err); process.exit(code); };
 if (s.fail[cmd] > 0) { s.fail[cmd] -= 1; end('', 1, 'gh: forced failure'); }
 if (cmd === 'auth status') end('');
-if (cmd === 'pr list') end(JSON.stringify(s.prs.filter((p) => (!args.includes('--head') || p.headRefName === opt('--head')) && (opt('--state') === 'all' || p.state === 'OPEN')).map(view)));
+if (cmd === 'pr list') end(JSON.stringify(s.prs.filter((p) => (!args.includes('--head') || p.headRefName === opt('--head')) && (opt('--state') === 'all' || p.state === 'OPEN')).map(view).reverse()));
 if (cmd === 'pr view') end(JSON.stringify(view(s.prs.find((p) => String(p.number) === args[2]))));
 if (cmd === 'pr create') { const n = s.prs.length + 1; s.prs.push({ number: n, state: 'OPEN', url: 'https://x/pull/' + n, headRefName: opt('--head'), isCrossRepository: false }); end('https://x/pull/' + n); }
 if (cmd === 'pr checks') { const c = s.checks.length > 1 ? s.checks.shift() : s.checks[0]; if (!c.length) end('', 1, 'no checks reported'); end(JSON.stringify(c.map((bucket) => ({ name: 'ci', bucket }))), 0); }
@@ -39,7 +39,7 @@ if (cmd === 'pr merge') {
   const sha = git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit-tree', head + '^{tree}', '-p', 'refs/heads/main', '-m', 'chore(release): bump (#' + pr.number + ')');
   git('update-ref', 'refs/heads/main', sha); pr.state = 'MERGED'; pr.headRefOid = head; end('');
 }
-if (cmd === 'release view') { if (s.releases.includes(args[2])) end(JSON.stringify({ url: 'https://x/releases/' + args[2], isDraft: false })); end('', 1, 'release not found'); }
+if (cmd === 'release view') { if (s.releases.includes(args[2])) end(args.includes('--jq') ? 'https://x/releases/' + args[2] : JSON.stringify({ url: 'https://x/releases/' + args[2], isDraft: false })); end('', 1, 'release not found'); }
 if (cmd === 'release create') { s.releases.push(args[2]); end('https://x/releases/' + args[2]); }
 end('', 1, 'unexpected gh ' + args.join(' '));
 `;
@@ -381,6 +381,48 @@ test('#620 연결된 워크트리에서도 릴리즈를 끝낸다', (t) => {
   const linked = path.join(f.dir, 'linked');
   f.git('worktree', 'add', '-q', linked, 'main');
   const r = f.at(linked).release();
+  assert.equal(r.code, 0, r.all);
+  assertReleased(f);
+});
+
+test('#620 이미 게시된 릴리즈의 태그는 되돌리지 않는다', (t) => {
+  const f = fixture(t);
+  f.cli('run', 'patch', '--until', 'merge');
+  f.setGh({ releases: ['v0.3.2', 'v0.3.3'], fail: { 'release create': 1 } });
+  assert.equal(f.cli('release', 'v0.3.3').code, 0);
+  assert.ok(f.remote('refs/tags/v0.3.3'));
+});
+
+test('#620 origin 의 버전이 기록보다 높으면 기록을 버리고 버전을 내리지 않는다', (t) => {
+  const f = fixture(t);
+  mkdirSync(path.dirname(f.record), { recursive: true });
+  writeFileSync(f.record, JSON.stringify({ schemaVersion: 1, version: '0.3.3', level: 'patch' }));
+  f.cli('set', '0.4.0');
+  f.git('commit', '-qam', 'bump');
+  f.git('push', '-q');
+  const r = f.release();
+  assert.equal(r.code, 0, r.all);
+  assertReleased(f, '0.4.0');
+});
+
+test('#620 끝난 PR 이 있는 버전도 새로 시작하면 중간에 멈춘 뒤 이어 간다', (t) => {
+  for (const state of ['CLOSED', 'MERGED']) {
+    const f = fixture(t);
+    f.setGh({ prs: [{ number: 1, state, url: 'https://x/pull/1', headRefName: 'release/v0.3.3', headRefOid: 'f'.repeat(40), isCrossRepository: false }], fail: { 'pr create': 1 } });
+    assert.equal(f.release().code, 3);
+    const r = f.release();
+    assert.equal(r.code, 0, r.all);
+    assert.equal(f.gh().prs.length, 2);
+    assert.deepEqual(f.gh().releases, ['v0.3.2', 'v0.3.3']);
+  }
+});
+
+test('#620 태그가 없는 저장소에서도 merge 뒤 이어 부르면 버전을 다시 올리지 않는다', (t) => {
+  const f = fixture(t);
+  f.git('push', '-q', 'origin', ':refs/tags/v0.3.2');
+  f.git('tag', '-d', 'v0.3.2');
+  f.cli('run', 'patch', '--until', 'merge');
+  const r = f.release();
   assert.equal(r.code, 0, r.all);
   assertReleased(f);
 });
