@@ -6,7 +6,7 @@
  * 지워도 되는지는 여기서 정하지 않는다. 건마다 단건 `cleanup` 을 자식 프로세스로 불러 같은 판정·lock·Journal 을 쓴다.
  * 자식이 실패해도 나머지를 계속한다. 여기서 직접 지우는 것은 폴더가 없는 워크트리 등록과 남은 base-tree 뿐이다.
  */
-import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
+import { closeSync, constants, existsSync, fstatSync, lstatSync, openSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import {
@@ -135,6 +135,57 @@ export function sweepTargets(root, { issues = null } = {}) {
   return targets.sort((a, b) => Number(a.kind === 'base-tree') - Number(b.kind === 'base-tree'));
 }
 
+const NESTED_REPO = 'base-tree 안에 다른 Git 저장소가 있음';
+const baseTreeUnread = (error) => `base-tree 폴더를 읽지 못함(${error.code ?? error.message})`;
+const sameDirectory = (a, b) => a.isDirectory() && b.isDirectory() && a.dev === b.dev && a.ino === b.ino;
+
+function checkDirectory(at, expected) {
+  if (!sameDirectory(lstatSync(at), expected) || !realpathSync.native(at, { encoding: 'buffer' }).equals(at)) {
+    throw new Error('폴더가 바뀌었거나 심볼릭 링크임');
+  }
+}
+
+/** 인덱스나 ignore 규칙과 무관하게 실제 폴더만 훑고, .git 파일의 내용은 읽지 않는다. */
+function hasNestedRepository(top, expected) {
+  const sep = Buffer.from(path.sep);
+  const dotGit = Buffer.from('.git');
+  const child = (dir, name) => Buffer.concat([dir, sep, name]);
+  const visit = (at, original, isTop) => {
+    let fd;
+    try {
+      let dir = at;
+      if (process.platform === 'linux') {
+        // 열린 부모 폴더 기준으로 자식을 열어, 검사한 부모가 링크로 교체돼도 밖으로 나가지 않는다.
+        fd = openSync(at, constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW);
+        if (!sameDirectory(fstatSync(fd), original)) throw new Error('검사 중 폴더가 바뀜');
+        dir = Buffer.from(`/proc/self/fd/${fd}`);
+      } else checkDirectory(at, original);
+
+      const entries = readdirSync(dir, { encoding: 'buffer', withFileTypes: true });
+      if (fd === undefined) checkDirectory(at, original);
+      if (!isTop) {
+        const marker = lstatSync(child(dir, dotGit), { throwIfNoEntry: false });
+        if (marker?.isDirectory() || marker?.isFile()) return true;
+        // bare 저장소는 .git 없이 자체 폴더에 HEAD, objects, refs 를 둔다.
+        const has = (name, type) => {
+          const key = Buffer.from(name);
+          return entries.some((e) => e.name.equals(key) && (e[type]() || e.isSymbolicLink()));
+        };
+        if (has('HEAD', 'isFile') && has('objects', 'isDirectory') && has('refs', 'isDirectory')) return true;
+      }
+      for (const entry of entries) {
+        if (!entry.isDirectory() || (isTop && entry.name.equals(dotGit))) continue;
+        const next = child(dir, entry.name);
+        if (visit(next, lstatSync(next), false)) return true;
+      }
+      return false;
+    } finally {
+      if (fd !== undefined) closeSync(fd);
+    }
+  };
+  return visit(top, expected, true);
+}
+
 /** base-tree 를 지우면 안 되는 사유. 진행 중인 merge 가 쓰고 있을 수 있다. */
 function baseTreeBusy(root, target) {
   if (target.locked) return '잠긴 워크트리';
@@ -144,33 +195,40 @@ function baseTreeBusy(root, target) {
   // 안쪽 워크트리는 gitignore 대상 폴더에 있어 바깥의 git status 에 나오지 않는다.
   if (all.some((w) => w.path !== target.path && isWithin(target.path, w.path))) return '다른 워크트리를 안에 품고 있음';
   if (unreferenced(root, head)) return UNREFERENCED;
-  if (!absent(target.path)) {
-    if (isWithin(realpathSync(target.path), realpathSync(process.cwd()))) return '현재 작업 중인 워크트리';
+  const top = path.resolve(target.path);
+  const topPath = Buffer.from(top);
+  let entry;
+  try {
+    entry = lstatSync(topPath, { throwIfNoEntry: false });
+    if (entry) checkDirectory(topPath, entry);
+  } catch (error) {
+    return baseTreeUnread(error);
+  }
+  if (entry) {
+    if (isWithin(top, realpathSync(process.cwd()))) return '현재 작업 중인 워크트리';
     const status = git(['status', '--porcelain', '-uall'], { cwd: target.path });
     if (status.code !== 0) return '작업 트리 상태를 읽지 못함';
     if (status.out) return '미커밋 변경 있음';
-    // 서브모듈의 다른 로컬 브랜치에만 있는 커밋은 git status 에 나오지 않는다.
+    // 워크트리 밖 등록에만 Git 데이터가 있을 수도 있다.
     if (registrationState(root, target.path).submodules) return SUBMODULES;
-    // 직접 clone 하면 modules 등록이 없다. gitlink 경로는 파일명 바이트 그대로 확인한다.
-    const index = git(['ls-files', '--stage', '-z'], { cwd: target.path, encoding: 'latin1' });
-    if (index.code !== 0) return '작업 트리 상태를 읽지 못함';
-    const prefix = Buffer.from(target.path + path.sep);
-    for (const row of index.out.split('\0')) {
-      if (!row.startsWith('160000 ')) continue;
-      const at = Buffer.concat([prefix, Buffer.from(row.slice(row.indexOf('\t') + 1), 'latin1')]);
-      const entry = lstatSync(at, { throwIfNoEntry: false });
-      if (entry && (!entry.isDirectory() || readdirSync(at).length)) return SUBMODULES;
-    }
   } else {
     const why = registrationKept(missingWorktree(root, target.path));
     if (why) return why;
   }
   try {
     const prs = mergesInFlight(root);
-    return prs.length ? `merge 진행 중(${prs.map((n) => `PR #${n}`).join(', ')}). 끝난 회차면 base-tree --remove 로 지운다` : null;
+    if (prs.length) return `merge 진행 중(${prs.map((n) => `PR #${n}`).join(', ')}). 끝난 회차면 base-tree --remove 로 지운다`;
   } catch (error) {
     if (!(error instanceof SchedulerError)) throw error;
     return 'merge 진행 상태를 읽지 못함';
+  }
+  if (!entry) return null;
+  try {
+    if (hasNestedRepository(topPath, entry)) return NESTED_REPO;
+    checkDirectory(topPath, entry);
+    return null;
+  } catch (error) {
+    return baseTreeUnread(error);
   }
 }
 

@@ -1,7 +1,7 @@
 import '../../../tests/isolate-git-env.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -322,8 +322,134 @@ test('base-tree 의 gitlink 경로에 직접 clone 한 저장소의 미푸시 �
     const commit = existsSync(path.join(lib, '.git')) ? w.git(lib, 'rev-parse', 'refs/heads/side^{commit}') : null;
     return { result: by.base.result, reasons: by.base.reasons, registered: w.registered(base), commit };
   };
-  const kept = { result: 'kept', reasons: ['등록에 서브모듈 저장소가 남아 있음'], registered: true, commit: local };
+  const kept = { result: 'kept', reasons: ['base-tree 안에 다른 Git 저장소가 있음'], registered: true, commit: local };
   assert.deepEqual({ dryRun: check('--dry-run'), run: check() }, { dryRun: kept, run: kept });
+});
+
+test('base-tree 갱신에서 gitlink 가 사라지고 무시된 clone 의 미푸시 커밋을 보존한다', (t) => {
+  const w = world(t);
+  const sub = path.join(w.tmp, 'sub');
+  w.git(w.tmp, 'init', '-q', '-b', 'main', sub);
+  w.commit(sub, 'lib.txt');
+  const pinned = w.git(sub, 'rev-parse', 'HEAD');
+  w.git(w.repo, 'update-index', '--add', '--cacheinfo', `160000,${pinned},lib`);
+  w.git(w.repo, 'commit', '-q', '-m', 'add gitlink');
+  w.git(w.repo, 'push', '-q', 'origin', 'main');
+  const base = path.join(w.repo, '.issue', 'merge', 'base');
+  const lib = path.join(base, 'lib');
+  const created = w.cli(['base-tree']);
+  assert.equal(created.code, 0, created.stderr);
+  assert.equal(created.json.created, true);
+  assert.equal(w.git(base, 'ls-files', '--stage', '--', 'lib'), `160000 ${pinned} 0\tlib`);
+
+  w.git(base, 'clone', '-q', '--no-local', sub, lib);
+  w.git(lib, 'checkout', '-q', '-b', 'side');
+  w.commit(lib, 'only-here.txt');
+  const local = w.git(lib, 'rev-parse', 'HEAD');
+  w.git(lib, 'checkout', '-q', '--detach', pinned);
+  assert.equal(w.git(base, 'status', '--porcelain', '-uall'), '');
+
+  w.git(w.repo, 'update-index', '--force-remove', '--', 'lib');
+  writeFileSync(path.join(w.repo, '.gitignore'), 'lib/\n');
+  w.git(w.repo, 'add', '--', '.gitignore');
+  w.git(w.repo, 'commit', '-q', '-m', 'ignore the optional local clone');
+  w.git(w.repo, 'push', '-q', 'origin', 'main');
+  const refreshed = w.cli(['base-tree']);
+  assert.equal(refreshed.code, 0, refreshed.stderr);
+  assert.deepEqual(refreshed.json, { path: base, created: false, base: 'main', refreshed: true });
+  assert.equal(w.git(base, 'rev-parse', 'HEAD'), w.git(w.repo, 'rev-parse', 'main'));
+  assert.equal(w.git(base, 'ls-files', '--stage', '--', 'lib'), '');
+  assert.equal(w.git(base, 'check-ignore', 'lib'), 'lib');
+  assert.equal(w.git(base, 'status', '--porcelain', '-uall'), '');
+  assert.equal(existsSync(w.git(base, 'rev-parse', '--path-format=absolute', '--git-path', 'modules')), false);
+  assert.equal(w.git(lib, 'rev-parse', 'refs/heads/side^{commit}'), local);
+  assert.equal(spawnSync('git', ['cat-file', '-t', local], { cwd: sub, env: w.env }).status, 128);
+
+  const check = (...args) => {
+    const { code, by, stderr } = w.sweep(...args);
+    assert.equal(code, 0, stderr);
+    const dotGit = existsSync(path.join(lib, '.git'));
+    const commit = dotGit ? w.git(lib, 'rev-parse', 'refs/heads/side^{commit}') : null;
+    return { result: by.base.result, reasons: by.base.reasons, registered: w.registered(base), dotGit, commit };
+  };
+  const kept = { result: 'kept', reasons: ['base-tree 안에 다른 Git 저장소가 있음'], registered: true, dotGit: true, commit: local };
+  assert.deepEqual({ dryRun: check('--dry-run'), run: check() }, { dryRun: kept, run: kept });
+});
+
+function baseWithIgnoredFiles(w) {
+  writeFileSync(path.join(w.repo, '.git', 'info', 'exclude'), 'node_modules/\n');
+  const created = w.cli(['base-tree']);
+  assert.equal(created.code, 0, created.stderr);
+  const modules = path.join(created.json.path, 'node_modules');
+  mkdirSync(modules);
+  return { base: created.json.path, modules };
+}
+
+test('base-tree 에 일반 무시 폴더만 있으면 정리한다', (t) => {
+  const w = world(t);
+  const { base, modules } = baseWithIgnoredFiles(w);
+  const pkg = path.join(modules, 'pkg');
+  mkdirSync(pkg);
+  writeFileSync(path.join(pkg, 'index.js'), 'ordinary ignored file\n');
+  assert.equal(w.git(base, 'status', '--porcelain', '-uall'), '');
+  assert.equal(w.sweep('--dry-run').result.base, 'would-remove');
+  assert.ok(existsSync(pkg));
+  assert.equal(w.sweep().result.base, 'removed');
+  assert.deepEqual([existsSync(base), w.registered(base)], [false, false]);
+});
+
+test('base-tree 의 무시 폴더 아래에 중첩 .git 파일 또는 bare 저장소가 있으면 각각 보존한다', (t) => {
+  const w = world(t);
+  const { base, modules } = baseWithIgnoredFiles(w);
+  const pkg = path.join(modules, 'pkg');
+  w.git(modules, 'init', '-q', '-b', 'main', '--separate-git-dir', path.join(w.tmp, 'pkg.git'), pkg);
+  assert.match(readFileSync(path.join(pkg, '.git'), 'utf8'), /^gitdir: /);
+  const kept = () => {
+    for (const args of [['--dry-run'], []]) {
+      const { code, by, stderr } = w.sweep(...args);
+      assert.equal(code, 0, stderr);
+      assert.deepEqual([by.base.result, by.base.reasons], ['kept', ['base-tree 안에 다른 Git 저장소가 있음']]);
+      assert.ok(w.registered(base) && existsSync(pkg));
+    }
+  };
+  kept();
+  rmSync(pkg, { recursive: true });
+  w.git(modules, 'init', '-q', '--bare', '-b', 'main', pkg);
+  assert.equal(w.git(pkg, 'rev-parse', '--is-bare-repository'), 'true');
+  kept();
+});
+
+test('base-tree 정리는 무시 폴더의 symlink 를 따라가지 않는다', { skip: process.platform === 'win32' && 'POSIX symlink 전용' }, (t) => {
+  const w = world(t);
+  const { base, modules } = baseWithIgnoredFiles(w);
+  const outside = path.join(w.tmp, 'outside');
+  w.git(w.tmp, 'clone', '-q', w.repo, outside);
+  const head = w.git(outside, 'rev-parse', 'HEAD');
+  symlinkSync(outside, path.join(modules, 'link'), 'dir');
+  symlinkSync(modules, path.join(modules, 'loop'), 'dir');
+  assert.equal(w.sweep('--dry-run').result.base, 'would-remove');
+  assert.equal(w.sweep().result.base, 'removed');
+  assert.equal(existsSync(base), false);
+  assert.equal(w.git(outside, 'rev-parse', 'HEAD'), head);
+});
+
+test('base-tree 의 무시 폴더를 읽을 수 없으면 사유와 함께 보존한다', {
+  skip: (process.platform === 'win32' || process.getuid?.() === 0) && 'POSIX 비 root 전용',
+}, (t) => {
+  const w = world(t);
+  const { base, modules } = baseWithIgnoredFiles(w);
+  chmodSync(modules, 0o000);
+  try {
+    assert.equal(w.git(base, 'status', '--porcelain', '-uall'), '');
+    for (const args of [['--dry-run'], []]) {
+      const { code, by, stderr } = w.sweep(...args);
+      assert.equal(code, 0, stderr);
+      assert.deepEqual([by.base.result, by.base.reasons], ['kept', ['base-tree 폴더를 읽지 못함(EACCES)']]);
+      assert.ok(w.registered(base));
+    }
+  } finally {
+    chmodSync(modules, 0o755);
+  }
 });
 
 test('보호 브랜치와 이슈 번호를 읽을 수 없는 워크트리는 건드리지 않는다', (t) => {
