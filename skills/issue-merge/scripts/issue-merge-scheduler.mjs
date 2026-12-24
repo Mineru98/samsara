@@ -100,11 +100,22 @@ function loadStore(root, base) {
   return { file, store };
 }
 
-/** 저장된 기록에서 merge 가 진행 중인 PR 번호. 다시 계산하지 않고 읽기만 한다. 기록을 읽지 못하면 SchedulerError 다. */
-export function mergesInFlight(root, base) {
-  return Object.values(loadStore(root, base).store.entries)
-    .filter((entry) => [...DISPATCHED, 'merging', 'verifying'].includes(entry.status))
-    .map((entry) => entry.prNumber);
+/** 모든 base 의 저장된 기록에서 merge 가 끝나지 않은 PR 번호. 다시 계산하지 않고 읽기만 한다. 기록을 읽지 못하면 SchedulerError 다. */
+export function mergesInFlight(root) {
+  const dir = path.dirname(storePath(root, ''));
+  const files = fs.existsSync(dir) ? fs.readdirSync(dir).filter((name) => name.endsWith('.json')) : [];
+  return files.flatMap((name) => {
+    let base;
+    try {
+      base = JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8'))?.baseBranch;
+    } catch {
+      base = null;
+    }
+    if (typeof base !== 'string' || storeFileName(base) !== name) throw new SchedulerError('SCHEDULER_CORRUPT', path.join(dir, name));
+    return Object.values(loadStore(root, base).store.entries)
+      .filter((entry) => [...DISPATCHED, 'merging', 'verifying', 'recovery-required'].includes(entry.status))
+      .map((entry) => entry.prNumber);
+  });
 }
 
 function saveStore(file, store) {

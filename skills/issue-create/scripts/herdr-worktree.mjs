@@ -64,6 +64,13 @@ function busyReason(root, id) {
   return busy ? `작업 중인 agent 가 있음(${busy.agent_status ?? 'unknown'})` : null;
 }
 
+/** 지우기 전에 보는 사유. 워크트리에 연결된 workspace 에서 agent 가 작업 중이거나 그 상태를 읽지 못하면 사유, 아니면 null 이다. */
+export function herdrWorktreeBusy(root, worktree) {
+  if (!serverRunning(root)) return null;
+  const found = linkedWorkspace(root, worktree);
+  return found.id ? busyReason(root, found.id) : found.reason;
+}
+
 /**
  * 워크트리를 실제로 제거한 뒤 그 경로에 연결된 Herdr workspace 를 닫는다.
  * herdr 가 없거나 서버가 꺼져 있거나 연결된 workspace 가 없으면 null 이다. 닫지 못해도 워크트리 정리는 실패로 보지 않고 사유만 알린다.
