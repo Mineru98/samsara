@@ -1,0 +1,171 @@
+{
+  "schema": "samsara-observe/v1",
+  "command": "progress",
+  "version": "0.4.13",
+  "line": "v0.4.13 완료 0/8 (0%) · 남음 8 · 답 필요 0 · 막힘 3",
+  "summary": {
+    "total": 8,
+    "closed": 0,
+    "open": 8,
+    "unverified": 0,
+    "percent": 0,
+    "questions": 0,
+    "blocked": 3,
+    "blockedComplete": true
+  },
+  "questions": [],
+  "issues": [
+    {
+      "number": 617,
+      "title": "[Plugin] merge 된 워크트리·브랜치·workspace 일괄 정리 명령",
+      "url": "https://github.com/Mineru98/samsara/issues/617",
+      "state": "blocked",
+      "tracker": "open",
+      "statusLabel": "status:open",
+      "stage": "착수 전",
+      "pr": null,
+      "agents": [],
+      "blockers": [
+        {
+          "code": "BLOCKED_BY",
+          "reason": "선행 이슈 #616 미완료",
+          "action": "선행 이슈를 먼저 끝낸다"
+        }
+      ]
+    },
+    {
+      "number": 619,
+      "title": "[Plugin] issue-merge 마무리에 로컬 main 최신화·에픽 닫기·외부 merge 이슈 상태 보정 추가",
+      "url": "https://github.com/Mineru98/samsara/issues/619",
+      "state": "blocked",
+      "tracker": "open",
+      "statusLabel": "status:open",
+      "stage": "착수 전",
+      "pr": null,
+      "agents": [],
+      "blockers": [
+        {
+          "code": "BLOCKED_BY",
+          "reason": "선행 이슈 #617 미완료",
+          "action": "선행 이슈를 먼저 끝낸다"
+        }
+      ]
+    },
+    {
+      "number": 620,
+      "title": "[Plugin] issue-version 이 버전 PR merge·태그·릴리즈·후속 명령까지 한 번에 진행하는 옵션",
+      "url": "https://github.com/Mineru98/samsara/issues/620",
+      "state": "blocked",
+      "tracker": "open",
+      "statusLabel": "status:open",
+      "stage": "착수 전",
+      "pr": null,
+      "agents": [],
+      "blockers": [
+        {
+          "code": "BLOCKED_BY",
+          "reason": "선행 이슈 #618 미완료",
+          "action": "선행 이슈를 먼저 끝낸다"
+        }
+      ]
+    },
+    {
+      "number": 616,
+      "title": "[Plugin] merge 된 이슈의 로컬 워크트리와 herdr workspace 를 원격 브랜치 판정과 분리해 항상 제거",
+      "url": "https://github.com/Mineru98/samsara/issues/616",
+      "state": "active",
+      "tracker": "open",
+      "statusLabel": "status:review",
+      "stage": "리뷰·merge 대기",
+      "pr": {
+        "number": 626,
+        "state": "OPEN",
+        "url": "https://github.com/Mineru98/samsara/pull/626",
+        "isDraft": false,
+        "ci": "none"
+      },
+      "agents": [],
+      "blockers": []
+    },
+    {
+      "number": 618,
+      "title": "[Plugin] issue-start 에서 PR·merge·릴리즈까지 이어 가는 --until 옵션과 저장소 기본값",
+      "url": "https://github.com/Mineru98/samsara/issues/618",
+      "state": "active",
+      "tracker": "open",
+      "statusLabel": "status:in-process",
+      "stage": "구현",
+      "pr": null,
+      "agents": [
+        {
+          "name": "issue-618",
+          "status": "working",
+          "tabId": "w1P5:t2N",
+          "paneId": "w1P5:p2X"
+        }
+      ],
+      "blockers": []
+    },
+    {
+      "number": 621,
+      "title": "[Plugin] 저장소별 작업 규칙(모드·모델·공통 지시)을 설정에 저장하고 하위 세션에 자동 전달",
+      "url": "https://github.com/Mineru98/samsara/issues/621",
+      "state": "active",
+      "tracker": "open",
+      "statusLabel": "status:review",
+      "stage": "리뷰·merge 대기",
+      "pr": {
+        "number": 625,
+        "state": "OPEN",
+        "url": "https://github.com/Mineru98/samsara/pull/625",
+        "isDraft": false,
+        "ci": "none"
+      },
+      "agents": [],
+      "blockers": []
+    },
+    {
+      "number": 622,
+      "title": "[Plugin] 이슈별 단계·완료율·막힌 이유를 한 번에 보여 주는 진행 현황 명령",
+      "url": "https://github.com/Mineru98/samsara/issues/622",
+      "state": "active",
+      "tracker": "open",
+      "statusLabel": "status:in-process",
+      "stage": "구현",
+      "pr": null,
+      "agents": [
+        {
+          "name": "issue-622",
+          "status": "working",
+          "tabId": "w1P5:t2Q",
+          "paneId": "w1P5:p2Z"
+        }
+      ],
+      "blockers": []
+    },
+    {
+      "number": 623,
+      "title": "[Plugin] issue-start 착수 시 GitHub 이슈 상태를 Active 로 전환하는 스크립트",
+      "url": "https://github.com/Mineru98/samsara/issues/623",
+      "state": "active",
+      "tracker": "open",
+      "statusLabel": "status:review",
+      "stage": "리뷰·merge 대기",
+      "pr": {
+        "number": 624,
+        "state": "OPEN",
+        "url": "https://github.com/Mineru98/samsara/pull/624",
+        "isDraft": false,
+        "ci": "none"
+      },
+      "agents": [],
+      "blockers": []
+    }
+  ],
+  "sources": {
+    "pulls": "ok",
+    "agents": "ok",
+    "operations": "ok",
+    "scheduler": "ok"
+  }
+}

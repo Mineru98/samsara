@@ -1,0 +1,19 @@
+# 전체 검사 — 커밋 69fdf7fe (INTEGRATION_FAILED 안내 수정 전)
+$ sh scripts/release-check.sh   (HERDR_*·GIT_* 환경 변수 해제)
+환경: Linux aarch64, node v26.15.0, git 2.43.0, wt 있음, pwsh 없음
+TOTAL tests=3173 pass=3171 fail=0 skipped=2 todo=0
+check-shared exit=0
+capability-bundle exit=0
+platform-table exit=1   docs/platforms.md 가 낡음(테스트 파일 수 100 → 101, 코드 트리 해시). 릴리즈 PR 에서 갱신한다
+verify-distribution exit=0   pass 12, fail 0, not-run 2
+RELEASE_CHECK=fail platform-table
+
+# 수정 뒤 관련 검사 — 커밋 e2cbdf03
+$ node --test issue-progress issue-observe skill-size build-shared-modules build-phase-capability-bundle
+tests 69, pass 69, fail 0, skipped 0
+$ node scripts/build-shared-modules.mjs --check
+shared modules: 25 sources, 105 copies match
+$ node scripts/build-phase-capability-bundle.mjs --check
+closure: 159/159 match, capability bundle: 3 copies match
+
+# 이 커밋에서는 전체 release-check 를 다시 돌리지 않았다. merge 단계에서 돌린다.
