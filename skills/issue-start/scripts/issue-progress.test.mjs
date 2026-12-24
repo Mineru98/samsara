@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { beginOperation, transition } from './issue-journal.mjs';
 
 process.env.GIT_CEILING_DIRECTORIES = tmpdir();
 const SCRIPT = fileURLToPath(new URL('./issue-start.mjs', import.meta.url));
@@ -181,6 +182,25 @@ test('merge 됐는데 열린 이슈, 초안·닫힌 PR 을 막힌 이유와 행�
     pulls: [pull(10, 'feat/1-a', { state: 'MERGED' }), pull(11, 'feat/2-a', { isDraft: true }), pull(12, 'feat/3-a', { state: 'CLOSED' })],
   });
   assert.deepEqual(f.json('1', '2', '3').issues.map((i) => i.blockers.map((b) => b.code)), [['CLOSE_PENDING'], ['PR_DRAFT'], ['PR_CLOSED']]);
+});
+
+test('통합 검증 실패는 이유와 다시 닫는 순서를 내고 바로 close 하라고 하지 않는다. 다른 중단은 오류 코드를 보인다', (t) => {
+  const f = fixture(t, {
+    ...batch(), issues: Object.fromEntries([issue(1), issue(2)]),
+    pulls: [pull(10, 'feat/1-a', { state: 'MERGED' }), pull(11, 'feat/2-a', { state: 'MERGED' })],
+  });
+  const interrupted = (issueId, errorCode) => transition(transition(transition(beginOperation({
+    cwd: f.repo, operationType: 'issue-close', idempotencyKey: `issue-close:${issueId}`, issueId: String(issueId),
+  }), 'prepared'), 'running'), 'recovery-required', { errorCode });
+  interrupted(1, 'INTEGRATION_FAILED');
+  interrupted(2, 'CLOSE_UNKNOWN');
+  const by = Object.fromEntries(f.json('1', '2').issues.map((i) => [i.number, i.blockers]));
+  assert.deepEqual(by[1], [{
+    code: 'INTEGRATION_FAILED', reason: 'merge 뒤 통합 검증 실패 (INTEGRATION_FAILED)',
+    action: '원인을 복구해 통합 검증을 다시 통과시킨 뒤 issue-merge close --issue 1 --integration passed 를 승인 뒤 실행한다',
+  }]);
+  assert.deepEqual(by[2].map((b) => b.code), ['CLOSE_PENDING', 'RECOVERY_REQUIRED']);
+  assert.equal(by[2][1].reason, '중단된 작업 issue-close (CLOSE_UNKNOWN)');
 });
 
 test('버전 목록 조회 실패와 빈 버전은 0% 가 아니라 exit 1 이다', (t) => {

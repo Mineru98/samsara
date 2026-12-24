@@ -81,12 +81,14 @@ function blockersOf(number, { graph, cycles, lookups, statusLabel, pr, operation
     else if (r.code === 'HAS_OPEN_SUB_ISSUES') add(r.code, r.detail, '하위 이슈를 먼저 끝낸다');
     else add(r.code, r.detail, '상위 이슈의 상태를 먼저 정리한다');
   }
+  const interrupted = operations.filter((op) => !op.active);
+  const integrationFailed = interrupted.some((op) => op.errorCode === 'INTEGRATION_FAILED');
   if (pr?.state === 'OPEN') {
     if (pr.ci === 'fail') add('CI_FAILED', `PR #${pr.number} 의 CI 실패`, '실패한 체크를 고친다');
     if (pr.isDraft) add('PR_DRAFT', `PR #${pr.number} 이 초안이다`, '준비되면 ready 로 바꾼다');
   } else if (pr?.state === 'CLOSED') {
     add('PR_CLOSED', `PR #${pr.number} 이 merge 없이 닫혔다`, 'PR 을 다시 열지 새로 만들지 정한다');
-  } else if (pr?.state === 'MERGED') {
+  } else if (pr?.state === 'MERGED' && !integrationFailed) {
     add('CLOSE_PENDING', `PR #${pr.number} 은 merge 됐지만 이슈가 열려 있다`, `통합 검증을 확인하고 issue-merge close --issue ${number} 를 승인 뒤 실행한다`);
   }
   if (statusLabel === 'status:close' && pr?.state !== 'MERGED') {
@@ -98,8 +100,14 @@ function blockersOf(number, { graph, cycles, lookups, statusLabel, pr, operation
     else if (e.status === 'failed') add('SCHEDULER_FAILED', `PR #${e.prNumber} merge 재시도 상한 초과: ${why}`, '원인을 고친 새 commit 을 올린다');
     else if (e.status === 'waiting') add('MERGE_HOLD', `PR #${e.prNumber} merge 보류: ${why}`, '보류 사유를 푼 뒤 issue-merge schedule 로 다시 판정한다');
   }
-  for (const op of operations.filter((o) => !o.active)) {
-    add('RECOVERY_REQUIRED', `중단된 작업 ${op.operationType}`, op.suggestedAction ?? 'issue-start operations 로 기록을 확인한다');
+  for (const op of interrupted) {
+    if (op.errorCode === 'INTEGRATION_FAILED') {
+      // 옵션 없는 close 는 INTEGRATION_NOT_VERIFIED 로 다시 멈춘다. 그래서 위의 CLOSE_PENDING 도 내지 않는다.
+      add('INTEGRATION_FAILED', 'merge 뒤 통합 검증 실패 (INTEGRATION_FAILED)',
+        `원인을 복구해 통합 검증을 다시 통과시킨 뒤 issue-merge close --issue ${number} --integration passed 를 승인 뒤 실행한다`);
+      continue;
+    }
+    add('RECOVERY_REQUIRED', `중단된 작업 ${op.operationType}${op.errorCode ? ` (${op.errorCode})` : ''}`, op.suggestedAction ?? 'issue-start operations 로 기록을 확인한다');
   }
   return out;
 }
