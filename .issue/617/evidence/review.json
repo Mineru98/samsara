@@ -5,28 +5,61 @@
   "status": "reviewed",
   "base": "main",
   "mergeBase": "afd90cd4b6bd8e1fadb96bef7b034d81a3160a18",
-  "reviewedSha": "f6b4635ad8df0ed7543e0b080047dd329bbb43fb",
+  "reviewedSha": "2951f0d867be2700012d7b80d511daaddbb2d766",
   "coverage": {
     "total_files": 15,
-    "reviewed_files": 15,
-    "skipped_files": []
+    "reviewed_files": 5,
+    "skipped_files": [
+      {
+        "path": "scripts/cli-usage.test.mjs",
+        "reason": "수정분에 없음. c3d7d9f8 에서 리뷰함"
+      },
+      {
+        "path": "skills/issue-create/scripts/herdr-worktree.mjs",
+        "reason": "수정분에 없음. c3d7d9f8 에서 리뷰함"
+      },
+      {
+        "path": "skills/issue-end/scripts/herdr-worktree.mjs",
+        "reason": "수정분에 없음. c3d7d9f8 에서 리뷰함"
+      },
+      {
+        "path": "skills/issue-merge/scripts/herdr-worktree.mjs",
+        "reason": "수정분에 없음. c3d7d9f8 에서 리뷰함"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-merge-cleanup.test.mjs",
+        "reason": "수정분에 없음. c3d7d9f8 에서 리뷰함"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-merge-scheduler.mjs",
+        "reason": "수정분에 없음. c3d7d9f8 에서 리뷰함"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-merge.mjs",
+        "reason": "수정분에 없음. c3d7d9f8 에서 리뷰함"
+      },
+      {
+        "path": "skills/issue-plan/scripts/herdr-worktree.mjs",
+        "reason": "수정분에 없음. c3d7d9f8 에서 리뷰함"
+      },
+      {
+        "path": "skills/issue-start/scripts/herdr-worktree.mjs",
+        "reason": "수정분에 없음. c3d7d9f8 에서 리뷰함"
+      },
+      {
+        "path": "tools/shared/herdr-worktree.mjs",
+        "reason": "수정분에 없음. c3d7d9f8 에서 리뷰함"
+      }
+    ]
   },
   "findings": [
     {
       "path": "skills/issue-merge/scripts/issue-merge-sweep.mjs",
-      "start_line": 64,
-      "end_line": 70,
+      "start_line": 152,
+      "end_line": 153,
       "category": "bug",
       "severity": "medium",
-      "content": "폴더가 없는 등록을 지울 때 그 등록 안의 서브모듈 git 폴더를 확인하지 않아, 서브모듈에만 있는 커밋이 경고 없이 영구 삭제된다. 링크된 워크트리에서 초기화한 서브모듈의 저장소는 `.git/worktrees/<이름>/modules/` 에 있고, 폴더가 사라진 뒤의 `git worktree remove` 는 이 폴더까지 지운다. 폴더가 있을 때는 git 이 서브모듈이 든 워크트리의 제거를 거부하므로, 폴더가 없는 경로에서만 보호가 빠진다. `stagedOnly` 는 상위 저장소의 index 만 보고, 워크트리에서 서브모듈에 만든 미push 커밋은 상위 index 에 나타나지 않는다. 임시 저장소에서 재현했다: 서브모듈에 push 하지 않은 커밋을 만들고 워크트리 폴더만 지운 뒤 `cleanup-merged 2` 를 실행하면 결과가 사유 없는 `removed` 이고 modules 폴더가 사라진다. PR 이 merge 되지 않은 등록도 등록만 지우는 경로로 같은 함수를 탄다. 등록 폴더에 비어 있지 않은 `modules` 가 있으면 stage 된 변경처럼 사유와 함께 남기는 것이 안전하다. 단건 `cleanup` 의 missing 경로도 같은 판정이 필요하다."
-    },
-    {
-      "path": "skills/issue-merge/scripts/issue-merge.mjs",
-      "start_line": 1580,
-      "end_line": 1580,
-      "category": "bug",
-      "severity": "low",
-      "content": "`missingWorktree` 가 부르는 `lstatSync` 는 ENOENT 가 아닌 오류를 던지는데 여기서 잡지 않는다. 상위 폴더를 읽을 권한이 없는 경로로 단건 `cleanup --worktree <경로> --dry-run` 을 부르면 예전의 \"워크트리를 찾을 수 없다\" 한 줄 대신 처리되지 않은 EACCES 예외와 Node 스택이 나온다(임시 저장소에서 재현). 일괄 정리의 `sweepTargets` 는 같은 오류를 잡아 사유로 바꾸므로 단건도 오류 코드를 담은 한국어 사유로 멈추는 편이 맞다."
+      "content": "서브모듈 저장소를 등록의 modules 폴더로만 찾아서, .git 이 작업 폴더 안에 있는 서브모듈은 놓치고 커밋을 지운다. base-tree 의 서브모듈 경로(gitlink)에 직접 git clone 한 저장소는 등록에 modules 를 만들지 않는다. 그 저장소의 다른 로컬 브랜치에만 있는 커밋은 HEAD 가 고정 커밋이면 git status 에도 나오지 않는다. 그래서 baseTreeBusy 가 null 을 돌려주고 removeTemporaryWorktree 가 git worktree remove --force 로 폴더째 지운다. 임시 저장소에서 재현했다: base-tree 의 lib 에 git clone 하고 side 브랜치에 커밋한 뒤 고정 커밋으로 detach 하면, git status 는 비어 있고 cleanup-merged 결과는 removed 이며 lib 와 side 의 커밋이 사라졌다. c3d7d9f8 이전부터 있던 경로로, 이번 수정이 막지 못한 경우다. verify-and-close.md 의 '서브모듈 저장소가 있으면 남긴다' 와도 다르다. git ls-files -s 의 160000 항목 가운데 <경로>/.git 이 있는 것도 SUBMODULES 로 남기면 막힌다. 초기화하지 않은 빈 서브모듈은 지금처럼 정리된다."
     }
   ]
 }
