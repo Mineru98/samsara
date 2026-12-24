@@ -1,0 +1,64 @@
+$ issue-version.mjs after
+릴리즈 후속 작업 (<tmp>/repo/.issue/settings.json)
+  명령  echo updated $SAMSARA_RELEASE_TAG
+AFTER_HASH=4d668910598fab62e30767e6e4a49cdaac8ae991de2cb11e5f6ccb85003136ce
+AFTER_APPROVED=0
+exit=0
+
+$ issue-version.mjs after --approve <hash>
+릴리즈 후속 작업 (<tmp>/repo/.issue/settings.json)
+  명령  echo updated $SAMSARA_RELEASE_TAG
+AFTER_HASH=4d668910598fab62e30767e6e4a49cdaac8ae991de2cb11e5f6ccb85003136ce
+AFTER_APPROVED=1
+exit=0
+
+$ issue-version.mjs run patch --until release   # gh release create 를 한 번 실패시킴
+RUN_VERSION=0.3.3
+RUN_UNTIL=release
+RUN_SOURCE=option
+RUN_RESUMED=0
+릴리즈 전 검사 — scripts/release-check.sh (로그: <tmp>/repo/.git/samsara/release-check.log)
+RELEASE_CHECK=pass
+  맞춤 VERSION
+  맞춤 .claude-plugin/plugin.json
+  맞춤 .claude-plugin/marketplace.json
+  맞춤 .codex-plugin/plugin.json
+  맞춤 tools/issue-ontology/package.json
+  맞춤 tools/issue-ontology/package-lock.json
+
+SET_VERSION=0.3.3
+CHANGED_FILES=VERSION,.claude-plugin/plugin.json,.claude-plugin/marketplace.json,.codex-plugin/plugin.json,tools/issue-ontology/package.json,tools/issue-ontology/package-lock.json
+DRY_RUN=0
+✓ PR 생성 — https://x/pull/1
+PR_URL=https://x/pull/1
+PR_BRANCH=release/v0.3.3
+PR_BASE=main
+RUN_PR=https://x/pull/1
+check 를 기다린다 — https://x/pull/1
+CHECKS=pass
+✓ PR merge — https://x/pull/1
+MERGED_HEAD=8357642ad1237a977982663f7b5859cd4b6c5caa
+RELEASE_ROLLED_BACK=1
+RELEASE_TAG=v0.3.3
+✗ 릴리즈를 만들지 못했다: gh: forced failure
+  태그 v0.3.3 를 원격·로컬에서 되돌렸다. 원인을 고친 뒤 다시 부르면 된다.
+exit=3
+
+$ issue-version.mjs run patch --until release   # 같은 명령을 다시 실행
+RUN_VERSION=0.3.3
+RUN_UNTIL=release
+RUN_SOURCE=option
+RUN_RESUMED=1
+✓ 릴리즈 발행 — v0.3.3
+RELEASE_TAG=v0.3.3
+RELEASE_URL=https://x/releases/v0.3.3
+PREVIOUS_TAG=v0.3.2
+BRANCH_LOCAL=deleted
+BRANCH_REMOTE=deleted
+후속 명령 1/1: echo updated $SAMSARA_RELEASE_TAG
+  | updated v0.3.3
+AFTER_STATUS=done
+RUN_DONE=release
+exit=0
+
+PR 수: 1 · 릴리즈: v0.3.2, v0.3.3
