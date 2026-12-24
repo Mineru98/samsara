@@ -33,6 +33,7 @@ node <skill>/scripts/issue-start.mjs flow {issue_number} [--until <값>]        
 기록은 `<git-common-dir>/samsara/flows/<번호>.json` 에 남고 모든 워크트리와 세션이 같은 값을 읽는다. 옵션이나 설정이 사용자의 승인이라는 근거다.
 issue-end 는 `context` 의 `flow.until`, issue-merge 는 `inventory` 의 `worktrees[].flow.until` 로 읽는다. 대화에 남은 값이 아니라 이 필드로 판단한다. 예외는 아래 `herdr tab` 의 문구뿐이고, 그 문구는 범위를 줄이기만 한다.
 `issue-merge close` 가 이슈를 닫으면 기록도 지운다. 이슈를 다시 열어 만든 PR 에는 지난 승인이 이어지지 않는다.
+그 밖에는 기록이 만료되지 않는다. 그만둔 착수의 기록이나 바꾸기 전 저장소 설정으로 남은 기록은 `issue-start.mjs flow <번호> --clear` 로 지운다.
 
 ## 묻지 않는 것
 
@@ -94,3 +95,5 @@ node <issue-start>/scripts/issue-start.mjs flow {issue_number} --clear
 - 질문 없이 끝난 이슈 tab 은 `issue-end 11단계` 질문을 띄우지 않고 `done`·`idle` 이 된다. 오케스트레이터는 PR 이 열렸는지 확인하고 `end-tab.sh --close <agent>` 로 정리한다. 중단 조건에 걸린 tab 은 평소처럼 질문으로 멈춘다.
 - 통합 tab 은 같은 기록을 `inventory` 로 읽어 묻지 않고 merge 한다. 첫 프롬프트가 승인을 물으라고 하면(`merge-launch.sh` 의 cx 프롬프트) 그대로 묻고, 오케스트레이터가 herdr-orch 6절의 확인을 거쳐 사용자 대신 답한다. 프롬프트에 `herdr 배치` 가 있으면 `release` 여도 merge 까지만 한다.
 - `release` 면 배치의 이슈가 모두 merge 된 뒤 오케스트레이터가 `issue-version` 으로 한 번만 넘어간다.
+- `pr`·`merge` 면 오케스트레이터는 그 범위에서 끝낼 때 감시 tab(`watchdog <X.Y.Z>`)을 `herdr tab close` 로 닫는다. 감시 tab 은 정한 범위를 모르고 릴리즈가 나올 때까지 배치를 깨우기 때문이다.
+- 감시 tab 이 띄운 교체 오케스트레이터는 첫 프롬프트가 릴리즈까지 진행하라고 해도 배치 이슈의 기록(`inventory` 의 `flow.until`)과 저장소 설정을 먼저 확인한다. 값이 `pr`·`merge` 면 그 범위를 넘지 않는다.

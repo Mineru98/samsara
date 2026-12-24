@@ -27,7 +27,7 @@ herdr status                  # server running, endpoint_compatible: yes
 - 선행 이슈가 없는 이슈만 지금 tab 으로 연다. 선행 이슈가 있으면 그 PR 이 merge 된 뒤에 연다. 사용자에게 묻지 않는다.
 - 예(이 저장소): 1파 #71 #66 #70 #67 #64 → #71 merge 후 #69 · #66·#70 merge 후 #65 → 마지막 #72.
 - 한 번에 열 tab 수는 독립 이슈 수만큼(실측 5개 동시 착수).
-- `--until` 이나 저장소 `flow.until` 이 있으면 tab 을 열기 전에 issue-start `references/flow-until.md` 의 `herdr tab` 을 읽는다.
+- `--until`·flow 기록·저장소 `flow.until` 이 있으면 먼저 issue-start `references/flow-until.md` 의 `herdr tab` 을 읽는다.
 
 ### 감시 tab — 배치마다 하나 [검증: 실제 herdr 에서 STARTED · EXISTS · watchdog 종료 뒤 tab 소멸 실측 #234]
 
