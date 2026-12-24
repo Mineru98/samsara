@@ -1,7 +1,7 @@
 import '../../../tests/isolate-git-env.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 
 import '../../../scripts/test-helpers/disable-herdr.mjs';
 import { recordResolverPass } from './issue-merge-resolver.mjs';
+import { canonicalJsonBytes } from './issue-phase-contract.mjs';
 
 /*
  * 이슈 #185. `cleanup --dry-run` 이 묻지 않고 지워도 되는 워크트리만 `auto: true` 로 판정하는지,
@@ -401,11 +402,11 @@ test('증거 URL 이 브랜치를 참조하거나 원격 HEAD 가 다르면 원�
     const t = setupRemote(opts);
     try {
       const dry = t.runCleanup('--dry-run');
-      assert.equal(dry.auto, false, reason);
-      assert.ok(dry.askReasons.includes(reason), JSON.stringify(dry.askReasons));
+      assert.equal(dry.auto, true, reason);
+      assert.deepEqual(dry.askReasons, []);
+      assert.ok(dry.remoteKeepReasons.includes(reason), JSON.stringify(dry.remoteKeepReasons));
 
-      t.approve('--branch', 'feat/185-x');
-      const r = t.runCleanup('--force');
+      const r = t.runCleanup();
       assert.equal(r.worktreeRemoved, true);
       assert.equal(r.remoteBranchDeleted, false);
       assert.ok(r.remoteBranchReason.includes(reason), r.remoteBranchReason);
@@ -497,7 +498,8 @@ test('merge 되지 않은 PR 은 같은 원인을 한 번만 보고하고 원격
   const t = setupRemote({ prState: 'OPEN' });
   try {
     const dry = t.runCleanup('--dry-run');
-    assert.deepEqual(dry.askReasons, ['PR 이 merge 되지 않음']);
+    assert.equal(dry.auto, false);
+    assert.deepEqual([dry.askReasons, dry.remoteKeepReasons], [['PR 이 merge 되지 않음'], ['PR 이 merge 되지 않음']]);
 
     t.approve();
     const r = t.runCleanup('--force');
@@ -651,13 +653,9 @@ test('R-06 작업 브랜치에만 있는 커밋의 SHA URL 이나 PR 코멘트�
     const t = setupRemote(opts);
     try {
       const dry = t.runCleanup('--dry-run');
-      assert.equal(dry.auto, false, reason);
-      assert.deepEqual(dry.askReasons, [reason]);
-      const held = t.cli(['cleanup', '--worktree', t.wt]);
-      assert.equal(held.code, HELD, '실제 실행도 dry-run 과 같이 멈춘다');
-      assert.ok(t.remoteHas());
+      assert.equal(dry.auto, true, reason);
+      assert.deepEqual([dry.askReasons, dry.remoteKeepReasons], [[], [reason]]);
 
-      t.approve();
       const r = t.runCleanup();
       assert.equal(r.worktreeRemoved, true);
       assert.equal(r.remoteBranchDeleted, false);
@@ -689,7 +687,7 @@ test('원격에서 이미 지워진 브랜치의 낡은 추적 ref 는 SHA URL �
     sh(t.repo, 'git', 'push', '-q', 'origin', '--delete', 'stacked');
     sh(t.repo, 'git', 'update-ref', 'refs/remotes/origin/stacked', t.head);
     const dry = t.runCleanup('--dry-run');
-    assert.deepEqual(dry.askReasons, ['증거 URL 이 원격 브랜치에만 있는 커밋을 참조함']);
+    assert.deepEqual(dry.remoteKeepReasons, ['증거 URL 이 원격 브랜치에만 있는 커밋을 참조함']);
   } finally {
     t.cleanup();
   }
@@ -918,5 +916,93 @@ test('Worktrunk Provider 는 승인한 미커밋 변경을 --force 로 지우지
     assert.ok(old.wtCalls().every((c) => !c.includes('remove')));
   } finally {
     old.cleanup();
+  }
+});
+
+/*
+ * 이슈 #616. 원격 브랜치 보존 사유는 원격 삭제만 막는다. 로컬 보류 사유는 하나씩 워크트리를 지킨다.
+ */
+test('#616 squash merge 뒤 증거 URL 이 원격을 붙잡아도 워크트리와 로컬 브랜치는 지우고 원격만 남긴다', () => {
+  for (const provider of ['native', 'worktrunk']) {
+    const t = setupRemote({ provider, comments: ['![후](https://github.com/o/r/blob/<HEAD>/a.webp)'] });
+    try {
+      sh(t.repo, 'git', 'reset', '-q', '--hard', 'origin/main');
+      const r = t.runCleanup();
+      assert.deepEqual([r.worktreeRemoved, r.branchDeleted, r.remoteBranchDeleted], [true, true, false], JSON.stringify(r));
+      assert.equal(r.remoteBranchReason, '증거 URL 이 원격 브랜치에만 있는 커밋을 참조함');
+      assert.equal(existsSync(t.wt), false);
+      assert.equal(t.localHas(), false);
+      assert.equal(t.remoteHead(), t.head);
+    } finally {
+      t.cleanup();
+    }
+  }
+});
+
+test('#616 원격 보존 사유가 있어도 로컬 보류 사유는 각각 워크트리를 남긴다', () => {
+  const localCommit = (t) => sh(t.wt, 'git', '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'local only');
+  const cases = [
+    ['미커밋 변경 있음', (t) => writeFileSync(path.join(t.wt, 'wip.txt'), 'wip\n')],
+    ['워크트리 HEAD 가 원격 브랜치 HEAD 와 다름', localCommit],
+    ['push 했는지 확인되지 않은 커밋 있음', (t) => { t.deleteRemote(); localCommit(t); }, []],
+    ['잠긴 워크트리', (t) => sh(t.repo, 'git', 'worktree', 'lock', t.wt)],
+    ['현재 작업 중인 워크트리', () => {}, undefined, (t) => t.wt],
+  ];
+  const kept = '증거 URL 이 원격 브랜치를 참조함';
+  for (const [reason, prepare, remoteKeepReasons = [kept], cwd = (t) => t.repo] of cases) {
+    const t = setupRemote({ comments: ['![후](https://raw.githubusercontent.com/o/r/feat/185-x/a.webp)'] });
+    try {
+      prepare(t);
+      const args = ['cleanup', '--worktree', t.wt, '--branch', 'feat/185-x'];
+      const dry = t.cli([...args, '--dry-run'], cwd(t));
+      assert.deepEqual([dry.json.auto, dry.json.askReasons, dry.json.remoteKeepReasons], [false, [reason], remoteKeepReasons]);
+      const r = t.cli(args, cwd(t));
+      assert.equal(r.code, HELD, reason);
+      assert.deepEqual([r.json.holdCode, r.json.askReasons], ['CLEANUP_APPROVAL_REQUIRED', [reason]]);
+      assert.ok(existsSync(t.wt) && t.localHas(), reason);
+    } finally {
+      t.cleanup();
+    }
+  }
+});
+
+test('#616 원격 브랜치가 지워졌고 squash merge 라도 HEAD 가 merge 된 PR head 면 묻지 않고 지운다', () => {
+  const t = setupRemote();
+  try {
+    sh(t.repo, 'git', 'reset', '-q', '--hard', 'origin/main');
+    t.deleteRemote();
+    const r = t.runCleanup();
+    assert.equal(r.worktreeRemoved, true);
+    assert.equal(existsSync(t.wt), false);
+  } finally {
+    t.cleanup();
+  }
+});
+
+test('#616 phase 자동 정리는 원격 보존 사유가 있는 dry-run 판정을 승인 없이 받고 로컬 보류 사유는 승인을 요구한다', () => {
+  const t = setupRemote({ comments: ['![후](https://github.com/o/r/blob/<HEAD>/a.webp)'], wtName: 'repo-issue-185' });
+  try {
+    const tmp = realpathSync(t.tmp);
+    const phase = () => {
+      const { auto, worktree, headSha } = t.runCleanup('--dry-run');
+      const request = path.join(tmp, 'request.json');
+      writeFileSync(request, canonicalJsonBytes({
+        apiVersion: 'issue-phase/v1', contractId: 'issue-merge-phase-api-v1', phaseId: 'issue-merge.close-cleanup',
+        checkpoint: { id: 'cleanup-616', attempt: 1 },
+        data: {
+          subcheckpoint: 'cleanup', issue: 185, integrationPassed: true, issueClosed: true, branch: 'feat/185-x',
+          repositoryRoot: path.join(tmp, 'repo'), worktreeRoot: tmp, worktree: path.join(tmp, 'repo-issue-185'),
+          registeredWorktree: path.join(tmp, 'repo-issue-185'), autoProceed: true, cleanupAuto: { auto, worktree: realpathSync(worktree), headSha },
+        },
+      }));
+      return t.cli(['phase', '--request', request]);
+    };
+    const allowed = phase();
+    assert.equal(allowed.json?.data.holdCode, 'EFFECT_PROPOSED', allowed.stderr);
+    assert.equal(allowed.json.proposedEffect.approvalId, null);
+    writeFileSync(path.join(t.wt, 'wip.txt'), 'wip\n');
+    assert.equal(phase().json.data.holdCode, 'CLEANUP_APPROVAL_REQUIRED');
+  } finally {
+    t.cleanup();
   }
 });
