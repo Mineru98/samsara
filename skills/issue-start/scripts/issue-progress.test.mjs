@@ -124,8 +124,8 @@ test('번호 목록으로 조회하고 버전과 함께 주면 합친다. 백분
 test('상태를 읽지 못한 이슈는 완료나 0 으로 세지 않고 확인 못 함으로 낸다', (t) => {
   const f = fixture(t, { ...batch(), issues: { ...batch().issues, 50: null } });
   const out = f.json('11', '17', '50', '51');
-  assert.deepEqual(out.summary, { total: 4, closed: 1, open: 1, unverified: 2, percent: null, questions: 0, blocked: 0, blockedComplete: true });
-  assert.match(out.line, /^완료 1\/4 \(백분율 확인 못 함\) · 남음 1 · 확인 못 함 2/);
+  assert.deepEqual(out.summary, { total: 4, closed: 1, open: 1, unverified: 2, percent: null, questions: 0, blocked: 0, blockedComplete: false });
+  assert.match(out.line, /^완료 1\/4 \(백분율 확인 못 함\) · 남음 1 · 확인 못 함 2 · 답 필요 0 · 막힘 확인 못 함$/);
   const by = Object.fromEntries(out.issues.map((i) => [i.number, i]));
   assert.deepEqual([by[50].state, by[50].blockers[0].code], ['unverified', 'NOT_AN_ISSUE']);
   assert.deepEqual([by[51].state, by[51].blockers[0].code], ['unverified', 'REMOTE_STATE_UNKNOWN']);

@@ -196,8 +196,8 @@ export function progress(ctx, { issues: given = [], version = null }) {
     percent: unverified ? null : Math.floor((closed * 100) / total),
     questions: agentList.available ? questions.length : null,
     blocked: issues.filter((i) => i.state === 'blocked').length,
-    // 열린 이슈의 막힌 이유를 모두 읽었는가. 아니면 blocked 는 확인된 것만 센 하한이다.
-    blockedComplete: operations.ok && queue.ok && issues.filter((i) => i.tracker === 'open')
+    // 모든 이슈의 상태와 열린 이슈의 막힌 이유를 읽었는가. 아니면 blocked 는 확인된 것만 센 하한이다.
+    blockedComplete: !unverified && operations.ok && queue.ok && issues.filter((i) => i.tracker === 'open')
       .every((i) => i.pr?.state !== 'unknown' && i.pr?.ci !== 'unknown'
         && !i.blockers.some((b) => ['UNVERIFIED', 'PREDECESSOR_UNKNOWN'].includes(b.code))),
   };
