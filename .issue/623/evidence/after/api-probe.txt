@@ -1,0 +1,16 @@
+# 실측: 쓰기 경로 비교 (대상 #623 만)
+$ REST PATCH -f status=Todo
+{"state":"open","status":{"category":"planned","id":3,"name":"Todo"}}
+open Todo
+$ REST PATCH -f status=todo (소문자)
+{"state":"open","status":{"category":"planned","id":3,"name":"Todo"}}
+open Todo
+$ REST PATCH -f status=Nope
+{"message":"Validation Failed","errors":[{"value":"Nope","resource":"Issue","field":"status","code":"invalid"}],"documentation_url":"https://docs.github.com/rest/issues/issues#update-an-issue","status":"422"}gh: Validation Failed (HTTP 422)
+open Todo
+$ GraphQL setIssueStatus(In progress)
+(쿼리 문법 오류로 재시도)
+open Todo
+$ GraphQL: 소유자 상태 목록 + setIssueStatus(In progress)
+[{"id":"IS_kgAA","name":"Draft"},{"id":"IS_kgAC","name":"Backlog"},{"id":"IS_kgAD","name":"Todo"},{"id":"IS_kgAE","name":"In progress"},{"id":"IS_kgAI","name":"In review"},{"id":"IS_kgAF","name":"Done"},{"id":"IS_kgAG","name":"Not planned"},{"id":"IS_kgAH","name":"Duplicate"}]
+{"data":{"setIssueStatus":{"issue":{"state":"OPEN","status":{"name":"In progress"}}}}}
