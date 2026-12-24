@@ -1041,3 +1041,20 @@ esac
     t.cleanup();
   }
 });
+
+test('#616 push 하지 않은 커밋은 로컬 base 에 있어도 묻고, 승인해 정리해도 그 커밋의 로컬 브랜치는 -D 로 지우지 않는다', () => {
+  const t = setupRemote({ comments: ['![후](https://raw.githubusercontent.com/o/r/feat/185-x/a.webp)'] });
+  try {
+    sh(t.wt, 'git', '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'local only');
+    sh(t.repo, 'git', 'merge', '-q', '--ff-only', 'feat/185-x');
+    assert.deepEqual(t.runCleanup('--dry-run').askReasons, ['워크트리 HEAD 가 원격 브랜치 HEAD 와 다름']);
+
+    sh(t.repo, 'git', 'reset', '-q', '--hard', 'origin/main');
+    t.approve();
+    const r = t.runCleanup();
+    assert.deepEqual([r.worktreeRemoved, r.branchDeleted, r.remoteBranchDeleted], [true, false, false], JSON.stringify(r));
+    assert.ok(t.localHas(), 'push 하지 않은 커밋이 로컬 브랜치에 남는다');
+  } finally {
+    t.cleanup();
+  }
+});

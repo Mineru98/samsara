@@ -411,7 +411,7 @@ node <skill>/scripts/issue-merge.mjs cleanup --worktree <경로> --branch <브�
 - `askReasons` — 로컬(워크트리·로컬 브랜치·herdr workspace)을 지우지 않고 물어야 할 사유. `auto` 는 이것만 본다.
 - `remoteKeepReasons` — 원격 작업 브랜치를 남길 사유. 원격 삭제만 막는다.
 
-push 안 된 커밋은 워크트리 HEAD 를 원격 작업 브랜치, base, merge 된 PR 의 head 중 어느 것도 담고 있지 않을 때다. 원격 브랜치가 이미 지워졌어도 검사한다.
+push 안 된 커밋은 워크트리 HEAD 를 원격 작업 브랜치, 원격 base, merge 된 PR 의 head 중 어느 것도 담고 있지 않을 때다. 원격 브랜치가 이미 지워졌어도 검사한다.
 
 `cleanup` 은 실행 직전에 판정을 다시 한다. 멈출 때는 모두 exit 3 이고 아무것도 지우지 않는다.
 

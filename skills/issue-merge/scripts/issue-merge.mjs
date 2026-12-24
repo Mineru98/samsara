@@ -1482,12 +1482,13 @@ function remoteBranchFacts(root, branch, load) {
 
 /**
  * 워크트리 HEAD 에 push 하지 않은 커밋이 있으면 그 사유.
- * 원격 작업 브랜치, base, merge 된 PR head 중 하나가 HEAD 를 담고 있으면 워크트리와 로컬 브랜치를 지워도 커밋을 잃지 않는다.
+ * 원격 작업 브랜치, 원격 base, merge 된 PR head 중 하나가 HEAD 를 담고 있으면 push 된 것이다. origin 이 없는 저장소는 로컬 base 로 본다.
  */
 function unpushedReason(root, headSha, remoteHead, pr) {
   if (!headSha) return null;
   const base = detectBase(root, 'origin', undefined, { persist: false });
-  const heads = [remoteHead, `refs/remotes/origin/${base}`, `refs/heads/${base}`].filter(Boolean);
+  const hasOrigin = git(['remote', 'get-url', 'origin'], { cwd: root }).code === 0;
+  const heads = [remoteHead, hasOrigin ? `refs/remotes/origin/${base}` : `refs/heads/${base}`].filter(Boolean);
   if (heads.some((head) => containsCommit(root, head, headSha))) return null;
   if (pr?.state === 'MERGED') {
     const r = run('gh', ['pr', 'view', String(pr.number), '--json', 'headRefOid'], { cwd: root });
