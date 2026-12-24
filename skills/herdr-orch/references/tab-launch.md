@@ -94,6 +94,8 @@ agent 여러 개를 한 번에 넘길 수 있다. 하나라도 이벤트가 나�
 알림을 받으면 아래 3·4 로 처리하고, 계속 돌아야 하면 감시기를 다시 띄운다.
 ## 15초 감시
 
+`EVENT` 가 나올 때마다(blocked·idle·done·gone) `node ../issue-start/scripts/issue-start.mjs progress --version <X.Y.Z>`(버전이 없는 묶음이면 이슈 번호 목록)를 실행해 출력 첫 줄을 그대로 사용자에게 알린다. 실패하면 완료율을 짐작하지 않고 `확인 못 함` 이라고 알린다.
+
 이 pane 이 멈추거나 사라지는 경우는 0 에서 연 감시 tab(`/issue-watch`)이 맡는다. 감시 결과는 `.issue/watchdog/status.txt` 로 읽는다.
 
 ## 질문 대리 키 조작

@@ -660,7 +660,7 @@ test('각 명령의 --json 출력이 references/observe.md 의 구조와 같다'
   writeFileSync(path.join(f.common, 'samsara', 'journal', 'zz-broken.json'), '{');
 
   const shapes = documentedShapes();
-  assert.deepEqual(Object.keys(shapes).sort(), ['agents', 'doctor', 'error', 'locks', 'operations', 'overview', 'queue', 'worktrees']);
+  assert.deepEqual(Object.keys(shapes).sort(), ['agents', 'doctor', 'error', 'locks', 'operations', 'overview', 'progress', 'queue', 'worktrees']);
   for (const command of ['operations', 'worktrees', 'locks', 'queue', 'agents', 'doctor']) {
     const out = f.json([command]);
     assert.equal(out.schema, 'samsara-observe/v1');

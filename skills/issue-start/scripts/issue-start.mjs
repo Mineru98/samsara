@@ -19,6 +19,7 @@
  *   sync-base            증거 미러 뒤 주 체크아웃의 기본 브랜치를 최신화
  *   environment <n>      승인된 환경 준비(cache·hook) 실행 · 승인 · before 차단 확인 · 정리
  *   operations|worktrees|locks|queue|agents|doctor|overview   읽기 전용 상태 조회 (issue-observe.mjs, references/observe.md)
+ *   progress <n>...|--version <X.Y.Z>   완료율 한 줄과 이슈별 단계·PR·담당 tab·막힌 이유 표. 읽기 전용 (issue-progress.mjs)
  *   agent-launch <name> -- <cmd...>   herdr agent 를 띄우는 명령을 그 이름의 lock 아래에서 실행 (issue-agent-launch.mjs)
  *
  * 사용:
@@ -85,6 +86,7 @@ import {
 } from './issue-recovery.mjs';
 import { reportSettingsError, resolveFlowUntil, writeFlowRecord } from './issue-settings.mjs';
 import { COMMANDS as OBSERVE_COMMANDS, runObserveCli } from './issue-observe.mjs';
+import { runProgressCli } from './issue-progress.mjs';
 import { runAgentLaunchCli } from './issue-agent-launch.mjs';
 import { redact } from './issue-redact.mjs';
 import { openHerdrWorktree } from './herdr-worktree.mjs';
@@ -111,6 +113,7 @@ function usage(exitCode = 2, reason = '') {
   node issue-start.mjs agents [--issue <n>] [--for <agent-name>] [--json]
   node issue-start.mjs doctor [--offline] [--json]
   node issue-start.mjs overview <issue-number>... [--offline] [--mermaid] [--json]
+  node issue-start.mjs progress [<issue-number>...] [--version <X.Y.Z>] [--json]
   node issue-start.mjs status <issue-number> <${STATUS_ORDER.map((s) => s.slice(7)).join('|')}> [--repo <owner/name>]
   node issue-start.mjs phase --request <절대 경로 JSON>   자동 오케스트레이터용 단계 API (contracts/issue-start-phase-api-v1.json)
   node issue-start.mjs agent-launch <name> [--observed-at <epoch-ms>] [--wait-ms <n>] -- <command> [args...]
@@ -1347,9 +1350,10 @@ function main() {
   if (!argv.length) usage(2, '명령이 필요하다');
 
   const mode = argv[0];
-  if (OBSERVE_COMMANDS.includes(mode)) {
+  if (mode === 'progress' || OBSERVE_COMMANDS.includes(mode)) {
     const root = findRepoRoot();
-    runObserveCli(mode, argv.slice(1), {
+    const runCli = mode === 'progress' ? runProgressCli : runObserveCli;
+    runCli(mode, argv.slice(1), {
       root,
       pendingMetadata: (record, target) => carryIssueDir(root, target, record.issueId, { dryRun: true }),
     });
