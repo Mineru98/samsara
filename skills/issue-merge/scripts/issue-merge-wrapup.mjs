@@ -125,8 +125,10 @@ export function openCriteria(body) {
     const heading = HEADING.exec(line);
     if (heading && !((section || links) && heading[1].length > level)) {
       level = heading[1].length;
-      links = LINKS.test(heading[2]);
-      section = CRITERIA.test(heading[2]) ? { open: [], plain: [], hasBox: false } : null;
+      // 번호·강조·이모지를 앞에 붙인 제목도 알아본다.
+      const title = heading[2].replace(/^[^\p{L}]+/u, '');
+      links = LINKS.test(title);
+      section = CRITERIA.test(title) ? { open: [], plain: [], hasBox: false } : null;
       if (section) sections.push(section);
       continue;
     }
@@ -143,16 +145,24 @@ export function openCriteria(body) {
 }
 
 /**
- * Journal 로 볼 때 여기서 닫으면 안 되는 사유. 없으면 null. pr 을 모르면 이슈의 기록으로 판정한다.
- * 통합 검증에 실패했거나 아직 확인하지 않은 이슈는 `close` 로만 닫는다.
+ * Journal 로 볼 때 여기서 닫으면 안 되는 사유. 없으면 null.
+ * issue-merge 가 merge 한 뒤 통합 검증에 실패했거나 아직 닫지 않은 이슈는 `close` 로만 닫는다. pr 은 이번에 닫는 근거로 삼는 PR 이다.
  */
 function closeBlock(root, issue, pr = null) {
-  const journal = listOperations(root);
+  let journal;
+  try {
+    journal = listOperations(root);
+  } catch (error) {
+    return { result: 'unverified', reasons: [`Journal 을 읽지 못함: ${error.message}`] };
+  }
   const ops = journal.map((x) => x.record).filter(Boolean);
-  if (integrationFailure(ops, pr, String(issue))) return { result: 'kept', reasons: ['통합 검증 실패 기록이 있음'] };
-  const merged = ops.some((op) => op.operationType === 'pr-merge' && op.status !== 'failed'
-    && (pr ? op.idempotencyKey.startsWith(`pr-merge:${pr}:`) : op.issueId === String(issue)));
-  if (merged) return { result: 'kept', reasons: ['issue-merge 가 merge 한 PR. 통합 검증 뒤 close 로 닫는다'] };
+  if (integrationFailure(ops, null, String(issue))) return { result: 'kept', reasons: ['통합 검증 실패 기록이 있음'] };
+  const merges = ops.filter((op) => op.operationType === 'pr-merge' && !['failed', 'cancelled'].includes(op.status));
+  const lastMerge = merges.filter((op) => op.issueId === String(issue)).at(-1);
+  const lastClose = ops.filter((op) => op.idempotencyKey === `issue-close:${issue}` && op.status === 'completed').at(-1);
+  if ((lastMerge && !(lastClose?.startedAt >= lastMerge.startedAt)) || merges.some((op) => op.idempotencyKey.startsWith(`pr-merge:${pr}:`))) {
+    return { result: 'kept', reasons: ['issue-merge 가 merge 한 PR. 통합 검증 뒤 close 로 닫는다'] };
+  }
   return journal.some((x) => x.error)
     ? { result: 'unverified', reasons: ['Journal 에 읽지 못한 기록이 있어 통합 검증 실패 여부를 알 수 없음'] } : null;
 }
