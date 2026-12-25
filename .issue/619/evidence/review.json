@@ -5,50 +5,110 @@
   "status": "reviewed",
   "base": "main",
   "mergeBase": "22c2be5eed3d4c283a1c45c38d1cafa944320435",
-  "reviewedSha": "e8a74f6e4dcc54cdcd8fb51b1507d7b4afde864e",
+  "reviewedSha": "dac2bd8248dd5efd83243375d2b18ad7b4d02e33",
   "coverage": {
-    "total_files": 20,
-    "reviewed_files": 11,
+    "total_files": 21,
+    "reviewed_files": 5,
     "skipped_files": [
       {
         "path": "scripts/cli-usage.test.mjs",
-        "reason": "직전 리뷰(3d6078df) 뒤 바뀌지 않음"
+        "reason": "직전 리뷰(e8a74f6e) 뒤 바뀌지 않음"
+      },
+      {
+        "path": "skills/issue-create/scripts/issue-common.mjs",
+        "reason": "생성된 사본. tools/shared/issue-common.mjs 와 바이트가 같은 것을 확인함"
       },
       {
         "path": "skills/issue-create/scripts/issue-tracker.mjs",
-        "reason": "직전 리뷰(3d6078df) 뒤 바뀌지 않음"
+        "reason": "생성된 사본. tools/shared/issue-tracker.mjs 와 바이트가 같은 것을 확인함"
+      },
+      {
+        "path": "skills/issue-end/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성된 해시 목록. build-phase-capability-bundle 테스트로 원본과 맞는 것을 확인함"
+      },
+      {
+        "path": "skills/issue-end/scripts/issue-common.mjs",
+        "reason": "생성된 사본. tools/shared/issue-common.mjs 와 바이트가 같은 것을 확인함"
       },
       {
         "path": "skills/issue-end/scripts/issue-tracker.mjs",
-        "reason": "직전 리뷰(3d6078df) 뒤 바뀌지 않음"
+        "reason": "생성된 사본. tools/shared/issue-tracker.mjs 와 바이트가 같은 것을 확인함"
+      },
+      {
+        "path": "skills/issue-merge/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성된 해시 목록. build-phase-capability-bundle 테스트로 원본과 맞는 것을 확인함"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-common.mjs",
+        "reason": "생성된 사본. tools/shared/issue-common.mjs 와 바이트가 같은 것을 확인함"
       },
       {
         "path": "skills/issue-merge/scripts/issue-merge-guard.test.mjs",
-        "reason": "직전 리뷰(3d6078df) 뒤 바뀌지 않음"
+        "reason": "직전 리뷰(e8a74f6e) 뒤 바뀌지 않음"
       },
       {
         "path": "skills/issue-merge/scripts/issue-merge-sweep.mjs",
-        "reason": "직전 리뷰(3d6078df) 뒤 바뀌지 않음"
+        "reason": "직전 리뷰(e8a74f6e) 뒤 바뀌지 않음"
       },
       {
         "path": "skills/issue-merge/scripts/issue-merge.mjs",
-        "reason": "직전 리뷰(3d6078df) 뒤 바뀌지 않음"
+        "reason": "직전 리뷰(e8a74f6e) 뒤 바뀌지 않음"
       },
       {
         "path": "skills/issue-merge/scripts/issue-tracker.mjs",
-        "reason": "직전 리뷰(3d6078df) 뒤 바뀌지 않음"
+        "reason": "생성된 사본. tools/shared/issue-tracker.mjs 와 바이트가 같은 것을 확인함"
+      },
+      {
+        "path": "skills/issue-plan/scripts/issue-common.mjs",
+        "reason": "생성된 사본. tools/shared/issue-common.mjs 와 바이트가 같은 것을 확인함"
+      },
+      {
+        "path": "skills/issue-start/contracts/issue-phase-capability-bundle-v1.json",
+        "reason": "생성된 해시 목록. build-phase-capability-bundle 테스트로 원본과 맞는 것을 확인함"
+      },
+      {
+        "path": "skills/issue-start/scripts/issue-common.mjs",
+        "reason": "생성된 사본. tools/shared/issue-common.mjs 와 바이트가 같은 것을 확인함"
       },
       {
         "path": "skills/issue-start/scripts/issue-tracker.mjs",
-        "reason": "직전 리뷰(3d6078df) 뒤 바뀌지 않음"
-      },
-      {
-        "path": "tools/shared/issue-tracker.mjs",
-        "reason": "직전 리뷰(3d6078df) 뒤 바뀌지 않음"
+        "reason": "생성된 사본. tools/shared/issue-tracker.mjs 와 바이트가 같은 것을 확인함"
       }
     ]
   },
   "findings": [
+    {
+      "path": "skills/issue-merge/scripts/issue-merge-wrapup.mjs",
+      "start_line": 308,
+      "end_line": 311,
+      "category": "bug",
+      "severity": "medium",
+      "content": "이번 diff 에서 새로 생겼다. Jira 에서 이미 끝난 이슈를 열린 이슈로 보고 닫을 후보로 낸다. 전에는 issueList 의 JQL `statusCategory != Done` 으로 걸렀지만, 지금은 issueLookup 의 state 를 쓰고 이 값은 상태 이름이 doneStatus(기본 `Done`)에 있을 때만 CLOSED 다. 그래서 완료 범주지만 이름이 다른 상태(Resolved·Closed·Cancelled 등)가 OPEN 이 된다. 재현(가짜 curl, 상태 Resolved, PR #120 merge 됨): `external-merged` 는 빈 목록인데 `external-merged 20` 은 `열려 있음` 과 closeArgs 를 낸다. 그 줄로 `--close` 하면 라벨 교체, 코멘트, Done 전이를 보내고 `닫음` 이 된다. 162a0e25 에서는 두 명령 모두 쓰기 없이 후보에서 빠지거나 `남김` 이었다. 완료 기준의 \"이슈를 잘못 닫는 경우가 새로 생기지 않는다\" 에 어긋난다. 확인을 받아야 닫히고 GitHub 에는 없어 medium 이다. Jira 조회에서 status.statusCategory 도 함께 봐야 한다."
+    },
+    {
+      "path": "skills/issue-merge/scripts/issue-merge-wrapup.mjs",
+      "start_line": 309,
+      "end_line": 313,
+      "category": "bug",
+      "severity": "low",
+      "content": "이번 diff 에서 새로 생겼다. 옮겨진 이슈를 번호로만 가른다. 옮겨 간 저장소에서도 번호가 같으면 `다른 이슈로 옮겨짐` 으로 처리하지 않고 닫을 후보로 낸다. 재현(가짜 gh 가 `issue view 20` 에 다른 저장소의 issues/20 을 돌려줌): `external-merged 20` 이 다른 저장소의 이슈 URL 을 closeArgs 로 내고, 그 줄로 `--close` 하면 라벨·코멘트·close 가 모두 그 저장소로 간다. 162a0e25 의 `external-merged 20` 은 빈 목록이었다. 번호가 우연히 같아야 하고 확인받은 URL 과 같은 이슈가 닫히므로 low 다. 실제 GitHub 에서는 확인하지 않았다. URL 의 저장소도 조회한 저장소와 대조하면 된다."
+    },
+    {
+      "path": "skills/issue-merge/scripts/issue-merge-wrapup.mjs",
+      "start_line": 364,
+      "end_line": 366,
+      "category": "bug",
+      "severity": "low",
+      "content": "확인받은 PR 을 조회하지 못했어도 그 이슈의 열린 PR 이 하나라도 있으면 unverified 를 내지 않는다. 재현: PR 목록이 한도에 닿고, 확인받은 #120 은 한도 밖이고, `pr view 120` 이 실패하고, 열린 `fix/20-y`(또는 `release/20-y`)가 있을 때 `--close` 결과는 `남김: 열린 이슈가 아니거나 merge 된 PR 이 없음` 이고 exit 0 이다. 조회 실패가 사유에 나오지 않고 적힌 사유도 사실과 다르다. 같은 상태에서 `external-merged 20` 은 항목 없이 `밖에서 merge 됐는데 열려 있는 이슈가 없다` 로 끝난다. 열린 PR 때문에 어차피 닫지 않으므로 잘못 닫지는 않는다. 162a0e25 도 결과가 같다."
+    },
+    {
+      "path": "skills/issue-merge/scripts/issue-merge-wrapup.test.mjs",
+      "start_line": 90,
+      "end_line": 90,
+      "category": "test",
+      "severity": "low",
+      "content": "가짜 gh 의 `pr view` 가 `--json` 에 적은 필드와 상관없이 PR 객체 전체를 돌려준다. 그래서 이번에 readPr 에 더한 `url` 을 지워도 이 테스트 파일이 모두 통과한다(지우고 실행해 확인). 실제 gh 에서는 url 이 빠지면 한도 밖의 확인받은 PR 을 `확인받은 PR 과 다름` 으로 남겨 닫지 못하므로, 이번 수정의 핵심 동작이 다시 깨져도 잡지 못한다. 요청한 필드만 돌려주면 된다. 이번에 더한 옮겨진 이슈의 번호 대조, PR 번호 사유, 이슈 단건 REST 조회의 stateReason 도 지우거나 비워도 이 테스트 파일이 통과한다."
+    },
     {
       "path": "tools/shared/issue-common.mjs",
       "start_line": 1413,
@@ -59,8 +119,8 @@
     },
     {
       "path": "tools/shared/issue-common.mjs",
-      "start_line": 1576,
-      "end_line": 1576,
+      "start_line": 1577,
+      "end_line": 1577,
       "category": "bug",
       "severity": "high",
       "content": "main 에도 있던 문제다(결과 같음). 로컬 커밋이 `p` 를 더했다 지웠고, 추적하지 않는 `p` 가 있고, 받아온 `.gitignore` 가 `p` 를 무시하면, 로컬 커밋을 다시 얹을 때 Git 이 `p` 를 덮어쓰고 지운다. 잃는 것: 추적하지 않는 `p`. 성공하면 ok: true 로, 다른 파일에서 충돌하면 conflict 로 끝나며 두 경우 모두 파일이 없고 unrestored 에도 나오지 않는다. 무시 규칙이 없으면 Git 이 거부해 파일이 남는다."
@@ -75,8 +135,8 @@
     },
     {
       "path": "tools/shared/issue-common.mjs",
-      "start_line": 1576,
-      "end_line": 1579,
+      "start_line": 1577,
+      "end_line": 1580,
       "category": "bug",
       "severity": "medium",
       "content": "main 에도 있던 문제다(결과 같음). 다른 브랜치를 rebase 하다 충돌한 상태에서 main 을 checkout 해 두고 실행하면, 새 rebase 가 `already a rebase-merge directory` 로 실패한 뒤 `git rebase --abort` 가 사용자의 rebase 를 중단시킨다. 잃는 것: 진행 중이던 rebase 상태와 그동안의 충돌 해결. HEAD 와 index 도 실행 전과 달라진다. 추적하지 않는 파일은 남았다. 받아올 내용과 같은 미커밋 수정은 main 에서는 사라지고 이 코드에서는 되돌려진다. rebase 를 멈춘 채 브랜치가 없는 상태면 other-branch 로 끝나 건드리지 않는다."
@@ -95,12 +155,12 @@
       "end_line": 1423,
       "category": "bug",
       "severity": "low",
-      "content": "main 에도 있던 문제다(결과 같음). 상태 코드 정규식에 종류 변경 `T` 가 없어, 추적하는 파일을 링크로 바꾼 변경을 건너뛴다. 받아올 내용과 같아도, 겹치지 않아도 dirty 와 dirtyPaths 대신 rebase 의 `You have unstaged changes` error 로 끝난다. 잃는 것: 없음."
+      "content": "main 에도 있던 문제다(결과 같음). 상태 코드 정규식에 종류 변경 `T` 가 없어, 추적하는 파일을 링크로 바꾼 변경을 건너뛴다. 받아올 내용과 같아도, 겹치지 않아도 dirty 와 dirtyPaths 대신 rebase 의 `You have unstaged changes` error 로 끝난다. 잃는 것: 없음. 이번 커밋에서 범위가 넓어졌다. rebase.autoStash=true 면 main 과 162a0e25 는 겹치지 않는 종류 변경을 자동 stash 로 옮겨 최신화했는데, `--no-autostash` 를 붙인 뒤로는 같은 error 로 멈춘다(재현함). 파일은 그대로다. verify-and-close.md 는 stage 된 변경이 있을 때만 멈춘다고 적었다."
     },
     {
       "path": "tools/shared/issue-common.mjs",
-      "start_line": 1576,
-      "end_line": 1579,
+      "start_line": 1577,
+      "end_line": 1580,
       "category": "bug",
       "severity": "medium",
       "content": "main 에도 있던 문제다(결과 같음). Git 의 디렉터리 이름 변경 감지가 쓰는 경로는 겹침 검사에 나오지 않는다. 원격이 `old/` 를 `new/` 로 바꾸고 `new/f` 를 무시하며 로컬 커밋이 `old/f` 를 더했다 지운 경우, 또는 로컬이 이름을 바꾸고 원격이 `old/f` 를 더하며 `new/f` 를 무시한 경우에 추적하지 않는 `new/f` 가 있으면 덮어쓰고 충돌한 뒤 abort 가 지운다. 파일·디렉터리 충돌 때 Git 이 만드는 이름인 `p~HEAD` 파일도 받아온 규칙이 무시하면 같다. 잃는 것: 추적하지 않는 그 파일. conflict 로 끝나고 알리지 않는다."
@@ -195,19 +255,19 @@
     },
     {
       "path": "skills/issue-merge/scripts/issue-merge-wrapup.mjs",
-      "start_line": 314,
-      "end_line": 315,
+      "start_line": 332,
+      "end_line": 333,
       "category": "style",
       "severity": "low",
       "content": "(PR 본문에 적기로 한 지적) openUnknown 이 중첩 삼항이다. rules 의 \"Nested ternary expressions are not allowed\" 에 어긋난다. 동작에는 문제가 없다."
     },
     {
       "path": "skills/issue-merge/scripts/issue-merge-wrapup.mjs",
-      "start_line": 310,
-      "end_line": 345,
+      "start_line": 328,
+      "end_line": 377,
       "category": "bug",
       "severity": "low",
-      "content": "(PR 본문에 적기로 한 지적) 이슈 트래커는 확인받은 저장소에 고정하지만 PR 조회는 고정하지 않는다. 전체 PR 목록을 읽은 뒤 열린 PR 목록이나 readPr 를 부를 때 gh 기본 저장소가 바뀌면 다른 저장소의 PR 로 판정하고 그 merge 커밋을 코멘트에 적는다. 닫히는 이슈는 확인받은 이슈다."
+      "content": "(PR 본문에 적기로 한 지적) 이슈 트래커는 확인받은 저장소에 고정하지만 PR 조회는 고정하지 않는다. 전체 PR 목록을 읽은 뒤 열린 PR 목록이나 readPr 를 부를 때 gh 기본 저장소가 바뀌면 다른 저장소의 PR 로 판정하고 그 merge 커밋을 코멘트에 적는다. 닫히는 이슈는 확인받은 이슈다. 이번 커밋에서 더한 확인받은 PR 의 직접 조회(343행)도 저장소를 고정하지 않는다. 다만 닫기 전에 PR URL 을 대조하므로, 조회한 URL 이 다르면 닫지 않는다."
     },
     {
       "path": "tools/shared/issue-common.mjs",
@@ -227,8 +287,8 @@
     },
     {
       "path": "skills/issue-merge/scripts/issue-merge-wrapup.test.mjs",
-      "start_line": 80,
-      "end_line": 80,
+      "start_line": 81,
+      "end_line": 81,
       "category": "test",
       "severity": "low",
       "content": "(PR 본문에 적기로 한 지적) 가짜 gh 가 edit·comment·close 만 쓰기로 기록해, label create 나 gh api 쓰기가 다른 저장소로 가도 쓰기 0건 테스트가 통과한다. 리뷰 실험에서는 label create 까지 0건이었다."
