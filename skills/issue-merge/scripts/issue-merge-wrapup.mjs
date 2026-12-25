@@ -105,44 +105,60 @@ export function cmdSyncBase(root) {
 /* ---------------------------------------------------------- close-parents */
 
 const HEADING = /^ {0,3}(#{1,6})\s+(.+?)\s*#*\s*$/;
-const CRITERIA = /^(?:완료\s*기준|인수\s*기준|수용\s*기준|acceptance\s+criteria|definition\s+of\s+done)\s*[:：]?$/i;
+const CRITERIA = /^(?:완료\s*기준|인수\s*기준|수용\s*기준|acceptance\s+criteria|definition\s+of\s+done)(?![\p{L}\p{N}])/iu;
 const LINKS = /^(?:선행|후행)\s*이슈$/;
 
 /**
- * 본문에 남은(체크되지 않은) 완료 기준. 완료 기준 섹션이 있으면 그 안만 본다.
- * 그 섹션에 체크박스가 하나도 없으면 끝났는지 알 수 없어 내용을 모두 남은 것으로 본다.
+ * 본문에 남은(체크되지 않은) 완료 기준. 완료 기준 섹션이 있으면 그 안만 섹션마다 따로 본다.
+ * 체크박스가 하나도 없는 섹션은 끝났는지 알 수 없어 내용(하위 제목·코드 포함)을 모두 남은 것으로 본다.
  * 섹션이 없으면 어느 체크박스가 완료 기준인지 알 수 없어 선행·후행 이슈를 뺀 나머지를 모두 남은 것으로 본다.
  */
 export function openCriteria(body) {
-  const found = { criteria: [], other: [] };
-  const plain = [];
-  let hasCriteria = false;
-  let hasBox = false;
-  let kind = 'other';
+  const raw = String(body ?? '').split(/\r?\n/);
+  const other = [];
+  const sections = [];
+  let section = null;
+  let links = false;
   let level = 0;
-  for (const line of relationMarkdown(body).split(/\r?\n/)) {
+  // relationMarkdown 은 줄 수를 유지하고 코드 줄을 비운다.
+  for (const [i, line] of relationMarkdown(body).split(/\r?\n/).entries()) {
     const heading = HEADING.exec(line);
-    if (heading) {
-      if (kind !== 'other' && heading[1].length > level) continue;
+    if (heading && !((section || links) && heading[1].length > level)) {
       level = heading[1].length;
-      kind = 'other';
-      if (CRITERIA.test(heading[2])) kind = 'criteria';
-      else if (LINKS.test(heading[2])) kind = 'links';
-      hasCriteria ||= kind === 'criteria';
+      links = LINKS.test(heading[2]);
+      section = CRITERIA.test(heading[2]) ? { open: [], plain: [], hasBox: false } : null;
+      if (section) sections.push(section);
       continue;
     }
     const box = /^[\s>]*(?:[-*+]|\d+[.)])\s+\[([ xX])\](?:\s+(.*))?$/.exec(line);
-    if (box?.[1] === ' ') found[kind]?.push(box[2]?.trim() || '(내용 없음)');
-    if (kind !== 'criteria') continue;
-    if (box) hasBox = true;
-    else if (line.trim() && line.trim() !== '없음') plain.push(line.trim());
+    if (box) {
+      if (section) section.hasBox = true;
+      if (box[1] === ' ' && !links) (section?.open ?? other).push(box[2]?.trim() || '(내용 없음)');
+      continue;
+    }
+    const text = (heading?.[2] ?? (line || raw[i])).trim();
+    if (section && text && text !== '없음' && !/^(?:`{3,}|~{3,})/.test(text)) section.plain.push(text);
   }
-  if (!hasCriteria) return found.other;
-  return hasBox ? found.criteria : plain;
+  return sections.length ? sections.flatMap((s) => (s.hasBox ? s.open : s.plain)) : other;
+}
+
+/**
+ * Journal 로 볼 때 여기서 닫으면 안 되는 사유. 없으면 null. pr 을 모르면 이슈의 기록으로 판정한다.
+ * 통합 검증에 실패했거나 아직 확인하지 않은 이슈는 `close` 로만 닫는다.
+ */
+function closeBlock(root, issue, pr = null) {
+  const journal = listOperations(root);
+  const ops = journal.map((x) => x.record).filter(Boolean);
+  if (integrationFailure(ops, pr, String(issue))) return { result: 'kept', reasons: ['통합 검증 실패 기록이 있음'] };
+  const merged = ops.some((op) => op.operationType === 'pr-merge' && op.status !== 'failed'
+    && (pr ? op.idempotencyKey.startsWith(`pr-merge:${pr}:`) : op.issueId === String(issue)));
+  if (merged) return { result: 'kept', reasons: ['issue-merge 가 merge 한 PR. 통합 검증 뒤 close 로 닫는다'] };
+  return journal.some((x) => x.error)
+    ? { result: 'unverified', reasons: ['Journal 에 읽지 못한 기록이 있어 통합 검증 실패 여부를 알 수 없음'] } : null;
 }
 
 /** Parent 를 지금 닫아도 되는지. closed 는 이번 실행에서 닫은(dry-run 이면 닫을) 이슈의 URL 이다. */
-function judgeParent(tracker, number, closed) {
+function judgeParent(root, tracker, number, closed) {
   const unverified = (reason) => ({ result: 'unverified', reasons: [reason] });
   const { issue, error } = tracker.issueLookup(number);
   if (!issue) return unverified(`이슈를 조회하지 못함: ${error ?? '없는 이슈'}`);
@@ -158,7 +174,8 @@ function judgeParent(tracker, number, closed) {
     ...(open.length ? [`열린 하위 이슈: ${open.map((s) => (repoOf(s.url) === repoOf(issue.url) ? `#${s.number}` : s.url)).join(' ')}`] : []),
     ...(criteria.length ? [`남은 완료 기준: ${criteria.join(' / ')}`] : []),
   ];
-  return { ...about, result: reasons.length ? 'kept' : 'closable', reasons };
+  if (reasons.length) return { ...about, result: 'kept', reasons };
+  return { ...about, ...(closeBlock(root, number) ?? { result: 'closable', reasons }) };
 }
 
 export function cmdCloseParents(root, numbers, { dryRun = false } = {}) {
@@ -189,7 +206,7 @@ export function cmdCloseParents(root, numbers, { dryRun = false } = {}) {
     }
     let verdict;
     const judge = () => {
-      verdict = judgeParent(tracker, parent.number, closed);
+      verdict = judgeParent(root, tracker, parent.number, closed);
       return verdict;
     };
     let outcome = dryRun ? judge() : closeIssue(root, tracker, parent.number, judge);
@@ -231,12 +248,12 @@ function externalMerges(root, tracker, issues) {
   }
 
   const base = detectBase(root, 'origin', undefined, { persist: false });
-  const journal = listOperations(root);
-  const ops = journal.map((x) => x.record).filter(Boolean);
-  const items = unread.filter(({ issue }) => !prs.has(issue)).map(({ issue, reason }) => ({
+  const items = unread.map(({ issue, reason }) => ({
     issue: Number(issue), title: open.get(issue).title, url: open.get(issue).url, pr: null, result: 'unverified', reasons: [reason],
   }));
   for (const [issue, found] of prs) {
+    // 읽지 못한 PR 이 아직 열려 있을 수 있어 다른 PR 이 merge 됐어도 닫을 후보로 내지 않는다.
+    if (unread.some((target) => target.issue === issue)) continue;
     const all = [...found.values()].sort((a, b) => b.number - a.number);
     const merged = all.find((pr) => pr.state === 'MERGED');
     if (!merged) continue;
@@ -244,14 +261,12 @@ function externalMerges(root, tracker, issues) {
     const item = { issue: Number(issue), title, url, pr: { number: merged.number, url: merged.url }, mergeCommit: null, base };
     const working = all.find((pr) => pr.state === 'OPEN');
     const live = readPr(root, merged.number);
+    const blocked = closeBlock(root, issue, merged.number);
     const settle = (result, ...reasons) => items.push({ ...item, mergeCommit: live?.mergeCommit?.oid ?? null, result, reasons });
     if (!live || live.state !== 'MERGED' || !live.mergeCommit?.oid) settle('unverified', 'merge 커밋을 확인하지 못함');
     else if (live.baseRefName !== base) settle('kept', `기본 브랜치가 아닌 ${live.baseRefName} 에 merge 됨`);
     else if (working) settle('kept', `열린 PR #${working.number} 이 있음`);
-    else if (integrationFailure(ops, merged.number, issue)) settle('kept', '통합 검증 실패 기록이 있음');
-    else if (ops.some((op) => op.idempotencyKey?.startsWith(`pr-merge:${merged.number}:`) && op.status !== 'failed')) {
-      settle('kept', 'issue-merge 가 merge 한 PR. 통합 검증 뒤 close 로 닫는다');
-    } else if (journal.some((x) => x.error)) settle('unverified', 'Journal 에 읽지 못한 기록이 있어 통합 검증 실패 여부를 알 수 없음');
+    else if (blocked) settle(blocked.result, ...blocked.reasons);
     else settle('open', ...(stateReason === 'REOPENED' ? ['다시 연 이슈. merge 뒤 남은 작업이 있는지 확인'] : []));
   }
   return { items: items.sort((a, b) => a.issue - b.issue), warnings };
