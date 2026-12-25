@@ -1424,8 +1424,10 @@ function blockingPaths(target, base) {
   const replayed = [];
   for (const row of rows.filter(Boolean)) {
     const code = row.slice(0, 2);
-    const rel = row.slice(3).replace(/\/$/, '');
+    const rel = row.slice(3);
     const untracked = code === '??';
+    // `/` 로 끝나면 중첩 저장소다. 서브모듈로 받아오거나 옆에 파일이 더해질 수 있어 막지 않고 Git 에 맡긴다.
+    if (untracked && rel.endsWith('/')) continue;
     // 추적하지 않는 파일은 받아올 커밋이 같은 경로를 건드릴 때만 막는다.
     if (untracked && !incoming(rel)) {
       if (local(rel)) replayed.push(rel);
@@ -1569,10 +1571,11 @@ export function syncBaseCheckout({ root, base: explicitBase } = {}) {
       return result;
     };
     try {
-      for (const rel of [...blocking.map((p) => p.path), ...replayed]) {
-        const full = path.join(target, rel);
-        // 중첩 저장소는 디렉터리로 나온다. Git 이 통째로 덮어쓰지 않으므로 저장하지 않는다.
-        if (!lstatSync(full).isDirectory()) cleared.push({ path: rel, saved: saveFile(full) });
+      for (const p of blocking) cleared.push({ path: p.path, saved: saveFile(path.join(target, p.path)) });
+      for (const rel of replayed) {
+        try {
+          cleared.push({ path: rel, saved: saveFile(path.join(target, rel)) });
+        } catch { /* 치우는 파일이 아니므로 읽지 못해도 최신화를 막지 않는다. */ }
       }
       for (const p of blocking) {
         if (p.tracked) {

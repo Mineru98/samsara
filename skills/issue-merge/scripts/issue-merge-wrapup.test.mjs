@@ -422,7 +422,7 @@ test('sync-base: 최신화한 뒤 되돌리지 못한 파일은 보존됐다고 
   assert.doesNotMatch(r.stderr, /실행 전 상태로 되돌린/);
 });
 
-/** base·remote·local 커밋을 차례로 만든 뒤 mine() 으로 미커밋 상태를 만들고 sync-base 를 부른다. */
+/** base·remote(null 이면 없음)·local 커밋을 차례로 만든 뒤 mine() 으로 미커밋 상태를 만들고 sync-base 를 부른다. */
 function staged(t, { base, remote, local = [], mine }) {
   const w = world(t);
   const at = (dir) => (rel, text) => {
@@ -439,8 +439,10 @@ function staged(t, { base, remote, local = [], mine }) {
   commit(w.repo, base);
   w.git(w.repo, 'push', '-q', 'origin', 'main');
   w.git(w.other, 'pull', '-q');
-  commit(w.other, remote);
-  w.git(w.other, 'push', '-q', 'origin', 'main');
+  if (remote) {
+    commit(w.other, remote);
+    w.git(w.other, 'push', '-q', 'origin', 'main');
+  }
   for (const change of local) commit(w.repo, change);
   mine(at(w.repo), w);
   const head = w.git(w.repo, 'rev-parse', 'HEAD');
@@ -532,6 +534,46 @@ test('sync-base: 증거 미러와 같은 파일은 이름과 상관없이 최신
   assert.equal(w.git(w.repo, '-c', 'core.quotePath=false', 'status', '--porcelain'), '?? nested/\n?? "메모 1.txt"');
   assert.deepEqual(['new name.txt', 'old name.txt', 'gone.txt', 'c 2', 'c'].map((file) => existsSync(path.join(w.repo, file))), [true, false, false, true, false]);
   for (const file of ['nested/x', '메모 1.txt']) assert.equal(readFileSync(path.join(w.repo, file), 'utf8'), 'mine\n', file);
+});
+
+test('sync-base: 중첩 저장소 안에 새 파일이 오거나 서브모듈로 더해져도, 저장하지 못하는 파일이 있어도 최신화한다', (t) => {
+  const init = (w, dir) => {
+    w.git(dir, 'init', '-q', 'n');
+    writeFileSync(path.join(dir, 'n', 'x'), 'mine\n');
+    w.git(path.join(dir, 'n'), 'add', 'x');
+    w.git(path.join(dir, 'n'), 'commit', '-qm', 'nested');
+    return w.git(path.join(dir, 'n'), 'rev-parse', 'HEAD');
+  };
+  const base = (put) => put('c', 'base\n');
+  const cases = {
+    '새 파일': { base, remote: (put) => put('n/new', 'merged\n'), mine: (_, w) => init(w, w.repo) },
+    서브모듈: {
+      base,
+      remote: (put) => put('c', 'merged\n'),
+      mine: (_, w) => {
+        w.git(w.other, 'update-index', '--add', '--cacheinfo', `160000,${init(w, w.repo)},n`);
+        w.git(w.other, 'commit', '-qm', 'submodule');
+        w.git(w.other, 'push', '-q', 'origin', 'main');
+      },
+    },
+    // root 는 권한에 막히지 않아 이 경우를 만들 수 없다.
+    ...(process.getuid?.() === 0 ? {} : { '읽지 못하는 파일': {
+      base,
+      remote: null, // 받아올 것이 없으면 로컬 커밋을 다시 얹지 않는다.
+      local: [(put) => put('n/x', 'added\n'), (put) => put('n', null)],
+      mine: (put, { repo }) => {
+        put('n/x', 'mine\n');
+        chmodSync(path.join(repo, 'n/x'), 0o000);
+      },
+    } }),
+  };
+  for (const [name, setup] of Object.entries(cases)) {
+    const w = staged(t, setup);
+    assert.deepEqual([w.r.json.ok, w.r.json.unrestored], [true, undefined], `${name}: ${w.r.stderr}`);
+    chmodSync(path.join(w.repo, 'n/x'), 0o644);
+    assert.equal(readFileSync(path.join(w.repo, 'n/x'), 'utf8'), 'mine\n', name);
+    assert.equal(w.git(w.repo, 'rev-list', '--count', 'HEAD..origin/main'), '0', name);
+  }
 });
 
 test('sync-base: 이름을 바꾸거나 지운 미커밋 변경은 dirty 로 멈추고 그대로 둔다', (t) => {
