@@ -25,24 +25,57 @@
 
 - `close` 가 닫힘을 확인하지 못했을 때는 `--until` 진행 범위 기록을 지우지 않습니다.
 - 공유 `syncBaseCheckout` 은 정규화한 해시만 같고 바이트가 다른 미커밋 파일(`ident`, 줄바꿈 섞임)을 받아올 내용과 같다고 보고 덮어썼습니다. 이제 바이트로 비교해 다르면 `dirty` 로 멈춥니다.
-- 공유 `syncBaseCheckout` 은 받아올 내용과 같은 파일을 먼저 치운 뒤 최신화합니다. 치우다가 또는 최신화에 실패하면 그 파일이 치워진 채 남던 문제를 고쳐, 내용·권한·링크를 되돌립니다. 바뀌지 않은 파일은 다시 쓰지 않습니다. issue-start 와 issue-end 의 `sync-base` 에도 적용됩니다.
+- 공유 `syncBaseCheckout` 은 받아올 내용과 같은 파일을 먼저 치운 뒤 최신화합니다. 실패하면 그 파일이 치워진 채 남고, 성공해도 로컬 커밋이 바꾼 파일을 작업 트리에서만 되돌려 둔 변경이나 실행 권한만 바꾼 변경이 사라지던 문제를 고쳤습니다. 성공하든 실패하든 실행 전과 다르면 내용·권한·링크를 되돌립니다. 성공한 뒤 되돌린 파일은 `kept` 에 나옵니다. 바뀌지 않은 파일은 다시 쓰지 않습니다. issue-start 와 issue-end 의 `sync-base` 에도 적용됩니다.
 
 ## 변경 파일
 
 - `skills/issue-merge/scripts/issue-merge-wrapup.mjs` (신규), `issue-merge.mjs`, `issue-merge-sweep.mjs`
 - `tools/shared/issue-common.mjs` 와 생성된 사본 5개, `tools/shared/issue-tracker.mjs` 와 생성된 사본 4개, capability bundle 3개
-- `skills/issue-merge/SKILL.md`, `references/verify-and-close.md` 5.1절, `inventory.md`, `ask.md`, `docs/operations.md`, `docs/security.md`
-- 테스트: `issue-merge-wrapup.test.mjs` (신규 33건), `issue-merge-guard.test.mjs`, `scripts/cli-usage.test.mjs`
+- `skills/issue-merge/SKILL.md`, `references/verify-and-close.md` 5.1절, `inventory.md`, `ask.md`, issue-start 의 `evidence-capture.md`, issue-end 의 `report-and-pr.md`, `docs/operations.md`, `docs/security.md`
+- 테스트: `issue-merge-wrapup.test.mjs` (신규 36건), `issue-merge-guard.test.mjs`, `scripts/cli-usage.test.mjs`
 
 ## 검증
 
-- 마지막 코드 `3d6078df` 로 `scripts/release-check.sh` 전체를 돌렸습니다. 테스트 3,327건 중 통과 3,325, 실패 0, 건너뜀 2(pwsh 없음)이고 배포본 검사는 통과 12, 실패 0, 실행 안 함 2입니다.
+- 마지막 코드 `e8a74f6e` 로 `scripts/release-check.sh` 전체를 돌렸습니다. 테스트 3,330건 중 통과 3,328, 실패 0, 건너뜀 2(pwsh 없음)이고 배포본 검사는 통과 12, 실패 0, 실행 안 함 2입니다.
 - 실패한 항목은 `platform-table` 하나입니다. `docs/platforms.md` 의 측정값이 낡은 것이며 릴리즈 PR 에서 갱신합니다.
-- 독립 코드 리뷰: critical 0, high 0, medium 3, low 10. 모두 고치지 않고 아래 `남은 이슈` 에 적었습니다.
+- 독립 코드 리뷰: critical 0, high 3(이 PR 이전 main 에도 있던 문제), medium 6, low 14. 모두 고치지 않고 아래 `남은 이슈` 에 적었습니다. high 가 남아 있어 리뷰 판정은 `failed` 입니다.
+- `sync-base` 는 파일 하나의 종류·추적·stage·로컬 커밋·원격 변경·내용을 조합한 158개 상태에서 main 과 비교했습니다. 실행 전과 달라진 경우는 main 27개, 이 PR 0개입니다. main 은 지키거나 최신화하는데 이 PR 이 못 하는 조합은 이 표에 없습니다.
 - 완료 기준 6: `close` 가 성공한 뒤 세 명령을 모두 실패시켜도 이슈 상태·라벨·Journal 이 그대로인 것을 테스트와 임시 저장소 시나리오(`after/scenario-failure.txt`)로 확인했습니다. 최종 보고에 merge·close 결과를 그대로 적는 것은 에이전트 절차(`verify-and-close.md` 5.1절)라 테스트로 확인한 것이 아닙니다.
 - 실제 저장소에서는 읽기 전용 명령만 돌렸습니다. 실제 이슈를 닫아 본 적은 없습니다.
 
 ## 남은 이슈
+
+### `sync-base` 가 미커밋 파일을 잃는 경우 (high 3건)
+
+세 건 모두 이 PR 이전 main 에도 있고 결과가 같습니다. 이 PR 에서 막아 봤지만 고칠 때마다 다른 경우가 막히거나 다시 열려 되돌렸습니다. 사용자 확인을 거쳐 남겼고, 후속 이슈에서 고칩니다. 아래에서 "규칙 조건" 은 HEAD 의 `.gitignore` 가 그 이름을 무시하고, 원격이 그 규칙을 없앴고, 작업 트리의 `.gitignore` 는 받아올 내용과 같은 상태입니다.
+
+| 경우 | 재현 조건 | 잃는 것 |
+| --- | --- | --- |
+| 치운 `.gitignore` 때문에 다시 무시됨 | 규칙 조건에서, 이름에 공백이 있는 파일을 원격도 더함 / 내 `p/x` 와 원격 파일 `p` / 내 `p` 와 원격 `p/x` / 로컬 커밋이 지운 뒤 다시 만든 `p` | 추적하지 않는 그 파일. 성공으로 끝나고 알리지 않음 |
+| 받아온 `.gitignore` 가 무시함 | 로컬 커밋이 `p` 를 더했다 지웠고, 추적하지 않는 `p` 가 있고, 받아온 `.gitignore` 가 `p` 를 무시함 | 추적하지 않는 `p`. 성공하든 충돌하든 사라지고 알리지 않음 |
+| 추적하지 않는 중첩 저장소 | 규칙 조건에서 원격이 저장소 자리나 상위 경로에 파일을 더함. 또는 받아온 `.gitignore` 가 `n` 을 무시하고 로컬 커밋이 파일 `n` 을 더했다 지움 | push 하지 않은 커밋을 포함한 저장소 전체. 원격이 저장소 안의 같은 이름 파일을 더했거나 로컬 커밋이 그 이름을 더했다 지웠으면 그 파일 |
+
+파일 하나의 상태를 조합한 표 158개에서는 미커밋 파일이나 HEAD·index 가 실행 전과 달라진 경우가 main 27개, 이 PR 0개입니다. 위 세 건은 이 표에 없는 상태라 여기에 들어 있지 않습니다.
+
+### `sync-base` 가 main 보다 나빠진 점 (low 3건)
+
+받아올 내용과 같은 파일인데 `dirty` 로 멈추는 경우입니다. main 은 최신화합니다. 파일·HEAD·index 는 그대로 남습니다.
+
+- 2 GiB 가 넘는 파일. 1.5 GiB 파일은 최신화됩니다.
+- 저장소 최상위에서 이름이 `:` 로 시작하는 추적하지 않는 파일.
+- `core.symlinks=false` 저장소에서 링크를 checkout 한 그대로인 파일.
+
+### `sync-base` 의 그 밖의 한계 (main 과 같음)
+
+- 추적하던 디렉터리를 심볼릭 링크로 바꿔 두었고 링크 너머의 파일이 받아올 내용과 같으면, 그 링크가 사라지고 디렉터리가 됩니다(medium).
+- 다른 브랜치의 rebase 가 충돌로 멈춘 상태에서 main 을 checkout 하고 실행하면, 진행 중이던 rebase 와 충돌 해결이 사라집니다(medium).
+- 원격이나 로컬 커밋이 디렉터리 이름을 바꿔 Git 이 새 이름의 경로에 쓰거나, 충돌 때 `p~HEAD` 같은 이름을 만드는데, 받아온 `.gitignore` 가 그 이름을 무시하면 같은 이름의 추적하지 않는 파일이 사라집니다(medium). `conflict` 로 끝납니다.
+- Git 이 변경 없음으로 보는 파일의 바이트는 비교하지 않습니다(medium). `ident`·줄바꿈 변환·clean 필터 때문에 바이트가 달라도 `git add` 뒤에는 `git status` 가 깨끗하고, 받아올 커밋이 같은 파일을 바꾸면 로컬 바이트가 사라집니다. 일반 `git pull`(`--ff-only`, `--rebase`)도 똑같이 덮어쓰는 것을 임시 저장소에서 확인했습니다.
+- 이름이 공백으로 시작하는 파일은 규칙 조건에서 원격이 같은 이름을 더하면 원격 내용으로 덮입니다(low).
+- 이름에 공백이 있는 파일은 받아올 내용과 같아도 최신화되지 않고 `error` 나 `dirty` 로 멈춥니다(low). `dirtyPaths` 에는 따옴표가 붙은 이름이 나옵니다. 파일은 남습니다.
+- 추적하던 파일을 링크로 바꾸는 등 종류가 바뀐 변경은 `dirty` 가 아니라 `error` 로 나옵니다(low). 파일은 남습니다.
+- 받아올 커밋과 경로가 겹치는 gitignore 대상 파일을 덮어씁니다. `rebase.autoStash=true` 설정에서는 성공으로 나와도 충돌 상태가 남을 수 있습니다.
+- 치운 파일을 되돌리지 못해도 `restored` 는 true 일 수 있습니다(low). HEAD 만 보는 값입니다. 되돌리지 못한 파일은 `unrestored` 와 `reason` 에 나옵니다.
 
 ### Parent 가 잘못 닫힐 수 있는 본문 4종
 
@@ -67,9 +100,5 @@
 - GitHub 가 GraphQL 을 rate limit 으로 거부해 REST 로 조회하면 하위 이슈 제목을 알 수 없어, `- [ ] [#12](url) <제목>` 을 남은 할 일로 보고 Parent 를 남깁니다.
 - 제목 줄에 공백이 수천 개 이어지면 본문 판정이 수 초 이상 걸립니다.
 - 일부가 주석으로 잘린 줄은 남은 항목 사유에 두 번 나올 수 있습니다. 열린 PR 조회 결과를 가르는 코드에 중첩 삼항이 남아 있습니다. 동작에는 영향이 없습니다.
-- `sync-base` 가 치운 파일을 되돌리지 못해도 `restored` 는 true 일 수 있습니다. HEAD 만 보는 값입니다. 되돌리지 못한 파일은 `unrestored` 와 `reason` 에 나옵니다.
-- `sync-base` 는 Git 이 변경 없음으로 보는 파일의 바이트를 비교하지 않습니다(medium). `ident`·줄바꿈 변환·clean 필터 때문에 바이트가 달라도 `git add` 뒤에는 `git status` 가 깨끗하고, 받아올 커밋이 같은 파일을 바꾸면 로컬 바이트가 사라집니다. 전부터 있던 동작입니다. 임시 저장소의 `ident` 파일과 줄바꿈이 섞인 파일로 확인하니 일반 `git pull`(`--ff-only`, `--rebase`)도 똑같이 덮어씁니다.
-- `core.symlinks=false` 저장소에서 링크를 checkout 한 그대로인 미커밋 파일과, 저장소 최상위에서 이름이 `:` 로 시작하는 파일은 받아올 내용과 같아도 `dirty` 로 멈춥니다(low). 파일은 그대로 남습니다.
 - `external-merged --close` 는 이슈 저장소를 고정하지만 PR 조회는 고정하지 않습니다(low). 닫기 전 판정을 하는 도중에 gh 기본 저장소가 바뀌면 다른 저장소의 PR 로 판정하고 그 merge 커밋을 코멘트에 적을 수 있습니다. 닫히는 이슈는 확인받은 이슈입니다.
 - 저장소가 바뀌었을 때 쓰기가 없는지 보는 테스트의 가짜 gh 는 이슈 라벨 변경·코멘트·close 만 셉니다(low). 라벨 생성까지 0건인 것은 리뷰어가 따로 확인했습니다.
-- `sync-base` 에 전부터 있던 동작 세 가지는 바꾸지 않았습니다. 받아올 커밋과 경로가 겹치는 gitignore 대상 파일을 덮어씁니다. 받아올 내용과 같은 파일의 실행 권한만 바꿔 두었으면 최신화할 때 그 권한 변경이 사라집니다. `rebase.autoStash=true` 설정에서는 성공으로 나와도 충돌 상태가 남을 수 있습니다.
