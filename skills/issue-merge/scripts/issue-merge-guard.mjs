@@ -276,7 +276,7 @@ function recordApproval(root, kind, targets, approvalChannel = 'issue-merge appr
 export function readPr(root, number) {
   const r = run('gh', [
     'pr', 'view', String(number), '--json',
-    'number,state,headRefName,headRefOid,baseRefName,baseRefOid,body,mergeCommit',
+    'number,state,url,headRefName,headRefOid,baseRefName,baseRefOid,body,mergeCommit',
   ], { cwd: root });
   if (r.code !== 0) return null;
   try {

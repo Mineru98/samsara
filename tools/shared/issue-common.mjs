@@ -1573,7 +1573,8 @@ export function syncBaseCheckout({ root, base: explicitBase } = {}) {
       return undo('error', `받아올 내용과 같은 파일을 치우지 못했다: ${error.message}`);
     }
 
-    const pull = git(['rebase', '--fork-point', `origin/${base}`], { cwd: target });
+    // rebase.autoStash 가 켜져 있어도 stage 된 변경을 자동 stash 로 옮기지 않는다. rebase 가 stash 에서 되살린 변경을 putBack 이 덮어쓴다.
+    const pull = git(['rebase', '--no-autostash', '--fork-point', `origin/${base}`], { cwd: target });
     if (pull.code !== 0) {
       // 되돌리는 것이 먼저다. 중간 상태로 두면 사용자가 손댈 수 없다.
       git(['rebase', '--abort'], { cwd: target });

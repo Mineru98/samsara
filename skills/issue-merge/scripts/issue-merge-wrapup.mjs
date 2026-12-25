@@ -300,12 +300,30 @@ function confirmedTracker(root, issueUrl) {
   return createTracker(root, { repo });
 }
 
+/** 지정한 번호의 열린 이슈. 목록은 한도에서 잘릴 수 있어 하나씩 조회하고, 읽지 못한 번호는 사유와 함께 돌려준다. */
+function namedIssues(tracker, numbers) {
+  const list = [];
+  const unread = [];
+  for (const number of new Set(numbers.map(Number))) {
+    const { issue, error, notIssue } = tracker.issueLookup(number, { stateReason: true });
+    if (issue?.number === number) {
+      if (!isClosed(issue.state)) list.push(issue);
+      continue;
+    }
+    const why = error ?? (notIssue ? '이슈가 아니라 PR' : issue ? `다른 이슈로 옮겨짐 ${issue.url}` : '없는 이슈');
+    unread.push({ issue: number, pr: null, result: 'unverified', reasons: [`이슈를 조회하지 못함: ${why}`] });
+  }
+  return { list, unread };
+}
+
 /**
  * 열린 이슈 중 PR 이 MERGED 인 것. 판정이 끝난 항목은 `open`(밖에서 merge 됨), `kept`(대상 아님), `unverified` 다.
  * 워크트리가 남은 이슈는 sweepTargets 로, 워크트리가 이미 없는 이슈는 PR 목록으로 찾는다.
+ * issues 를 주면 그 번호만 하나씩 조회한다. confirmedPr 는 PR 목록의 한도 밖에 있어도 함께 볼 PR 번호다.
  */
-function externalMerges(root, tracker, issues) {
-  const list = tracker.issueList({ state: 'open', limit: LIST_LIMIT, fields: 'number,title,url,labels,stateReason' });
+function externalMerges(root, tracker, issues, confirmedPr = null) {
+  const { list, unread: unreadIssues } = issues ? namedIssues(tracker, issues)
+    : { list: tracker.issueList({ state: 'open', limit: LIST_LIMIT, fields: 'number,title,url,labels,stateReason' }), unread: [] };
   if (!list) throw new Error('열린 이슈 목록을 조회하지 못함');
   const pulls = gitHost.overviewPulls(root, { limit: LIST_LIMIT });
   if (!pulls) throw new Error('PR 목록을 조회하지 못함');
@@ -314,15 +332,19 @@ function externalMerges(root, tracker, issues) {
   const openUnknown = !openPulls ? '열린 PR 목록을 조회하지 못함'
     : openPulls.length >= LIST_LIMIT ? `열린 PR 이 많아 최근 ${LIST_LIMIT}개만 봄` : null;
   const warnings = [
-    ...(list.length >= LIST_LIMIT ? [`열린 이슈가 많아 최근 ${LIST_LIMIT}개만 봤다.`] : []),
+    ...(!issues && list.length >= LIST_LIMIT ? [`열린 이슈가 많아 최근 ${LIST_LIMIT}개만 봤다.`] : []),
     ...(pulls.length >= LIST_LIMIT ? [`PR 이 많아 최근 ${LIST_LIMIT}개와 워크트리가 남은 것만 봤다.`] : []),
   ];
-  const open = new Map(list.map((i) => [String(i.number), i]).filter(([n]) => !issues || issues.includes(n)));
+  const open = new Map(list.map((i) => [String(i.number), i]));
   const prs = new Map();
   const add = (issue, pr) => {
     if (open.has(issue)) prs.set(issue, new Map(prs.get(issue)).set(pr.number, pr));
   };
-  for (const pr of [...pulls, ...(openPulls ?? [])]) if (!PROTECTED.test(pr.headRefName)) add(inferIssue(pr.headRefName), pr);
+  const confirmed = confirmedPr && readPr(root, confirmedPr);
+  // 보호 브랜치의 PR 은 닫을 근거로 쓰지 않지만, 열려 있으면 남은 작업으로 센다.
+  for (const pr of [...pulls, ...(openPulls ?? []), ...(confirmed ? [confirmed] : [])]) {
+    if (pr.state === 'OPEN' || !PROTECTED.test(pr.headRefName)) add(inferIssue(pr.headRefName), pr);
+  }
   const unread = [];
   for (const target of sweepTargets(root, { issues: [...open.keys()] })) {
     if (target.pr) add(target.issue, target.pr);
@@ -330,9 +352,19 @@ function externalMerges(root, tracker, issues) {
   }
 
   const base = detectBase(root, 'origin', undefined, { persist: false });
-  const items = unread.map(({ issue, reason }) => ({
+  const unverified = (issue, reason) => ({
     issue: Number(issue), title: open.get(issue).title, url: open.get(issue).url, pr: null, result: 'unverified', reasons: [reason],
-  }));
+  });
+  const items = [...unreadIssues, ...unread.map(({ issue, reason }) => unverified(issue, reason))];
+  // 지정한 이슈의 PR 을 다 보지 못했으면 없다고 하지 않는다.
+  const unseen = [
+    ...(confirmedPr && !confirmed ? [`확인받은 PR #${confirmedPr} 을 조회하지 못함`] : []),
+    ...(pulls.length >= LIST_LIMIT ? [`PR 이 많아 최근 ${LIST_LIMIT}개만 봄. 이 이슈의 merge 된 PR 이 있는지 알 수 없음`] : []),
+  ];
+  for (const issue of issues && unseen.length ? open.keys() : []) {
+    if (unread.some((target) => target.issue === issue)) continue;
+    if (![...(prs.get(issue)?.values() ?? [])].some((pr) => ['MERGED', 'OPEN'].includes(pr.state))) items.push(unverified(issue, unseen.join('. ')));
+  }
   for (const [issue, found] of prs) {
     // 읽지 못한 PR 이 아직 열려 있을 수 있어 다른 PR 이 merge 됐어도 닫을 후보로 내지 않는다.
     if (unread.some((target) => target.issue === issue)) continue;
@@ -384,9 +416,9 @@ export function cmdExternalMerged(root, { issues = null, pairs = null }) {
       const current = createTracker(root).issueLookup(issue);
       if (current.error) return { result: 'unverified', reasons: [`이슈를 조회하지 못함: ${current.error}`] };
       if (current.issue?.url !== issueUrl) return kept(`확인받은 이슈와 다름. 지금은 ${current.issue?.url ?? '그 번호의 이슈가 없음'}`);
-      const now = externalMerges(root, tracker, [String(issue)]).items[0];
+      const now = externalMerges(root, tracker, [String(issue)], pr).items[0];
       if (!now) return kept('열린 이슈가 아니거나 merge 된 PR 이 없음');
-      if (now.url !== issueUrl) return kept(`확인받은 이슈와 다름. 지금은 ${now.url}`);
+      if (now.url && now.url !== issueUrl) return kept(`확인받은 이슈와 다름. 지금은 ${now.url}`);
       if (now.pr && now.pr.url !== prUrl) return kept(`확인받은 PR 과 다름. 지금은 PR #${now.pr.number} ${now.pr.url}`);
       const { closeArgs, ...judged } = now;
       item = judged;

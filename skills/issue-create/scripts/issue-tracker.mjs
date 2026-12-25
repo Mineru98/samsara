@@ -529,7 +529,7 @@ function githubTracker(root, cfg) {
     return { row };
   }
 
-  function restLookup(t, number) {
+  function restLookup(t, number, stateReason) {
     const { row, error } = restIssueRow(t, number);
     if (error) return { error };
     if (Object.hasOwn(row, 'pull_request') || isPullRequestUrl(row.html_url)) return { notIssue: true };
@@ -537,7 +537,8 @@ function githubTracker(root, cfg) {
     if (!node || !namedLabels(row.labels) || (row.body !== null && typeof row.body !== 'string')) {
       return { error: 'REST 응답에 이슈 상태·URL·본문·라벨이 없음' };
     }
-    return { issue: normalize({ ...node, title: row.title, body: row.body ?? '', labels: labelNames(row.labels) }) };
+    return { issue: normalize({ ...node, title: row.title, body: row.body ?? '', labels: labelNames(row.labels),
+      ...(stateReason ? { stateReason: String(row.state_reason ?? '').toUpperCase() } : {}) }) };
   }
 
   function restRelations(t, number) {
@@ -654,9 +655,10 @@ function githubTracker(root, cfg) {
       return typeof issue?.state === 'string' ? issue : null;
     },
 
-    /** issueView 와 달리 없는 이슈({ missing }), 이슈가 아닌 PR 번호({ notIssue }), 조회 실패({ error })를 가른다. */
-    issueLookup(number) {
-      return ghOrRest(['issue', 'view', String(number), '--json', 'number,title,state,body,labels,url'], (t) => restLookup(t, number), (r) => {
+    /** issueView 와 달리 없는 이슈({ missing }), 이슈가 아닌 PR 번호({ notIssue }), 조회 실패({ error })를 가른다. stateReason 을 켜면 다시 연 이슈인지도 읽는다. */
+    issueLookup(number, { stateReason = false } = {}) {
+      const fields = `number,title,state,body,labels,url${stateReason ? ',stateReason' : ''}`;
+      return ghOrRest(['issue', 'view', String(number), '--json', fields], (t) => restLookup(t, number, stateReason), (r) => {
         if (r.code !== 0) {
           return /Could not resolve to an issue/i.test(r.err) ? { missing: true, detail: r.err } : { error: r.err || `gh exit ${r.code}` };
         }

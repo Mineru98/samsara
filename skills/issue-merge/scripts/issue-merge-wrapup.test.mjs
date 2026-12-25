@@ -70,7 +70,8 @@ const call = (relations ? ['relations', a[2]] : a).join(' ');
 if (s.fail.some((f) => (call + ' ').startsWith(f + ' '))) { console.error('HTTP 502'); process.exit(1); }
 if (s.rest && a[0] === 'pr' && a[1] === 'list' && !a.includes('--head')) { console.error('API rate limit exceeded'); process.exit(1); }
 const out = (v) => console.log(JSON.stringify(v));
-const pulls = (state) => s.prs.filter((p) => (state === 'open' ? p.state === 'OPEN' : !p.old));
+const pulls = (state) => s.prs.filter((p) => (state === 'open' ? p.state === 'OPEN' : !p.old)).sort((x, y) => y.number - x.number);
+const limited = (rows) => rows.slice(0, Number(all('--limit')[0] ?? 30));
 const url = (n) => 'https://github.com/' + repo + '/issues/' + n;
 const node = (n) => (typeof n === 'object' ? n : { number: Number(n), state: s.issues[n].relationState ?? s.issues[n].state, url: url(n), title: 't' + n });
 const list = (nodes, totalCount = nodes.length) => ({ nodes, totalCount });
@@ -81,11 +82,11 @@ if (['edit', 'comment', 'close'].includes(a[1])) { s.writes.push(a.slice(0, 3).j
 if (relations) out({ url: url(a[2]), parent: it.parent ? node(it.parent) : null, blockedBy: list([]), blocking: list([]),
   subIssues: list([...Object.keys(s.issues).filter((n) => String(s.issues[n].parent) === a[2]).map(node), ...(it.extraSubs ?? [])], it.total) });
 else if (a[0] === 'issue' && a[1] === 'view') out(view(a[2]));
-else if (a[0] === 'issue' && a[1] === 'list') out(Object.keys(s.issues).filter((n) => s.issues[n].state === 'OPEN').map(view));
+else if (a[0] === 'issue' && a[1] === 'list') out(limited(Object.keys(s.issues).reverse().filter((n) => s.issues[n].state === 'OPEN')).map(view));
 else if (a[0] === 'issue' && a[1] === 'edit') it.labels = it.labels.filter((l) => !all('--remove-label').includes(l)).concat(all('--add-label'));
 else if (a[0] === 'issue' && a[1] === 'comment') it.comments.push(fs.readFileSync(a[a.indexOf('--body-file') + 1], 'utf8'));
 else if (a[0] === 'issue' && a[1] === 'close') { if (!s.fail.includes('stuck ' + a[2])) it.state = 'CLOSED'; }
-else if (a[0] === 'pr' && a[1] === 'list') out(a.includes('--head') ? s.prs.filter((p) => p.headRefName === a[a.indexOf('--head') + 1]) : pulls(a[a.indexOf('--state') + 1]));
+else if (a[0] === 'pr' && a[1] === 'list') out(a.includes('--head') ? s.prs.filter((p) => p.headRefName === a[a.indexOf('--head') + 1]) : limited(pulls(a[a.indexOf('--state') + 1])));
 else if (a[0] === 'pr' && a[1] === 'view') out(s.prs.find((p) => String(p.number) === a[2]));
 else if (a[0] === 'api' && a[1] === 'repos/o/r') out({ full_name: 'o/r' });
 else if (a[0] === 'api' && a[1].startsWith('repos/o/r/pulls?')) {
@@ -422,14 +423,36 @@ test('sync-base: 최신화한 뒤 되돌리지 못한 파일은 보존됐다고 
   assert.doesNotMatch(r.stderr, /실행 전 상태로 되돌린/);
 });
 
+test('sync-base: rebase.autoStash 를 켜 두어도 stage 된 변경이 있으면 최신화하지 않고 파일·index·HEAD 를 그대로 둔다', (t) => {
+  const { r, before, snapshot, git, repo } = diverged(t, ({ repo: at, other, git: g, mine }) => {
+    const lines = (first, last) => `${[first, 2, 3, 4, 5, 6, 7, last].join('\n')}\n`;
+    writeFileSync(path.join(other, 'a.txt'), lines(1, 8));
+    g(other, 'commit', '-qam', 'lines');
+    g(other, 'push', '-q', 'origin', 'main');
+    g(at, 'pull', '-q');
+    writeFileSync(path.join(other, 'a.txt'), lines(1, 'theirs'));
+    g(other, 'commit', '-qam', 'theirs');
+    g(other, 'push', '-q', 'origin', 'main');
+    g(at, 'config', 'rebase.autoStash', 'true');
+    mine('a.txt', lines('my staged edit', 8));
+    g(at, 'add', 'a.txt');
+    mine('a.txt', lines(1, 'theirs'));
+  });
+  assert.deepEqual([r.json.ok, r.json.skipped, r.json.restored, r.json.discarded], [false, 'error', true, []], r.stderr);
+  assert.deepEqual(snapshot(), before);
+  assert.match(git(repo, 'show', ':a.txt'), /^my staged edit$/m);
+});
+
 /*
  * 불변식: 실행 전 git status 에 나온 파일은 성공하든 실패하든 작업 트리의 내용·권한·링크 대상이 그대로다.
+ * stage 된 변경도 index 에 그대로 남는다. rebase.autoStash 를 켜도 같다.
  * 파일 p 하나를 조합마다 다른 상태로 두고 같은 저장소에서 되풀이한다.
  * 빼는 조합은 둘이다. origin 에 p 가 없으면 origin 과 같을 수 없고, HEAD 와 같으면 git status 에 나오지 않는다.
  */
-test('sync-base: 어떤 조합에서도 미커밋 파일이 실행 전과 같고, 실패하면 HEAD 와 index 도 같다', (t) => {
+for (const autoStash of [false, true]) test(`sync-base: 어떤 조합에서도 미커밋 파일이 실행 전과 같고, 실패하면 HEAD 와 index 도 같다(rebase.autoStash=${autoStash})`, (t) => {
   const w = world(t);
   const git = (...args) => w.git(w.repo, ...args);
+  git('config', 'rebase.autoStash', String(autoStash));
   git('config', 'user.name', 't');
   git('config', 'user.email', 't@t');
   const at = path.join(w.repo, 'p');
@@ -453,6 +476,7 @@ test('sync-base: 어떤 조합에서도 미커밋 파일이 실행 전과 같고
     return {
       file: [stat.mode, stat.isSymbolicLink() ? readlinkSync(at) : readFileSync(at, 'utf8')],
       repo: [git('rev-parse', 'HEAD'), git('ls-files', '-s')],
+      index: git('ls-files', '-s', 'p'),
     };
   };
   // 일반 파일은 로컬과 원격이 다른 줄을 바꿔 충돌 없이 합쳐지고, 링크는 충돌한다.
@@ -502,10 +526,12 @@ test('sync-base: 어떤 조합에서도 미커밋 파일이 실행 전과 같고
       if (stage === 'staged') git('add', 'p');
       if (!/ p$/m.test(git('status', '--porcelain', '-uall'))) continue;
       const before = snapshot();
+      const staged = git('diff', '--cached', '--name-only') !== '';
       const r = syncBaseCheckout({ root: w.repo, base: 'main' });
       const after = snapshot();
       assert.deepEqual(after.file, before.file, `${name}: ${JSON.stringify(r)}`);
       if (!r.ok) assert.deepEqual(after.repo, before.repo, `${name}: ${JSON.stringify(r)}`);
+      if (staged) assert.equal(after.index, before.index, `${name}: ${JSON.stringify(r)}`);
       count.ran += 1;
       count.ok += r.ok ? 1 : 0;
     }
@@ -790,6 +816,96 @@ test('external-merged: 전체 목록에서 빠진 열린 PR 도 찾고, 열린 P
     w.save();
     assert.deepEqual(results(w.cli('external-merged', '--close', ...pair(20, 120))), { 20: 'closed' }, '열린 PR 을 다 봤으면 닫는다');
   }
+});
+
+test('external-merged: 지정한 이슈는 열린 이슈 목록의 한도 밖에 있어도 찾아 닫는다', (t) => {
+  for (const newer of [499, 500]) {
+    const w = world(t);
+    w.issue(20, { stateReason: 'REOPENED' });
+    w.pr(120, 'fix/20-x');
+    for (let n = 0; n < newer; n += 1) w.issue(1000 + n);
+    w.save();
+    const all = w.cli('external-merged');
+    assert.deepEqual(results(all), newer < 500 ? { 20: 'open' } : {}, `${newer}: ${all.stderr}`);
+    assert.match(all.stderr, /열린 이슈가 많아 최근 500개만 봤다/);
+
+    const named = w.cli('external-merged', '20');
+    assert.deepEqual([named.code, results(named), named.json.warnings], [0, { 20: 'open' }, []], `${newer}: ${named.stderr}`);
+    assert.match(named.by[20].reasons[0], /다시 연 이슈/);
+    assert.deepEqual(results(w.cli('external-merged', '--close', ...named.by[20].closeArgs)), { 20: 'closed' }, String(newer));
+  }
+});
+
+test('external-merged: PR 목록의 한도 밖에 있는 PR 은 확인 못 함으로 알리고, 확인받은 PR 이면 직접 조회해 닫는다', (t) => {
+  for (const [newer, rest] of [[499, false], [500, false], [500, true]]) {
+    const name = `${newer} ${rest ? 'REST' : 'gh'}`;
+    const w = world(t);
+    w.issue(20);
+    w.pr(120, 'fix/20-x');
+    for (let n = 0; n < newer; n += 1) w.pr(1000 + n, `fix/21-${n}`);
+    w.state.rest = rest;
+    w.save();
+    const inside = newer < 500;
+    const all = w.cli('external-merged');
+    assert.deepEqual([all.code, results(all)], [0, inside ? { 20: 'open' } : {}], name);
+    assert.match(all.stderr, /PR 이 많아 최근 500개/);
+
+    const named = w.cli('external-merged', '20');
+    assert.deepEqual([named.code, results(named)], inside ? [0, { 20: 'open' }] : [1, { 20: 'unverified' }], name);
+    if (!inside) assert.match(named.by[20].reasons[0], /PR 이 많아 최근 500개만 봄/, name);
+
+    const closing = (issue, pr) => w.cli('external-merged', '--close', ...pair(issue, pr));
+    if (!inside) {
+      w.state.fail = ['pr view 120'];
+      w.save();
+      const unread = closing(20, 120);
+      assert.deepEqual([unread.code, results(unread)], [1, { 20: 'unverified' }], name);
+      assert.match(unread.by[20].reasons[0], /확인받은 PR #120 을 조회하지 못함/, name);
+      w.state.fail = [];
+      w.save();
+      assert.deepEqual(results(closing(20, 1000)), { 20: 'unverified' }, `${name}: 다른 이슈 번호의 브랜치는 이 이슈의 PR 이 아니다`);
+      w.pr(130, 'fix/20-y', { state: 'OPEN' });
+      w.save();
+      assert.deepEqual(results(closing(20, 120)), { 20: 'kept' }, `${name}: 열린 PR 이 있으면 닫지 않는다`);
+      w.state.prs.pop();
+      w.save();
+    }
+    assert.deepEqual(w.load().writes, [], name);
+    assert.deepEqual(results(closing(20, 120)), { 20: 'closed' }, name);
+  }
+});
+
+test('external-merged: 지정한 이슈를 조회하지 못하면 빼지 않고 확인 못 함으로 알린다', (t) => {
+  const w = world(t);
+  w.issue(20);
+  w.issue(21);
+  w.issue(22, { state: 'CLOSED' });
+  w.pr(120, 'fix/20-x');
+  w.pr(121, 'fix/21-x');
+  w.state.fail = ['issue view 20'];
+  w.save();
+  const r = w.cli('external-merged', '20', '21', '22');
+  assert.deepEqual([r.code, results(r)], [1, { 20: 'unverified', 21: 'open' }], r.stderr);
+  assert.match(r.by[20].reasons[0], /이슈를 조회하지 못함: .*502/);
+  assert.deepEqual(results(w.cli('external-merged', '--close', ...pair(20, 120))), { 20: 'unverified' });
+  assert.deepEqual(w.load().writes, []);
+});
+
+test('external-merged: 보호 브랜치 이름의 열린 PR 도 남은 작업으로 세고, merge 된 근거로는 쓰지 않는다', (t) => {
+  const w = world(t);
+  w.issue(20);
+  w.pr(120, 'fix/20-x');
+  w.pr(130, 'release/20-next', { state: 'OPEN' });
+  w.issue(21);
+  w.pr(121, 'release/21-x');
+  w.save();
+  for (const args of [[], ['20', '21'], ['--close', ...pair(20, 120)]]) {
+    const r = w.cli('external-merged', ...args);
+    assert.deepEqual(results(r), { 20: 'kept' }, `${args.join(' ')}: ${r.stderr}`);
+    assert.match(r.by[20].reasons[0], /열린 PR #130/);
+  }
+  assert.deepEqual(results(w.cli('external-merged', '--close', ...pair(21, 121))), { 21: 'kept' });
+  assert.deepEqual(w.load().writes, []);
 });
 
 test('external-merged: 같은 이슈에 issue-merge 가 merge 하고 검증하지 않은 PR 이 있으면 닫지 않는다', (t) => {
