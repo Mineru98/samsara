@@ -110,11 +110,14 @@ const LINKS = /^(?:선행|후행)\s*이슈$/;
 
 /**
  * 본문에 남은(체크되지 않은) 완료 기준. 완료 기준 섹션이 있으면 그 안만 본다.
+ * 그 섹션에 체크박스가 하나도 없으면 끝났는지 알 수 없어 내용을 모두 남은 것으로 본다.
  * 섹션이 없으면 어느 체크박스가 완료 기준인지 알 수 없어 선행·후행 이슈를 뺀 나머지를 모두 남은 것으로 본다.
  */
 export function openCriteria(body) {
   const found = { criteria: [], other: [] };
+  const plain = [];
   let hasCriteria = false;
+  let hasBox = false;
   let kind = 'other';
   let level = 0;
   for (const line of relationMarkdown(body).split(/\r?\n/)) {
@@ -128,10 +131,14 @@ export function openCriteria(body) {
       hasCriteria ||= kind === 'criteria';
       continue;
     }
-    const box = /^[\s>]*(?:[-*+]|\d+[.)])\s+\[ \](?:\s+(.*))?$/.exec(line);
-    if (box) found[kind]?.push(box[1]?.trim() || '(내용 없음)');
+    const box = /^[\s>]*(?:[-*+]|\d+[.)])\s+\[([ xX])\](?:\s+(.*))?$/.exec(line);
+    if (box?.[1] === ' ') found[kind]?.push(box[2]?.trim() || '(내용 없음)');
+    if (kind !== 'criteria') continue;
+    if (box) hasBox = true;
+    else if (line.trim() && line.trim() !== '없음') plain.push(line.trim());
   }
-  return hasCriteria ? found.criteria : found.other;
+  if (!hasCriteria) return found.other;
+  return hasBox ? found.criteria : plain;
 }
 
 /** Parent 를 지금 닫아도 되는지. closed 는 이번 실행에서 닫은(dry-run 이면 닫을) 이슈의 URL 이다. */
@@ -156,10 +163,10 @@ function judgeParent(tracker, number, closed) {
 
 export function cmdCloseParents(root, numbers, { dryRun = false } = {}) {
   const tracker = createTracker(root);
-  const items = [];
+  const found = new Map();
   const closed = new Set();
-  // Parent 마다 한 번만 판정한다. 관계가 순환해도 여기서 끝난다.
-  const judged = new Set();
+  // 남긴 Parent 는 이 실행에서 다른 하위 이슈가 닫히면 다시 판정하고, 그 밖에는 한 번만 판정한다. 닫힌 Parent 만 위로 올라가므로 순환해도 끝난다.
+  const settled = new Set();
   const queue = [...numbers];
   let supported = true;
   while (queue.length) {
@@ -170,14 +177,14 @@ export function cmdCloseParents(root, numbers, { dryRun = false } = {}) {
       break;
     }
     if (!rel.relations) {
-      items.push({ issue: child, result: 'unverified', reasons: [`Parent 를 조회하지 못함: ${rel.error}`] });
+      found.set(`child:${child}`, { issue: child, result: 'unverified', reasons: [`Parent 를 조회하지 못함: ${rel.error}`] });
       continue;
     }
     const { parent, url } = rel.relations;
-    if (!parent || judged.has(parent.url ?? parent.number)) continue;
-    judged.add(parent.url ?? parent.number);
+    const key = parent?.url ?? parent?.number;
+    if (!parent || settled.has(key)) continue;
     if (parent.url && url && repoOf(parent.url) !== repoOf(url)) {
-      items.push({ issue: parent.number, url: parent.url, child, result: 'kept', reasons: [`다른 저장소의 Parent 라 닫지 않음: ${parent.url}`] });
+      found.set(key, { issue: parent.number, url: parent.url, child, result: 'kept', reasons: [`다른 저장소의 Parent 라 닫지 않음: ${parent.url}`] });
       continue;
     }
     let verdict;
@@ -187,12 +194,13 @@ export function cmdCloseParents(root, numbers, { dryRun = false } = {}) {
     };
     let outcome = dryRun ? judge() : closeIssue(root, tracker, parent.number, judge);
     if (outcome.result === 'closable') outcome = { result: 'would-close', reasons: [] };
-    items.push({ issue: parent.number, title: verdict?.title, url: verdict?.url, child, result: outcome.result, reasons: outcome.reasons });
+    found.set(key, { issue: parent.number, title: verdict?.title, url: verdict?.url, child, result: outcome.result, reasons: outcome.reasons });
+    if (outcome.result !== 'kept') settled.add(key);
     if (!['closed', 'would-close'].includes(outcome.result)) continue;
     closed.add(verdict.url);
     queue.push(parent.number);
   }
-  report({ dryRun, supported, items }, supported ? '확인할 Parent 가 없다.' : '이 트래커는 Parent 관계를 제공하지 않아 확인하지 않았다.');
+  report({ dryRun, supported, items: [...found.values()] }, supported ? '확인할 Parent 가 없다.' : '이 트래커는 Parent 관계를 제공하지 않아 확인하지 않았다.');
 }
 
 /* -------------------------------------------------------- external-merged */
@@ -216,12 +224,18 @@ function externalMerges(root, tracker, issues) {
     if (open.has(issue)) prs.set(issue, new Map(prs.get(issue)).set(pr.number, pr));
   };
   for (const pr of pulls) if (!PROTECTED.test(pr.headRefName)) add(inferIssue(pr.headRefName), pr);
-  for (const target of sweepTargets(root, { issues: [...open.keys()] })) if (target.pr) add(target.issue, target.pr);
+  const unread = [];
+  for (const target of sweepTargets(root, { issues: [...open.keys()] })) {
+    if (target.pr) add(target.issue, target.pr);
+    else if (target.reason?.startsWith('PR 을 조회하지 못함')) unread.push(target);
+  }
 
   const base = detectBase(root, 'origin', undefined, { persist: false });
   const journal = listOperations(root);
   const ops = journal.map((x) => x.record).filter(Boolean);
-  const items = [];
+  const items = unread.filter(({ issue }) => !prs.has(issue)).map(({ issue, reason }) => ({
+    issue: Number(issue), title: open.get(issue).title, url: open.get(issue).url, pr: null, result: 'unverified', reasons: [reason],
+  }));
   for (const [issue, found] of prs) {
     const all = [...found.values()].sort((a, b) => b.number - a.number);
     const merged = all.find((pr) => pr.state === 'MERGED');
@@ -267,7 +281,7 @@ export function cmdExternalMerged(root, { issues = null, pairs = null }) {
     const outcome = closeIssue(root, tracker, issue, () => {
       const now = externalMerges(root, tracker, [String(issue)]).items[0];
       if (!now) return { result: 'kept', reasons: ['열린 이슈가 아니거나 merge 된 PR 이 없음'] };
-      if (now.pr.number !== pr) return { result: 'kept', reasons: [`확인받은 PR 과 다름. 지금은 PR #${now.pr.number}`] };
+      if (now.pr && now.pr.number !== pr) return { result: 'kept', reasons: [`확인받은 PR 과 다름. 지금은 PR #${now.pr.number}`] };
       item = now;
       return now.result === 'open' ? { result: 'closable', comment: externalComment(now) } : now;
     });

@@ -209,6 +209,10 @@ test('openCriteria: 완료 기준 섹션의 체크 안 된 항목만 보고, 섹
   assert.deepEqual(openCriteria('## 할 일\n- [ ] 남음\n## 선행 이슈\n- [ ] #3\n## 후행 이슈\n- [ ] #4\n'), ['남음']);
   assert.deepEqual(openCriteria('## 완료 기준\n```\n- [ ] 예시\n```\n<!-- - [ ] 주석 -->\n'), []);
   assert.deepEqual(openCriteria(null), []);
+  assert.deepEqual(openCriteria('## 완료 기준\n- 응답이 빠르다\n\n운영에서 확인한다\n## 참고\n글\n'), ['- 응답이 빠르다', '운영에서 확인한다'],
+    '체크박스가 없는 완료 기준은 끝났는지 알 수 없어 남은 것으로 본다');
+  assert.deepEqual(openCriteria('## 완료 기준\n설명\n- [x] a\n'), []);
+  assert.deepEqual(openCriteria('## 완료 기준\n\n없음\n'), []);
 });
 
 test('close-parents: 조건을 만족한 Parent 를 위로 올라가며 닫고, 남은 완료 기준이나 열린 하위 이슈가 있으면 사유와 함께 남긴다', (t) => {
@@ -243,6 +247,22 @@ test('close-parents: 조건을 만족한 Parent 를 위로 올라가며 닫고, 
   const again = w.cli('close-parents', '10');
   assert.deepEqual(results(again), { 1: 'closed', 2: 'closed', 3: 'kept' }, '이미 닫힌 Parent 를 지나 위로 올라간다');
   assert.deepEqual(w.load().writes, writes, '다시 불러도 되풀이하지 않는다');
+});
+
+test('close-parents: 번호를 준 순서와 상관없이, 같은 실행에서 닫힌 하위 이슈를 반영해 Parent 를 다시 판정한다', (t) => {
+  for (const args of [['12', '10'], ['10', '12']]) {
+    const w = world(t);
+    w.issue(1);
+    w.issue(2, { parent: 1 });
+    w.issue(10, { state: 'CLOSED', parent: 2 });
+    w.issue(12, { state: 'CLOSED', parent: 1 });
+    w.save();
+    const dry = w.cli('close-parents', ...args, '--dry-run');
+    assert.deepEqual(results(dry), { 1: 'would-close', 2: 'would-close' }, args.join(' '));
+    const r = w.cli('close-parents', ...args);
+    assert.deepEqual(results(r), { 1: 'closed', 2: 'closed' }, args.join(' '));
+    assert.equal(r.json.items.length, 2, 'Parent 마다 마지막 판정 하나만 낸다');
+  }
 });
 
 test('close-parents: 조회에 실패하거나 목록이 잘리거나 다른 저장소면 닫지 않는다', (t) => {
@@ -298,13 +318,15 @@ test('external-merged: 밖에서 merge 된 열린 이슈를 워크트리 유무�
   w.pr(128, 'release/28-1');
   w.pr(129, 'fix/29-x');
   w.git(w.repo, 'worktree', 'add', '-q', '-b', 'fix/26-x', path.join(w.repo, '..', 'wt-26'));
-  w.state.fail = ['pr view 127'];
+  w.issue(30);
+  w.git(w.repo, 'worktree', 'add', '-q', '-b', 'fix/30-x', path.join(w.repo, '..', 'wt-30'));
+  w.state.fail = ['pr view 127', 'pr list --head fix/30-x'];
   w.save();
   const op = beginOperation({ cwd: w.repo, operationType: 'pr-merge', idempotencyKey: `pr-merge:125:${'b'.repeat(40)}`, issueId: '25' });
   transition(transition(transition(op, 'prepared'), 'running'), 'completed');
 
   const r = w.cli('external-merged');
-  assert.deepEqual(results(r), { 20: 'open', 21: 'open', 22: 'kept', 23: 'kept', 25: 'kept', 26: 'open', 27: 'unverified' });
+  assert.deepEqual(results(r), { 20: 'open', 21: 'open', 22: 'kept', 23: 'kept', 25: 'kept', 26: 'open', 27: 'unverified', 30: 'unverified' });
   assert.match(r.by[21].reasons[0], /다시 연 이슈/);
   assert.match(r.by[22].reasons[0], /#132/);
   assert.match(r.by[25].reasons[0], /issue-merge 가 merge 한 PR/);
