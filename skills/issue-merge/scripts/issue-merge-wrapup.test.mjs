@@ -1,7 +1,9 @@
 import '../../../tests/isolate-git-env.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, realpathSync, rmSync, symlinkSync, writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -93,7 +95,7 @@ fs.writeFileSync(${JSON.stringify(file)}, JSON.stringify(s));
     return { code: r.status, json, by, stderr: r.stderr };
   };
   save();
-  return { repo, git, advance, state, save, load, issue, pr, cli };
+  return { repo, other, git, advance, state, save, load, issue, pr, cli };
 }
 
 const results = (r) => Object.fromEntries(Object.entries(r.by).map(([n, i]) => [n, i.result]));
@@ -127,6 +129,78 @@ test('sync-base: 미커밋 변경이 있거나 다른 브랜치거나 받아오�
   w.git(w.repo, 'switch', '-q', 'main');
   w.git(w.repo, 'remote', 'set-url', 'origin', path.join(w.repo, 'none'));
   skipped('error');
+});
+
+/** 원격은 a.txt·b.txt 를 고치고 sub/new.txt·link.txt 를 더했다. 로컬은 local() 로 만든 상태에서 sync-base 를 부른다. */
+function diverged(t, local) {
+  const w = world(t);
+  const put = (dir) => (file, text) => writeFileSync(path.join(dir, file), text);
+  const [mine, theirs] = [put(w.repo), put(w.other)];
+  mine('b.txt', 'base\n');
+  w.git(w.repo, 'add', '-A');
+  w.git(w.repo, 'commit', '-qm', 'b');
+  w.git(w.repo, 'push', '-q', 'origin', 'main');
+  w.git(w.other, 'pull', '-q');
+  mkdirSync(path.join(w.other, 'sub'));
+  for (const file of ['a.txt', 'b.txt', 'sub/new.txt', 'link.txt']) theirs(file, 'merged\n');
+  w.git(w.other, 'add', '-A');
+  w.git(w.other, 'commit', '-qm', 'merged');
+  w.git(w.other, 'push', '-q', 'origin', 'main');
+  local({ ...w, mine });
+  const snapshot = () => ({
+    head: w.git(w.repo, 'rev-parse', 'HEAD'),
+    status: w.git(w.repo, 'status', '--porcelain', '-uall'),
+    index: w.git(w.repo, 'ls-files', '-s'),
+    files: ['a.txt', 'b.txt', 'sub/new.txt', 'link.txt'].map((file) => {
+      const at = path.join(w.repo, file);
+      const stat = lstatSync(at, { throwIfNoEntry: false });
+      if (!stat) return [file, null];
+      return [file, stat.mode, stat.isSymbolicLink() ? readlinkSync(at) : readFileSync(at, 'utf8')];
+    }),
+  });
+  const before = snapshot();
+  return { ...w, before, snapshot, r: w.cli('sync-base') };
+}
+
+test('sync-base: stage 내용과 작업 내용이 달라 최신화하지 못하면 HEAD·index·작업 트리가 그대로다', (t) => {
+  const { r, before, snapshot } = diverged(t, ({ repo, git, mine }) => {
+    mine('a.txt', 'staged\n');
+    git(repo, 'add', 'a.txt');
+    mine('a.txt', 'merged\n');
+  });
+  assert.deepEqual([r.json.ok, r.json.skipped, r.json.discarded], [false, 'error', []], r.stderr);
+  assert.deepEqual(snapshot(), before);
+});
+
+test('sync-base: 로컬 커밋이 충돌하면 받아올 내용과 같아 치웠던 파일을 권한·링크까지 되돌린다', (t) => {
+  const { r, before, snapshot } = diverged(t, ({ repo, git, mine }) => {
+    mine('b.txt', 'local\n');
+    git(repo, 'commit', '-qam', 'local');
+    mine('a.txt', 'merged\n');
+    chmodSync(path.join(repo, 'a.txt'), 0o755);
+    mkdirSync(path.join(repo, 'sub'));
+    mine('sub/new.txt', 'merged\n');
+    chmodSync(path.join(repo, 'sub/new.txt'), 0o700);
+    symlinkSync('a.txt', path.join(repo, 'link.txt'));
+  });
+  assert.deepEqual([r.json.ok, r.json.skipped, r.json.restored, r.json.discarded, r.json.unrestored],
+    [false, 'conflict', true, [], undefined], r.stderr);
+  assert.deepEqual(snapshot(), before);
+});
+
+test('sync-base: 받아올 내용과 같은 파일만 있거나 로컬 커밋이 충돌 없이 얹히면 최신화한다', (t) => {
+  const { r, repo, git } = diverged(t, ({ repo: at, git: g, mine }) => {
+    mine('mine.txt', 'local\n');
+    g(at, 'add', 'mine.txt');
+    g(at, 'commit', '-qm', 'local');
+    mine('a.txt', 'merged\n');
+    mine('link.txt', 'merged\n');
+  });
+  assert.equal(r.json.ok, true, r.stderr);
+  assert.deepEqual(r.json.discarded.sort(), ['a.txt', 'link.txt']);
+  assert.equal(git(repo, 'status', '--porcelain'), '');
+  assert.equal(git(repo, 'rev-list', '--count', 'HEAD..origin/main'), '0');
+  assert.equal(git(repo, 'rev-list', '--count', 'origin/main..HEAD'), '1');
 });
 
 test('openCriteria: 완료 기준 섹션의 체크 안 된 항목만 보고, 섹션이 없으면 선행·후행을 뺀 전체를 본다', () => {

@@ -13,6 +13,7 @@
  */
 import {
   mkdirSync, mkdtempSync, existsSync, readFileSync, writeFileSync, cpSync, readdirSync, rmSync, realpathSync, statSync, lstatSync,
+  chmodSync, readlinkSync, symlinkSync,
 } from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
@@ -1437,6 +1438,24 @@ function sameAsIncoming(target, base, rel) {
   return ours.code === 0 && ours.out === theirs.out;
 }
 
+/** 치우기 전 작업 트리 파일의 내용·권한·링크 대상. */
+function saveFile(full) {
+  const stat = lstatSync(full);
+  return stat.isSymbolicLink() ? { link: readlinkSync(full) } : { content: readFileSync(full), mode: stat.mode & 0o7777 };
+}
+
+/** saveFile 로 남긴 상태로 작업 트리만 되돌린다. index 는 건드리지 않는다. */
+function restoreFile(full, saved) {
+  mkdirSync(path.dirname(full), { recursive: true });
+  rmSync(full, { force: true });
+  if (saved.link !== undefined) {
+    symlinkSync(saved.link, full);
+    return;
+  }
+  writeFileSync(full, saved.content);
+  chmodSync(full, saved.mode);
+}
+
 export function syncBaseCheckout({ root, base: explicitBase } = {}) {
   const base = detectBase(root, 'origin', explicitBase);
   const result = {
@@ -1480,6 +1499,8 @@ export function syncBaseCheckout({ root, base: explicitBase } = {}) {
 
     // 여기 남은 것은 받아올 내용과 글자 하나까지 같은 파일들이다.
     // 미러 커밋이 `.gitignore` 와 증거를 담고 있어서, 이걸 치우지 않으면 받아오기가 거부된다.
+    // 받아오지 못하면 되돌릴 수 있게 전부 읽어 둔 뒤에 치운다.
+    const cleared = blocking.map((p) => ({ path: p.path, saved: saveFile(path.join(target, p.path)) }));
     for (const p of blocking) {
       if (p.tracked) git(['checkout', '--', p.path], { cwd: target });
       else rmSync(path.join(target, p.path), { force: true });
@@ -1496,6 +1517,19 @@ export function syncBaseCheckout({ root, base: explicitBase } = {}) {
       result.reason = pull.err || pull.out;
       result.localOnly = git(['log', '--oneline', `origin/${base}..HEAD`], { cwd: target }).out;
       result.restored = git(['rev-parse', 'HEAD'], { cwd: target }).out === before;
+      const unrestored = cleared.filter(({ path: rel, saved }) => {
+        try {
+          restoreFile(path.join(target, rel), saved);
+          return false;
+        } catch {
+          return true;
+        }
+      }).map((p) => p.path);
+      result.discarded = unrestored;
+      if (unrestored.length) {
+        result.unrestored = unrestored;
+        result.reason += `\n받아올 내용과 같아 치운 파일을 되돌리지 못했다: ${unrestored.join(' ')}`;
+      }
       return result;
     }
 

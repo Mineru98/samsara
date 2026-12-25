@@ -404,7 +404,7 @@ node <skill>/scripts/issue-merge.mjs external-merged [<이슈 번호>...]       
 node <skill>/scripts/issue-merge.mjs external-merged --close <이슈>:<PR>...   # 4. 확인받은 것만 닫기
 ```
 
-**`sync-base`** 는 issue-start 의 `sync-base` 와 같은 판정이다. 메인 체크아웃이 다른 브랜치에 있거나(`other-branch`), 받아올 내용과 다른 미커밋 변경이 있거나(`dirty`), 로컬 커밋이 충돌하면(`conflict`) 바꾸지 않고 `skipped` 와 `reason` 을 낸다. exit code 는 0 이다. 브랜치를 옮기거나 stash 하지 않고 사유만 보고한다. 추적하지 않는 파일은 받아올 커밋과 경로가 겹칠 때만 막는다.
+**`sync-base`** 는 issue-start 의 `sync-base` 와 같은 판정이다. 메인 체크아웃이 다른 브랜치에 있거나(`other-branch`), 받아올 내용과 다른 미커밋 변경이 있거나(`dirty`), 로컬 커밋이 충돌하면(`conflict`) 바꾸지 않고 `skipped` 와 `reason` 을 낸다. exit code 는 0 이다. 브랜치를 옮기거나 stash 하지 않고 사유만 보고한다. 추적하지 않는 파일은 받아올 커밋과 경로가 겹칠 때만 막는다. 받아올 내용과 같은 파일은 치우고 받아오며, 최신화에 실패하면 되돌린다. 되돌리지 못한 파일이 있으면 `unrestored` 와 `reason` 에 경로가 나오니 그대로 보고한다.
 
 **`close-parents`** 는 닫은 이슈의 Parent 를 확인하고, 닫았으면 그 위의 Parent 로 올라간다. 결과 표를 보고에 옮긴다.
 
@@ -417,7 +417,7 @@ node <skill>/scripts/issue-merge.mjs external-merged --close <이슈>:<PR>...   
 
 완료 기준은 `## 완료 기준` 섹션의 체크박스다. 섹션이 없으면 `선행 이슈`·`후행 이슈` 를 뺀 본문의 체크 안 된 항목을 모두 남은 것으로 본다. `merge.autoProceed` 가 false 면 `--dry-run` 결과를 먼저 보여 주고 확인받은 뒤 실행한다. Jira 처럼 Parent 관계를 주지 않는 트래커에서는 `supported: false` 로 끝난다.
 
-**`external-merged`** 는 웹이나 `gh pr merge` 로 merge 됐는데 열려 있는 이슈를 찾는다. 아무것도 바꾸지 않는다. 스킬이 이슈 번호를 인자로 받았으면 그 번호를 넘기고, 인자 없이 시작했으면 번호 없이 부른다. `열려 있음` 인 것만 아래처럼 묻는다. `남김`(다른 열린 PR 이 있음, 기본 브랜치가 아닌 곳에 merge, issue-merge 가 merge, 통합 검증 실패)과 `확인 못 함` 은 사유만 보고한다.
+**`external-merged`** 는 웹이나 `gh pr merge` 로 merge 됐는데 열려 있는 이슈를 찾는다. 아무것도 바꾸지 않는다. PR 과 이슈는 브랜치 이름의 이슈 번호로만 잇는다. 본문에만 이슈 번호가 있는 PR 은 목록에 나오지 않는다. 스킬이 이슈 번호를 인자로 받았으면 그 번호를 넘기고, 인자 없이 시작했으면 번호 없이 부른다. `열려 있음` 인 것만 아래처럼 묻는다. `남김`(다른 열린 PR 이 있음, 기본 브랜치가 아닌 곳에 merge, issue-merge 가 merge, 통합 검증 실패)과 `확인 못 함` 은 사유만 보고한다.
 
 ```text
 질문 — issue-merge 7단계(이슈 close · 정리)
