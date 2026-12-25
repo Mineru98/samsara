@@ -396,6 +396,8 @@ node <skill>/scripts/issue-start.mjs sync-base
 git -C <메인 경로> stash pop
 ```
 
+`stash push` 가 `No local changes to save` 를 내면 치워진 것이 없으니 **`stash pop` 을 하지 않는다.** 사용자가 전에 넣어 둔 다른 stash 가 나온다. 막은 이름이 서브모듈이면 stash 로는 치워지지 않으므로, 그 폴더 안에서 커밋하거나 정리하시게 한 뒤 다시 실행한다.
+
 `stash pop` 이 충돌하면 **그 사실을 즉시 알린다.** 사용자의 변경이 stash 에 남아 있다는 것과 꺼내는 명령을 함께 준다.
 
 `dirtyPaths` 에 `/` 로 끝나는 이름이 있으면 **"잠시 치워두고 받아오기" 를 선택지에서 뺀다.** stash 는 중첩 저장소를 치우지 않고 `.gitignore` 만 되돌려서, 이어지는 `sync-base` 가 그 저장소 안의 파일을 덮을 수 있다. 대신 아래를 권장안으로 묻는다.
@@ -436,7 +438,7 @@ issue-start 12단계(메인 체크아웃 최신화)입니다. 메인 폴더가 <
 
 #### `error` — 받아오기 자체가 실패했다
 
-원문 오류는 `reason` 에 들어 있다. 네트워크 오류나, 실행하는 사이 index·브랜치가 바뀐 것이면 아래처럼 묻는다. 먼저 정리해야 풀리는 것(stage 된 변경, 남은 `index.lock`, 멈춰 있는 `git am`, pre-rebase 훅의 거부, 쓰기 권한, `rebase.rebaseMerges` 를 켠 저장소의 로컬 merge 커밋)이면 무엇을 정리할지 쉬운 말로 알리고, 첫 선택지를 "정리한 뒤 다시 시도 (권장)" 로 바꾼다.
+원문 오류는 `reason` 에 들어 있다. 네트워크 오류나, 실행하는 사이 브랜치가 바뀐 것이면 아래처럼 묻는다. 먼저 정리해야 풀리는 것(stage 된 변경, 남은 `index.lock`, 멈춰 있는 `git am`, pre-rebase 훅의 거부, 쓰기 권한, `rebase.rebaseMerges` 를 켠 저장소의 로컬 merge 커밋)이면 무엇을 정리할지 쉬운 말로 알리고, 첫 선택지를 "정리한 뒤 다시 시도 (권장)" 로 바꾼다.
 
 ```text
 질문: issue-start 12단계(메인 체크아웃 최신화)입니다. 다시 시도할까요?
