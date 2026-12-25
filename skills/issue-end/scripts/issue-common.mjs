@@ -1388,10 +1388,10 @@ function gitBytes(target, args, opts) {
   return r.stdout;
 }
 
-/** `git status` 에 나온 것. 추적하지 않는 중첩 저장소는 안의 파일 대신 `n/` 하나로 나온다. head 는 HEAD 에 있는 항목이다. */
+/** `git status` 에 나온 것. 추적하지 않는 중첩 저장소는 안의 파일 대신 `n/` 하나로 나온다. head 는 HEAD 에 있는 항목이다. 설정으로 숨긴 서브모듈의 수정도 담는다. */
 function uncommitted(target) {
   const items = [];
-  for (const row of gitBytes(target, ['status', '--porcelain=v2', '-z', '--untracked-files=all', '--no-renames']).split('\0')) {
+  for (const row of gitBytes(target, ['status', '--porcelain=v2', '-z', '--untracked-files=all', '--no-renames', '--ignore-submodules=none']).split('\0')) {
     const f = row.split(' ');
     if (f[0] === '?') items.push({ path: row.slice(2), untracked: true });
     else if (f[0] === '1') items.push({ path: f.slice(8).join(' '), head: { mode: f[3], oid: f[6] } });
@@ -1533,8 +1533,9 @@ function overlaps(target, items, changes, theirs) {
 /**
  * merge driver 명령을 감싼다. driver 는 합친 결과(%A) 말고도 작업 트리의 그 파일(%P)과 stdout 에 쓸 수 있다.
  * 다시 얹는 동안 작업 트리는 실행 전 그대로여야 하므로 파일은 driver 가 돌기 전으로 되돌리고, stdout 은 merge-tree 의 출력과 섞이지 않게 stderr 로 보낸다.
+ * 누가 썼는지는 알 수 없어, driver 가 도는 바로 그때 사용자가 그 파일에 저장한 내용도 되돌아간다.
  */
-const contained = (command) => `f=%P; t=$(mktemp)
+const contained = (command) => `f=./%P; t=$(mktemp)
 if [ -f "$f" ]; then was=file; cp -p "$f" "$t"; elif [ -e "$f" ] || [ -L "$f" ]; then was=other; else was=none; fi
 (
 ${command}
@@ -1595,7 +1596,7 @@ function replay(target, base, tip, before) {
   }
   const object = (type, text) => gitBytes(target, ['hash-object', '-t', type, '-w', '--stdin'], { input: Buffer.from(text) }).trim();
   const drivers = git(['config', '-z', '--get-regexp', '^merge\\..*\\.driver$'], { cwd: target }).out.split('\0').map((row) => row.split(/\n([^]+)/)) // <이름> 줄바꿈 <명령>
-    .filter(([, command]) => command?.trim()).flatMap(([name, command]) => ['-c', `${name}=${contained(command)}`]);
+    .filter(([, command]) => command).flatMap(([name, command]) => ['-c', `${name}=${contained(command)}`]);
   let onto = { oid: tip };
   const rewritten = [];
   // 줄마다 "<표시><커밋> <부모>" 다. 표시가 = 면 원격에 같은 변경이 있다.

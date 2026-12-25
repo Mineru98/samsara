@@ -898,11 +898,11 @@ test('sync-base #632: 쓰다 만 파일, 종류가 바뀐 파일, 필터가 실�
     git(at, 'pull', '-q');
     push({ '.gitattributes': 'ax text eol=crlf\n', 'a.txt': 'again\n', 'a/new/x': 'x\n', aa: null, ad: 'file\n', ax: 'again\n', 'b.txt': 'again\n', 'z.txt': null }, 'aa');
     failOn(at, 'b.txt', '[ -e .git/once ] || printf ag > a.txt; : > .git/once');
-    git(at, 'update-index', '--skip-worktree', 'ax');
+    git(at, 'update-index', '--skip-worktree', 'ax', 'b.txt');
   });
   assert.equal(readFileSync(path.join(repo, 'ax'), 'utf8'), 'x\n');
   assert.deepEqual([r.json.ok, r.json.skipped, r.json.unrestored], [false, 'error', ['b.txt']], r.stderr);
-  assert.deepEqual([before.status, snapshot().status, existsSync(path.join(repo, 'a'))], ['', 'D b.txt', false]);
+  assert.deepEqual([before.status, snapshot().status, existsSync(path.join(repo, 'a')), existsSync(path.join(repo, 'b.txt'))], ['', '', false, false]);
 });
 
 test('sync-base #632: 브랜치를 옮긴 뒤에는 index 를 제자리에 놓는 일만 남는다', (t) => {
@@ -943,7 +943,7 @@ test('sync-base #632: 브랜치까지 옮긴 뒤 index 를 제자리에 놓지 �
 
 test('sync-base #632: merge driver 가 작업 트리의 파일(%P)과 stdout 에 무엇을 쓰든 결과와 파일이 그대로다', (t) => {
   const [mine, theirs, merged] = [[1, 'local'], ['theirs', 9], ['theirs', 'local']].map(([first, last]) => lines(first).text.replace('9', last));
-  const copies = 'echo 합치는 중; git merge-file -q %A %O %B; code=$?; cp %A %P; exit $code';
+  const copies = 'echo 합치는 중; git merge-file -q %A %O %B; code=$?; cat %A > %P; exit $code';
   const block = (w) => w.mine('link.txt', 'mine\n');
   const rename = ({ other, git }) => {
     git(other, 'mv', 'lock', "new 'lock'");
@@ -957,25 +957,25 @@ test('sync-base #632: merge driver 가 작업 트리의 파일(%P)과 stdout 에
     ['conflict', copies, (w) => { w.mine('b.txt', 'local\n'); w.git(w.repo, 'commit', '-qm', 'b', 'b.txt'); }, { lock: mine }],
     ['conflict', "echo '<<<<<<<' > %P; exit 1", () => {}, { lock: mine }],
     ['conflict', "echo '<<<<<<<' > %P; exit 1", (w) => w.mine('lock', theirs), { lock: theirs }],
-    ['ok', 'git merge-file -q %A %O %B && cp %A %P && echo 더 >> %P', () => {}, { lock: merged }],
-    ['dirty', 'git merge-file -q %A %O %B && cp %A left && chmod 600 left && mv left %P', block, { lock: mine }],
+    ['ok', 'git merge-file -q %A %O %B && cat %A > %P && echo 더 >> %P', () => {}, { lock: merged }],
+    ['dirty', 'git merge-file -q %A %O %B && cp %A left && chmod 600 left && mv left ./%P', block, { lock: mine }],
     ['dirty', copies, (w) => { rename(w); block(w); }, { lock: mine, "new 'lock'": null }],
     ['dirty', copies, (w) => { rename(w); block(w); w.mine("new 'lock'", theirs); }, { lock: mine, "new 'lock'": theirs }],
     ['ok', 'echo saved > notes; git merge-file -q %A %O %B', () => {}, { lock: merged, notes: 'saved\n' }], // driver 가 도는 사이 사용자가 저장한 파일
   ];
-  for (const [want, driver, more, files] of cases) {
+  for (const [want, driver, more, files] of [...cases, ['dirty', copies, block, { '-lock': mine }]]) {
     const { r, repo, before, snapshot, git } = diverged(t, (w) => {
       const { repo: at, other, git: g } = w;
       g(at, 'config', 'merge.lock.driver', driver);
       writeFileSync(path.join(at, '.git', 'info', 'attributes'), '*lock* merge=lock\n');
-      for (const file of ['lock', 'notes']) w.mine(file, lines(1).text);
-      g(at, 'add', 'lock', 'notes');
+      for (const file of ['lock', '-lock', 'notes']) w.mine(file, lines(1).text);
+      g(at, 'add', '-A');
       g(at, 'commit', '-qm', 'files');
       g(other, 'pull', '-q', '--no-rebase', '--no-edit', at, 'main');
-      writeFileSync(path.join(other, 'lock'), theirs);
+      for (const file of ['lock', '-lock']) writeFileSync(path.join(other, file), theirs);
       g(other, 'commit', '-qam', 'lock');
       g(other, 'push', '-q', 'origin', 'main');
-      for (const file of ['lock', 'notes']) w.mine(file, mine);
+      for (const file of ['lock', '-lock', 'notes']) w.mine(file, mine);
       g(at, 'commit', '-qam', 'local');
       more(w);
     });
@@ -1036,6 +1036,7 @@ test('sync-base #632: 원격이 서브모듈이 든 폴더를 파일로 바꾸�
     w.git(w.other, 'commit', '-qm', 'file');
     w.git(w.other, 'push', '-q', 'origin', 'main');
     if (fail) failOn(w.repo, 'z');
+    w.git(w.repo, 'config', `submodule.${sub}.ignore`, 'all');
     assert.ok(existsSync(path.join(w.repo, sub, '.git')));
     if (left === 'sub/mine.c') {
       // 받지 않은 서브모듈의 폴더에 넣어 둔 파일. git status 에는 나오지 않는다.
@@ -1066,7 +1067,8 @@ test('sync-base #632: 서브모듈 안의 수정은 git 이 그 폴더를 없앨
       git(other, 'push', '-q', 'origin', 'main');
     }, ['lib']],
   };
-  for (const [name, [remote, blocked]] of Object.entries(cases)) {
+  // ignore=all 이면 git status 에는 나오지 않지만 안의 수정은 똑같이 지킨다.
+  for (const [name, [remote, blocked]] of Object.entries(cases)) for (const ignore of ['none', 'all']) {
     const { r, repo } = diverged(t, (w) => {
       const { tmp, repo: at, other, git: g } = w;
       const lib = path.join(tmp, 'lib');
@@ -1080,9 +1082,10 @@ test('sync-base #632: 서브모듈 안의 수정은 git 이 그 폴더를 없앨
       g(other, 'pull', '-q', '--no-rebase', '--no-edit', at, 'main');
       g(other, 'push', '-q', 'origin', 'main');
       remote(w);
+      g(at, 'config', 'submodule.lib.ignore', ignore);
       writeFileSync(path.join(at, 'lib', 'mine.c'), 'mine\n');
     });
-    assert.deepEqual([r.json.ok, r.json.dirtyPaths, r.json.kept], [!blocked, blocked ?? undefined, undefined], `${name}: ${r.stderr}`);
+    assert.deepEqual([r.json.ok, r.json.dirtyPaths, r.json.kept], [!blocked, blocked ?? undefined, undefined], `${name}, ignore=${ignore}: ${r.stderr}`);
     assert.equal(readFileSync(path.join(repo, 'lib', 'mine.c'), 'utf8'), 'mine\n', name);
   }
 });

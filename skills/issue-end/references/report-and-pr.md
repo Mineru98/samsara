@@ -191,7 +191,7 @@ node <skill>/scripts/issue-end.mjs sync-base
 git -C <메인 경로> stash pop
 ```
 
-`stash push` 가 `No local changes to save` 를 내면 치워진 것이 없으니 **`stash pop` 을 하지 않는다.** 사용자가 전에 넣어 둔 다른 stash 가 나온다. 막은 이름이 서브모듈이면 stash 로는 치워지지 않으므로, 그 폴더 안에서 커밋하거나 정리하시게 한 뒤 다시 실행한다.
+`stash push` 가 `No local changes to save` 를 내면 치워진 것이 없으니 **`stash pop` 을 하지 않는다.** 사용자가 전에 넣어 둔 다른 stash 가 나온다. 막은 이름이 서브모듈이면 stash 로는 치워지지 않는다. 서브모듈은 받아올 내용이 그 폴더를 없앨 때만 막으므로, 아래의 "폴더를 옮긴 뒤 받아오기" 로 묻는다.
 
 `stash pop` 이 충돌하면 **그 사실을 즉시 알린다.** 사용자의 변경이 stash 에 남아 있다는 것과 꺼내는 명령을 함께 준다.
 
