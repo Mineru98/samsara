@@ -10,6 +10,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import '../../../scripts/test-helpers/disable-herdr.mjs';
+import { syncBaseCheckout } from './issue-common.mjs';
 import { beginOperation, transition } from './issue-journal.mjs';
 import { openCriteria } from './issue-merge-wrapup.mjs';
 import { readFlowRecord, writeFlowRecord } from './issue-settings.mjs';
@@ -315,7 +316,7 @@ test('sync-base: 정규화한 해시만 같고 바이트가 다른 파일은 덮
   }
 });
 
-test('sync-base: ident·eol 파일이 checkout 한 그대로거나 받아올 blob 그대로면 최신화한다', (t) => {
+test('sync-base: ident·eol 파일이 checkout 한 그대로거나 받아올 blob 그대로면 최신화하고 바이트를 바꾸지 않는다', (t) => {
   for (const raw of [false, true]) {
     const w = filtered(t);
     for (const file of ['notes.txt', 'crlf.txt', 'new.txt']) {
@@ -323,10 +324,13 @@ test('sync-base: ident·eol 파일이 checkout 한 그대로거나 받아올 blo
       assert.notDeepEqual(w.fresh(file), blob, `${file} 은 checkout 할 때 바이트가 바뀐다`);
       writeFileSync(path.join(w.repo, file), raw ? blob : w.fresh(file));
     }
+    const files = ['crlf.txt', 'new.txt', 'notes.txt'];
+    const before = files.map((file) => readFileSync(path.join(w.repo, file)));
     const r = w.cli('sync-base');
-    assert.deepEqual([r.json.ok, r.json.discarded.sort()], [true, ['crlf.txt', 'new.txt', 'notes.txt']], r.stderr);
+    assert.deepEqual([r.json.ok, r.json.discarded.sort(), r.json.kept?.sort()], raw ? [true, [], files] : [true, files, undefined], r.stderr);
     assert.equal(w.git(w.repo, 'status', '--porcelain'), '');
-    for (const file of ['notes.txt', 'crlf.txt', 'new.txt']) assert.deepEqual(readFileSync(path.join(w.repo, file)), w.fresh(file), file);
+    assert.equal(w.git(w.repo, 'diff', 'HEAD', '--name-only'), '');
+    assert.deepEqual(files.map((file) => readFileSync(path.join(w.repo, file))), before);
   }
 });
 
@@ -379,6 +383,134 @@ test('sync-base: 대상과 내용이 같은 링크와 일반 파일을 서로 �
   const reverse = diverged(t, ({ mine }) => mine('link.txt', 'a.txt'));
   assert.deepEqual([reverse.r.json.skipped, reverse.r.json.dirtyPaths], ['dirty', ['link.txt']], reverse.r.stderr);
   assert.deepEqual(reverse.snapshot(), reverse.before);
+});
+
+test('sync-base: 로컬 커밋이 바꾼 링크를 작업 트리에서만 되돌린 변경은 최신화한 뒤에도 남는다', (t) => {
+  const w = world(t);
+  const at = path.join(w.repo, 'current.conf');
+  const point = (target) => { rmSync(at, { force: true }); symlinkSync(target, at); };
+  point('primary.conf');
+  w.git(w.repo, 'add', '-A');
+  w.git(w.repo, 'commit', '-qm', 'link');
+  w.git(w.repo, 'push', '-q', 'origin', 'main');
+  w.git(w.other, 'pull', '-q');
+  const head = w.advance();
+  point('staging.conf');
+  w.git(w.repo, 'commit', '-qam', 'local');
+  point('primary.conf');
+  const r = w.cli('sync-base');
+  assert.equal(readlinkSync(at), 'primary.conf');
+  assert.deepEqual([r.json.ok, r.json.discarded, r.json.kept, r.json.unrestored], [true, [], ['current.conf'], undefined], r.stderr);
+  assert.match(r.stderr, /실행 전 상태로 되돌린 파일: current\.conf/);
+  assert.equal(w.git(w.repo, 'status', '--porcelain'), 'M current.conf');
+  assert.equal(w.git(w.repo, 'merge-base', 'HEAD', 'origin/main'), head);
+});
+
+test('sync-base: 최신화한 뒤 되돌리지 못한 파일은 보존됐다고 하지 않는다', (t) => {
+  const { r } = diverged(t, ({ repo, git, mine }) => {
+    mine('mine.txt', 'local\n');
+    git(repo, 'add', 'mine.txt');
+    git(repo, 'commit', '-qm', 'local');
+    mkdirSync(path.join(repo, 'sub'));
+    mine('sub/new.txt', 'merged\n');
+    // rebase 가 끝난 뒤 sub 자리에 파일이 생겨 되돌릴 수 없다.
+    writeFileSync(path.join(repo, '.git', 'hooks', 'post-rewrite'), '#!/bin/sh\nrm -r sub && echo x > sub\n', { mode: 0o755 });
+  });
+  assert.deepEqual([r.json.ok, r.json.kept, r.json.unrestored], [true, undefined, ['sub/new.txt']], r.stderr);
+  assert.match(r.json.reason, /되돌리지 못했다: sub\/new\.txt/);
+  assert.match(r.stderr, /되돌리지 못했다: sub\/new\.txt/);
+  assert.doesNotMatch(r.stderr, /실행 전 상태로 되돌린/);
+});
+
+/*
+ * 불변식: 실행 전 git status 에 나온 파일은 성공하든 실패하든 작업 트리의 내용·권한·링크 대상이 그대로다.
+ * 파일 p 하나를 조합마다 다른 상태로 두고 같은 저장소에서 되풀이한다.
+ * 빼는 조합은 둘이다. origin 에 p 가 없으면 origin 과 같을 수 없고, HEAD 와 같으면 git status 에 나오지 않는다.
+ */
+test('sync-base: 어떤 조합에서도 미커밋 파일이 실행 전과 같고, 실패하면 HEAD 와 index 도 같다', (t) => {
+  const w = world(t);
+  const git = (...args) => w.git(w.repo, ...args);
+  git('config', 'user.name', 't');
+  git('config', 'user.email', 't@t');
+  const at = path.join(w.repo, 'p');
+  const text = (first, last, mode = 0o644) => ({ content: `${first}\n2\n3\n4\n5\n6\n7\n8\n${last}\n`, mode });
+  const put = (value) => {
+    rmSync(at, { force: true });
+    if (value?.link) symlinkSync(value.link, at);
+    else if (value) {
+      writeFileSync(at, value.content);
+      chmodSync(at, value.mode);
+    }
+  };
+  const commit = (value, message) => {
+    put(value);
+    git('add', '-A');
+    git('commit', '-q', '--allow-empty', '-m', message);
+    return git('rev-parse', 'HEAD');
+  };
+  const snapshot = () => {
+    const stat = lstatSync(at);
+    return {
+      file: [stat.mode, stat.isSymbolicLink() ? readlinkSync(at) : readFileSync(at, 'utf8')],
+      repo: [git('rev-parse', 'HEAD'), git('ls-files', '-s')],
+    };
+  };
+  // 일반 파일은 로컬과 원격이 다른 줄을 바꿔 충돌 없이 합쳐지고, 링크는 충돌한다.
+  const text0 = { base: text('1', '9'), local: text('L', '9'), remote: text('1', 'R'), other: text('W', 'W'), index: text('I', 'I') };
+  const kinds = {
+    file: text0,
+    mode: { ...text0, local: text('1', '9', 0o755) },
+    link: Object.fromEntries(Object.keys(text0).map((key) => [key, { link: key }])),
+  };
+  const root = git('rev-parse', 'HEAD');
+  const cross = (...axes) => axes.reduce((rows, axis) => rows.flatMap((row) => axis.map((value) => [...row, value])), [[]]);
+  const count = { ran: 0, ok: 0 };
+  for (const [kind, tracked, local, remote] of cross(Object.keys(kinds), [true, false], ['none', 'change', 'add-remove'], ['same path', 'other path'])) {
+    // add-remove 는 로컬 커밋이 p 를 더했다 지운 것이라 HEAD 에 p 가 없을 때만 있다. 추적 안 함의 change 는 로컬 커밋이 p 를 지운 것이다.
+    if (tracked && local === 'add-remove') continue;
+    const value = kinds[kind];
+    git('reset', '-q', '--hard', root);
+    const inBase = tracked || local === 'change' ? value.base : null;
+    const base = commit(inBase, 'base');
+    writeFileSync(path.join(w.repo, 'remote.txt'), 'remote\n');
+    const inOrigin = remote === 'same path' ? value.remote : inBase;
+    git('push', '-qf', 'origin', `${commit(inOrigin, 'remote')}:refs/heads/main`);
+    git('reset', '-q', '--hard', base);
+    let inHead = inBase;
+    if (local === 'change') {
+      inHead = tracked ? value.local : null;
+      commit(inHead, 'local');
+    } else if (local === 'add-remove') {
+      commit(value.local, 'add');
+      commit(null, 'remove');
+    }
+    const head = git('rev-parse', 'HEAD');
+    for (const [stage, work] of cross(['unstaged', 'staged', 'differ'], ['same', 'different'])) {
+      if (work === 'same' && !inOrigin) continue;
+      const name = [kind, tracked ? 'tracked' : 'untracked', `local ${local}`, `remote ${remote}`, stage, `work ${work}`].join(' / ');
+      // reflog 까지 지워 --fork-point 가 앞 조합의 origin/main 을 보지 않게 한다.
+      git('update-ref', '-d', 'refs/remotes/origin/main');
+      git('update-ref', 'refs/remotes/origin/main', base);
+      git('reset', '-q', '--hard', head);
+      git('clean', '-fdq');
+      if (stage === 'differ') {
+        put(value.index);
+        git('add', 'p');
+      }
+      const now = work === 'same' ? inOrigin : value.other;
+      put(kind === 'mode' ? { ...now, mode: inHead?.mode === 0o755 ? 0o644 : 0o755 } : now);
+      if (stage === 'staged') git('add', 'p');
+      if (!/ p$/m.test(git('status', '--porcelain', '-uall'))) continue;
+      const before = snapshot();
+      const r = syncBaseCheckout({ root: w.repo, base: 'main' });
+      const after = snapshot();
+      assert.deepEqual(after.file, before.file, `${name}: ${JSON.stringify(r)}`);
+      if (!r.ok) assert.deepEqual(after.repo, before.repo, `${name}: ${JSON.stringify(r)}`);
+      count.ran += 1;
+      count.ok += r.ok ? 1 : 0;
+    }
+  }
+  assert.deepEqual(count, { ran: 158, ok: 15 });
 });
 
 test('openCriteria: 체크 안 된 항목은 본문 어디에 있어도 남은 것으로 보고, 연결된 하위 이슈와 선행·후행 이슈 목록만 뺀다', () => {

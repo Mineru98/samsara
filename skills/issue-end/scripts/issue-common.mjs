@@ -1388,6 +1388,7 @@ export function mirrorEvidence({ root, key, issue, push = false, base: explicitB
  *   - 브랜치를 갈아타지 않는다
  *   - stash 를 자동으로 하지 않는다
  *   - 실패하면 rebase 를 중단해 원래 상태로 되돌린다
+ *   - 성공하든 실패하든, 실행 전 `git status` 에 나온 파일은 작업 트리의 내용·권한·링크 대상이 그대로다
  *
  * skipped 값: 'no-main-checkout' | 'other-branch' | 'dirty' | 'conflict' | 'error'
  */
@@ -1471,17 +1472,21 @@ function sameFile(full, saved) {
   return now.link === undefined && now.mode === saved.mode && now.content.equals(saved.content);
 }
 
-/** saveFile 로 남긴 상태로 작업 트리만 되돌린다. index 는 건드리지 않는다. 이미 같은 파일은 hard link 가 끊기지 않게 다시 쓰지 않는다. */
+/**
+ * saveFile 로 남긴 상태로 작업 트리만 되돌린다. index 는 건드리지 않는다.
+ * 이미 같은 파일은 hard link 가 끊기지 않게 다시 쓰지 않고 false 를 돌려준다.
+ */
 function restoreFile(full, saved) {
-  if (sameFile(full, saved)) return;
+  if (sameFile(full, saved)) return false;
   mkdirSync(path.dirname(full), { recursive: true });
   rmSync(full, { force: true });
   if (saved.link !== undefined) {
     symlinkSync(saved.link, full);
-    return;
+    return true;
   }
   writeFileSync(full, saved.content);
   chmodSync(full, saved.mode);
+  return true;
 }
 
 export function syncBaseCheckout({ root, base: explicitBase } = {}) {
@@ -1527,27 +1532,33 @@ export function syncBaseCheckout({ root, base: explicitBase } = {}) {
 
     // 여기 남은 것은 받아올 내용과 글자 하나까지 같은 파일들이다.
     // 미러 커밋이 `.gitignore` 와 증거를 담고 있어서, 이걸 치우지 않으면 받아오기가 거부된다.
-    // 받아오지 못하면 되돌릴 수 있게 전부 읽어 둔 뒤에 치운다.
+    // 끝난 뒤 되돌릴 수 있게 전부 읽어 둔 뒤에 치운다.
     const before = git(['rev-parse', 'HEAD'], { cwd: target }).out;
     const cleared = [];
+    /** 치운 파일 중 지금 상태가 치우기 전과 다른 것을 되돌린다. 되돌린 경로를 돌려준다. */
+    const putBack = () => {
+      const kept = [];
+      const unrestored = [];
+      for (const { path: rel, saved } of cleared) {
+        try {
+          if (restoreFile(path.join(target, rel), saved)) kept.push(rel);
+        } catch {
+          unrestored.push(rel);
+        }
+      }
+      if (unrestored.length) {
+        result.unrestored = unrestored;
+        result.reason = `${result.reason ? `${result.reason}\n` : ''}받아올 내용과 같아 치운 파일을 되돌리지 못했다: ${unrestored.join(' ')}`;
+      }
+      return kept;
+    };
     const undo = (skipped, reason) => {
       result.skipped = skipped;
       result.reason = reason;
       result.localOnly = git(['log', '--oneline', `origin/${base}..HEAD`], { cwd: target }).out;
       result.restored = git(['rev-parse', 'HEAD'], { cwd: target }).out === before;
-      const unrestored = cleared.filter(({ path: rel, saved }) => {
-        try {
-          restoreFile(path.join(target, rel), saved);
-          return false;
-        } catch {
-          return true;
-        }
-      }).map((p) => p.path);
-      result.discarded = unrestored;
-      if (unrestored.length) {
-        result.unrestored = unrestored;
-        result.reason += `\n받아올 내용과 같아 치운 파일을 되돌리지 못했다: ${unrestored.join(' ')}`;
-      }
+      putBack();
+      result.discarded = result.unrestored ?? [];
       return result;
     };
     try {
@@ -1561,7 +1572,6 @@ export function syncBaseCheckout({ root, base: explicitBase } = {}) {
     } catch (error) {
       return undo('error', `받아올 내용과 같은 파일을 치우지 못했다: ${error.message}`);
     }
-    result.discarded = blocking.map((p) => p.path);
 
     const pull = git(['rebase', '--fork-point', `origin/${base}`], { cwd: target });
     if (pull.code !== 0) {
@@ -1569,6 +1579,15 @@ export function syncBaseCheckout({ root, base: explicitBase } = {}) {
       git(['rebase', '--abort'], { cwd: target });
       return undo(/conflict|could not apply/i.test(`${pull.err}\n${pull.out}`) ? 'conflict' : 'error', pull.err || pull.out);
     }
+
+    // 로컬 커밋이 같은 파일을 바꿨거나 권한이 다르면 rebase 결과가 치우기 전과 다르다.
+    const kept = putBack();
+    if (kept.length) result.kept = kept;
+    // 줄바꿈·ident 변환 전의 바이트로 되돌리면 내용은 HEAD 와 같은데 크기가 달라 git status 가 변경으로 본다. 그런 파일만 index 의 stat 을 맞춘다.
+    for (const rel of kept) {
+      if (git(['--literal-pathspecs', 'diff', '--quiet', '--', rel], { cwd: target }).code === 0) git(['update-index', '--', rel], { cwd: target });
+    }
+    result.discarded = blocking.map((p) => p.path).filter((rel) => !kept.includes(rel));
 
     const after = git(['rev-parse', 'HEAD'], { cwd: target }).out;
     result.ok = true;

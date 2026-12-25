@@ -102,8 +102,9 @@ export function cmdSyncBase(root) {
   }
   console.log(JSON.stringify(result, null, 2));
   const changed = result.unrestored?.length || result.restored === false;
+  const notes = `${result.kept ? `. 실행 전 상태로 되돌린 파일: ${result.kept.join(' ')}` : ''}${result.unrestored ? `. ${result.reason}` : ''}`;
   console.error(result.ok
-    ? `메인 체크아웃의 기본 브랜치(${result.base})를 최신화했다. 받아온 커밋 ${result.received}개`
+    ? `메인 체크아웃의 기본 브랜치(${result.base})를 최신화했다. 받아온 커밋 ${result.received}개${notes}`
     : `${changed ? '메인 체크아웃을 최신화하지 못했고 원래 상태로 되돌리지도 못했다' : '메인 체크아웃을 바꾸지 않았다'}(${result.skipped}): ${result.reason}${result.dirtyPaths ? ` ${result.dirtyPaths.join(' ')}` : ''}`);
 }
 
