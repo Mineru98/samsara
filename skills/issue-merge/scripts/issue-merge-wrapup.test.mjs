@@ -216,9 +216,10 @@ test('openCriteria: 완료 기준 섹션의 체크 안 된 항목만 보고, 섹
   assert.deepEqual(openCriteria('## 완료 기준\n```\np95 < 200ms\n```\n'), ['p95 < 200ms'], '코드 블록에만 적은 기준');
   assert.deepEqual(openCriteria('## 완료 기준\n### 응답이 빠르다\n### 오류가 없다\n'), ['응답이 빠르다', '오류가 없다'], '하위 제목으로만 적은 기준');
   assert.deepEqual(openCriteria('## 완료 기준\n- [x] a\n## 인수 기준\n- 운영 확인\n'), ['- 운영 확인'], '섹션마다 따로 본다');
-  for (const title of ['완료 기준 (필수)', '**완료 기준**', '1. 완료 기준', '✅ 완료 기준']) {
-    assert.deepEqual(openCriteria(`## ${title}\n- 운영 확인\n`), ['- 운영 확인'], title);
+  for (const title of ['완료 기준 (필수)', '**완료 기준**', '1. 완료 기준', '✅ 완료 기준', '추가 완료 기준', '[필수] 완료 기준']) {
+    assert.deepEqual(openCriteria(`## 완료 기준\n- [x] a\n## ${title}\n- 운영 확인\n`), ['- 운영 확인'], title);
   }
+  assert.deepEqual(openCriteria('# 선행 이슈\n없음\n## 완료 기준\n- [ ] 운영 확인\n'), ['운영 확인'], '선행 이슈 아래에 있어도 본다');
 });
 
 test('close-parents: 조건을 만족한 Parent 를 위로 올라가며 닫고, 남은 완료 기준이나 열린 하위 이슈가 있으면 사유와 함께 남긴다', (t) => {
@@ -291,7 +292,7 @@ test('close-parents: 조회에 실패하거나 목록이 잘리거나 다른 저
 
 test('close-parents: 통합 검증에 실패했거나 issue-merge 가 merge 하고 아직 닫지 않은 Parent 는 닫지 않는다', (t) => {
   const w = world(t);
-  for (const n of [1, 2, 3, 4]) {
+  for (const n of [1, 2, 3, 4, 5]) {
     w.issue(n);
     w.issue(10 + n, { state: 'CLOSED', parent: n });
   }
@@ -303,8 +304,9 @@ test('close-parents: 통합 검증에 실패했거나 issue-merge 가 merge 하�
   op({ operationType: 'pr-merge', idempotencyKey: `pr-merge:103:${'b'.repeat(40)}`, issueId: '3' }, ...running, ['completed']);
   op({ operationType: 'issue-close', idempotencyKey: 'issue-close:3', issueId: '3' }, ...running, ['completed']);
   op({ operationType: 'pr-merge', idempotencyKey: `pr-merge:104:${'b'.repeat(40)}`, issueId: '4' }, ['cancelled']);
-  const r = w.cli('close-parents', '11', '12', '13', '14', '--dry-run');
-  assert.deepEqual(results(r), { 1: 'kept', 2: 'kept', 3: 'would-close', 4: 'would-close' }, '통합 검증을 거쳐 닫았다가 다시 연 Parent 와 취소된 merge 는 막지 않는다');
+  op({ operationType: 'pr-merge', idempotencyKey: `pr-merge:105:${'b'.repeat(40)}`, issueId: '5' }, ...running, ['failed', { errorCode: 'MERGE_UNCERTAIN' }]);
+  const r = w.cli('close-parents', '11', '12', '13', '14', '15', '--dry-run');
+  assert.deepEqual(results(r), { 1: 'kept', 2: 'kept', 3: 'would-close', 4: 'would-close', 5: 'kept' }, '통합 검증을 거쳐 닫았다가 다시 연 Parent 와 취소된 merge 는 막지 않는다');
   assert.match(r.by[1].reasons[0], /통합 검증 실패/);
   assert.match(r.by[2].reasons[0], /issue-merge 가 merge/);
   assert.deepEqual(w.load().writes, []);

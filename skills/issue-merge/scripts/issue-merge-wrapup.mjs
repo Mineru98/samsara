@@ -105,7 +105,7 @@ export function cmdSyncBase(root) {
 /* ---------------------------------------------------------- close-parents */
 
 const HEADING = /^ {0,3}(#{1,6})\s+(.+?)\s*#*\s*$/;
-const CRITERIA = /^(?:완료\s*기준|인수\s*기준|수용\s*기준|acceptance\s+criteria|definition\s+of\s+done)(?![\p{L}\p{N}])/iu;
+const CRITERIA = /(?:완료|인수|수용)\s*기준|acceptance\s+criteria|definition\s+of\s+done/i;
 const LINKS = /^(?:선행|후행)\s*이슈$/;
 
 /**
@@ -123,12 +123,11 @@ export function openCriteria(body) {
   // relationMarkdown 은 줄 수를 유지하고 코드 줄을 비운다.
   for (const [i, line] of relationMarkdown(body).split(/\r?\n/).entries()) {
     const heading = HEADING.exec(line);
-    if (heading && !((section || links) && heading[1].length > level)) {
+    const criteria = CRITERIA.test(heading?.[2]);
+    if (heading && !((section || (links && !criteria)) && heading[1].length > level)) {
       level = heading[1].length;
-      // 번호·강조·이모지를 앞에 붙인 제목도 알아본다.
-      const title = heading[2].replace(/^[^\p{L}]+/u, '');
-      links = LINKS.test(title);
-      section = CRITERIA.test(title) ? { open: [], plain: [], hasBox: false } : null;
+      links = LINKS.test(heading[2]);
+      section = criteria ? { open: [], plain: [], hasBox: false } : null;
       if (section) sections.push(section);
       continue;
     }
@@ -157,7 +156,9 @@ function closeBlock(root, issue, pr = null) {
   }
   const ops = journal.map((x) => x.record).filter(Boolean);
   if (integrationFailure(ops, null, String(issue))) return { result: 'kept', reasons: ['통합 검증 실패 기록이 있음'] };
-  const merges = ops.filter((op) => op.operationType === 'pr-merge' && !['failed', 'cancelled'].includes(op.status));
+  // MERGE_UNCERTAIN 은 failed 로 남아도 서버에서 나중에 merge 됐을 수 있다.
+  const merges = ops.filter((op) => op.operationType === 'pr-merge'
+    && (!['failed', 'cancelled'].includes(op.status) || op.errorCode === 'MERGE_UNCERTAIN'));
   const lastMerge = merges.filter((op) => op.issueId === String(issue)).at(-1);
   const lastClose = ops.filter((op) => op.idempotencyKey === `issue-close:${issue}` && op.status === 'completed').at(-1);
   if ((lastMerge && !(lastClose?.startedAt >= lastMerge.startedAt)) || merges.some((op) => op.idempotencyKey.startsWith(`pr-merge:${pr}:`))) {
