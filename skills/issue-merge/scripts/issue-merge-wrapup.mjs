@@ -133,8 +133,9 @@ export function openCriteria(body, subIssues = [], home = null) {
     return Boolean(sub) && ['', sub.title].includes(withoutRefs(text, sub.refs));
   };
   let links = false;
-  // 하위 이슈로 보고 뺀 항목. 아래에 이어진 글이 있으면 다시 남은 것으로 센다.
-  let skipped = null;
+  // 하위 이슈로 보고 뺀 항목과 그 안의 항목. 아래에 이어진 글이 있으면 다시 남은 것으로 센다.
+  let skipped = [];
+  let gap = false;
   const raw = String(body ?? '').split(/\r?\n/);
   const parts = [{ criteria: false, title: '', open: [], plain: [], hasBox: false }];
   let criteriaLevel = Infinity;
@@ -142,7 +143,15 @@ export function openCriteria(body, subIssues = [], home = null) {
   for (const [i, line] of relationMarkdown(body).split(/\r?\n/).entries()) {
     const heading = HEADING.exec(line);
     const box = BOX.exec(line);
-    if (heading || box) skipped = null;
+    const content = (line || raw[i]).replace(/^ {0,3}(?:> ?)+/, '');
+    const inside = /^\s/.test(content);
+    if (!content.trim()) gap = true;
+    else {
+      const continued = inside ? !box : !(gap || heading || box || /^(?:[-*+]|\d+[.)])\s/.test(content));
+      if (continued) parts.at(-1).open.push(...skipped);
+      if (continued || !inside) skipped = [];
+      gap = false;
+    }
     if (heading) {
       const level = heading[1].length;
       const named = CRITERIA.test(heading[2]);
@@ -158,17 +167,12 @@ export function openCriteria(body, subIssues = [], home = null) {
       part.hasBox = true;
       const ref = !part.criteria && ISSUE_REF.exec(text)?.[1].toLowerCase();
       if (box[1] === ' ' && !(ref && links)) {
-        if (ref && onlySubIssue(ref, text)) skipped = { text, gap: false };
+        if (ref && onlySubIssue(ref, text)) skipped.push(text);
         else part.open.push(text);
       }
       continue;
     }
     const text = (line || raw[i]).trim();
-    if (skipped && !text) skipped.gap = true;
-    else if (skipped) {
-      if (/^\s/.test(line || raw[i]) || !(skipped.gap || /^(?:[-*+]|\d+[.)])\s/.test(text))) part.open.push(skipped.text);
-      skipped = null;
-    }
     if (text && text !== '없음' && !/^(?:`{3,}|~{3,})/.test(text)) part.plain.push(text);
   }
   return parts.flatMap((part) => {
