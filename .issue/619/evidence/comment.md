@@ -5,8 +5,8 @@
 | 명령 | 하는 일 |
 | --- | --- |
 | `sync-base` | 메인 체크아웃의 기본 브랜치를 최신화합니다. 기존 `sync-base` 판정을 그대로 쓰고, 받아올 내용과 다른 미커밋 변경이 있거나 다른 브랜치면 바꾸지 않고 사유를 냅니다 |
-| `close-parents <닫은 번호>...` | 하위 이슈가 모두 닫혔고 본문에 체크 안 된 항목이 없는 Parent 를 위로 올라가며 닫습니다. 조회하지 못하면 닫지 않습니다 |
-| `external-merged [<번호>...]` | 밖에서 merge 됐는데 열려 있는 이슈를 목록으로 보여 줍니다. `--close <이슈>:<PR>` 로 확인받은 것만 닫습니다 |
+| `close-parents <닫은 번호>...` | 하위 이슈가 모두 닫혔고 본문에 체크 안 된 항목이 없는 Parent 를 위로 올라가며 닫습니다. 하위 이슈의 번호와 제목만 적은 항목은 빼고, `#11 결과를 운영에서 확인` 처럼 다른 글이 있으면 남깁니다. 조회하지 못하면 닫지 않습니다 |
+| `external-merged [<번호>...]` | 밖에서 merge 됐는데 열려 있는 이슈를 목록으로 보여 줍니다. 목록에 나온 `--close <이슈 URL> <PR URL>` 로 확인받은 것만 닫습니다. 번호만 주면 거부하고, 닫기 직전에 조회한 주소가 다르면 아무것도 쓰지 않습니다. 같은 이슈의 열린 PR 이 있거나 열린 PR 을 다 조회하지 못하면 닫지 않습니다. 지정한 이슈와 확인받은 PR 은 최근 500개 목록에 기대지 않고 직접 조회합니다 |
 
 ## 전후 비교
 
@@ -19,34 +19,100 @@
 | 완료 기준이 남은 상위 Parent | OPEN, 사유 없음 | OPEN, **남은 기준을 표시** |
 | 웹에서 merge 된 이슈 | OPEN, status:review | **CLOSED, status:close** |
 
-밖에서 merge 된 이슈에는 PR 번호, merge 커밋, 통합 검증을 거치지 않았다는 사실을 코멘트로 남깁니다. 원본은 `.issue/619/evidence/` 의 `before/scenario.txt`, `after/scenario.txt`, `scenario.mjs` 입니다.
+밖에서 merge 된 이슈에는 PR 번호, merge 커밋, 통합 검증을 거치지 않았다는 사실을 코멘트로 남깁니다. 원본은 `.issue/619/evidence/` 의 `before/scenario.txt`, `after/scenario.txt`, `scenario.mjs` 입니다. 마무리 명령이 모두 실패하는 경우는 `scenario-failure.mjs` 와 `after/scenario-failure.txt` 에 있습니다.
 
 ## 함께 고친 것
 
 - `close` 가 닫힘을 확인하지 못했을 때는 `--until` 진행 범위 기록을 지우지 않습니다.
-- 공유 `syncBaseCheckout` 은 받아올 내용과 같은 파일을 먼저 치운 뒤 최신화합니다. 최신화에 실패하면 그 파일이 치워진 채 남던 문제를 고쳐, 내용·권한·링크를 되돌립니다. issue-start 와 issue-end 의 `sync-base` 에도 적용됩니다.
+- 공유 `syncBaseCheckout` 은 정규화한 해시만 같고 바이트가 다른 미커밋 파일(`ident`, 줄바꿈 섞임)을 받아올 내용과 같다고 보고 덮어썼습니다. 이제 바이트로 비교해 다르면 `dirty` 로 멈춥니다.
+- 공유 `syncBaseCheckout` 은 받아올 내용과 같은 파일을 먼저 치운 뒤 최신화합니다. 실패하면 그 파일이 치워진 채 남고, 성공해도 로컬 커밋이 바꾼 파일을 작업 트리에서만 되돌려 둔 변경이나 실행 권한만 바꾼 변경이 사라지던 문제를 고쳤습니다. 성공하든 실패하든 실행 전과 다르면 내용·권한·링크를 되돌립니다. 성공한 뒤 되돌린 파일은 `kept` 에 나옵니다. 바뀌지 않은 파일은 다시 쓰지 않습니다. issue-start 와 issue-end 의 `sync-base` 에도 적용됩니다.
+- 공유 `syncBaseCheckout` 은 `rebase.autoStash=true` 에서도 자동 stash 를 쓰지 않습니다. 되살아난 stage 변경이 덮여 사라지던 문제를 막습니다. stage 된 변경이 있으면 시작하지 않고 멈춥니다.
 
 ## 변경 파일
 
-- `skills/issue-merge/scripts/issue-merge-wrapup.mjs` (신규), `issue-merge.mjs`, `issue-merge-sweep.mjs`
-- `tools/shared/issue-common.mjs` 와 생성된 사본 5개, capability bundle 3개
-- `skills/issue-merge/SKILL.md`, `references/verify-and-close.md` 5.1절, `inventory.md`, `ask.md`, `docs/operations.md`, `docs/security.md`
-- 테스트: `issue-merge-wrapup.test.mjs` (신규 18건), `issue-merge-guard.test.mjs`, `scripts/cli-usage.test.mjs`
+- `skills/issue-merge/scripts/issue-merge-wrapup.mjs` (신규), `issue-merge.mjs`, `issue-merge-sweep.mjs`, `issue-merge-guard.mjs`
+- `tools/shared/issue-common.mjs` 와 생성된 사본 5개, `tools/shared/issue-tracker.mjs` 와 생성된 사본 4개, capability bundle 3개
+- `skills/issue-merge/SKILL.md`, `references/verify-and-close.md` 5.1절, `inventory.md`, `ask.md`, issue-start 의 `evidence-capture.md`, issue-end 의 `report-and-pr.md`, `docs/operations.md`, `docs/security.md`
+- 테스트: `issue-merge-wrapup.test.mjs` (신규 42건), `issue-merge-guard.test.mjs`, `scripts/cli-usage.test.mjs`
 
 ## 검증
 
-- 마지막 코드 `ba4ae824` 로 `scripts/release-check.sh` 전체를 돌렸습니다. 테스트 3,311건 중 통과 3,309, 실패 0, 건너뜀 2(pwsh 없음)이고 배포본 검사는 통과 12, 실패 0입니다.
+- 마지막 코드 `dac2bd82` 로 `scripts/release-check.sh` 전체를 돌렸습니다. 테스트 3,336건 중 통과 3,334, 실패 0, 건너뜀 2(pwsh 없음)이고 배포본 검사는 통과 12, 실패 0, 실행 안 함 2입니다.
 - 실패한 항목은 `platform-table` 하나입니다. `docs/platforms.md` 의 측정값이 낡은 것이며 릴리즈 PR 에서 갱신합니다.
-- 독립 코드 리뷰: critical 0, high 0, medium 0, low 4. 앞선 리뷰에서 나온 medium 은 모두 고쳤습니다.
+- 독립 코드 리뷰: critical 0, high 3(이 PR 이전 main 에도 있던 문제), medium 7, low 17. 모두 고치지 않고 아래 `남은 이슈` 에 적었습니다. high 가 남아 있어 리뷰 판정은 `failed` 입니다.
+- `sync-base` 는 파일 하나의 종류·추적·stage·로컬 커밋·원격 변경·내용을 조합한 158개 상태에서 main 과 비교했습니다. 미커밋 파일이나, 실패했을 때의 HEAD·index 가 실행 전과 달라진 경우는 main 27개, 이 PR 0개입니다. `rebase.autoStash=true` 에서도 같은 표를 돌려 main 28개, 이 PR 0개였습니다. 두 설정 모두 main 은 지키는데 이 PR 이 작업 파일이나 stage 된 내용을 잃는 조합은 없습니다. `rebase.autoStash=true` 에서 main 은 최신화하는데 이 PR 은 멈추는 조합은 23개입니다(아래 `남은 이슈`).
+- 완료 기준 6: `close` 가 성공한 뒤 세 명령을 모두 실패시켜도 이슈 상태·라벨·Journal 이 그대로인 것을 테스트와 임시 저장소 시나리오(`after/scenario-failure.txt`)로 확인했습니다. 최종 보고에 merge·close 결과를 그대로 적는 것은 에이전트 절차(`verify-and-close.md` 5.1절)라 테스트로 확인한 것이 아닙니다.
 - 실제 저장소에서는 읽기 전용 명령만 돌렸습니다. 실제 이슈를 닫아 본 적은 없습니다.
 
 ## 남은 이슈
 
+### `sync-base` 가 미커밋 파일을 잃는 경우 (high 3건)
+
+세 건 모두 이 PR 이전 main 에도 있고 결과가 같습니다. 이 PR 에서 막아 봤지만 고칠 때마다 다른 경우가 막히거나 다시 열려 되돌렸습니다. 사용자 확인을 거쳐 남겼고, 후속 이슈 [#632](https://github.com/Mineru98/samsara/issues/632)에서 고칩니다. 아래에서 "규칙 조건" 은 HEAD 의 `.gitignore` 가 그 이름을 무시하고, 원격이 그 규칙을 없앴고, 작업 트리의 `.gitignore` 는 받아올 내용과 같은 상태입니다.
+
+| 경우 | 재현 조건 | 잃는 것 |
+| --- | --- | --- |
+| 치운 `.gitignore` 때문에 다시 무시됨 | 규칙 조건에서, 이름에 공백이 있는 파일을 원격도 더함 / 내 `p/x` 와 원격 파일 `p` / 내 `p` 와 원격 `p/x` / 로컬 커밋이 지운 뒤 다시 만든 `p` | 추적하지 않는 그 파일. 성공으로 끝나고 알리지 않음 |
+| 받아온 `.gitignore` 가 무시함 | 로컬 커밋이 `p` 를 더했다 지웠고, 추적하지 않는 `p` 가 있고, 받아온 `.gitignore` 가 `p` 를 무시함 | 추적하지 않는 `p`. 성공하든 충돌하든 사라지고 알리지 않음 |
+| 추적하지 않는 중첩 저장소 | 규칙 조건에서 원격이 저장소 자리나 상위 경로에 파일을 더함. 또는 받아온 `.gitignore` 가 `n` 을 무시하고 로컬 커밋이 파일 `n` 을 더했다 지움 | push 하지 않은 커밋을 포함한 저장소 전체. 원격이 저장소 안의 같은 이름 파일을 더했거나 로컬 커밋이 그 이름을 더했다 지웠으면 그 파일 |
+
+파일 하나의 상태를 조합한 표 158개에서는 미커밋 파일이나 HEAD·index 가 실행 전과 달라진 경우가 main 27개, 이 PR 0개입니다. 위 세 건은 이 표에 없는 상태라 여기에 들어 있지 않습니다.
+
+### `sync-base` 가 main 보다 나빠진 점
+
+main 은 최신화하는데 이 PR 은 멈추는 경우입니다. 파일·HEAD·index 는 그대로 남습니다.
+
+`rebase.autoStash=true` 를 켠 사용자는 stage 된 변경이 있으면 최신화되지 않고 `error` 로 멈춥니다. 추적하던 파일을 링크로 바꾸는 등 종류가 바뀐 변경이 있을 때도 같습니다. 전에는 Git 이 변경을 자동 stash 로 옮기고 최신화할 수 있었습니다. 설정을 끈 사용자는 전에도 멈췄습니다.
+
+아래 세 가지는 받아올 내용과 같은 파일인데 `dirty` 로 멈춥니다(low).
+
+- 2 GiB 가 넘는 파일. 1.5 GiB 파일은 최신화됩니다.
+- 저장소 최상위에서 이름이 `:` 로 시작하는 추적하지 않는 파일.
+- `core.symlinks=false` 저장소에서 링크를 checkout 한 그대로인 파일.
+
+### `sync-base` 의 그 밖의 한계 (main 과 같음)
+
+- 추적하던 디렉터리를 심볼릭 링크로 바꿔 두었고 링크 너머의 파일이 받아올 내용과 같으면, 그 링크가 사라지고 디렉터리가 됩니다(medium).
+- 다른 브랜치의 rebase 가 충돌로 멈춘 상태에서 main 을 checkout 하고 실행하면, 진행 중이던 rebase 와 충돌 해결이 사라집니다(medium).
+- 원격이나 로컬 커밋이 디렉터리 이름을 바꿔 Git 이 새 이름의 경로에 쓰거나, 충돌 때 `p~HEAD` 같은 이름을 만드는데, 받아온 `.gitignore` 가 그 이름을 무시하면 같은 이름의 추적하지 않는 파일이 사라집니다(medium). `conflict` 로 끝납니다.
+- Git 이 변경 없음으로 보는 파일의 바이트는 비교하지 않습니다(medium). `ident`·줄바꿈 변환·clean 필터 때문에 바이트가 달라도 `git add` 뒤에는 `git status` 가 깨끗하고, 받아올 커밋이 같은 파일을 바꾸면 로컬 바이트가 사라집니다. 일반 `git pull`(`--ff-only`, `--rebase`)도 똑같이 덮어쓰는 것을 임시 저장소에서 확인했습니다.
+- 이름이 공백으로 시작하는 파일은 규칙 조건에서 원격이 같은 이름을 더하면 원격 내용으로 덮입니다(low).
+- 이름에 공백이 있는 파일은 받아올 내용과 같아도 최신화되지 않고 `error` 나 `dirty` 로 멈춥니다(low). `dirtyPaths` 에는 따옴표가 붙은 이름이 나옵니다. 파일은 남습니다.
+- 추적하던 파일을 링크로 바꾸는 등 종류가 바뀐 변경은 `dirty` 가 아니라 `error` 로 나옵니다(low). 파일은 남습니다.
+- 받아올 커밋과 경로가 겹치는 gitignore 대상 파일을 덮어씁니다.
+- 치운 파일을 되돌리지 못해도 `restored` 는 true 일 수 있습니다(low). HEAD 만 보는 값입니다. 되돌리지 못한 파일은 `unrestored` 와 `reason` 에 나옵니다.
+
+### Parent 가 잘못 닫힐 수 있는 본문 4종
+
+`close-parents` 는 사람의 확인 없이 닫으므로, 하위 이슈가 모두 닫힌 Parent 의 본문이 아래 형식이면 할 일이 남아 있어도 닫힐 수 있습니다. 먼저 `close-parents <닫은 번호> --dry-run` 으로 닫을 목록을 볼 수 있고, 잘못 닫힌 Parent 는 다시 열 수 있습니다.
+
+| 본문 예시 (`\n` 은 줄바꿈) | 놓치는 이유 | 재현 |
+| --- | --- | --- |
+| `- [ ] 운영<U+2028>배포` | 항목 글 안에 특수 줄바꿈 문자(U+2028)가 있으면 체크박스로 보지 못함 (medium) | 직접 재현 |
+| `완료 기준\n---\n- 운영 확인`, `> ## 완료 기준\n> - 운영 확인` | 밑줄로 적거나 인용·목록 안에 적은 완료 기준 제목을 제목으로 보지 못함. 기준을 체크박스 없이 적었을 때만 생김 (medium) | 직접 재현 |
+| `## \<!-- 완료 기준 -->\n- 운영 확인` | 제목의 일부가 주석으로 잘리면 완료 기준 제목인지 알 수 없음 (low) | 직접 재현 |
+| `## 선행 이슈\n- #41\n  <!-- 메모\n## 할 일\n- a -->\n- [ ] #42 운영 확인` | 가려진 제목을 제목으로 치지 않아 선행 이슈 목록이 이어진 것으로 봄 (low) | 리뷰어만 재현 |
+
+"직접 재현" 은 구현 세션이 본문 판정 함수로 남은 항목이 없다고 나오는 것을 확인했다는 뜻입니다. 목록 안에 적은 제목은 리뷰어만 확인했습니다. 가짜 gh 로 `close-parents` 가 Parent 를 실제로 닫는 것까지는 리뷰어가 4종 모두 확인했습니다.
+
+### `external-merged` 에 이번에 새로 생긴 문제 (medium 1건, low 1건)
+
+번호로 지정한 이슈를 목록 대신 하나씩 조회하면서 생겼습니다. 둘 다 사용자가 확인한 `<이슈 URL> <PR URL>` 짝에만 쓰기를 보냅니다.
+
+- Jira 에서 완료 범주지만 이름이 `doneStatus`(기본 `Done`)와 다른 상태(예: Resolved)의 이슈를 번호로 지정하면 `열려 있음` 으로 나옵니다(medium). 확인하고 `--close` 하면 라벨을 바꾸고, 코멘트를 달고, Done 전이를 보냅니다. 직전 커밋 `162a0e25` 는 목록 조건(`statusCategory != Done`)이 걸러 아무것도 쓰지 않았습니다. `doneStatus` 에 그 상태 이름을 넣으면 닫힌 것으로 봅니다. GitHub 이슈에는 없는 문제입니다.
+- 다른 저장소로 옮겨진 이슈의 번호가 새 저장소에서도 같으면, 옮겨졌다고 알리지 않고 그 저장소의 이슈를 닫을 후보로 냅니다(low). 확인하고 `--close` 하면 라벨·코멘트·close 가 그 저장소로 갑니다. 번호가 다르면 `확인 못 함` 으로 냅니다. 가짜 gh 로만 재현했고 실제 GitHub 에서는 확인하지 않았습니다.
+
+### 그 밖의 한계
+
 - PR 과 이슈는 브랜치 이름의 번호로만 잇습니다. 본문에만 이슈 번호가 있는 PR 은 목록에 나오지 않습니다.
 - issue-merge 가 merge 했는지는 이 clone 의 기록으로 봅니다. 다른 clone 에서 merge 했거나 기록이 정리됐거나 `MERGE_FAILED` 로 끝났으면 막지 못합니다. `external-merged` 는 닫기 전에 사람이 확인하지만, `close-parents` 는 확인 없이 닫습니다.
 - `close-parents` 는 Parent 자신의 열린 PR 을 보지 않습니다.
-- `sync-base` 는 받아올 커밋과 경로가 겹치는 gitignore 대상 파일을 덮어씁니다. 전부터 있던 동작입니다.
-- (low) `## 완료 기준 (p95 200ms 이하)` 처럼 기준을 제목에만 적고 아래를 비워 두면 남은 기준으로 보지 못해 Parent 를 닫을 수 있습니다. 체크박스와 섞어 적은 일반 글머리도 세지 않습니다.
-- (low) 체크박스가 더 깊은 제목 아래에만 있으면 모두 체크했어도 Parent 를 남길 수 있습니다.
-- (low) 완료 기준 제목 아래의 `- [ ] #12` 는 연결된 하위 이슈여도 남은 것으로 셉니다. `verify-and-close.md` 에는 이 예외가 적혀 있지 않습니다.
-- (low) 제목 줄에 공백이 수천 개 이어지면 본문 판정이 수 초 이상 걸립니다.
+- `## 완료 기준 (p95 200ms 이하)` 처럼 기준을 제목에만 적고 아래를 비워 두면 남은 기준으로 보지 못해 Parent 를 닫을 수 있습니다. 체크박스와 섞어 적은 일반 글머리도 세지 않습니다.
+- 반대로 다 끝났어도 Parent 가 닫히지 않고 남는 경우가 있습니다. 하위 이슈 목록 바로 뒤에 설명 문단이나 인용이 있을 때, 주석이나 코드 안에 예시로 적은 `- [ ]` 가 있을 때, 완료 기준 제목 아래에 `- [ ] #12` 를 적었을 때, 체크박스가 더 깊은 제목 아래에만 있을 때입니다. 앞의 세 경우는 보고의 사유에 그 항목이 나옵니다.
+- GitHub 가 GraphQL 을 rate limit 으로 거부해 REST 로 조회하면 하위 이슈 제목을 알 수 없어, `- [ ] [#12](url) <제목>` 을 남은 할 일로 보고 Parent 를 남깁니다.
+- 제목 줄에 공백이 수천 개 이어지면 본문 판정이 수 초 이상 걸립니다.
+- 일부가 주석으로 잘린 줄은 남은 항목 사유에 두 번 나올 수 있습니다. 열린 PR 조회 결과를 가르는 코드에 중첩 삼항이 남아 있습니다. 동작에는 영향이 없습니다.
+- `external-merged --close` 는 이슈 저장소를 고정하지만 PR 조회는 고정하지 않습니다(low). 닫기 전 판정을 하는 도중에 gh 기본 저장소가 바뀌면 다른 저장소의 PR 로 판정하고 그 merge 커밋을 코멘트에 적을 수 있습니다. 닫히는 이슈는 확인받은 이슈입니다.
+- PR 목록이 500개 한도에 닿고 그 밖에 있는 확인받은 PR 을 조회하지 못했을 때, 같은 이슈의 열린 PR 이 있으면 `확인 못 함` 이 아니라 `남김: 열린 이슈가 아니거나 merge 된 PR 이 없음` 으로 나옵니다(low). 닫지는 않습니다.
+- 테스트의 가짜 gh 는 요청한 필드와 상관없이 PR 전체를 돌려줍니다(low). PR 조회에서 `url` 필드가 빠져도 이 테스트로는 잡히지 않습니다.
+- 저장소가 바뀌었을 때 쓰기가 없는지 보는 테스트의 가짜 gh 는 이슈 라벨 변경·코멘트·close 만 셉니다(low). 라벨 생성까지 0건인 것은 리뷰어가 따로 확인했습니다.

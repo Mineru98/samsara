@@ -98,7 +98,7 @@ flowchart TD
     A[/"/issue-merge"/] --> B[base 전용 임시 워크트리 생성]
     B --> C[inventory: 워크트리·이슈·PR·증거]
     C --> C0{후보 0개?}
-    C0 -- 예 --> C1[cleanup-merged · 보고 후 종료] --> Z
+    C0 -- 예 --> C1[상태 맞추기 · cleanup-merged · 종료] --> Z
     C0 -- 아니오 --> D[워크트리별 이슈 내용 확인]
     D --> E{증거로 해결 확인?}
     E -- 아니오 --> E1[후보에서 제외 · 사유 기록] --> F
@@ -131,7 +131,7 @@ flowchart TD
     K --> L[통합 테스트: 각 이슈 증거 기준 재현]
     L -- 실패 --> L1[원인 보고 · 후속 이슈 제안] --> M
     L -- 통과 --> M[통과분 이슈 close]
-    M --> N[워크트리 정리 · base-tree 제거]
+    M --> N[상태 맞추기 · 워크트리 정리 · base-tree 제거]
     N --> O[보고 + 다음 행동 4지선다]
 ```
 
@@ -234,7 +234,7 @@ Codex에서 analyst, critic 또는 neji 역할이 미등록이면 `<skill>/agent
 ## 0단계
 
 `references/ask.md` 의 **단계 이름 정본 9줄을 그대로** TodoWrite 항목으로 만든다.
-문구를 줄이거나 바꾸지 않는다 — 사용자에게 보이는 단계 표기와 같아야 한다.
+문구를 줄이거나 바꾸지 않는다.
 **단계가 끝날 때마다 즉시 완료로 갱신한다.**
 
 기본 브랜치로 "변경 이력을 가져가지 않고 checkout" 하되, **사용자의 작업 트리는 건드리지 않는다.**
@@ -252,9 +252,9 @@ node <skill>/scripts/issue-merge.mjs base-tree
 node <skill>/scripts/issue-merge.mjs inventory
 ```
 
-기본 브랜치보다 앞선 커밋이 없는 워크트리는 **자동으로 빠진다.** 합칠 변경이 없기 때문이다. `excluded` 의 사유를 회차 보고에 한 줄로 남긴다.
+기본 브랜치보다 앞선 커밋이 없는 워크트리는 **자동으로 빠진다.** `excluded` 의 사유를 회차 보고에 한 줄로 남긴다.
 
-`count` 가 0 이거나 남은 후보의 PR 이 모두 `MERGED` 면 합칠 것이 없다. 계획·서브에이전트 없이 `cleanup-merged` 만 실행하고(`references/verify-and-close.md` 6절) 표와 제외 사유를 보고한 뒤 끝낸다.
+`count` 가 0 이거나 남은 후보의 PR 이 모두 `MERGED` 면 합칠 것이 없다. 계획·서브에이전트 없이 `references/verify-and-close.md` 5.1절과 6절의 `cleanup-merged` 만 실행하고 표와 제외 사유를 보고한 뒤 끝낸다.
 
 세부는 `references/inventory.md`.
 
@@ -284,7 +284,7 @@ node <skill>/scripts/issue-merge.mjs preflight --branch <브랜치> --onto <comm
 
 `references/verify-and-close.md` 를 따른다.
 
-`close` 는 이슈를 닫기 직전에 진행 상태 라벨을 `status:close` 로 자동 교체한다.
+close 뒤에는 5.1절대로 메인 체크아웃·Parent·밖에서 merge 된 이슈의 상태를 맞춘다.
 
 ## 8단계
 
@@ -302,7 +302,7 @@ node <skill>/scripts/issue-merge.mjs preflight --branch <브랜치> --onto <comm
 | 보류 | [#64](url) — <사유> |
 | 통합 테스트 | <통과/실패 요약> |
 | close 됨 | [#16](url) [#21](url) [#53](url) (status:close) |
-| 정리 | 워크트리 <n>개 제거 · base-tree 제거 |
+| 정리 | 워크트리 <n>개 제거 · base-tree 제거 · 메인 최신화 |
 | 남은 것 | <다음에 해야 할 것> |
 | 다음 | <사용자가 고른 행동> |
 

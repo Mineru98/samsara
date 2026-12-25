@@ -164,10 +164,11 @@ test('잘못된 값·읽지 못한 파일·빠진 값은 받은 값을 담은 �
     [['schedule', 'hold', '--base', 'main', '--pr', '--bogus', '--reason', 'x'], 'schedule hold 가 받지 않는 옵션이다: --bogus (받는 옵션: --base --pr --reason --clear)'],
     [['schedule', 'hold', '--base', 'main', '--pr', '1', '--reason', '--no-ff', '--bogus'], 'schedule hold 가 받지 않는 옵션이다: --bogus (받는 옵션: --base --pr --reason --clear)'],
     [['schedule', 'mark', '--base', 'main', '--pr', '1', '--status', 'bogus'], '--status 는 preflight | resolving | reviewing | awaiting-approval 중 하나여야 한다: bogus'],
+    [['external-merged', '--close', '20:120'], 'external-merged --close 는 목록에 나온 <이슈 URL> <PR URL> 짝이 필요하다: 20:120'],
   ]) {
     const r = run('node', [merge, ...args]);
     assert.equal(r.status, 2, args.join(' '));
-    assert.equal(r.stderr.split('\n').slice(0, 3).join('\n'), `✗ ${cause}\n\n사용법: node issue-merge.mjs <inventory|base-tree|plan-dir|preflight|resolve|resolver|ci|approve|merge|close|unblocked|deps|candidates|schedule|status|cleanup|cleanup-merged|phase> [options]`, args.join(' '));
+    assert.equal(r.stderr.split('\n').slice(0, 3).join('\n'), `✗ ${cause}\n\n사용법: node issue-merge.mjs <inventory|base-tree|plan-dir|preflight|resolve|resolver|ci|approve|merge|close|unblocked|deps|candidates|schedule|status|cleanup|cleanup-merged|sync-base|close-parents|external-merged|phase> [options]`, args.join(' '));
   }
 
   for (const sub of ['worktree', 'fetch']) {

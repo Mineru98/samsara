@@ -11,8 +11,10 @@
  *
  * 의존성 없음. Node 18+.
  */
+import { spawnSync } from 'node:child_process';
 import {
   mkdirSync, mkdtempSync, existsSync, readFileSync, writeFileSync, cpSync, readdirSync, rmSync, realpathSync, statSync, lstatSync,
+  chmodSync, readlinkSync, symlinkSync,
 } from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
@@ -1386,6 +1388,7 @@ export function mirrorEvidence({ root, key, issue, push = false, base: explicitB
  *   - 브랜치를 갈아타지 않는다
  *   - stash 를 자동으로 하지 않는다
  *   - 실패하면 rebase 를 중단해 원래 상태로 되돌린다
+ *   - 성공하든 실패하든, 실행 전 `git status` 에 나온 파일은 작업 트리의 내용·권한·링크 대상이 그대로다
  *
  * skipped 값: 'no-main-checkout' | 'other-branch' | 'dirty' | 'conflict' | 'error'
  */
@@ -1400,8 +1403,8 @@ export function mirrorEvidence({ root, key, issue, push = false, base: explicitB
  * 증거를 `.issue/<n>/evidence/` 에 쌓은 뒤, 바로 그 둘을 미러 커밋으로 올리기 때문이다.
  * 그래서 첫 실행부터 "저장 안 된 변경이 있다"로 막히는데, 실제로는 받아올 내용과 같은 파일이다.
  *
- * 내용이 같으면 `resolvable` 로 표시한다. 호출부가 치우고 받아오면 결과가 동일하다.
- * 한 글자라도 다르면 사용자의 작업이므로 손대지 않는다.
+ * 바이트가 같으면 `resolvable` 로 표시한다. 호출부가 치우고 받아오면 결과가 동일하다.
+ * 한 바이트라도 다르면 사용자의 작업이므로 손대지 않는다.
  */
 function blockingPaths(target, base) {
   const status = git(['status', '--porcelain', '--untracked-files=all'], { cwd: target }).out;
@@ -1427,14 +1430,63 @@ function blockingPaths(target, base) {
   return out;
 }
 
-/** 로컬 파일 내용이 받아올 커밋의 내용과 같은가. */
+/**
+ * 로컬 파일이 받아올 커밋의 파일과 바이트까지 같은가. 비교하지 못하면 다른 것으로 본다.
+ * hash-object 는 ident·eol·clean 필터로 정규화한 뒤 해시하므로 바이트가 달라도 같을 수 있다.
+ * 그래서 원본 바이트가 받아올 blob 이거나 그 blob 을 checkout 한 결과일 때만 같다고 본다.
+ */
 function sameAsIncoming(target, base, rel) {
-  const theirs = git(['rev-parse', `origin/${base}:${rel}`], { cwd: target });
-  if (theirs.code !== 0) return false;
   const full = path.join(target, rel);
-  if (!existsSync(full)) return false;
-  const ours = git(['hash-object', '--', full], { cwd: target });
-  return ours.code === 0 && ours.out === theirs.out;
+  const incoming = `origin/${base}:${rel}`;
+  const matches = (bytes, how) => {
+    const r = spawnSync('git', ['cat-file', how, incoming], { cwd: target, maxBuffer: Infinity });
+    return !r.error && r.status === 0 && r.stdout.equals(bytes);
+  };
+  try {
+    const stat = lstatSync(full);
+    // 링크 대상과 일반 파일의 내용이 같아도 서로 바뀌지 않게 종류부터 맞춘다.
+    const entry = git(['ls-tree', `origin/${base}`, '--', rel], { cwd: target });
+    if (entry.code !== 0) return false;
+    if (stat.isSymbolicLink()) return entry.out.startsWith('120000 ') && matches(readlinkSync(full, { encoding: 'buffer' }), 'blob');
+    if (!stat.isFile() || !entry.out.startsWith('100')) return false;
+    const theirs = git(['rev-parse', incoming], { cwd: target });
+    const ours = git(['hash-object', '--', full], { cwd: target });
+    if (theirs.code !== 0 || ours.code !== 0 || ours.out !== theirs.out) return false;
+    const bytes = readFileSync(full);
+    return matches(bytes, 'blob') || matches(bytes, '--filters');
+  } catch {
+    return false;
+  }
+}
+
+/** 치우기 전 작업 트리 파일의 내용·권한·링크 대상. */
+function saveFile(full) {
+  const stat = lstatSync(full);
+  return stat.isSymbolicLink() ? { link: readlinkSync(full, { encoding: 'buffer' }) } : { content: readFileSync(full), mode: stat.mode & 0o7777 };
+}
+
+function sameFile(full, saved) {
+  if (!lstatSync(full, { throwIfNoEntry: false })) return false;
+  const now = saveFile(full);
+  if (saved.link !== undefined) return now.link !== undefined && now.link.equals(saved.link);
+  return now.link === undefined && now.mode === saved.mode && now.content.equals(saved.content);
+}
+
+/**
+ * saveFile 로 남긴 상태로 작업 트리만 되돌린다. index 는 건드리지 않는다.
+ * 이미 같은 파일은 hard link 가 끊기지 않게 다시 쓰지 않고 false 를 돌려준다.
+ */
+function restoreFile(full, saved) {
+  if (sameFile(full, saved)) return false;
+  mkdirSync(path.dirname(full), { recursive: true });
+  rmSync(full, { force: true });
+  if (saved.link !== undefined) {
+    symlinkSync(saved.link, full);
+    return true;
+  }
+  writeFileSync(full, saved.content);
+  chmodSync(full, saved.mode);
+  return true;
 }
 
 export function syncBaseCheckout({ root, base: explicitBase } = {}) {
@@ -1480,24 +1532,63 @@ export function syncBaseCheckout({ root, base: explicitBase } = {}) {
 
     // 여기 남은 것은 받아올 내용과 글자 하나까지 같은 파일들이다.
     // 미러 커밋이 `.gitignore` 와 증거를 담고 있어서, 이걸 치우지 않으면 받아오기가 거부된다.
-    for (const p of blocking) {
-      if (p.tracked) git(['checkout', '--', p.path], { cwd: target });
-      else rmSync(path.join(target, p.path), { force: true });
-    }
-    result.discarded = blocking.map((p) => p.path);
-
+    // 끝난 뒤 되돌릴 수 있게 전부 읽어 둔 뒤에 치운다.
     const before = git(['rev-parse', 'HEAD'], { cwd: target }).out;
-    const pull = git(['rebase', '--fork-point', `origin/${base}`], { cwd: target });
+    const cleared = [];
+    /** 치운 파일 중 지금 상태가 치우기 전과 다른 것을 되돌린다. 되돌린 경로를 돌려준다. */
+    const putBack = () => {
+      const kept = [];
+      const unrestored = [];
+      for (const { path: rel, saved } of cleared) {
+        try {
+          if (restoreFile(path.join(target, rel), saved)) kept.push(rel);
+        } catch {
+          unrestored.push(rel);
+        }
+      }
+      if (unrestored.length) {
+        result.unrestored = unrestored;
+        result.reason = `${result.reason ? `${result.reason}\n` : ''}받아올 내용과 같아 치운 파일을 되돌리지 못했다: ${unrestored.join(' ')}`;
+      }
+      return kept;
+    };
+    const undo = (skipped, reason) => {
+      result.skipped = skipped;
+      result.reason = reason;
+      result.localOnly = git(['log', '--oneline', `origin/${base}..HEAD`], { cwd: target }).out;
+      result.restored = git(['rev-parse', 'HEAD'], { cwd: target }).out === before;
+      putBack();
+      result.discarded = result.unrestored ?? [];
+      return result;
+    };
+    try {
+      for (const p of blocking) cleared.push({ path: p.path, saved: saveFile(path.join(target, p.path)) });
+      for (const p of blocking) {
+        if (p.tracked) {
+          const r = git(['checkout', '--', p.path], { cwd: target });
+          if (r.code !== 0) throw new Error(r.err || r.out || `git checkout 실패(exit ${r.code})`);
+        } else rmSync(path.join(target, p.path), { force: true });
+      }
+    } catch (error) {
+      return undo('error', `받아올 내용과 같은 파일을 치우지 못했다: ${error.message}`);
+    }
+
+    // rebase.autoStash 가 켜져 있어도 stage 된 변경을 자동 stash 로 옮기지 않는다. rebase 가 stash 에서 되살린 변경을 putBack 이 덮어쓴다.
+    const pull = git(['rebase', '--no-autostash', '--fork-point', `origin/${base}`], { cwd: target });
     if (pull.code !== 0) {
       // 되돌리는 것이 먼저다. 중간 상태로 두면 사용자가 손댈 수 없다.
       git(['rebase', '--abort'], { cwd: target });
-      const text = `${pull.err}\n${pull.out}`;
-      result.skipped = /conflict|could not apply/i.test(text) ? 'conflict' : 'error';
-      result.reason = pull.err || pull.out;
-      result.localOnly = git(['log', '--oneline', `origin/${base}..HEAD`], { cwd: target }).out;
-      result.restored = git(['rev-parse', 'HEAD'], { cwd: target }).out === before;
-      return result;
+      return undo(/conflict|could not apply/i.test(`${pull.err}\n${pull.out}`) ? 'conflict' : 'error', pull.err || pull.out);
     }
+
+    // 로컬 커밋이 같은 파일을 바꿨거나 권한이 다르면 rebase 결과가 치우기 전과 다르다.
+    const kept = putBack();
+    if (kept.length) result.kept = kept;
+    // 줄바꿈·ident 변환 전의 바이트로 되돌리면 내용은 HEAD 와 같은데 크기가 달라 git status 가 변경으로 본다. 그런 파일만 index 의 stat 을 맞춘다.
+    for (const rel of kept) {
+      if (git(['--literal-pathspecs', 'diff', '--quiet', '--', rel], { cwd: target }).code === 0) git(['update-index', '--', rel], { cwd: target });
+    }
+    result.discarded = blocking.map((p) => p.path).filter((rel) => !kept.includes(rel));
 
     const after = git(['rev-parse', 'HEAD'], { cwd: target }).out;
     result.ok = true;

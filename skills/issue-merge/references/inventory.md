@@ -201,5 +201,5 @@ fix/16-login-redirect  ↔  feat/21-search-filter   (src/shared/api.ts)
 번호로 답해 주세요.
 ```
 
-**후보가 0개이거나 모두 이미 merge 됐으면 묻지 않는다.** 합칠 것이 없다는 뜻이므로 `cleanup-merged` 로 정리하고(0단계에서 만든 base-tree 도 치운다. 다른 세션이 쓰고 있을 수 있어 `base-tree --remove` 로 강제하지 않는다), 결과 표와 제외 사유를 보고한 뒤 끝낸다. 없는 대상에 대해 계획을 세우거나 서브에이전트를 띄우지 않는다.
+**후보가 0개이거나 모두 이미 merge 됐으면 묻지 않는다.** 합칠 것이 없다는 뜻이므로 `verify-and-close.md` 5.1절의 `sync-base`·`external-merged` 를 실행하고(목록에 닫을 이슈가 있으면 그 질문만 한다) `cleanup-merged` 로 정리하고(0단계에서 만든 base-tree 도 치운다. 다른 세션이 쓰고 있을 수 있어 `base-tree --remove` 로 강제하지 않는다), 결과 표와 제외 사유를 보고한 뒤 끝낸다. 없는 대상에 대해 계획을 세우거나 서브에이전트를 띄우지 않는다.
 이때도 보고 끝에 `현재 단계 — issue-merge 3단계(증거 기반 해결 여부 판정 → merge 후보 확정) · 후보 0건으로 종료` 를 남긴다.

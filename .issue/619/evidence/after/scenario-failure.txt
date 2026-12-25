@@ -1,0 +1,42 @@
+
+$ issue-merge.mjs approve --operation pr-merge --batch-file <tmp>/batch.txt   (exit 0)
+
+$ issue-merge.mjs merge --pr 42 --head 182ba0a3f2e29aae94bae3be1517a8326ac754c8 --method squash   (exit 0)
+
+$ issue-merge.mjs close --issue 7   (exit 0)
+{
+  "closed": true,
+  "provider": "github",
+  "issue": 7,
+  "issueKey": "#7",
+  "commented": false,
+  "approvalId": "issue-merge:pr-merge:550a6049451dde334568b4d8de2ebd2616e1212de6724d2f62589c8b2a189afe",
+  "closeObserved": true
+}
+
+== close 직후
+PR #42 MERGED / 이슈 #7 CLOSED status:close / 코멘트 0개
+Journal pr-merge completed
+Journal issue-close completed
+
+$ issue-merge.mjs sync-base   (exit 0)
+메인 체크아웃을 바꾸지 않았다(error): fatal: '<tmp>/none' does not appear to be a git repository
+fatal: Could not read from remote repository.
+
+Please make sure you have the correct access rights
+and the repository exists.
+
+$ issue-merge.mjs close-parents 7   (exit 1)
+| 이슈 | PR | 결과 | 내용 |
+| --- | --- | --- | --- |
+| #7 | - | 확인 못 함 | Parent 를 조회하지 못함: HTTP 502 |
+
+$ issue-merge.mjs external-merged   (exit 1)
+✗ 열린 이슈 목록을 조회하지 못함
+
+== 마무리 명령이 모두 실패한 뒤
+PR #42 MERGED / 이슈 #7 CLOSED status:close / 코멘트 0개
+Journal pr-merge completed
+Journal issue-close completed
+
+이슈·PR·라벨·코멘트와 Journal 파일 내용이 close 직후와 같은가: 예

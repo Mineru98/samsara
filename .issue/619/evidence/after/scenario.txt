@@ -20,7 +20,10 @@ $ issue-merge.mjs external-merged   (exit 0)
 | --- | --- | --- | --- |
 | #20 웹에서 merge 된 이슈 | #120 | 열려 있음 | - |
 
-$ issue-merge.mjs external-merged --close 20:120   (exit 0)
+확인받은 줄만 `external-merged --close` 뒤에 그대로 붙인다.
+https://github.com/o/r/issues/20 https://github.com/o/r/pull/120
+
+$ issue-merge.mjs external-merged --close https://github.com/o/r/issues/20 https://github.com/o/r/pull/120   (exit 0)
 | 이슈 | PR | 결과 | 내용 |
 | --- | --- | --- | --- |
 | #20 웹에서 merge 된 이슈 | #120 | 닫음 | - |
@@ -32,6 +35,6 @@ $ issue-merge.mjs external-merged --close 20:120   (exit 0)
 #10 CLOSED status:close — 마지막 하위 이슈(방금 close)
 #20 CLOSED status:close — 웹에서 merge 된 이슈
 #20 코멘트:
-  PR #120 (https://github.com/o/r/pull/120) 이 `main` 에 merge 됐습니다. merge 커밋은 f7f6cd5597ac96de908d47c4eaf06213e28a93d7 입니다.
+  PR #120 (https://github.com/o/r/pull/120) 이 `main` 에 merge 됐습니다. merge 커밋은 ecd3363f71956383dc57201ae8ec2871de68fbcb 입니다.
   
   이 PR 은 issue-merge 밖에서 merge 돼 issue-merge 의 통합 검증을 거치지 않았습니다. 확인을 받아 이슈 상태만 맞춥니다.

@@ -360,6 +360,8 @@ node <skill>/scripts/issue-start.mjs sync-base
 | `dirtyPaths` | 무엇이 막았는지. `skipped: "dirty"` 일 때 나온다 |
 | `discarded` | 받아올 내용과 같아서 알아서 정리한 파일들 |
 | `restored` | 실패 후 원래 상태로 되돌렸는지 (`conflict` / `error` 일 때만 나온다) |
+| `kept` | 받아온 뒤 내용·권한·링크가 실행 전과 달라져 실행 전 상태로 되돌린 파일들. 있을 때만 나온다 |
+| `unrestored` | 되돌리지 못한 파일들. `ok: true` 여도 나올 수 있다. `reason` 과 함께 사용자에게 그대로 알린다 |
 
 ### 우리가 만든 파일은 알아서 정리한다
 

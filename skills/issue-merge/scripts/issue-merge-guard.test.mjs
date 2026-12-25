@@ -47,7 +47,7 @@ switch (argv.slice(0, 2).join(' ')) {
   case 'issue view': out({ number: 7, state: s.issueState, labels: [], comments: s.hideComments ? [] : (s.comments || []).map((body, i) => ({ body, createdAt: (s.commentTimes || [])[i] })) }); break;
   case 'issue edit': if (s.crashOn === 'issue edit') process.kill(process.ppid, 'SIGKILL'); break;
   case 'issue comment': s.comments = [...(s.comments || []), fs.readFileSync(argv[argv.indexOf('--body-file') + 1], 'utf8')]; s.commentTimes = [...(s.commentTimes || []), new Date().toISOString()]; save(); break;
-  case 'issue close': if (s.closeFails) { process.stderr.write('HTTP 502\\n'); process.exit(1); } s.issueState = 'CLOSED'; save(); if (s.crashOn === 'issue close') process.kill(process.ppid, 'SIGKILL'); break;
+  case 'issue close': if (s.closeStuck) break; if (s.closeFails) { process.stderr.write('HTTP 502\\n'); process.exit(1); } s.issueState = 'CLOSED'; save(); if (s.crashOn === 'issue close') process.kill(process.ppid, 'SIGKILL'); break;
 }
 `;
 
@@ -219,6 +219,33 @@ test('승인한 PR·head 는 lock·Journal 을 거쳐 merge 되고 postcondition
   }
 });
 
+test('#619 close 뒤의 상태 맞추기 명령이 모두 실패해도 끝난 merge·close 결과는 그대로다', () => {
+  const w = world();
+  try {
+    assert.equal(w.approveMerge().code, 0);
+    assert.equal(w.merge().json.merged, true);
+    const closed = w.cli('close', '--issue', '7');
+    assert.deepEqual([closed.code, closed.json.closed, closed.json.closeObserved], [0, true, true], closed.stderr);
+    const snapshot = () => [readFileSync(path.join(w.tmp, 'gh-state.json'), 'utf8'), journal(w), git(w.repo, 'rev-parse', 'HEAD')];
+    const before = snapshot();
+
+    git(w.repo, 'remote', 'set-url', 'origin', path.join(w.tmp, 'none'));
+    const sync = w.cli('sync-base');
+    assert.deepEqual([sync.json.ok, sync.json.skipped], [false, 'error']);
+    // 이 가짜 gh 는 관계와 이슈 목록에 답하지 않는다.
+    for (const args of [['close-parents', '7'], ['external-merged']]) {
+      const r = w.cli(...args);
+      assert.equal(r.code, 1, `${args[0]}: ${r.stdout}`);
+      assert.deepEqual(mutations(r.calls), []);
+    }
+    assert.deepEqual(snapshot(), before);
+    const again = w.cli('close', '--issue', '7');
+    assert.deepEqual([again.code, again.json.closed, again.json.alreadyClosed], [0, true, true], '다시 불러도 닫힌 결과를 낸다');
+  } finally {
+    w.done();
+  }
+});
+
 test('#618 approve --flow 는 merge 까지 정한 이슈의 PR 만 기록하고 근거를 승인 레코드에 남긴다', () => {
   const w = world();
   try {
@@ -265,7 +292,11 @@ test('#618 approve --flow 는 merge 까지 정한 이슈의 PR 만 기록하고 
     assert.equal(w.merge().json.merged, true);
     assert.equal(w.cli('close', '--issue', '7', '--integration', 'failed').code, 0);
     assert.ok(existsSync(path.join(flows, '7.json')), '이슈를 닫지 않으면 범위도 끝나지 않는다');
-    assert.equal(w.cli('close', '--issue', '7', '--integration', 'passed', '--no-status').json.closed, true);
+    w.setState({ closeStuck: true });
+    assert.equal(w.cli('close', '--issue', '7', '--integration', 'passed', '--no-status').json.closeObserved, false);
+    assert.ok(existsSync(path.join(flows, '7.json')), '닫힘을 확인하지 못했으면 범위를 지우지 않는다');
+    w.setState({ closeStuck: false });
+    assert.equal(w.cli('close', '--issue', '7', '--integration', 'passed', '--no-status').json.closeObserved, true);
     assert.equal(existsSync(path.join(flows, '7.json')), false, '닫은 이슈의 범위는 다음 PR 을 승인하지 않는다');
     assert.equal(w.cli('approve', '--operation', 'worktree-cleanup', '--worktree', w.wt, '--flow').code, 2);
   } finally {

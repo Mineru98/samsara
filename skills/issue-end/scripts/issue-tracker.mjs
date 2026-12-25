@@ -118,11 +118,11 @@ function listResult(r, valid) {
   return { items };
 }
 
-function restList(get, endpoint, limit, convert, { excludePulls = false } = {}) {
+function restList(get, endpoint, limit, convert, { excludePulls = false, state = 'all' } = {}) {
   const items = [];
   const seen = new Set();
   for (let page = 1; items.length < limit; page += 1) {
-    const result = listResult(get(`${endpoint}?state=all&sort=created&direction=desc&per_page=100&page=${page}`));
+    const result = listResult(get(`${endpoint}?state=${state}&sort=created&direction=desc&per_page=100&page=${page}`));
     if (result.error) return { error: `REST ${endpoint} page ${page}: ${result.error}` };
     for (const row of result.items) {
       if (!Number.isSafeInteger(row?.number) || row.number < 1) return { error: `REST ${endpoint} page ${page}: 응답에 번호가 없음` };
@@ -201,10 +201,11 @@ const GH_AUTH_HINT = {
 export const gitHost = {
   name: 'github',
 
-  overviewPulls(root, { repo, limit }) {
+  /** 최근에 만든 PR 부터 limit 개. state 는 all 이나 open 이다. 조회 실패는 null. */
+  overviewPulls(root, { repo, limit, state: listState = 'all' }) {
     const { ghOrRest, restGet } = githubRequests(root, repo);
     const fields = 'number,state,url,isDraft,headRefName';
-    const result = ghOrRest(['pr', 'list', '--state', 'all', '--limit', String(limit), '--json', fields],
+    const result = ghOrRest(['pr', 'list', '--state', listState, '--limit', String(limit), '--json', fields],
       (t) => restList((...args) => restGet(t, ...args), 'pulls', limit, (row) => {
         let state = issueState(row.state);
         if (state === 'CLOSED' && row.merged_at !== null) {
@@ -213,7 +214,7 @@ export const gitHost = {
         }
         const pr = { number: row.number, state, url: row.html_url, isDraft: row.draft, headRefName: row.head?.ref };
         return validOverviewPr(pr) ? pr : null;
-      }),
+      }, { state: listState }),
       (r) => listResult(r, validOverviewPr));
     return result.items ?? null;
   },
@@ -528,7 +529,7 @@ function githubTracker(root, cfg) {
     return { row };
   }
 
-  function restLookup(t, number) {
+  function restLookup(t, number, stateReason) {
     const { row, error } = restIssueRow(t, number);
     if (error) return { error };
     if (Object.hasOwn(row, 'pull_request') || isPullRequestUrl(row.html_url)) return { notIssue: true };
@@ -536,7 +537,8 @@ function githubTracker(root, cfg) {
     if (!node || !namedLabels(row.labels) || (row.body !== null && typeof row.body !== 'string')) {
       return { error: 'REST 응답에 이슈 상태·URL·본문·라벨이 없음' };
     }
-    return { issue: normalize({ ...node, title: row.title, body: row.body ?? '', labels: labelNames(row.labels) }) };
+    return { issue: normalize({ ...node, title: row.title, body: row.body ?? '', labels: labelNames(row.labels),
+      ...(stateReason ? { stateReason: String(row.state_reason ?? '').toUpperCase() } : {}) }) };
   }
 
   function restRelations(t, number) {
@@ -653,9 +655,10 @@ function githubTracker(root, cfg) {
       return typeof issue?.state === 'string' ? issue : null;
     },
 
-    /** issueView 와 달리 없는 이슈({ missing }), 이슈가 아닌 PR 번호({ notIssue }), 조회 실패({ error })를 가른다. */
-    issueLookup(number) {
-      return ghOrRest(['issue', 'view', String(number), '--json', 'number,title,state,body,labels,url'], (t) => restLookup(t, number), (r) => {
+    /** issueView 와 달리 없는 이슈({ missing }), 이슈가 아닌 PR 번호({ notIssue }), 조회 실패({ error })를 가른다. stateReason 을 켜면 다시 연 이슈인지도 읽는다. */
+    issueLookup(number, { stateReason = false } = {}) {
+      const fields = `number,title,state,body,labels,url${stateReason ? ',stateReason' : ''}`;
+      return ghOrRest(['issue', 'view', String(number), '--json', fields], (t) => restLookup(t, number, stateReason), (r) => {
         if (r.code !== 0) {
           return /Could not resolve to an issue/i.test(r.err) ? { missing: true, detail: r.err } : { error: r.err || `gh exit ${r.code}` };
         }
