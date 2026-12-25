@@ -355,7 +355,7 @@ node "<플러그인 경로>/skills/issue-start/scripts/issue-start.mjs" doctor -
 * `issue.createMode: direct` 설정과 저장소 성숙도 게이트는 에이전트가 알아서 `issue-create` 를 부를 때만 적용됩니다. `/issue-create` 를 직접 부르면 둘 다 건너뜁니다.
 * 성숙도 게이트는 커밋 수, GitHub 원격, 이슈·PR 이력, 빌드 설정, 소스 파일 수를 봅니다. 커밋이 2개 이하이거나 충족한 신호가 1개 이하면 이슈 없이 진행하고, 2~3개면 한 번 묻습니다.
 * `issue-start` 는 착수 게이트를 통과해야 이슈를 수집하고 워크트리를 만듭니다. 본문 `## 선행 이슈` 와 GitHub 의 Blocked by 중 끝나지 않은 것이 있거나, 열린 sub-issue 가 남은 상위 이슈이거나, 상위 이슈가 막혔거나 닫혔거나, 이것들을 조회하지 못하면 멈춥니다. `issue-start.mjs gate <번호>` 로 미리 확인할 수 있습니다. 병행하는 것이 맞으면 `--allow-pending-predecessors` 를 붙입니다(닫힌 이슈·상위 이슈는 넘길 수 없습니다).
-* `issue-version` 은 한 번 부르면 bump PR 까지만 만듭니다. 그 PR 을 사람이 merge 한 뒤 같은 명령을 다시 불러야 태그와 릴리즈가 나갑니다. 갱신하는 버전 파일 6개의 경로가 samsara 저장소에 맞춰 고정돼 있어, 다른 저장소에서는 bump 가 거부됩니다.
+* `issue-version` 은 한 번 부르면 bump PR 까지만 만듭니다. 그 PR 을 사람이 merge 한 뒤 같은 명령을 다시 불러야 태그와 릴리즈가 나갑니다. `--until release` 를 붙이면 검사, PR merge, 태그, 릴리즈, [저장소에 적어 둔 후속 작업](docs/configuration.md#릴리즈-뒤에-실행할-작업)까지 한 번에 진행하고, 끊기면 같은 명령으로 이어 갑니다. 갱신하는 버전 파일 6개의 경로가 samsara 저장소에 맞춰 고정돼 있어, 다른 저장소에서는 bump 가 거부됩니다.
 * `herdr-orch` 는 herdr 안에서만 동작합니다. 오케스트레이터 pane 은 코드를 고치지 않고 감시, 질문 전달, 통합 판단을 맡습니다.
 
 ### 큰 계획 나누기: issue-plan
@@ -433,6 +433,7 @@ node "$CLI" sync "$PLAN"
 | `issue-start`, `issue-end` | 주 체크아웃이 기준 브랜치에 있으면 원격을 받아와 rebase 합니다. 저장하지 않은 변경이 있으면 묻습니다. 진행 상태 라벨을 옮깁니다 |
 | `issue-start` | guard 와 커밋 전 검사를 통과하면 커밋합니다. 작업 브랜치를 push 합니다. **증거 커밋은 기준 브랜치에 직접 push 합니다.** 거부되면 `evidence/issue-<번호>` 브랜치로 push 합니다. 이슈에 증거 코멘트를 게시합니다. `docs.type` 이 `confluence` 면 리포트를 Confluence 에도 게시합니다 |
 | `issue-merge` | merge 전에 PR 제목·본문·커밋 메시지의 `Closes #N` 류 문구와 Development 수동 연결을 제거합니다. 충돌 해소 결과를 비평 에이전트가 지적 없이 통과시켰고, 한쪽을 골라야 할 결정이 없고, fast-forward 로 올라가면 push 합니다. merge 되고 닫힌 이슈의 깨끗한 워크트리는 로컬·원격 브랜치까지 정리합니다 |
+| `issue-version` | `--until release` 를 주면 버전 PR 을 check 통과 뒤 merge 하고, 태그와 릴리즈를 만들고, `release/vX.Y.Z` 브랜치를 로컬과 원격에서 지웁니다. 확인받은 후속 명령을 실행합니다 |
 | `herdr-orch` | 조건을 확인한 뒤 tab 의 질문에 대신 답합니다. 주 폴더의 저장하지 않은 변경을 stash 로 치우고 받아오기, 검토 승인, 증거 이미지 확인, PR 생성, merge 후보 확정과 일괄 승인, 워크트리 정리, 보정 커밋 push 가 여기에 들어갑니다. 도구 설치 질문과 비평 `block` 뒤의 재검토에도 답합니다. 감시 tab 열기, 끝난 tab 정리, 직접 만든 폴더 신뢰도 묻지 않습니다. 설계 범위를 정하는 질문은 사용자에게 넘깁니다 |
 | `issue-watch` | 배치가 멈추면 오케스트레이터를 깨웁니다. 깨우기가 연달아 실패하면 교체 세션을 띄웁니다 |
 

@@ -11,21 +11,9 @@
 import { fail, projectSettingsPath, readProjectSettings, repoRoot, writeProjectSettings } from './issue-common.mjs';
 import { redact } from './issue-redact.mjs';
 
-const SET_VALUES = { none: true, present: false };
+export { ciGate } from './issue-exec.mjs';
 
-/**
- * pass        모든 check 통과
- * no-checks   check 0개 + CI 없음 설정. base-tree 누적 검증과 이슈 증거가 merge 근거다
- * ask         check 0개 + 설정 미정. 한 번 묻는다
- * hold        실패·진행 중·조회 실패, 또는 CI 가 있어야 하는데 check 0개
- */
-export function ciGate(checks, noCi) {
-  if (checks === 'pass') return 'pass';
-  if (checks !== 'none') return 'hold';
-  if (noCi === true) return 'no-checks';
-  if (noCi === false) return 'hold';
-  return 'ask';
-}
+const SET_VALUES = { none: true, present: false };
 
 export function readNoCi(root) {
   const value = readProjectSettings(root).merge?.noCi;
