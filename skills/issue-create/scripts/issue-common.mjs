@@ -1377,21 +1377,21 @@ export function mirrorEvidence({ root, key, issue, push = false, base: explicitB
 
 /* ----------------------------------------------------------- 기본 브랜치 동기화 */
 
-// 아래 함수들은 파일 이름을 git 이 낸 바이트 그대로(latin1 문자열) 다룬다. 이름이 UTF-8 이 아니어도 다른 파일로 잘못 보지 않는다.
-const utf8 = (rel) => Buffer.from(rel, 'latin1').toString();
+// 아래 함수들은 파일 이름과 커밋 내용을 git 이 낸 바이트 그대로(latin1 문자열) 다룬다. UTF-8 이 아니어도 다른 이름으로 잘못 보거나 깨뜨리지 않는다.
+const utf8 = (text) => Buffer.from(text, 'latin1').toString();
 const inTree = (target, rel) => Buffer.concat([Buffer.from(`${target}/`), Buffer.from(rel, 'latin1')]);
 
-/** NUL 로 구분한 git 출력. 잘린 목록으로 판단하지 않게 실패하면 던진다. */
-function gitRows(target, args) {
-  const r = git(args, { cwd: target, encoding: 'latin1', maxBuffer: Infinity });
-  if (r.code !== 0) throw new Error(r.err || `git ${args[0]} 실패(exit ${r.code})`);
-  return r.out.split('\0');
+/** git 출력을 앞뒤 공백까지 바이트 그대로 받는다. 잘린 결과로 판단하지 않게 실패하면 던진다. */
+function gitBytes(target, args, opts) {
+  const r = spawnSync('git', args, { cwd: target, encoding: 'latin1', maxBuffer: Infinity, ...opts });
+  if (r.status !== 0) throw new Error(redact(utf8(r.stderr ?? '').trim()) || `git ${args[0]} 실패(${r.error?.code ?? `exit ${r.status}`})`);
+  return r.stdout;
 }
 
 /** `git status` 에 나온 것. 추적하지 않는 중첩 저장소는 안의 파일 대신 `n/` 하나로 나온다. head 는 HEAD 에 있는 항목이다. */
 function uncommitted(target) {
   const items = [];
-  for (const row of gitRows(target, ['status', '--porcelain=v2', '-z', '--untracked-files=all', '--no-renames'])) {
+  for (const row of gitBytes(target, ['status', '--porcelain=v2', '-z', '--untracked-files=all', '--no-renames']).split('\0')) {
     const f = row.split(' ');
     if (f[0] === '?') items.push({ path: row.slice(2), untracked: true });
     else if (f[0] === '1') items.push({ path: f.slice(8).join(' '), staged: f[1][0] !== '.', head: { mode: f[3], oid: f[6] } });
@@ -1402,7 +1402,7 @@ function uncommitted(target) {
 
 /** 비교 명령(diff-tree, diff-files)이 낸 바뀐 항목. 경로 → { mode, oid, was }. 없는 쪽의 mode 는 000000 이다. */
 function rawDiff(target, args) {
-  const rows = gitRows(target, [...args, '-z', '--no-renames']);
+  const rows = gitBytes(target, [...args, '-z', '--no-renames']).split('\0');
   const changes = new Map();
   for (let i = 0; i + 1 < rows.length; i += 2) {
     const [wasMode, mode, wasOid, oid] = rows[i].slice(1).split(' ');
@@ -1416,11 +1416,7 @@ function rawDiff(target, args) {
  * 'checkout' 은 checkout 한 그대로, 'blob' 은 줄바꿈·ident 를 변환하기 전 그대로다. 내용은 크기 제한이 없게 git 이 읽어 해시한다.
  */
 function sameAs(target, rel, { mode, oid }) {
-  const hash = (from) => {
-    const r = git(['hash-object', '--stdin'], { cwd: target, ...from });
-    if (r.code !== 0) throw new Error(r.err);
-    return r.out;
-  };
+  const hash = (from) => gitBytes(target, ['hash-object', '--stdin'], from).trim();
   const link = mode === '120000';
   let fd;
   try {
@@ -1442,89 +1438,153 @@ function sameAs(target, rel, { mode, oid }) {
   }
 }
 
-/** rel 자리나 그 상위 경로를 이미 차지한 것. 비어 있으면 null 이다. */
+/** rel 자리나 그 상위 경로를 이미 차지한 것. 비어 있으면 vacant 이고 path 는 없는 경로 중 맨 위다. */
 function occupant(target, rel) {
   const names = rel.split('/');
-  for (let i = 1; i <= names.length; i += 1) {
+  for (let i = 1; ; i += 1) {
     const at = names.slice(0, i).join('/');
     const stat = lstatSync(inTree(target, at), { throwIfNoEntry: false });
-    if (!stat) return null;
+    if (!stat) return { path: at, vacant: true };
     if (!stat.isDirectory() || i === names.length) return { path: at, dir: stat.isDirectory() };
   }
-  return null;
 }
 
-/** rel 폴더 안의 저장소들. 무시 대상이라 `git status` 에 나오지 않는 것도 찾는다. */
+const entriesOf = (target, rel) => readdirSync(inTree(target, rel), { withFileTypes: true, encoding: 'latin1' });
+
+/** rel 폴더 안의 저장소들. bare 저장소와, 무시 대상이라 `git status` 에 나오지 않는 것도 찾는다. */
 function repositoriesIn(target, rel) {
-  const entries = readdirSync(inTree(target, rel), { withFileTypes: true, encoding: 'latin1' });
-  if (entries.some((entry) => entry.name === '.git')) return [`${rel}/`];
+  const entries = entriesOf(target, rel);
+  const has = (name) => entries.some((entry) => entry.name === name);
+  if (has('.git') || ['HEAD', 'objects', 'refs'].every(has)) return [`${rel}/`];
   return entries.filter((entry) => entry.isDirectory()).flatMap((entry) => repositoriesIn(target, `${rel}/${entry.name}`));
+}
+
+/** rel 폴더 안의 파일들. */
+function filesIn(target, rel) {
+  return entriesOf(target, rel).flatMap((entry) => (entry.isDirectory() ? filesIn(target, `${rel}/${entry.name}`) : [`${rel}/${entry.name}`]));
+}
+
+/**
+ * 바뀔 경로 중 sparse checkout 의 패턴 밖이라 git 이 작업 트리에 쓰지 않을 것.
+ * git 은 디스크에 폴더가 있으면 파일도 폴더 패턴(`/n/`)에 맞는 것으로 보고, 이때는 추적하지 않는 파일이 있어도 덮는다. 그래서 파일과 폴더 두 가지로 물어 모두 밖일 때만 넣는다.
+ */
+function outsideSparse(target, changes) {
+  if (git(['config', '--bool', 'core.sparseCheckout'], { cwd: target }).out !== 'true') return new Set();
+  const rels = [...changes.keys()];
+  const asked = rels.flatMap((rel) => [rel, `${rel}/x`]).map((rel) => `${rel}\0`).join('');
+  const inside = new Set(gitBytes(target, ['sparse-checkout', 'check-rules', '-z'], { input: Buffer.from(asked, 'latin1') }).split('\0'));
+  return new Set(rels.filter((rel) => !inside.has(rel) && !inside.has(`${rel}/x`)));
 }
 
 /**
  * 바뀔 경로와 겹치는 추적하지 않는 파일·중첩 저장소를 찾는다.
- * 빈 자리, 서브모듈 자리의 폴더(git 이 건드리지 않는다), 내용이 같은 파일(same)만 안전하다. 나머지는 `git status` 에 나온 이름으로 blocked 에 담는다.
- * 파일이 폴더를 대신하면 git 이 폴더째 지운다. 그 안의 저장소는 push 하지 않은 커밋까지 잃으므로 무시 대상이어도 막는다. 서브모듈은 커밋이 `.git/modules` 에 남아 막지 않는다.
+ * 빈 자리, 서브모듈 자리의 폴더(git 이 건드리지 않는다), git 이 쓰지 않을 자리, 받아온 결과나 원격의 파일과 내용이 같은 파일만 안전하다.
+ * 남길 파일은 same 에, 나머지는 `git status` 에 나온 이름으로 blocked 에 담는다.
+ * 파일이 폴더를 대신하면 git 이 폴더째 지운다. 그 안의 저장소는 push 하지 않은 커밋까지 잃으므로 무시 대상이어도 막는다.
  */
-function overlaps(target, items, changes) {
+function overlaps(target, items, changes, theirs) {
   const listed = items.filter((item) => item.untracked).map((item) => item.path);
   const parents = (rel) => rel.split('/').slice(0, -1).map((_, i, names) => names.slice(0, i + 1).join('/'));
   const own = new Map(listed.map((rel) => [rel.replace(/\/$/, ''), rel]));
   const above = new Set([...own.keys()].flatMap(parents));
+  const unwritten = outsideSparse(target, changes);
   const same = [];
   const blocked = new Set();
   for (const [rel, change] of changes) {
+    if (unwritten.has(rel) && own.get(rel) !== rel) continue;
     const holder = [rel, ...parents(rel)].find((at) => own.has(at));
     const mine = holder !== undefined || above.has(rel);
-    if (!mine && change.was.mode !== '000000') continue;
+    if (!mine && (change.mode === '000000' || !['000000', '160000'].includes(change.was.mode))) continue;
     const found = occupant(target, rel);
-    if (!found || (found.dir && change.mode === '160000')) continue;
-    if (found.dir) for (const repo of repositoriesIn(target, rel)) if (changes.get(repo.slice(0, -1))?.was.mode !== '160000') blocked.add(repo);
+    if (found.vacant || (found.dir && change.mode === '160000')) continue;
+    for (const repo of found.dir ? repositoriesIn(target, rel) : []) {
+      // 서브모듈의 커밋은 `.git/modules` 에 남는다. 다만 `.git` 이 파일이 아니라 폴더면 커밋도 그 안에 있다.
+      const linked = changes.get(repo.slice(0, -1))?.was.mode === '160000' && lstatSync(inTree(target, `${repo}.git`)).isFile();
+      if (!linked) blocked.add(repo);
+    }
     if (!mine) continue;
-    const kind = !found.dir && found.path === rel ? sameAs(target, rel, change) : null;
-    if (kind) same.push({ path: rel, kind });
+    const kind = !found.dir && found.path === rel
+      ? sameAs(target, rel, change) ?? (theirs.has(rel) ? sameAs(target, rel, theirs.get(rel)) : null)
+      : null;
+    if (kind || unwritten.has(rel)) same.push({ path: rel, kind });
     else if (holder !== undefined) blocked.add(own.get(holder));
     else for (const at of listed) if (at.startsWith(`${rel}/`)) blocked.add(at);
   }
   return { same, blocked: [...blocked] };
 }
 
-/**
- * before 를 upstream 위로 rebase 한 커밋을 구한다. 주 체크아웃은 건드리지 않는다.
- * 주 체크아웃에서 rebase 하면 중간 커밋의 파일과 `.gitignore` 가 작업 트리를 거쳐 가서, `git status` 에 나왔던 파일이 무시 대상이 되어 사라진다(#632).
- */
-function rebased(target, before, upstream, theirs) {
-  if (git(['merge-base', '--is-ancestor', before, upstream], { cwd: target }).code === 0) {
-    return { code: 0, commit: git(['rev-parse', `${upstream}^{commit}`], { cwd: target }).out };
+/** 커밋의 트리, 작성자 줄, encoding 줄, 메시지. */
+function readCommit(target, oid) {
+  const text = gitBytes(target, ['cat-file', 'commit', oid]);
+  const end = text.indexOf('\n\n');
+  const line = (key) => text.slice(0, end).split('\n').find((row) => row.startsWith(`${key} `));
+  return { oid, tree: line('tree').slice('tree '.length), author: line('author'), encoding: line('encoding'), message: text.slice(end + 2) };
+}
+
+/** pick 의 작성자와 메시지를 그대로 두고 트리와 부모만 바꾼 커밋을 만든다. commit.gpgSign 이면 서명한다. */
+function recommit(target, pick, tree, parent) {
+  if (git(['config', '--bool', 'commit.gpgSign'], { cwd: target }).out !== 'true') {
+    const head = [`tree ${tree}`, `parent ${parent}`, pick.author, `committer ${gitBytes(target, ['var', 'GIT_COMMITTER_IDENT']).trim()}`, ...(pick.encoding ? [pick.encoding] : [])];
+    return gitBytes(target, ['hash-object', '-t', 'commit', '-w', '--stdin'], { input: Buffer.from(`${head.join('\n')}\n\n${pick.message}`, 'latin1') }).trim();
   }
-  const tmp = mkdtempSync(path.join(os.tmpdir(), 'issue-sync-base-'));
-  // 물려받은 GIT_DIR 이 남아 있으면 임시 워크트리가 아니라 주 체크아웃의 HEAD 를 rebase 한다.
-  const inTmp = { cwd: tmp, env: { ...process.env, GIT_DIR: undefined, GIT_WORK_TREE: undefined, GIT_INDEX_FILE: undefined } };
-  try {
-    // worktree add 는 post-checkout 훅의 실패를 제 실패로 돌려주므로 파일은 reset 으로 채운다.
-    let r = git(['worktree', 'add', '--no-checkout', '--detach', tmp, before], { cwd: target });
-    if (r.code === 0) r = git(['reset', '-q', '--hard', '--no-recurse-submodules'], inTmp);
-    if (r.code !== 0) return r;
-    // 양쪽이 같은 서브모듈을 올렸으면 git 이 그 저장소에서 앞뒤 관계를 확인해 합친다. 주 체크아웃이 받아 둔 저장소를 가리켜 준다.
-    for (const [rel, { mode, was }] of theirs) {
-      const sub = path.join(target, utf8(rel));
-      if (mode !== '160000' || was.mode !== '160000' || !existsSync(path.join(sub, '.git'))) continue;
-      mkdirSync(path.join(tmp, utf8(rel)), { recursive: true });
-      writeFileSync(path.join(tmp, utf8(rel), '.git'), `gitdir: ${git(['rev-parse', '--absolute-git-dir'], { ...inTmp, cwd: sub }).out}\n`);
-    }
-    // rebase.updateRefs 를 켜 두었어도 다른 브랜치는 옮기지 않는다. 뒤에서 멈추면 그 브랜치만 바뀐 채 남는다.
-    r = git(['-c', 'rebase.updateRefs=false', 'rebase', '--no-autostash', '--fork-point', upstream], inTmp);
-    return { ...r, commit: git(['rev-parse', 'HEAD'], inTmp).out };
-  } finally {
-    const error = removeTemporaryWorktree(target, tmp);
-    if (error) console.error(`! 임시 워크트리를 지우지 못했다: ${redact(error)}`);
-  }
+  const [, name, email, date] = pick.author.match(/^author (.*?) ?<(.*)> (.*)$/);
+  return gitBytes(target, ['-c', `i18n.commitEncoding=${pick.encoding?.slice('encoding '.length) ?? 'UTF-8'}`, 'commit-tree', '-S', tree, '-p', parent], {
+    input: Buffer.from(pick.message, 'latin1'),
+    env: { ...process.env, GIT_AUTHOR_NAME: utf8(name), GIT_AUTHOR_EMAIL: utf8(email), GIT_AUTHOR_DATE: `@${date}` },
+  }).trim();
 }
 
 /**
- * 작업 트리·index·브랜치를 before 에서 after 로 한 번에 옮긴다. 옮기지 못하면 실행 전 상태로 되돌리고 사유를 돌려준다.
- * keep 은 작업 트리에 둔 채 index 만 맞출 경로다. index 가 after 와 이미 같으면 read-tree 는 그 파일을 쓰지 않는다.
+ * before 의 로컬 커밋을 tip 위에 다시 얹은 커밋을 구한다. `git rebase --fork-point` 와 같은 커밋을 같은 방식으로 합치되 작업 트리와 index 를 쓰지 않는다.
+ * 주 체크아웃에서 rebase 하면 중간 커밋의 파일과 `.gitignore` 가 작업 트리를 거쳐 가서, `git status` 에 나왔던 파일이 무시 대상이 되어 사라진다(#632).
+ * 임시 워크트리에서 rebase 하면 모든 파일이 필터를 타고, 서브모듈·merge driver·조건부 설정이 주 체크아웃과 달라 멈춘다.
+ * rewritten 은 새로 만든 커밋의 "<옛 oid> <새 oid>" 다.
+ */
+function replay(target, base, tip, before) {
+  if (git(['merge-base', '--is-ancestor', before, tip], { cwd: target }).code === 0) return { commit: tip, rewritten: [] };
+  const fork = git(['merge-base', '--fork-point', `refs/remotes/origin/${base}`, before], { cwd: target }).out;
+  const list = (...args) => gitBytes(target, ['rev-list', '--right-only', ...args, `${tip}...${before}`, ...(fork ? [`^${fork}`] : [])]).split('\n').filter(Boolean);
+  if (list('--min-parents=2', '--max-count=1').length && !/^(|false|no|off|0)$/i.test(git(['config', 'rebase.rebaseMerges'], { cwd: target }).out)) {
+    throw new Error('rebase.rebaseMerges 를 켠 저장소의 로컬 merge 커밋은 다시 얹지 않는다. 직접 rebase 한다.');
+  }
+  const object = (type, text) => gitBytes(target, ['hash-object', '-t', type, '-w', '--stdin'], { input: Buffer.from(text) }).trim();
+  let onto = { oid: tip };
+  const rewritten = [];
+  // 줄마다 "<표시><커밋> <부모>" 다. 표시가 = 면 원격에 같은 변경이 있다.
+  for (const row of list('--reverse', '--topo-order', '--max-parents=1', '--cherry-mark', '--parents')) {
+    const [oid, parentOid] = row.slice(1).split(' ');
+    if (row[0] !== '=' && parentOid === onto.oid) {
+      onto = { oid };
+      continue;
+    }
+    const pick = readCommit(target, oid);
+    // 첫 커밋이면 빈 트리를 부모로 삼는다.
+    const parent = readCommit(target, parentOid ?? object('commit', `tree ${object('tree', '')}\nauthor - <-> 0 +0000\ncommitter - <-> 0 +0000\n\n`));
+    const empty = pick.tree === parent.tree;
+    if (row[0] === '=' && !empty) continue;
+    if (parentOid === onto.oid) {
+      onto = pick;
+      continue;
+    }
+    onto.tree ??= readCommit(target, onto.oid).tree;
+    // 속성은 rebase 처럼 그때까지 얹은 커밋의 .gitattributes 를 본다.
+    const r = git([`--attr-source=${onto.oid}`, 'merge-tree', '--write-tree', '--name-only', '--no-messages', '-z', `--merge-base=${parent.oid}`, onto.oid, pick.oid],
+      { cwd: target, encoding: 'latin1', maxBuffer: Infinity });
+    const [tree, ...conflicts] = r.out.split('\0').filter(Boolean);
+    if (r.code === 1 && /^[0-9a-f]{40,}$/.test(tree)) return { conflict: `로컬 커밋 ${pick.oid.slice(0, 8)} 이 받아올 내용과 충돌한다: ${conflicts.map(utf8).join(' ')}` };
+    if (r.code !== 0) throw new Error(utf8(r.err) || `git merge-tree 실패(exit ${r.code})`);
+    if (tree === onto.tree && !empty) continue; // 원격에 이미 들어 있어 바꿀 것이 없어졌다
+    onto = { oid: recommit(target, pick, tree, onto.oid), tree };
+    rewritten.push(`${pick.oid} ${onto.oid}`);
+  }
+  return { commit: onto.oid, rewritten };
+}
+
+/**
+ * 작업 트리·index·브랜치를 before 에서 after 로 한 번에 옮긴다. 옮기면 null, 못 옮기면 실행 전 상태로 되돌리고 { reason, lost, stuck } 을 돌려준다.
+ * keep 은 작업 트리에 둔 채 index 만 맞출 경로다. keep 을 after 와 같게 맞춘 index 의 트리에서 옮기므로 git 에게는 바뀌지 않는 경로다.
  * index 는 git 의 lock 파일에서 바꾸고 끝까지 성공했을 때만 제자리에 놓는다.
+ * lost 는 쓰다가 막혔을 때 이미 덮여 되돌리지 못한 무시 대상 파일이고, stuck 은 옮긴 브랜치를 되돌리지 못했다는 뜻이다.
  */
 function moveCheckout(target, base, before, after, changes, keep) {
   const index = path.resolve(target, git(['rev-parse', '--git-path', 'index'], { cwd: target }).out);
@@ -1532,34 +1592,55 @@ function moveCheckout(target, base, before, after, changes, keep) {
   try {
     copyFileSync(index, lock, constants.COPYFILE_EXCL);
   } catch (error) {
-    return error.code === 'EEXIST' ? `다른 git 명령이 index 를 쓰고 있다: ${lock}` : error.message;
+    if (error.code !== 'EEXIST') return { reason: error.message, lost: [], stuck: false };
+    return { reason: `다른 git 명령이 index 를 쓰고 있거나 끊긴 실행이 lock 을 남겼다. 돌고 있는 git 이 없으면 지우고 다시 실행한다: ${lock}`, lost: [], stuck: false };
   }
+  const ref = `refs/heads/${base}`;
+  const refAt = () => git(['rev-parse', ref], { cwd: target }).out;
   const locked = { cwd: target, env: { ...process.env, GIT_INDEX_FILE: lock } };
   const input = (rows) => Buffer.from(rows.map((row) => `${row}\0`).join(''), 'latin1');
-  const readTree = (...flags) => git(['read-tree', '-m', '-u', '--no-recurse-submodules', ...flags, before, after], locked);
+  const readTree = (from, ...flags) => git(['read-tree', '-m', '-u', '--no-recurse-submodules', ...flags, from, after], locked);
+  const moveRef = (to, from) => git(['update-ref', '-m', `sync-base: origin/${base}`, ref, to, from], { cwd: target });
+  const stamp = (rel) => {
+    try {
+      const { ino, ctimeMs } = lstatSync(inTree(target, rel));
+      return `${ino} ${ctimeMs}`;
+    } catch {
+      return null;
+    }
+  };
+  const others = [...changes].filter(([rel]) => !keep.has(rel));
+  const vacant = new Set();
+  const covered = new Map();
+  let started = false;
+
   const move = () => {
-    let r = git(['update-index', '-z', '--index-info'], { ...locked, input: input([...keep].map((rel) => `${changes.get(rel).mode} ${changes.get(rel).oid}\t${rel}`)) });
+    // keep 의 stat 은 옮긴 뒤에 채운다. sparse checkout 이면 git 이 패턴 밖의 깨끗한 파일을 작업 트리에서 지우기 때문이다.
     git(['update-index', '-q', '--refresh'], locked);
-    if (r.code === 0) r = readTree('-n');
+    let r = git(['update-index', '-z', '--index-info'], { ...locked, input: input([...keep].map((rel) => `${changes.get(rel).mode} ${changes.get(rel).oid}\t${rel}`)) });
+    if (r.code === 0) r = git(['write-tree'], locked);
+    const from = r.out;
+    if (r.code === 0) r = readTree(from, '-n');
+    if (r.code === 0) r = git(['update-ref', '--stdin'], { cwd: target, input: `start\nupdate ${ref} ${after} ${before}\nprepare\nabort\n` });
     if (r.code !== 0) return r;
 
-    const others = [...changes].filter(([rel]) => !keep.has(rel));
-    const vacant = others.filter(([rel, { was }]) => was.mode === '000000' && !occupant(target, rel));
-    r = readTree();
-    if (r.code === 0) r = git(['update-ref', '-m', `sync-base: origin/${base}`, `refs/heads/${base}`, after, before], { cwd: target });
-    if (r.code === 0) {
-      renameSync(lock, index);
-      return r;
+    for (const [rel, { mode, was }] of others) {
+      const leaving = was.mode === '160000' && mode !== '160000';
+      if (was.mode !== '000000' && !leaving) continue;
+      const found = occupant(target, rel);
+      if (found.vacant) vacant.add(found.path);
+      else if (leaving) covered.set(`${rel}/.git`, stamp(`${rel}/.git`));
+      else for (const at of found.dir ? filesIn(target, rel) : [found.path]) if (!changes.has(at) || at === rel) covered.set(at, stamp(at));
     }
-    // 쓰다가 막혔다(권한, 공간, ref 거부). 여기까지 바뀐 것은 깨끗하던 파일과 비어 있던 자리뿐이라 실행 전 index 의 내용으로 되돌린다.
-    for (const [rel] of vacant) {
-      try {
-        rmSync(inTree(target, rel), { recursive: true, force: true });
-      } catch { /* 남은 파일은 호출부가 git status 로 찾아 알린다 */ }
-    }
-    git(['checkout-index', '-f', '-z', '--stdin'], { cwd: target, input: input(others.filter(([, { was }]) => was.mode !== '000000').map(([rel]) => rel)) });
+    started = true;
+    r = readTree(from);
+    if (r.code === 0) r = moveRef(after, before);
+    if (r.code !== 0) return r;
+    git(['update-index', '-q', '--refresh'], locked);
+    renameSync(lock, index);
     return r;
   };
+
   let r;
   try {
     r = move();
@@ -1567,8 +1648,23 @@ function moveCheckout(target, base, before, after, changes, keep) {
     r = { code: 1, err: error.message };
   }
   if (r.code === 0) return null;
+  if (started) {
+    // 쓰다가 막혔다(권한, 공간, 필터). 바뀐 것은 깨끗하던 파일과 비어 있던 자리뿐이라 실행 전 index 의 내용으로 되돌린다.
+    // HEAD 의 reflog 에 쓰지 못하면 git 은 브랜치를 옮겨 놓고도 실패로 끝나므로 브랜치부터 본다.
+    if (refAt() === after) moveRef(before, after);
+    for (const rel of vacant) {
+      try {
+        rmSync(inTree(target, rel), { recursive: true, force: true });
+      } catch { /* 남은 파일은 호출부가 git status 로 찾아 알린다 */ }
+    }
+    git(['checkout-index', '-f', '-z', '--stdin'], { cwd: target, input: input(others.filter(([, { was }]) => was.mode !== '000000').map(([rel]) => rel)) });
+  }
   rmSync(lock, { force: true });
-  return r.err || r.out || `exit ${r.code}`;
+  return {
+    reason: r.err || r.out || `exit ${r.code}`,
+    lost: started ? [...covered].filter(([rel, was]) => stamp(rel) !== was).map(([rel]) => rel) : [],
+    stuck: started && refAt() === after,
+  };
 }
 
 /**
@@ -1581,12 +1677,14 @@ function moveCheckout(target, base, before, after, changes, keep) {
  * 이 함수는 안전한 경우에만 받아온다. 위험한 판단은 전부 호출부(사람)에게 넘긴다.
  *   - 브랜치를 갈아타지 않는다
  *   - stash 를 자동으로 하지 않는다
- *   - 로컬 커밋은 임시 워크트리에서 rebase 하고, 끝난 결과만 주 체크아웃에 한 번에 옮긴다. 실패하면 실행 전 상태 그대로다
+ *   - 로컬 커밋을 다시 얹은 결과를 먼저 만들고, 주 체크아웃에는 그 결과만 한 번에 옮긴다. 실패하면 실행 전 상태로 되돌린다
  *   - 성공하든 실패하든, 실행 전 `git status` 에 나온 파일은 작업 트리의 내용·권한·링크 대상이 그대로다. 중첩 저장소는 `.git` 까지 그대로다
  *
  * 이 스킬군은 `.gitignore` 에 `.issue` 블록을 넣고 증거를 `.issue/<n>/evidence/` 에 쌓은 뒤 바로 그 둘을 미러 커밋으로 올린다.
  * 그래서 받아올 내용과 같은 미커밋 파일이 늘 생긴다. 바이트가 같으면 파일은 그대로 두고 index 만 맞춘다. 한 바이트라도 다르면 `dirty` 로 멈춘다.
  * 추적하지 않는 파일은 받아올 커밋과 경로가 겹칠 때만 막는다. 무시 대상 파일은 git 과 같이 겹쳐도 막지 않지만, 무시 대상 저장소가 통째로 지워질 때는 막는다.
+ *
+ * 훅은 rebase 처럼 주 체크아웃에서 pre-rebase(다시 얹을 커밋이 있을 때)와 post-checkout 만 부른다. 커밋을 만들 때 도는 훅은 부르지 않는다.
  *
  * skipped 값: 'no-main-checkout' | 'other-branch' | 'dirty' | 'conflict' | 'error'
  */
@@ -1596,12 +1694,14 @@ export function syncBaseCheckout({ root, base: explicitBase } = {}) {
     ok: false, base, path: null, branch: null, skipped: null, reason: null, received: 0,
   };
 
-  const target = mainCheckout(root);
-  if (!target) {
+  const main = mainCheckout(root);
+  if (!main) {
     result.skipped = 'no-main-checkout';
     result.reason = '주 체크아웃을 찾지 못했다.';
     return result;
   }
+  // 저장소가 다른 저장소의 서브모듈이면 worktree 목록에는 작업 폴더가 아니라 git 폴더가 나온다.
+  const target = git(['rev-parse', '--show-toplevel'], { cwd: main }).out || main;
   result.path = target;
 
   const branch = currentBranch(target);
@@ -1612,7 +1712,7 @@ export function syncBaseCheckout({ root, base: explicitBase } = {}) {
     return result;
   }
 
-  // 받아오기부터 옮기기까지 git-admin lock 안에서 하고, 받아 온 ref 위로 rebase 한다(#320).
+  // 받아오기부터 옮기기까지 git-admin lock 안에서 하고, 받아 온 ref 위로 얹는다(#320).
   // pull 로 다시 받아오면 막는 파일을 살핀 뒤에 push 된 커밋이 섞여, 확인하지 않은 파일을 덮어쓰려다 실패한다.
   return withLocks([{ scope: 'git-admin' }], () => {
     const fetched = git(['fetch', 'origin', base, '--prune'], { cwd: target });
@@ -1622,7 +1722,7 @@ export function syncBaseCheckout({ root, base: explicitBase } = {}) {
       return result;
     }
 
-    const upstream = `origin/${base}`;
+    const tip = git(['rev-parse', '--verify', '--quiet', `refs/remotes/origin/${base}^{commit}`], { cwd: target }).out;
     const before = git(['rev-parse', 'HEAD'], { cwd: target }).out;
     const dirty = (rels) => {
       result.skipped = 'dirty';
@@ -1630,60 +1730,71 @@ export function syncBaseCheckout({ root, base: explicitBase } = {}) {
       result.dirtyPaths = rels.map(utf8);
       return result;
     };
-    /** left 는 되돌리지 못해 실행 전과 달라진 경로다. */
+    /** left 는 되돌리지 못해 실행 전과 달라진 것이다. */
     const stop = (skipped, reason, left = []) => {
       result.skipped = skipped;
-      result.reason = left.length ? `${reason}\n실행 전 상태로 되돌리지 못했다: ${left.map(utf8).join(' ')}` : reason;
-      result.localOnly = git(['log', '--oneline', `${upstream}..HEAD`], { cwd: target }).out;
+      result.reason = left.length ? `${reason}\n실행 전 상태로 되돌리지 못했다: ${left.join(' ')}` : reason;
+      result.localOnly = git(['log', '--oneline', `${tip}..${before}`], { cwd: target }).out;
       result.restored = left.length === 0;
-      if (left.length) result.unrestored = left.map(utf8);
+      if (left.length) result.unrestored = left;
       result.discarded = [];
       return result;
     };
 
-    let after;
+    let next;
     let mine;
     try {
+      if (!tip) throw new Error(`받아온 origin/${base} 를 찾지 못했다.`);
       const items = uncommitted(target);
-      const theirs = rawDiff(target, ['diff-tree', '-r', before, upstream]);
+      const theirs = rawDiff(target, ['diff-tree', '-r', before, tip]);
       const tracked = items.filter((item) => !item.untracked);
       // 추적하는 파일의 변경은 원격의 파일과 같을 때만 넘어간다. 원격이 바꾸지 않은 파일은 HEAD 에 있는 것과 같다.
       for (const item of tracked) item.kind = sameAs(target, item.path, theirs.get(item.path) ?? item.head);
       const changed = tracked.filter((item) => !item.kind).map((item) => item.path);
-      if (changed.length) return dirty([...changed, ...overlaps(target, items, theirs).blocked]);
+      if (changed.length) return dirty([...changed, ...overlaps(target, items, theirs, theirs).blocked]);
       const staged = tracked.filter((item) => item.staged).map((item) => utf8(item.path));
       if (staged.length) return stop('error', `stage 된 변경이 있다: ${staged.join(' ')}`);
 
-      const next = rebased(target, before, upstream, theirs);
-      if (next.code !== 0) return stop(/conflict|could not apply/i.test(`${next.err}\n${next.out}`) ? 'conflict' : 'error', next.err || next.out);
-      after = next.commit;
-      const changes = rawDiff(target, ['diff-tree', '-r', before, after]);
-      const { same, blocked } = overlaps(target, items, changes);
+      next = replay(target, base, tip, before);
+      if (next.conflict) return stop('conflict', next.conflict);
+      const changes = rawDiff(target, ['diff-tree', '-r', before, next.commit]);
+      const { same, blocked } = overlaps(target, items, changes, theirs);
       if (blocked.length) return dirty(blocked);
-
       mine = [...tracked, ...same];
-      const keep = new Set(mine.map((item) => item.path).filter((rel) => changes.has(rel)));
-      const failed = before === after ? null : moveCheckout(target, base, before, after, changes, keep);
-      if (failed) {
-        const was = new Set(items.map((item) => item.path));
-        return stop('error', failed, uncommitted(target).map((item) => item.path).filter((rel) => !was.has(rel)));
+
+      if (next.commit !== before) {
+        // git am 은 멈춘 뒤 HEAD 가 움직이면 --abort 로 되감지 못한다.
+        if (existsSync(path.resolve(target, git(['rev-parse', '--git-path', 'rebase-apply/applying'], { cwd: target }).out))) {
+          return stop('error', 'git am 이 멈춰 있다. 끝내거나 중단한 뒤 다시 실행한다.');
+        }
+        const hook = next.rewritten.length ? git(['hook', 'run', '--ignore-missing', 'pre-rebase', '--', `origin/${base}`], { cwd: target }) : { code: 0 };
+        if (hook.code !== 0) return stop('error', `pre-rebase 훅이 거부했다: ${hook.err || hook.out}`);
+        const failed = moveCheckout(target, base, before, next.commit, changes, new Set(mine.map((item) => item.path).filter((rel) => changes.has(rel))));
+        if (failed) {
+          const was = new Set(items.map((item) => item.path));
+          const left = [...uncommitted(target).map((item) => item.path).filter((rel) => !was.has(rel)), ...failed.lost].map(utf8);
+          return stop('error', failed.reason, failed.stuck ? [`refs/heads/${base}`, ...left] : left);
+        }
       }
     } catch (error) {
       return stop('error', error.message);
     }
 
+    result.ok = true;
+    result.before = before;
+    result.after = next.commit;
+    result.received = before === next.commit
+      ? 0
+      : Number(git(['rev-list', '--count', `${before}..${next.commit}`], { cwd: target }).out || 0);
+
     // 받아온 내용과 달라 실행 전 상태로 남은 파일. 줄바꿈·ident 만 달라 git status 가 깨끗한 파일도 알린다.
-    const modified = rawDiff(target, ['diff-files']);
-    const kept = mine.filter((item) => item.kind === 'blob' || modified.has(item.path)).map((item) => utf8(item.path));
+    const modified = rawDiff(target, ['diff-files', '--ignore-submodules=all']);
+    const kept = mine.filter((item) => item.kind !== 'checkout' || modified.has(item.path)).map((item) => utf8(item.path));
     if (kept.length) result.kept = kept;
     result.discarded = mine.map((item) => utf8(item.path)).filter((rel) => !kept.includes(rel));
 
-    result.ok = true;
-    result.before = before;
-    result.after = after;
-    result.received = before === after
-      ? 0
-      : Number(git(['rev-list', '--count', `${before}..${after}`], { cwd: target }).out || 0);
+    if (next.rewritten.length) git(['notes', 'copy', '--for-rewrite=rebase', '--stdin'], { cwd: target, input: `${next.rewritten.join('\n')}\n` });
+    if (before !== next.commit) git(['hook', 'run', '--ignore-missing', 'post-checkout', '--', before, next.commit, '1'], { cwd: target });
     return result;
   }, { cwd: target, operation: 'sync-base' });
 }
