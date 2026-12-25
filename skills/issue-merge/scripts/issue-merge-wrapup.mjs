@@ -133,9 +133,9 @@ export function openCriteria(body, subIssues = [], home = null) {
     return Boolean(sub) && ['', sub.title].includes(withoutRefs(text, sub.refs));
   };
   let links = false;
-  // 하위 이슈로 보고 뺀 항목과 그 안의 항목. 아래에 이어진 글이 있으면 다시 남은 것으로 센다.
-  let skipped = [];
-  let gap = false;
+  // 하위 이슈의 참조와 제목만 있는 항목. 줄 첫 칸의 다음 항목이나 제목, 본문 끝이 바로 이어질 때만 뺀다.
+  // 다른 줄이 이어지면 항목에 딸린 할 일인지 가르지 않고 남은 것으로 센다.
+  let pending = [];
   const raw = String(body ?? '').split(/\r?\n/);
   const parts = [{ criteria: false, title: '', open: [], plain: [], hasBox: false }];
   let criteriaLevel = Infinity;
@@ -143,14 +143,10 @@ export function openCriteria(body, subIssues = [], home = null) {
   for (const [i, line] of relationMarkdown(body).split(/\r?\n/).entries()) {
     const heading = HEADING.exec(line);
     const box = BOX.exec(line);
-    const content = (line || raw[i]).replace(/^ {0,3}(?:> ?)+/, '');
-    const inside = /^\s/.test(content);
-    if (!content.trim()) gap = true;
-    else {
-      const continued = inside ? !box : !(gap || heading || box || /^(?:[-*+]|\d+[.)])\s/.test(content));
-      if (continued) parts.at(-1).open.push(...skipped);
-      if (continued || !inside) skipped = [];
-      gap = false;
+    const nested = box && /^\s+[^\s>]/.test(raw[i]);
+    if (raw[i].trim() && !nested) {
+      if (!((heading || box) && /^[^\s><]/.test(raw[i]))) parts.at(-1).open.push(...pending);
+      pending = [];
     }
     if (heading) {
       const level = heading[1].length;
@@ -167,7 +163,7 @@ export function openCriteria(body, subIssues = [], home = null) {
       part.hasBox = true;
       const ref = !part.criteria && ISSUE_REF.exec(text)?.[1].toLowerCase();
       if (box[1] === ' ' && !(ref && links)) {
-        if (ref && onlySubIssue(ref, text)) skipped.push(text);
+        if (ref && onlySubIssue(ref, text)) pending.push(text);
         else part.open.push(text);
       }
       continue;
