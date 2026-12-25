@@ -47,7 +47,7 @@ switch (argv.slice(0, 2).join(' ')) {
   case 'issue view': out({ number: 7, state: s.issueState, labels: [], comments: s.hideComments ? [] : (s.comments || []).map((body, i) => ({ body, createdAt: (s.commentTimes || [])[i] })) }); break;
   case 'issue edit': if (s.crashOn === 'issue edit') process.kill(process.ppid, 'SIGKILL'); break;
   case 'issue comment': s.comments = [...(s.comments || []), fs.readFileSync(argv[argv.indexOf('--body-file') + 1], 'utf8')]; s.commentTimes = [...(s.commentTimes || []), new Date().toISOString()]; save(); break;
-  case 'issue close': if (s.closeFails) { process.stderr.write('HTTP 502\\n'); process.exit(1); } s.issueState = 'CLOSED'; save(); if (s.crashOn === 'issue close') process.kill(process.ppid, 'SIGKILL'); break;
+  case 'issue close': if (s.closeStuck) break; if (s.closeFails) { process.stderr.write('HTTP 502\\n'); process.exit(1); } s.issueState = 'CLOSED'; save(); if (s.crashOn === 'issue close') process.kill(process.ppid, 'SIGKILL'); break;
 }
 `;
 
@@ -265,7 +265,11 @@ test('#618 approve --flow 는 merge 까지 정한 이슈의 PR 만 기록하고 
     assert.equal(w.merge().json.merged, true);
     assert.equal(w.cli('close', '--issue', '7', '--integration', 'failed').code, 0);
     assert.ok(existsSync(path.join(flows, '7.json')), '이슈를 닫지 않으면 범위도 끝나지 않는다');
-    assert.equal(w.cli('close', '--issue', '7', '--integration', 'passed', '--no-status').json.closed, true);
+    w.setState({ closeStuck: true });
+    assert.equal(w.cli('close', '--issue', '7', '--integration', 'passed', '--no-status').json.closeObserved, false);
+    assert.ok(existsSync(path.join(flows, '7.json')), '닫힘을 확인하지 못했으면 범위를 지우지 않는다');
+    w.setState({ closeStuck: false });
+    assert.equal(w.cli('close', '--issue', '7', '--integration', 'passed', '--no-status').json.closeObserved, true);
     assert.equal(existsSync(path.join(flows, '7.json')), false, '닫은 이슈의 범위는 다음 PR 을 승인하지 않는다');
     assert.equal(w.cli('approve', '--operation', 'worktree-cleanup', '--worktree', w.wt, '--flow').code, 2);
   } finally {

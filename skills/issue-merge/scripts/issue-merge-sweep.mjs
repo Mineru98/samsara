@@ -25,7 +25,7 @@ export const REMOTE_UNREAD = '원격 브랜치를 조회하지 못함';
 export const PR_UNREAD = 'PR·이슈 본문을 확인하지 못해 원격 브랜치를 남김';
 const EXTRA_COMMITS = [REMOTE_MOVED, REMOTE_UNREAD, PR_UNREAD];
 
-const PROTECTED = /^(?:main|master|dev)$|^release\/|^evidence\/issue-/;
+export const PROTECTED = /^(?:main|master|dev)$|^release\/|^evidence\/issue-/;
 
 /** 어느 브랜치·태그·원격 추적 ref 도 이 커밋을 담고 있지 않은지. detached 워크트리를 지우면 잃는다. */
 const unreferenced = (root, head) => !git(['for-each-ref', '--count=1', '--contains', head], { cwd: root }).out;

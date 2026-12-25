@@ -282,8 +282,8 @@ issue-merge.mjs inventory  출력의 worktrees[].display / excluded[].display
 | merge 됨 | `[#N](url)` 나열 (없으면 `없음`) |
 | 보류 | `[#N](url) — <사유>` (없으면 `없음`) |
 | 통합 테스트 | 통과/실패 요약 (예: `4/4 통과`, `#21 회귀 — <내용>`) |
-| close 됨 | `[#N](url)` 나열 + `(status:close)` |
-| 정리 | `워크트리 <n>개 제거 · base-tree 제거` |
+| close 됨 | `[#N](url)` 나열 + `(status:close)`. 닫은 Parent 와 밖에서 merge 된 이슈는 구분해 적는다 |
+| 정리 | `워크트리 <n>개 제거 · base-tree 제거 · 메인 최신화`(바꾸지 않았으면 사유) |
 | 남은 것 | 다음에 해야 할 것 (없으면 `없음`) |
 | 다음 | 사용자가 고른 행동 |
 

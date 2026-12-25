@@ -17,6 +17,9 @@
  *   schedule --base <b>    판정과 진행 상태를 저장소·base 별로 영속화하는 scheduler (issue-merge-scheduler.mjs)
  *   cleanup                통합이 끝난 워크트리와 base-tree 를 정리
  *   cleanup-merged [<n>...]  merge 된 워크트리를 merge 한 주체와 상관없이 한 번에 정리 (issue-merge-sweep.mjs)
+ *   sync-base              메인 체크아웃의 기본 브랜치를 안전할 때만 최신화 (issue-merge-wrapup.mjs)
+ *   close-parents <n>...   닫은 이슈의 Parent 를 조건이 맞으면 위로 올라가며 닫는다
+ *   external-merged [<n>...]  밖에서 merge 됐는데 열려 있는 이슈 목록. --close 는 확인받은 것만 닫는다
  *   resolver <runner|ladder|run>  충돌 해소 서브에이전트의 실행 계열·모델 사다리·실행 (issue-merge-resolver.mjs)
  *
  * 이 스크립트는 판단하지 않는다. 사실 수집과 단일 동작 실행만 한다.
@@ -59,12 +62,13 @@ import {
 import { CandidatesError, cmdCandidates } from './issue-merge-candidates.mjs';
 import { cmdSchedule, integrationFailure, SchedulerError } from './issue-merge-scheduler.mjs';
 import { cmdCleanupMerged, missingWorktree, PR_UNREAD, REMOTE_MOVED, REMOTE_UNREAD, removeRegistration, SUBMODULES } from './issue-merge-sweep.mjs';
+import { cmdCloseParents, cmdExternalMerged, cmdSyncBase } from './issue-merge-wrapup.mjs';
 import { checkpoint, JournalError, listOperations, transition } from './issue-journal.mjs';
 import { GIT_ADMIN_TIMEOUT_MS, LockError, withLocks } from './issue-lock.mjs';
 import { redact } from './issue-redact.mjs';
 import { pendingOperations, reconcileWorktreeCleanup, settleOperation } from './issue-recovery.mjs';
 
-const USAGE = `사용법: node issue-merge.mjs <inventory|base-tree|plan-dir|preflight|resolve|resolver|ci|approve|merge|close|unblocked|deps|candidates|schedule|status|cleanup|cleanup-merged|phase> [options]
+const USAGE = `사용법: node issue-merge.mjs <inventory|base-tree|plan-dir|preflight|resolve|resolver|ci|approve|merge|close|unblocked|deps|candidates|schedule|status|cleanup|cleanup-merged|sync-base|close-parents|external-merged|phase> [options]
 
   inventory                    워크트리·이슈·PR·증거 상태를 JSON 으로
   base-tree [--remove]         base 전용 임시 워크트리 생성/정리
@@ -94,6 +98,10 @@ const USAGE = `사용법: node issue-merge.mjs <inventory|base-tree|plan-dir|pre
           [--recover]                                                       중단된 정리에서 워크트리만 지워졌으면 브랜치 정리를 이어서 한다
   cleanup-merged [<n>...] [--dry-run]   PR 이 MERGED 인 워크트리, 폴더가 없는 등록, 남은 base-tree 를 cleanup 과 같은 판정으로 한 번에 정리.
                                번호를 주면 그 이슈만. 결과 표는 stderr, 실패가 있으면 끝까지 돈 뒤 exit 1
+  sync-base                    메인 체크아웃의 기본 브랜치를 최신화. 미커밋 변경이나 다른 브랜치면 바꾸지 않고 사유를 낸다
+  close-parents <닫은 n>... [--dry-run]   하위 이슈가 모두 닫혔고 남은 완료 기준이 없는 Parent 를 위로 올라가며 닫는다
+  external-merged [<n>...]     이 스킬 밖에서 merge 됐는데 열려 있는 이슈 목록
+  external-merged --close <이슈>:<PR>...   사용자가 확인한 것만 status:close 와 close 를 적용
   phase --request <절대 경로 JSON>     자동 오케스트레이터용 단계 API
 
   --base <branch>   기준 브랜치 고정`;
@@ -1338,8 +1346,9 @@ function cmdClose(args) {
     }, null, 2));
     return;
   }
-  // 진행 범위는 이번 착수의 승인이다. 이슈를 다시 열어 만든 PR 까지 승인하지 않게 여기서 끝낸다.
-  writeFlowRecord(root, issue, { until: null });
+  const closeObserved = outcome.alreadyClosed || outcome.result.state === 'CLOSED';
+  // 진행 범위는 이번 착수의 승인이다. 이슈를 다시 열어 만든 PR 까지 승인하지 않게 닫힘을 확인하면 끝낸다.
+  if (closeObserved) writeFlowRecord(root, issue, { until: null });
   console.log(JSON.stringify({
     closed: true,
     provider: tracker.provider,
@@ -1348,7 +1357,7 @@ function cmdClose(args) {
     commented: !outcome.alreadyClosed && Boolean(args['comment-file']) && !outcome.result?.commentAlreadyPosted,
     ...(outcome.result?.commentAlreadyPosted ? { commentAlreadyPosted: true } : {}),
     approvalId: approval.record.approvalId,
-    closeObserved: outcome.alreadyClosed || outcome.result.state === 'CLOSED',
+    closeObserved,
     ...(outcome.alreadyClosed ? { alreadyClosed: true } : {}),
   }, null, 2));
 }
@@ -1837,13 +1846,14 @@ if ([sub, ...rest].includes('--help') || [sub, ...rest].includes('-h')) {
   process.exit(0);
 }
 const COMMANDS = ['phase', 'inventory', 'base-tree', 'plan-dir', 'preflight', 'resolve', 'resolver', 'ci', 'approve', 'merge',
-  'close', 'unblocked', 'deps', 'candidates', 'schedule', 'status', 'cleanup', 'cleanup-merged'];
+  'close', 'unblocked', 'deps', 'candidates', 'schedule', 'status', 'cleanup', 'cleanup-merged',
+  'sync-base', 'close-parents', 'external-merged'];
 if (!COMMANDS.includes(sub)) {
   console.error(`✗ ${sub ? `알 수 없는 명령: ${redact(sub)}` : '명령이 필요하다'}\n\n${USAGE}`);
   process.exit(2);
 }
 
-const args = parseArgs(rest, ['json', 'dry-run', 'remove', 'force', 'no-status', 'continue', 'abort', 'push', 'recover', 'flow']);
+const args = parseArgs(rest, ['json', 'dry-run', 'remove', 'force', 'no-status', 'continue', 'abort', 'push', 'recover', 'flow', 'close']);
 
 // 서브커맨드는 받는 옵션만 허용한다. 오타 옵션이 조용히 무시된 채 실행되지 않게 한다.
 const ALLOWED_OPTIONS = {
@@ -1858,6 +1868,9 @@ const ALLOWED_OPTIONS = {
   close: ['issue', 'comment-file', 'no-status', 'integration'],
   cleanup: ['worktree', 'branch', 'head', 'force', 'dry-run', 'recover'],
   'cleanup-merged': ['dry-run'],
+  'sync-base': [],
+  'close-parents': ['dry-run'],
+  'external-merged': ['close'],
   resolve: ['worktree', 'base', 'continue', 'abort', 'push'],
   resolver: ['set', 'runner', 'worktree', 'step', 'prompt-file', 'out', 'checks-file', 'dry-run'],
   ci: ['set'],
@@ -1912,6 +1925,22 @@ reportSettingsError(() => {
       const bad = args._.filter((n) => !parseIssueNumber(n));
       if (bad.length) usageError(`cleanup-merged 는 1 이상의 이슈 번호만 받는다: ${bad.join(' ')}`);
       cmdCleanupMerged(repoRoot(), args, { script: fileURLToPath(import.meta.url), autoProceed: autoProceed() });
+      break;
+    }
+    case 'sync-base': cmdSyncBase(repoRoot()); break;
+    case 'close-parents': {
+      const numbers = args._.map(parseIssueNumber);
+      if (!numbers.length || numbers.some((n) => !n)) usageError(`close-parents 에 닫은 이슈 번호가 필요하다: ${args._.join(' ') || '(없음)'}`);
+      cmdCloseParents(repoRoot(), numbers, { dryRun: args.dryRun });
+      break;
+    }
+    case 'external-merged': {
+      const parsed = args._.map((raw) => (args.close ? /^#?([1-9]\d*):#?([1-9]\d*)$/.exec(raw) : parseIssueNumber(raw)));
+      if (parsed.some((x) => !x) || (args.close && !parsed.length)) {
+        usageError(`external-merged ${args.close ? '--close 는 <이슈>:<PR> 이 필요하다' : '는 이슈 번호만 받는다'}: ${args._.join(' ') || '(없음)'}`);
+      }
+      if (args.close) cmdExternalMerged(repoRoot(), { pairs: parsed.map((m) => ({ issue: Number(m[1]), pr: Number(m[2]) })) });
+      else cmdExternalMerged(repoRoot(), { issues: parsed.length ? parsed.map(String) : null });
       break;
     }
   }
