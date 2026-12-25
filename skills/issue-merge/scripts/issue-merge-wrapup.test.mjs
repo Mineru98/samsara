@@ -203,23 +203,34 @@ test('sync-base: 받아올 내용과 같은 파일만 있거나 로컬 커밋이
   assert.equal(git(repo, 'rev-list', '--count', 'origin/main..HEAD'), '1');
 });
 
-test('openCriteria: 완료 기준 섹션의 체크 안 된 항목만 보고, 섹션이 없으면 선행·후행을 뺀 전체를 본다', () => {
-  assert.deepEqual(openCriteria('- [ ] 밖\n## 완료 기준\n- [x] a\n### 세부\n1. [ ] b\n* [ ] c\n## 선행 이슈\n- [ ] #3\n'), ['b', 'c']);
-  assert.deepEqual(openCriteria('## Acceptance Criteria\n- [x] a\n\n## 할 일\n- [ ] 나중에\n'), []);
-  assert.deepEqual(openCriteria('## 할 일\n- [ ] 남음\n## 선행 이슈\n- [ ] #3\n## 후행 이슈\n- [ ] #4\n'), ['남음']);
-  assert.deepEqual(openCriteria('## 완료 기준\n- [x] a\n```\n- [ ] 예시\n```\n<!-- - [ ] 주석 -->\n'), []);
-  assert.deepEqual(openCriteria(null), []);
-  assert.deepEqual(openCriteria('## 완료 기준\n- 응답이 빠르다\n\n운영에서 확인한다\n## 참고\n글\n'), ['- 응답이 빠르다', '운영에서 확인한다'],
-    '체크박스가 없는 완료 기준은 끝났는지 알 수 없어 남은 것으로 본다');
-  assert.deepEqual(openCriteria('## 완료 기준\n설명\n- [x] a\n'), []);
-  assert.deepEqual(openCriteria('## 완료 기준\n\n없음\n<!-- 주석 -->\n'), []);
-  assert.deepEqual(openCriteria('## 완료 기준\n```\np95 < 200ms\n```\n'), ['p95 < 200ms'], '코드 블록에만 적은 기준');
-  assert.deepEqual(openCriteria('## 완료 기준\n### 응답이 빠르다\n### 오류가 없다\n'), ['응답이 빠르다', '오류가 없다'], '하위 제목으로만 적은 기준');
-  assert.deepEqual(openCriteria('## 완료 기준\n- [x] a\n## 인수 기준\n- 운영 확인\n'), ['- 운영 확인'], '섹션마다 따로 본다');
-  for (const title of ['완료 기준 (필수)', '**완료 기준**', '1. 완료 기준', '✅ 완료 기준', '추가 완료 기준', '[필수] 완료 기준']) {
-    assert.deepEqual(openCriteria(`## 완료 기준\n- [x] a\n## ${title}\n- 운영 확인\n`), ['- 운영 확인'], title);
-  }
-  assert.deepEqual(openCriteria('# 선행 이슈\n없음\n## 완료 기준\n- [ ] 운영 확인\n'), ['운영 확인'], '선행 이슈 아래에 있어도 본다');
+test('openCriteria: 체크 안 된 항목은 본문 어디에 있어도 남은 것으로 보고, 이슈를 가리키는 항목만 뺀다', () => {
+  const cases = [
+    ['- [ ] 밖\n## 완료 기준\n- [x] a\n### 세부\n1. [ ] b\n* [ ] c\n## 선행 이슈\n- [ ] #3\n', ['밖', 'b', 'c']],
+    ['## 완료 기준\n- [x] a\n## 할 일\n- [ ] 배포\n', ['배포']],
+    ['## 하위 이슈\n- [ ] #3 로그인\n- [ ] [#4](https://github.com/o/r/issues/4) 결제\n- [ ] https://github.com/o/r/issues/5\n- [ ] o/r#6\n', []],
+    ['## 완료 기준\n- [ ] #3 의 결과를 운영에서 확인\n', ['#3 의 결과를 운영에서 확인']],
+    ['## 선행 이슈\n없음\n**완료 기준**\n- [ ] 운영 확인\n', ['운영 확인']],
+    ['# 선행 이슈\n없음\n## 완료 기준\n- [ ] 운영 확인\n', ['운영 확인']],
+    ['## 완료 기준\n설명\n- [x] a\n```\n- [ ] 예시\n```\n<!-- - [ ] 주석 -->\n', []],
+    ['## 완료 기준\n### BE\n- [x] a\n### FE\n- [x] b\n', []],
+    ['## 완료 기준\n\n없음\n<!-- 주석 -->\n', []],
+    ['## 배경\n글\n', []],
+    [null, []],
+  ];
+  for (const [body, expected] of cases) assert.deepEqual(openCriteria(body), expected, String(body));
+});
+
+test('openCriteria: 체크박스 없이 적은 완료 기준은 끝났는지 알 수 없어 남은 것으로 본다', () => {
+  const cases = [
+    ['## 완료 기준\n- 응답이 빠르다\n\n운영에서 확인한다\n## 참고\n글\n', ['- 응답이 빠르다', '운영에서 확인한다']],
+    ['## 완료 기준\n```\np95 < 200ms\n```\n', ['p95 < 200ms']],
+    ['## 완료 기준\n### 응답이 빠르다\n### 오류가 없다\n', ['응답이 빠르다', '오류가 없다']],
+    ['## 완료 기준\n- [x] a\n### 운영 완료 기준\n- 배포 확인\n', ['- 배포 확인']],
+    ['## 완료 기준\n- [x] a\n## 인수 기준\n- 운영 확인\n', ['- 운영 확인']],
+    ['# 결제 완료 기준 정리\n## 완료 기준\n- 운영 확인\n## 진행\n- [x] 설계\n', ['- 운영 확인']],
+    ...['완료 기준 (필수)', '**완료 기준**', '1. 완료 기준', '추가 완료 기준', 'Acceptance Criteria'].map((title) => [`## ${title}\n- 운영 확인\n`, ['- 운영 확인']]),
+  ];
+  for (const [body, expected] of cases) assert.deepEqual(openCriteria(body), expected, body);
 });
 
 test('close-parents: 조건을 만족한 Parent 를 위로 올라가며 닫고, 남은 완료 기준이나 열린 하위 이슈가 있으면 사유와 함께 남긴다', (t) => {
@@ -242,7 +253,7 @@ test('close-parents: 조건을 만족한 Parent 를 위로 올라가며 닫고, 
   const r = w.cli('close-parents', '10', '#11', '12');
   assert.equal(r.code, 0, r.stderr);
   assert.deepEqual(results(r), { 1: 'closed', 2: 'closed', 3: 'kept', 4: 'kept' });
-  assert.deepEqual(r.by[3].reasons, ['남은 완료 기준: 운영 확인']);
+  assert.deepEqual(r.by[3].reasons, ['체크되지 않은 완료 기준·할 일: 운영 확인']);
   assert.deepEqual(r.by[4].reasons, ['열린 하위 이슈: #13']);
   const { issues } = w.load();
   assert.deepEqual([1, 2, 3, 4].map((n) => [issues[n].state, issues[n].labels]), [
