@@ -4,119 +4,107 @@
   "mode": "delegate",
   "status": "reviewed",
   "base": "main",
-  "mergeBase": "afd90cd4b6bd8e1fadb96bef7b034d81a3160a18",
-  "reviewedSha": "9c1237cd70de1ed07273dbf68cb987a94a41ef4d",
+  "mergeBase": "f8194983249feaa35157ce762054339fcd7213ae",
+  "reviewedSha": "560b64cde0949dc919164392a80b526779c16637",
   "coverage": {
     "total_files": 30,
-    "reviewed_files": 3,
+    "reviewed_files": 6,
     "skipped_files": [
       {
         "path": "skills/gh-setup/scripts/issue-settings.mjs",
-        "reason": "9793a674 리뷰 이후 변경 없음(git diff 로 확인). 이번에는 내용을 다시 읽지 않았다"
+        "reason": "9c1237cd의 독립 리뷰 기록과 비교했고 560b64cd까지 이 경로의 추적 내용 변경이 없다. 이번 문서의 릴리즈 종료·정리 계약 또는 bundle 재생성의 별도 검토 대상이 아니어서 재리뷰하지 않았다."
       },
       {
         "path": "skills/herdr-orch/scripts/issue-settings.mjs",
-        "reason": "9793a674 리뷰 이후 변경 없음(git diff 로 확인). 이번에는 내용을 다시 읽지 않았다"
+        "reason": "9c1237cd의 독립 리뷰 기록과 비교했고 560b64cd까지 이 경로의 추적 내용 변경이 없다. 이번 문서의 릴리즈 종료·정리 계약 또는 bundle 재생성의 별도 검토 대상이 아니어서 재리뷰하지 않았다."
       },
       {
         "path": "skills/issue-create/scripts/issue-exec.mjs",
-        "reason": "9793a674 리뷰 이후 변경 없음(git diff 로 확인). 이번에는 내용을 다시 읽지 않았다"
+        "reason": "9c1237cd의 독립 리뷰 기록과 비교했고 560b64cd까지 이 경로의 추적 내용 변경이 없다. 이번 문서의 릴리즈 종료·정리 계약 또는 bundle 재생성의 별도 검토 대상이 아니어서 재리뷰하지 않았다."
       },
       {
         "path": "skills/issue-create/scripts/issue-settings.mjs",
-        "reason": "9793a674 리뷰 이후 변경 없음(git diff 로 확인). 이번에는 내용을 다시 읽지 않았다"
+        "reason": "9c1237cd의 독립 리뷰 기록과 비교했고 560b64cd까지 이 경로의 추적 내용 변경이 없다. 이번 문서의 릴리즈 종료·정리 계약 또는 bundle 재생성의 별도 검토 대상이 아니어서 재리뷰하지 않았다."
       },
       {
         "path": "skills/issue-create/scripts/issue-tracker.mjs",
-        "reason": "9793a674 리뷰 이후 변경 없음(git diff 로 확인). 이번에는 내용을 다시 읽지 않았다"
-      },
-      {
-        "path": "skills/issue-end/contracts/issue-phase-capability-bundle-v1.json",
-        "reason": "9793a674 리뷰 이후 변경 없음(git diff 로 확인). 이번에는 내용을 다시 읽지 않았다"
+        "reason": "9c1237cd의 독립 리뷰 기록과 비교했고 560b64cd까지 이 경로의 추적 내용 변경이 없다. 이번 문서의 릴리즈 종료·정리 계약 또는 bundle 재생성의 별도 검토 대상이 아니어서 재리뷰하지 않았다."
       },
       {
         "path": "skills/issue-end/scripts/issue-exec.mjs",
-        "reason": "9793a674 리뷰 이후 변경 없음(git diff 로 확인). 이번에는 내용을 다시 읽지 않았다"
+        "reason": "9c1237cd의 독립 리뷰 기록과 비교했고 560b64cd까지 이 경로의 추적 내용 변경이 없다. 이번 문서의 릴리즈 종료·정리 계약 또는 bundle 재생성의 별도 검토 대상이 아니어서 재리뷰하지 않았다."
       },
       {
         "path": "skills/issue-end/scripts/issue-settings.mjs",
-        "reason": "9793a674 리뷰 이후 변경 없음(git diff 로 확인). 이번에는 내용을 다시 읽지 않았다"
+        "reason": "9c1237cd의 독립 리뷰 기록과 비교했고 560b64cd까지 이 경로의 추적 내용 변경이 없다. 이번 문서의 릴리즈 종료·정리 계약 또는 bundle 재생성의 별도 검토 대상이 아니어서 재리뷰하지 않았다."
       },
       {
         "path": "skills/issue-end/scripts/issue-tracker.mjs",
-        "reason": "9793a674 리뷰 이후 변경 없음(git diff 로 확인). 이번에는 내용을 다시 읽지 않았다"
-      },
-      {
-        "path": "skills/issue-merge/contracts/issue-phase-capability-bundle-v1.json",
-        "reason": "9793a674 리뷰 이후 변경 없음(git diff 로 확인). 이번에는 내용을 다시 읽지 않았다"
+        "reason": "9c1237cd의 독립 리뷰 기록과 비교했고 560b64cd까지 이 경로의 추적 내용 변경이 없다. 이번 문서의 릴리즈 종료·정리 계약 또는 bundle 재생성의 별도 검토 대상이 아니어서 재리뷰하지 않았다."
       },
       {
         "path": "skills/issue-merge/scripts/issue-exec.mjs",
-        "reason": "9793a674 리뷰 이후 변경 없음(git diff 로 확인). 이번에는 내용을 다시 읽지 않았다"
+        "reason": "9c1237cd의 독립 리뷰 기록과 비교했고 560b64cd까지 이 경로의 추적 내용 변경이 없다. 이번 문서의 릴리즈 종료·정리 계약 또는 bundle 재생성의 별도 검토 대상이 아니어서 재리뷰하지 않았다."
       },
       {
         "path": "skills/issue-merge/scripts/issue-merge-ci.mjs",
-        "reason": "9793a674 리뷰 이후 변경 없음(git diff 로 확인). 이번에는 내용을 다시 읽지 않았다"
+        "reason": "9c1237cd의 독립 리뷰 기록과 비교했고 560b64cd까지 이 경로의 추적 내용 변경이 없다. 이번 문서의 릴리즈 종료·정리 계약 또는 bundle 재생성의 별도 검토 대상이 아니어서 재리뷰하지 않았다."
       },
       {
         "path": "skills/issue-merge/scripts/issue-settings.mjs",
-        "reason": "9793a674 리뷰 이후 변경 없음(git diff 로 확인). 이번에는 내용을 다시 읽지 않았다"
+        "reason": "9c1237cd의 독립 리뷰 기록과 비교했고 560b64cd까지 이 경로의 추적 내용 변경이 없다. 이번 문서의 릴리즈 종료·정리 계약 또는 bundle 재생성의 별도 검토 대상이 아니어서 재리뷰하지 않았다."
       },
       {
         "path": "skills/issue-merge/scripts/issue-tracker.mjs",
-        "reason": "9793a674 리뷰 이후 변경 없음(git diff 로 확인). 이번에는 내용을 다시 읽지 않았다"
+        "reason": "9c1237cd의 독립 리뷰 기록과 비교했고 560b64cd까지 이 경로의 추적 내용 변경이 없다. 이번 문서의 릴리즈 종료·정리 계약 또는 bundle 재생성의 별도 검토 대상이 아니어서 재리뷰하지 않았다."
       },
       {
         "path": "skills/issue-plan/scripts/issue-exec.mjs",
-        "reason": "9793a674 리뷰 이후 변경 없음(git diff 로 확인). 이번에는 내용을 다시 읽지 않았다"
+        "reason": "9c1237cd의 독립 리뷰 기록과 비교했고 560b64cd까지 이 경로의 추적 내용 변경이 없다. 이번 문서의 릴리즈 종료·정리 계약 또는 bundle 재생성의 별도 검토 대상이 아니어서 재리뷰하지 않았다."
       },
       {
         "path": "skills/issue-plan/scripts/issue-settings.mjs",
-        "reason": "9793a674 리뷰 이후 변경 없음(git diff 로 확인). 이번에는 내용을 다시 읽지 않았다"
+        "reason": "9c1237cd의 독립 리뷰 기록과 비교했고 560b64cd까지 이 경로의 추적 내용 변경이 없다. 이번 문서의 릴리즈 종료·정리 계약 또는 bundle 재생성의 별도 검토 대상이 아니어서 재리뷰하지 않았다."
       },
       {
         "path": "skills/issue-review/scripts/issue-settings.mjs",
-        "reason": "9793a674 리뷰 이후 변경 없음(git diff 로 확인). 이번에는 내용을 다시 읽지 않았다"
-      },
-      {
-        "path": "skills/issue-start/contracts/issue-phase-capability-bundle-v1.json",
-        "reason": "9793a674 리뷰 이후 변경 없음(git diff 로 확인). 이번에는 내용을 다시 읽지 않았다"
+        "reason": "9c1237cd의 독립 리뷰 기록과 비교했고 560b64cd까지 이 경로의 추적 내용 변경이 없다. 이번 문서의 릴리즈 종료·정리 계약 또는 bundle 재생성의 별도 검토 대상이 아니어서 재리뷰하지 않았다."
       },
       {
         "path": "skills/issue-start/scripts/issue-exec.mjs",
-        "reason": "9793a674 리뷰 이후 변경 없음(git diff 로 확인). 이번에는 내용을 다시 읽지 않았다"
+        "reason": "9c1237cd의 독립 리뷰 기록과 비교했고 560b64cd까지 이 경로의 추적 내용 변경이 없다. 이번 문서의 릴리즈 종료·정리 계약 또는 bundle 재생성의 별도 검토 대상이 아니어서 재리뷰하지 않았다."
       },
       {
         "path": "skills/issue-start/scripts/issue-settings.mjs",
-        "reason": "9793a674 리뷰 이후 변경 없음(git diff 로 확인). 이번에는 내용을 다시 읽지 않았다"
+        "reason": "9c1237cd의 독립 리뷰 기록과 비교했고 560b64cd까지 이 경로의 추적 내용 변경이 없다. 이번 문서의 릴리즈 종료·정리 계약 또는 bundle 재생성의 별도 검토 대상이 아니어서 재리뷰하지 않았다."
       },
       {
         "path": "skills/issue-start/scripts/issue-tracker.mjs",
-        "reason": "9793a674 리뷰 이후 변경 없음(git diff 로 확인). 이번에는 내용을 다시 읽지 않았다"
+        "reason": "9c1237cd의 독립 리뷰 기록과 비교했고 560b64cd까지 이 경로의 추적 내용 변경이 없다. 이번 문서의 릴리즈 종료·정리 계약 또는 bundle 재생성의 별도 검토 대상이 아니어서 재리뷰하지 않았다."
       },
       {
         "path": "skills/issue-version/scripts/issue-exec.mjs",
-        "reason": "9793a674 리뷰 이후 변경 없음(git diff 로 확인). 이번에는 내용을 다시 읽지 않았다"
+        "reason": "9c1237cd의 독립 리뷰 기록과 비교했고 560b64cd까지 이 경로의 추적 내용 변경이 없다. 이번 문서의 릴리즈 종료·정리 계약 또는 bundle 재생성의 별도 검토 대상이 아니어서 재리뷰하지 않았다."
       },
       {
         "path": "skills/issue-version/scripts/issue-settings.mjs",
-        "reason": "9793a674 리뷰 이후 변경 없음(git diff 로 확인). 이번에는 내용을 다시 읽지 않았다"
+        "reason": "9c1237cd의 독립 리뷰 기록과 비교했고 560b64cd까지 이 경로의 추적 내용 변경이 없다. 이번 문서의 릴리즈 종료·정리 계약 또는 bundle 재생성의 별도 검토 대상이 아니어서 재리뷰하지 않았다."
       },
       {
         "path": "tools/shared/issue-exec.mjs",
-        "reason": "9793a674 리뷰 이후 변경 없음(git diff 로 확인). 이번에는 내용을 다시 읽지 않았다"
+        "reason": "9c1237cd의 독립 리뷰 기록과 비교했고 560b64cd까지 이 경로의 추적 내용 변경이 없다. 이번 문서의 릴리즈 종료·정리 계약 또는 bundle 재생성의 별도 검토 대상이 아니어서 재리뷰하지 않았다."
       },
       {
         "path": "tools/shared/issue-settings.mjs",
-        "reason": "9793a674 리뷰 이후 변경 없음(git diff 로 확인). 이번에는 내용을 다시 읽지 않았다"
+        "reason": "9c1237cd의 독립 리뷰 기록과 비교했고 560b64cd까지 이 경로의 추적 내용 변경이 없다. 이번 문서의 릴리즈 종료·정리 계약 또는 bundle 재생성의 별도 검토 대상이 아니어서 재리뷰하지 않았다."
       },
       {
         "path": "tools/shared/issue-settings.test.mjs",
-        "reason": "9793a674 리뷰 이후 변경 없음(git diff 로 확인). 이번에는 내용을 다시 읽지 않았다"
+        "reason": "9c1237cd의 독립 리뷰 기록과 비교했고 560b64cd까지 이 경로의 추적 내용 변경이 없다. 이번 문서의 릴리즈 종료·정리 계약 또는 bundle 재생성의 별도 검토 대상이 아니어서 재리뷰하지 않았다."
       },
       {
         "path": "tools/shared/issue-tracker.mjs",
-        "reason": "9793a674 리뷰 이후 변경 없음(git diff 로 확인). 이번에는 내용을 다시 읽지 않았다"
+        "reason": "9c1237cd의 독립 리뷰 기록과 비교했고 560b64cd까지 이 경로의 추적 내용 변경이 없다. 이번 문서의 릴리즈 종료·정리 계약 또는 bundle 재생성의 별도 검토 대상이 아니어서 재리뷰하지 않았다."
       }
     ]
   },
@@ -127,7 +115,7 @@
       "end_line": 945,
       "category": "bug",
       "severity": "low",
-      "content": "9793a674 리뷰에서 이월한 지적이며 이번에 다시 재현했다. 릴리즈가 초안이거나 조회하지 못했을 때 태그를 남기고 멈추는 것은 맞지만, 릴리즈가 실제로 없었을 때 옵션 없는 흐름으로는 이어 갈 수 없다. release create 와 release view 가 모두 실패한 뒤 release v0.3.3 을 다시 부르면 \"태그 v0.3.3 가 이미 있다\" 로 막히고, current 는 DRIFT_DIRECTION=none, plan patch 는 0.3.4 를 낸다. 그래서 SKILL.md 대로 다시 부르면 v0.3.3 릴리즈를 건너뛴다. run patch --until release 는 같은 상태에서 v0.3.3 릴리즈를 정상으로 잇는다. 안내문에 릴리즈가 없으면 run <level> --until release 로 잇는다고 적어야 한다. SKILL.md 의 실패 시 되돌리는 범위 표(\"릴리즈 생성 실패 → 원격 태그와 로컬 태그를 모두 지운다\")에도 태그를 남기는 이 두 경우가 빠져 있다."
+      "content": "기존 9c1237cd 리뷰에서 이월. 고정 대상에서 해당 코드가 동일함을 확인했고 이번에는 재실행하지 않았다. 9793a674 리뷰에서 이월한 지적이며 이번에 다시 재현했다. 릴리즈가 초안이거나 조회하지 못했을 때 태그를 남기고 멈추는 것은 맞지만, 릴리즈가 실제로 없었을 때 옵션 없는 흐름으로는 이어 갈 수 없다. release create 와 release view 가 모두 실패한 뒤 release v0.3.3 을 다시 부르면 \"태그 v0.3.3 가 이미 있다\" 로 막히고, current 는 DRIFT_DIRECTION=none, plan patch 는 0.3.4 를 낸다. 그래서 SKILL.md 대로 다시 부르면 v0.3.3 릴리즈를 건너뛴다. run patch --until release 는 같은 상태에서 v0.3.3 릴리즈를 정상으로 잇는다. 안내문에 릴리즈가 없으면 run <level> --until release 로 잇는다고 적어야 한다. SKILL.md 의 실패 시 되돌리는 범위 표(\"릴리즈 생성 실패 → 원격 태그와 로컬 태그를 모두 지운다\")에도 태그를 남기는 이 두 경우가 빠져 있다."
     },
     {
       "path": "skills/issue-version/scripts/issue-version-run.mjs",
@@ -135,7 +123,7 @@
       "end_line": 596,
       "category": "documentation",
       "severity": "low",
-      "content": "9793a674 리뷰에서 이월한 지적이며 이번에 다시 재현했다. 이 VERSION_DRIFT 는 until-release.md 60행의 안내와 맞지 않는다. 문서는 SKILL.md 의 DRIFT_DIRECTION 표를 따르라고 하는데, 이 경우(남은 release/v0.3.3 브랜치에서 호출, origin 은 0.4.0)에 current 는 files-ahead 와 RELEASE_READY=1 을 내고 표는 묻지 말고 2단계(태그·릴리즈)로 가라고 한다. 코드가 출력하는 안내(기본 브랜치를 최신으로 맞추고 거기서 다시 부른다)와 다르다. 별도 코드로 나누거나 문서에 이 경우를 적는다."
+      "content": "기존 9c1237cd 리뷰에서 이월. 고정 대상에서 해당 코드가 동일함을 확인했고 이번에는 재실행하지 않았다. 9793a674 리뷰에서 이월한 지적이며 이번에 다시 재현했다. 이 VERSION_DRIFT 는 until-release.md 60행의 안내와 맞지 않는다. 문서는 SKILL.md 의 DRIFT_DIRECTION 표를 따르라고 하는데, 이 경우(남은 release/v0.3.3 브랜치에서 호출, origin 은 0.4.0)에 current 는 files-ahead 와 RELEASE_READY=1 을 내고 표는 묻지 말고 2단계(태그·릴리즈)로 가라고 한다. 코드가 출력하는 안내(기본 브랜치를 최신으로 맞추고 거기서 다시 부른다)와 다르다. 별도 코드로 나누거나 문서에 이 경우를 적는다."
     },
     {
       "path": "skills/issue-version/scripts/issue-version-run.mjs",
@@ -143,7 +131,7 @@
       "end_line": 474,
       "category": "style",
       "severity": "low",
-      "content": "9793a674 리뷰에서 이월한 지적이다. 중첩 삼항 연산자를 쓴다(removed ? … : remote ? … : …). 규칙 \"Nested ternary expressions are not allowed\" 에 어긋난다. 남긴 이유를 먼저 변수로 정하면 된다."
+      "content": "기존 9c1237cd 리뷰에서 이월. 고정 대상에서 해당 코드가 동일함을 확인했고 이번에는 재실행하지 않았다. 9793a674 리뷰에서 이월한 지적이다. 중첩 삼항 연산자를 쓴다(removed ? … : remote ? … : …). 규칙 \"Nested ternary expressions are not allowed\" 에 어긋난다. 남긴 이유를 먼저 변수로 정하면 된다."
     },
     {
       "path": "skills/issue-version/scripts/issue-version-run.mjs",
@@ -151,7 +139,7 @@
       "end_line": 21,
       "category": "maintainability",
       "severity": "low",
-      "content": "import 한 collectVersionState 를 이 파일에서 한 번도 쓰지 않는다. 버전 상태는 resolveCurrent 로 읽는다. 규칙의 Dead Code(선언만 하고 읽지 않는 이름)에 해당하므로 import 목록에서 뺀다. 9793a674 에도 있던 코드이고 이번 수정이 만든 것은 아니다."
+      "content": "기존 9c1237cd 리뷰에서 이월. 고정 대상에서 해당 코드가 동일함을 확인했고 이번에는 재실행하지 않았다. import 한 collectVersionState 를 이 파일에서 한 번도 쓰지 않는다. 버전 상태는 resolveCurrent 로 읽는다. 규칙의 Dead Code(선언만 하고 읽지 않는 이름)에 해당하므로 import 목록에서 뺀다. 9793a674 에도 있던 코드이고 이번 수정이 만든 것은 아니다."
     }
   ]
 }
