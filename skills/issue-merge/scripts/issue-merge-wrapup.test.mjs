@@ -415,7 +415,7 @@ test('sync-base: 로컬 커밋이 바꾼 링크를 작업 트리에서만 되돌
   const r = w.cli('sync-base');
   assert.equal(readlinkSync(at), 'primary.conf');
   assert.deepEqual([r.json.ok, r.json.discarded, r.json.kept, r.json.unrestored], [true, [], ['current.conf'], undefined], r.stderr);
-  assert.match(r.stderr, /실행 전 상태로 되돌린 파일: current\.conf/);
+  assert.match(r.stderr, /실행 전 상태로 남긴 파일: current\.conf/);
   assert.equal(w.git(w.repo, 'status', '--porcelain'), 'M current.conf');
   assert.equal(w.git(w.repo, 'merge-base', 'HEAD', 'origin/main'), head);
 });
@@ -824,6 +824,10 @@ const meanwhile = (command, more = () => {}) => (w) => {
 };
 
 test('sync-base #632: 실행하는 사이 사용자가 stage 하거나 브랜치를 바꾸면 그 파일을 지우지 않고 멈춘다', (t) => {
+  {
+    const { r, repo, git } = diverged(t, meanwhile('git add -N work.txt', ({ mine }) => mine('work.txt', 'mine\n')));
+    assert.deepEqual([r.json.ok, readFileSync(path.join(repo, 'work.txt'), 'utf8'), git(repo, 'status', '--porcelain')], [true, 'mine\n', 'A work.txt'], r.stderr);
+  }
   for (const [command, status] of [['git add work.txt', 'A  work.txt'], ['echo edited > b.txt; git add b.txt', 'M  b.txt\n?? work.txt'], ['git switch -qc other', '?? work.txt']]) {
     const { r, repo, git, before } = diverged(t, meanwhile(command, ({ mine }) => mine('work.txt', 'mine\n')));
     assert.deepEqual([r.json.ok, r.json.skipped], [false, 'error'], `${command}: ${r.stderr}`);
@@ -843,10 +847,15 @@ test('sync-base #632: 되돌릴 때 그사이 사용자가 고치거나 만든 �
     return existsSync(at) ? readFileSync(at, 'utf8') : null;
   });
   {
-    // 확인한 뒤 옮기기 직전에 저장했다. git 은 아무것도 쓰지 않고 거부한다.
-    const { r, repo } = diverged(t, ({ repo: at }) => writeFileSync(path.join(at, '.git', 'hooks', 'reference-transaction'), '#!/bin/sh\n[ "$1" = prepared ] && grep -q refs/heads/main && echo mine > b.txt\nexit 0\n', { mode: 0o755 }));
+    // 확인한 뒤 옮기기 직전에 저장했다. git 은 아무것도 쓰지 않고 거부한다. 무시 대상인 sub/new.txt 의 내용은 받아올 파일의 앞부분과 같다.
+    const { r, repo } = diverged(t, ({ repo: at, mine }) => {
+      writeFileSync(path.join(at, '.git', 'info', 'exclude'), 'sub/\n');
+      mkdirSync(path.join(at, 'sub'));
+      mine('sub/new.txt', 'mer');
+      writeFileSync(path.join(at, '.git', 'hooks', 'reference-transaction'), '#!/bin/sh\n[ "$1" = prepared ] && grep -q refs/heads/main && echo mine > b.txt\nexit 0\n', { mode: 0o755 });
+    });
     assert.deepEqual([r.json.ok, r.json.skipped, r.json.unrestored], [false, 'error', ['b.txt']], r.stderr);
-    assert.deepEqual(text(repo), ['base\n', 'mine\n', null, null, null]);
+    assert.deepEqual(text(repo), ['base\n', 'mine\n', null, 'mer', null]);
   }
   {
     // git 이 b.txt 와 link.txt 까지 쓴 뒤 sub/new.txt 에서 막히기 전에 저장했다.
@@ -856,24 +865,44 @@ test('sync-base #632: 되돌릴 때 그사이 사용자가 고치거나 만든 �
   }
 });
 
-test('sync-base #632: 쓰다 만 파일, 서브모듈로 바꾼 파일, 필터가 실패한 파일 뒤에 있는 파일도 되돌린다', (t) => {
+test('sync-base #632: 쓰다 만 파일, 종류가 바뀐 파일, 필터가 실패한 파일 뒤에 있는 파일도 되돌린다', (t) => {
   // b.txt 는 옛 내용도 checkout 하지 못한다. a.txt 는 공간이 모자랄 때처럼 쓰다 만 상태로 만든다.
   const { r, before, snapshot, repo } = diverged(t, ({ repo: at, other, git }) => {
     const push = (files, submodule) => {
-      for (const [file, value] of Object.entries(files)) if (value) writeFileSync(path.join(other, file), value); else rmSync(path.join(other, file));
+      for (const [file, value] of Object.entries(files)) {
+        rmSync(path.join(other, file), { recursive: true, force: true });
+        if (value === null) continue;
+        mkdirSync(path.dirname(path.join(other, file)), { recursive: true });
+        writeFileSync(path.join(other, file), value);
+      }
       git(other, 'add', '-A');
       if (submodule) git(other, 'update-index', '--add', '--cacheinfo', `160000,${OTHER},${submodule}`);
       git(other, 'commit', '-qm', 'more');
       git(other, 'push', '-q', 'origin', 'main');
     };
-    push({ aa: 'aa\n', 'z.txt': 'z\n' });
+    push({ aa: 'aa\n', 'ad/x': 'x\n', ax: 'x\n', 'z.txt': 'z\n' });
     git(at, 'pull', '-q');
-    push({ 'a.txt': 'again\n', aa: null, 'b.txt': 'again\n', 'z.txt': null }, 'aa');
+    push({ '.gitattributes': 'ax text eol=crlf\n', 'a.txt': 'again\n', 'a/new/x': 'x\n', aa: null, ad: 'file\n', ax: 'again\n', 'b.txt': 'again\n', 'z.txt': null }, 'aa');
     failOn(at, 'b.txt', '[ -e .git/once ] || printf ag > a.txt; : > .git/once');
   });
   assert.deepEqual([r.json.ok, r.json.skipped, r.json.unrestored], [false, 'error', ['b.txt']], r.stderr);
-  assert.equal(existsSync(path.join(repo, 'b.txt')), false);
-  assert.deepEqual([before.status, snapshot().status], ['', 'D b.txt']);
+  assert.deepEqual([before.status, snapshot().status, existsSync(path.join(repo, 'a'))], ['', 'D b.txt', false]);
+});
+
+test('sync-base #632: 추적하는 파일을 아무도 건드리지 않았으면 옛 트리나 전에 죽은 git 의 lock 때문에 멈추지 않는다', (t) => {
+  const { r, repo, git } = diverged(t, ({ repo: at, env, git: g }) => {
+    // 옛 git 이 쓰던 100664 모드의 파일. index 에는 100644 로만 적혀 트리의 oid 가 달라진다.
+    const tree = (rows) => spawnSync('git', ['mktree'], { cwd: at, env, input: rows, encoding: 'utf8' }).stdout.trim();
+    const blob = g(at, 'rev-parse', 'HEAD:a.txt');
+    const root = tree(`${g(at, 'ls-tree', 'HEAD')}\n040000 tree ${tree(`100664 blob ${blob}\tf\n`)}\told\n`);
+    g(at, 'reset', '-q', '--hard', g(at, 'commit-tree', '-p', 'HEAD', '-m', 'old', root));
+    g(at, 'update-index', '--force-remove', 'old/f');
+    g(at, 'update-index', '--add', '--cacheinfo', `100644,${blob},old/f`);
+    assert.notEqual(g(at, 'write-tree'), root);
+    writeFileSync(path.join(at, '.git', 'index.lock.lock'), '');
+  });
+  assert.equal(r.json.ok, true, r.stderr);
+  assert.deepEqual([git(repo, 'rev-list', '--count', 'HEAD..origin/main'), git(repo, 'status', '--porcelain')], ['0', '']);
 });
 
 test('sync-base #632: 브랜치까지 옮긴 뒤 index 를 제자리에 놓지 못하면 브랜치와 파일을 모두 되돌린다', (t) => {
@@ -917,6 +946,32 @@ test('sync-base #632: merge driver 가 작업 트리의 파일에 쓰거나 stdo
   }
 });
 
+test('sync-base #632: merge driver 가 도는 사이 사용자가 저장한 파일은 남기고, driver 가 남긴 파일은 알린다', (t) => {
+  for (const [driver, conflict, want] of [
+    ['echo saved > notes; git merge-file -q %A %O %B', false, [true, undefined, undefined]],
+    ['echo x > left; git merge-file -q %A %O %B', true, [false, 'conflict', ['left']]],
+  ]) {
+    const { r, repo } = diverged(t, ({ repo: at, other, git, mine }) => {
+      git(at, 'config', 'merge.lock.driver', driver);
+      writeFileSync(path.join(at, '.git', 'info', 'attributes'), 'lock merge=lock\n');
+      for (const file of ['lock', 'notes']) mine(file, lines(1).text);
+      git(at, 'add', 'lock', 'notes');
+      git(at, 'commit', '-qm', 'files');
+      git(other, 'pull', '-q', '--no-rebase', '--no-edit', at, 'main');
+      writeFileSync(path.join(other, 'lock'), lines('theirs').text);
+      git(other, 'commit', '-qam', 'lock');
+      git(other, 'push', '-q', 'origin', 'main');
+      for (const file of ['lock', 'notes']) mine(file, lines(1).text.replace('9', 'local'));
+      git(at, 'commit', '-qam', 'local');
+      if (!conflict) return;
+      mine('b.txt', 'local\n');
+      git(at, 'commit', '-qam', 'b');
+    });
+    assert.deepEqual([r.json.ok, r.json.skipped ?? undefined, r.json.unrestored], want, r.stderr);
+    if (!conflict) assert.equal(readFileSync(path.join(repo, 'notes'), 'utf8'), 'saved\n');
+  }
+});
+
 test('sync-base #632: 멈춰 있던 다른 브랜치의 rebase 와 다른 브랜치의 위치를 건드리지 않는다', (t) => {
   const w = world(t);
   const git = (...args) => w.git(w.repo, ...args);
@@ -945,7 +1000,7 @@ test('sync-base #632: 멈춰 있던 다른 브랜치의 rebase 와 다른 브랜
 });
 
 test('sync-base #632: 원격이 서브모듈이 든 폴더를 파일로 바꾸면 전처럼 최신화하고, 덮은 뒤에 막히면 서브모듈을 되돌리지 못했다고 알린다', (t) => {
-  for (const [sub, file, fail] of [['d/sub', 'd', false], ['d/sub', 'd', true], ['sub', 'sub', true]]) {
+  for (const [sub, file, fail, left] of [['d/sub', 'd', false], ['d/sub', 'd', true, 'd/sub/.git'], ['sub', 'sub', true, 'sub/.git'], ['sub', 'sub', true, 'sub/mine.c']]) {
     const w = world(t);
     const lib = path.join(w.tmp, 'lib');
     mkdirSync(lib);
@@ -964,11 +1019,30 @@ test('sync-base #632: 원격이 서브모듈이 든 폴더를 파일로 바꾸�
     w.git(w.other, 'push', '-q', 'origin', 'main');
     if (fail) failOn(w.repo, 'z');
     assert.ok(existsSync(path.join(w.repo, sub, '.git')));
+    if (left === 'sub/mine.c') {
+      // 받지 않은 서브모듈의 폴더에 넣어 둔 파일. git status 에는 나오지 않는다.
+      rmSync(path.join(w.repo, sub, '.git'));
+      writeFileSync(path.join(w.repo, left), 'mine\n');
+    }
     const r = w.cli('sync-base');
-    assert.deepEqual([r.json.ok, r.json.unrestored], fail ? [false, [`${sub}/.git`]] : [true, undefined], r.stderr);
+    assert.deepEqual([r.json.ok, r.json.unrestored], fail ? [false, [left]] : [true, undefined], r.stderr);
     if (fail) assert.deepEqual([w.git(w.repo, 'status', '--porcelain'), readdirSync(path.join(w.repo, sub))], ['', []]);
     else assert.equal(readFileSync(path.join(w.repo, file), 'utf8'), 'theirs\n');
   }
+});
+
+test('sync-base #632: 서브모듈 안의 수정은 원격이 그 서브모듈을 바꾸지 않으면 막지 않고, 남긴 파일로도 세지 않는다', (t) => {
+  const { r, repo, git } = diverged(t, ({ tmp, repo: at, git: g }) => {
+    const lib = path.join(tmp, 'lib');
+    mkdirSync(lib);
+    g(lib, 'init', '-q', '-b', 'main');
+    g(lib, 'commit', '-q', '--allow-empty', '-m', 'lib');
+    g(at, '-c', 'protocol.file.allow=always', 'submodule', '--quiet', 'add', lib, 'lib');
+    g(at, 'commit', '-qm', 'submodule');
+    writeFileSync(path.join(at, 'lib', 'mine.c'), 'mine\n');
+  });
+  assert.deepEqual([r.json.ok, r.json.kept, r.json.discarded], [true, undefined, []], r.stderr);
+  assert.deepEqual([git(repo, 'status', '--porcelain'), readFileSync(path.join(repo, 'lib', 'mine.c'), 'utf8')], ['M lib', 'mine\n']);
 });
 
 test('sync-base #632: 양쪽이 올린 서브모듈도 앞뒤 관계면 최신화하고, 물려받은 GIT_DIR 에 흔들리지 않는다', (t) => {
@@ -1083,12 +1157,12 @@ test('sync-base #632: 다시 얹은 커밋은 git rebase --fork-point 의 결과
 });
 
 test('sync-base #632: 다시 얹은 커밋에 commit.gpgSign 과 저장소별 신원을 적용하고 UTF-8 이 아닌 글과 메모도 옮긴다', (t) => {
-  for (const [sign, encoding, who] of [[false, '', '일터'], [true, '', '일터'], [false, 'EUC-KR', 'work']]) {
+  for (const [sign, header, encoding, who] of [[false, 'CP949', '', '일터'], [true, 'CP949', '', '일터'], [false, 'EUC-KR', 'EUC-KR', 'work'], [true, 'EUC-KR', 'EUC-KR', 'work']]) {
     const { r, repo, git } = diverged(t, ({ tmp, env, repo: at, git: g, mine }) => {
       mine('mine.txt', 'local\n');
       g(at, 'add', 'mine.txt');
       // 작성자와 메시지가 EUC-KR 의 "김" 인 커밋.
-      const commit = `tree ${g(at, 'write-tree')}\nparent ${g(at, 'rev-parse', 'HEAD')}\nauthor \xb1\xe8 <a@b> 1500000000 +0900\ncommitter t <t@t> 1500000000 +0900\nencoding EUC-KR\n\n\xb1\xe8\n`;
+      const commit = `tree ${g(at, 'write-tree')}\nparent ${g(at, 'rev-parse', 'HEAD')}\nauthor \xb1\xe8 <a@b> 1500000000 +0900\ncommitter t <t@t> 1500000000 +0900\nencoding ${header}\n\n\xb1\xe8\n`;
       const made = spawnSync('git', ['hash-object', '-t', 'commit', '-w', '--stdin'], { cwd: at, env, input: Buffer.from(commit, 'latin1'), encoding: 'utf8' });
       assert.equal(made.status, 0, made.stderr);
       g(at, 'update-ref', 'refs/heads/main', made.stdout.trim());
@@ -1102,8 +1176,26 @@ test('sync-base #632: 다시 얹은 커밋에 commit.gpgSign 과 저장소별 �
       writeFileSync(path.join(tmp, 'gpg.sh'), "#!/bin/sh\ncat > /dev/null\nprintf '\\n[GNUPG:] SIG_CREATED \\n' >&2\necho '-----BEGIN PGP SIGNATURE-----'\n", { mode: 0o755 });
     }, ['GIT_COMMITTER_NAME', 'GIT_COMMITTER_EMAIL', 'GIT_AUTHOR_NAME', 'GIT_AUTHOR_EMAIL']);
     assert.equal(r.json.ok, true, r.stderr);
-    assert.equal(git(repo, 'log', '-1', '--encoding=UTF-8', '--date=raw', '--format=%s / %an <%ae> %ad / %cn <%ce> / %e / %N'), `김 / 김 <a@b> 1500000000 +0900 / ${who} <me@work> / ${encoding} / 메모`);
+    assert.equal(git(repo, 'log', '-1', '--encoding=UTF-8', '--date=raw', '--format=%s / %an <%ae> %ad / %cn <%ce> / %e / %N'), `김 / 김 <a@b> 1500000000 +0900 / ${who} <me@work> / ${sign ? '' : encoding} / 메모`);
     assert.equal(/^gpgsig -----BEGIN PGP/m.test(git(repo, 'cat-file', 'commit', 'HEAD')), sign);
+  }
+});
+
+/** 작성자 줄을 그대로 적은 로컬 커밋을 만든다. git commit 으로는 만들 수 없는 것도 된다. */
+const authored = (author) => ({ repo, env, git, mine }) => {
+  mine('mine.txt', 'local\n');
+  git(repo, 'add', 'mine.txt');
+  const commit = `tree ${git(repo, 'write-tree')}\nparent ${git(repo, 'rev-parse', 'HEAD')}\nauthor ${author}\ncommitter t <t@t> 1500000000 +0000\n\nlocal\n`;
+  const made = spawnSync('git', ['hash-object', '-t', 'commit', '-w', '--literally', '--stdin'], { cwd: repo, env, input: commit, encoding: 'utf8' });
+  git(repo, 'update-ref', 'refs/heads/main', made.stdout.trim());
+};
+
+test('sync-base #632: git 이 새로 만들어 주지 않는 작성자 줄도 그대로 옮긴다', (t) => {
+  for (const author of ['"따옴표" <a@b> 1500000000 -0000', 't <t@t> 1500000000 +051800']) {
+    const { r, repo, git } = diverged(t, authored(author));
+    assert.equal(r.json.ok, true, r.stderr);
+    assert.match(git(repo, 'cat-file', 'commit', 'HEAD'), new RegExp(`^author ${author.replace('+', '\\+')}$`, 'm'));
+    assert.equal(git(repo, 'rev-list', '--count', 'HEAD..origin/main'), '0');
   }
 });
 
@@ -1135,6 +1227,12 @@ test('sync-base #632: 다시 얹을 수 없는 상태면 바꾸지 않고 이유
       assert.ok(existsSync(path.join(repo, '.git/rebase-apply/applying')));
       git(repo, 'reset', '-q', '--hard', 'HEAD^');
     }, /git am/],
+    '서명하면 작성자 이름의 따옴표가 떨어짐': [(w) => {
+      authored('"따옴표" <a@b> 1500000000 +0000')(w);
+      w.git(w.repo, 'config', 'commit.gpgSign', 'true');
+      w.git(w.repo, 'config', 'gpg.program', path.join(w.tmp, 'gpg.sh'));
+      writeFileSync(path.join(w.tmp, 'gpg.sh'), "#!/bin/sh\ncat > /dev/null\nprintf '\\n[GNUPG:] SIG_CREATED \\n' >&2\necho '-----BEGIN PGP SIGNATURE-----'\n", { mode: 0o755 });
+    }, /작성자/],
     'rebase.rebaseMerges 와 로컬 merge 커밋': [({ repo, git, mine }) => {
       git(repo, 'switch', '-qc', 'side');
       mine('side.txt', 'x\n');
@@ -1142,7 +1240,7 @@ test('sync-base #632: 다시 얹을 수 없는 상태면 바꾸지 않고 이유
       git(repo, 'commit', '-qm', 'side');
       git(repo, 'switch', '-q', 'main');
       git(repo, 'merge', '-q', '--no-ff', '--no-edit', 'side');
-      git(repo, 'config', 'rebase.rebaseMerges', 'true');
+      writeFileSync(path.join(repo, '.git', 'config'), '[rebase]\n\trebaseMerges\n', { flag: 'a' }); // 값이 없으면 true 다
     }, /rebase\.rebaseMerges/],
   };
   for (const [name, [local, reason]] of Object.entries(cases)) {
