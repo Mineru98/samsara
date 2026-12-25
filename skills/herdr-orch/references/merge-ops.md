@@ -94,3 +94,13 @@ merge tab 도 `start-tab.sh` 의 출력 상태·exit 로 기동 결과를 가린
 
 - merge tab 이 끝나면(전부·일부 merge, 중단, 사다리 교체 모두) 먼저 `schedule` 을 다시 돌려 merge 된 항목을 반영하고, 작업 저장소에서 `node <herdr-orch 스킬 폴더 절대 경로>/../issue-merge/scripts/issue-merge.mjs schedule release --base <b> --owned <맡은 이슈들>` 로 아직 넘긴 상태(`analyzing`~`awaiting-approval`, 넘긴 뒤의 `merging`)인 이 오케스트레이터의 항목만 되돌린 뒤 다시 판정한다. 출력의 `busy` 는 merge 프로세스가 아직 도는 항목이니 잠시 뒤 다시 release 한다. 3회를 넘기면 `failed` 로 멈추니 사용자에게 알린다.
 - issue-merge 3단계 질문에 답하면 `schedule mark --base <b> --pr <PR> --status preflight`, 6단계 일괄 승인 질문에 답하기 전에는 `--status awaiting-approval` 로 남긴다. merge 실행 뒤 상태는 Journal 에서 계산되므로 따로 남기지 않는다.
+
+## 배치 종료 정리
+
+맡은 이슈가 모두 닫혔거나 배치를 끝내기로 했으면, 마지막 `schedule` 뒤에 메인 체크아웃에서 한 번 실행한다. 밖에서 merge 된 배치 이슈의 워크트리도 여기서 정리된다.
+
+```bash
+node <herdr-orch 스킬 폴더 절대 경로>/../issue-merge/scripts/issue-merge.mjs cleanup-merged <배치 이슈 번호들>
+```
+
+배치 이슈 번호를 반드시 붙인다. 번호를 빼면 맡지 않은 이슈의 워크트리까지 정리한다. 출력 표를 사용자에게 알리고, `남김`·`실패` 는 사유를 함께 적는다. 판정 규칙은 issue-merge `references/verify-and-close.md` 6절에 있다.

@@ -167,7 +167,7 @@ test('잘못된 값·읽지 못한 파일·빠진 값은 받은 값을 담은 �
   ]) {
     const r = run('node', [merge, ...args]);
     assert.equal(r.status, 2, args.join(' '));
-    assert.equal(r.stderr.split('\n').slice(0, 3).join('\n'), `✗ ${cause}\n\n사용법: node issue-merge.mjs <inventory|base-tree|plan-dir|preflight|resolve|resolver|ci|approve|merge|close|unblocked|deps|candidates|schedule|status|cleanup|phase> [options]`, args.join(' '));
+    assert.equal(r.stderr.split('\n').slice(0, 3).join('\n'), `✗ ${cause}\n\n사용법: node issue-merge.mjs <inventory|base-tree|plan-dir|preflight|resolve|resolver|ci|approve|merge|close|unblocked|deps|candidates|schedule|status|cleanup|cleanup-merged|phase> [options]`, args.join(' '));
   }
 
   for (const sub of ['worktree', 'fetch']) {

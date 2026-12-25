@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "issue": 617,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "afd90cd4b6bd8e1fadb96bef7b034d81a3160a18",
+  "reviewedSha": "e7bc31ce724e9f4883b9aca01e6b3c8ee148a670",
+  "coverage": {
+    "total_files": 15,
+    "reviewed_files": 5,
+    "skipped_files": [
+      {
+        "path": "scripts/cli-usage.test.mjs",
+        "reason": "기존 원격 head 189d2264와 blob이 동일하여 이번 보정에서 변경되지 않음"
+      },
+      {
+        "path": "skills/issue-create/scripts/herdr-worktree.mjs",
+        "reason": "기존 원격 head 189d2264와 blob이 동일하여 이번 보정에서 변경되지 않음"
+      },
+      {
+        "path": "skills/issue-end/scripts/herdr-worktree.mjs",
+        "reason": "기존 원격 head 189d2264와 blob이 동일하여 이번 보정에서 변경되지 않음"
+      },
+      {
+        "path": "skills/issue-merge/scripts/herdr-worktree.mjs",
+        "reason": "기존 원격 head 189d2264와 blob이 동일하여 이번 보정에서 변경되지 않음"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-merge-cleanup.test.mjs",
+        "reason": "기존 원격 head 189d2264와 blob이 동일하여 이번 보정에서 변경되지 않음"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-merge-scheduler.mjs",
+        "reason": "기존 원격 head 189d2264와 blob이 동일하여 이번 보정에서 변경되지 않음"
+      },
+      {
+        "path": "skills/issue-merge/scripts/issue-merge.mjs",
+        "reason": "기존 원격 head 189d2264와 blob이 동일하여 이번 보정에서 변경되지 않음"
+      },
+      {
+        "path": "skills/issue-plan/scripts/herdr-worktree.mjs",
+        "reason": "기존 원격 head 189d2264와 blob이 동일하여 이번 보정에서 변경되지 않음"
+      },
+      {
+        "path": "skills/issue-start/scripts/herdr-worktree.mjs",
+        "reason": "기존 원격 head 189d2264와 blob이 동일하여 이번 보정에서 변경되지 않음"
+      },
+      {
+        "path": "tools/shared/herdr-worktree.mjs",
+        "reason": "기존 원격 head 189d2264와 blob이 동일하여 이번 보정에서 변경되지 않음"
+      }
+    ]
+  },
+  "findings": [
+    {
+      "path": "skills/issue-merge/scripts/issue-merge-sweep.mjs",
+      "start_line": 166,
+      "end_line": 168,
+      "severity": "medium",
+      "category": "bug",
+      "content": "무시된 하위 작업 트리의 `.git`이 base-tree 밖의 유효한 Git 메타데이터 디렉터리를 가리키는 심볼릭 링크면, 이 검사는 저장소로 세지 않습니다. 하위 작업 트리에 bare 표식도 없고 다른 보존 조건도 없으면 `cleanup-merged`가 해당 작업 트리와 등록용 링크를 강제 삭제합니다. 이 조건에서는 외부에 저장된 유일 커밋 자체는 남지만, 하위 작업 트리와 거기에만 있는 미커밋·미추적 파일은 유실될 수 있습니다. 링크 대상을 탐색하지 않아도 최상위가 아닌 `.git` 링크를 보존 표식으로 취급할 수 있습니다."
+    }
+  ]
+}
