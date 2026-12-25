@@ -4,8 +4,8 @@
   "mode": "delegate",
   "status": "reviewed",
   "base": "main",
-  "mergeBase": "1ae4571340eb7b992d515a43633b149ddc7e30af",
-  "reviewedSha": "8826510e529b8bad0eefaefd417ba6263419ddd0",
+  "mergeBase": "22c2be5eed3d4c283a1c45c38d1cafa944320435",
+  "reviewedSha": "3d6078dfd4ad97b14ca1c2f9bbc960566741cf0b",
   "coverage": {
     "total_files": 20,
     "reviewed_files": 20,
@@ -14,40 +14,48 @@
   "findings": [
     {
       "path": "skills/issue-merge/scripts/issue-merge-wrapup.mjs",
-      "start_line": 111,
-      "end_line": 111,
+      "start_line": 115,
+      "end_line": 115,
       "category": "bug",
       "severity": "medium",
-      "content": "BOX 의 `(.*)` 와 HEADING 의 `(.+?)` 는 U+2028·U+2029 와 단독 CR 을 넘지 못한다. 줄은 `\\r?\\n` 으로만 나누므로, 항목 글 중간에 U+2028 이 있으면 BOX 가 맞지 않아 체크 안 된 항목이 일반 글이 된다. 줄이 바뀌지 않아 cut(149행)도 걸리지 않는다. 가짜 gh 로 `- [x] 개발\\n- [ ] 운영<U+2028>배포` 인 Parent 에 close-parents 를 실행하니 닫혔다. U+2028 은 메신저나 문서에서 붙여 넣은 글에 섞일 수 있고 화면에서 알아보기 어렵다. 어느 제목 아래든 체크 안 된 항목은 남은 것으로 센다는 규칙에 어긋난다. 두 정규식에 s 플래그를 붙이면 된다."
+      "content": "BOX 의 `(.*)` 와 HEADING 의 `(.+?)` 는 U+2028·U+2029 와 단독 CR 을 넘지 못한다. 줄은 `\\r?\\n` 으로만 나누므로, 항목 글 중간에 U+2028 이 있으면 BOX 가 맞지 않아 체크 안 된 항목이 일반 글이 된다. 줄이 바뀌지 않아 cut(153행)도 걸리지 않는다. 가짜 gh 로 `- [x] 개발\\n- [ ] 운영<U+2028>배포` 인 Parent 에 close-parents 를 실행하니 닫혔다. U+2028 은 메신저나 문서에서 붙여 넣은 글에 섞일 수 있고 화면에서 알아보기 어렵다. 어느 제목 아래든 체크 안 된 항목은 남은 것으로 센다는 규칙에 어긋난다. 두 정규식에 s 플래그를 붙이면 된다."
     },
     {
       "path": "skills/issue-merge/scripts/issue-merge-wrapup.mjs",
-      "start_line": 108,
-      "end_line": 108,
+      "start_line": 112,
+      "end_line": 112,
       "category": "bug",
       "severity": "medium",
       "content": "HEADING 이 줄 첫 칸의 ATX 제목만 알아본다. 밑줄로 적은 제목(`완료 기준\\n---\\n- 운영 확인`)과 인용·목록 안의 제목(`> ## 완료 기준\\n> - 운영 확인`)은 화면에는 제목으로 보이지만 일반 글로 처리되어 openCriteria 가 [] 를 낸다. 가짜 gh 로 close-parents 를 실행하니 두 Parent 모두 닫혔다. 완료 기준 제목 아래에 체크박스가 없으면 끝났는지 알 수 없어 남긴다는 verify-and-close.md 의 설명과 다르다. 체크박스로 적은 기준은 제목과 상관없이 잡히므로 일반 글머리로 적은 본문에서만 생긴다. 이런 제목도 완료 기준 제목으로 보거나, 한계로 문서에 적는다."
     },
     {
+      "path": "tools/shared/issue-common.mjs",
+      "start_line": 1409,
+      "end_line": 1409,
+      "category": "bug",
+      "severity": "medium",
+      "content": "(PR 본문에 적기로 한 지적) blockingPaths 는 git status 에 나온 파일만 본다. ident·줄바꿈·clean 필터로 정규화한 결과가 HEAD 와 같은 로컬 수정을 git add 하면 status 가 비고, 원격이 같은 파일을 바꿨으면 바이트 비교 없이 덮어쓴다. 전부터 있던 동작이고 일반 git pull 도 같은 파일을 덮어쓴다."
+    },
+    {
       "path": "skills/issue-merge/scripts/issue-merge-wrapup.mjs",
-      "start_line": 149,
-      "end_line": 149,
+      "start_line": 153,
+      "end_line": 153,
       "category": "bug",
       "severity": "low",
       "content": "가려진 완료 기준 제목을 `!heading` 일 때만 센다. 제목 줄의 일부만 잘려 남은 글이 여전히 제목이면, 잘린 부분에 완료 기준이 있어도 세지 않는다. `## \\<!-- 완료 기준 -->\\n- 운영 확인`(역슬래시로 이스케이프한 `<!--`)은 화면에 완료 기준 제목으로 보이는데 relationMarkdown 은 `## \\` 만 남긴다. 가짜 gh 로 실행하니 Parent 가 닫혔다. 일부를 자른 줄은 원문으로 다시 보고 가려진 완료 기준 제목도 남은 것으로 센다는 규칙 B 와 다르다. 매우 드문 본문이다. `!heading` 대신 `!CRITERIA.test(heading?.[2] ?? '')` 로 보면 `## 완료 기준 <!-- 필수 -->` 테스트를 지키면서 잡을 수 있다."
     },
     {
       "path": "skills/issue-merge/scripts/issue-merge-wrapup.mjs",
-      "start_line": 161,
-      "end_line": 161,
+      "start_line": 165,
+      "end_line": 165,
       "category": "bug",
       "severity": "low",
       "content": "가려진 일반 제목은 제목으로 치지 않으므로 앞의 선행 이슈 구간(links)이 이어진다. `## 선행 이슈\\n- #41\\n  <!-- 메모\\n## 할 일\\n- a -->\\n- [ ] #42 운영 확인` 은 CommonMark 로는 목록 항목이 끝날 때 주석도 끝나 `할 일` 제목과 그 아래 체크 안 된 항목이 화면에 보인다. 코드는 그 항목을 선행 이슈 목록으로 보고 뺀다. 가짜 gh 로 실행하니 Parent 가 닫혔다. 규칙 B 의 \"그 밖의 가려진 제목은 제목으로 치지 않는다\" 를 그대로 구현한 결과라 구현 오류는 아니고 규칙에 남은 구멍이다. 드물다. 원문이 제목인 줄이 가려졌으면 links 만 false 로 바꾸면 남기는 쪽으로 기운다."
     },
     {
       "path": "skills/issue-merge/scripts/issue-merge-wrapup.mjs",
-      "start_line": 177,
-      "end_line": 182,
+      "start_line": 181,
+      "end_line": 186,
       "category": "bug",
       "severity": "low",
       "content": "체크박스가 없는 완료 기준 구간에서 줄 일부가 잘리고 잘린 쪽에 체크 안 된 항목이 있으면 같은 줄을 두 번 센다. `## 완료 기준\\n운영 <!-- - [ ] x -->` 의 결과는 `운영` 과 `운영 <!-- - [ ] x -->` 두 개다. plain 에는 잘린 글, hidden 에는 원문이 들어가 Set 으로 합쳐지지 않는다. 두 번 세지 않는다는 규칙 B 와 다르다. 어차피 남기는 본문이라 사유 문구만 중복된다. cut 인 줄은 plain 에 넣지 않으면 된다."
@@ -62,19 +70,51 @@
     },
     {
       "path": "tools/shared/issue-common.mjs",
-      "start_line": 1516,
-      "end_line": 1516,
+      "start_line": 1537,
+      "end_line": 1537,
       "category": "bug",
       "severity": "low",
       "content": "(PR 본문에 적기로 한 지적) restored 는 HEAD 가 전과 같은지만 본다. 치운 파일을 되돌리지 못해 unrestored 가 있어도 `restored: true` 로 나온다. cmdSyncBase 는 unrestored 를 함께 보므로 안내 문구는 맞지만 restored 만 읽는 호출자는 잘못 알 수 있다."
     },
     {
       "path": "skills/issue-merge/scripts/issue-merge-wrapup.mjs",
-      "start_line": 286,
-      "end_line": 287,
+      "start_line": 313,
+      "end_line": 314,
       "category": "style",
       "severity": "low",
       "content": "(PR 본문에 적기로 한 지적) openUnknown 이 중첩 삼항이다. rules 의 \"Nested ternary expressions are not allowed\" 에 어긋난다. 동작에는 문제가 없다."
+    },
+    {
+      "path": "skills/issue-merge/scripts/issue-merge-wrapup.mjs",
+      "start_line": 309,
+      "end_line": 344,
+      "category": "bug",
+      "severity": "low",
+      "content": "(PR 본문에 적기로 한 지적) 이슈 트래커는 확인받은 저장소에 고정하지만 PR 조회는 고정하지 않는다. 전체 PR 목록을 읽은 뒤 열린 PR 목록이나 readPr 를 부를 때 gh 기본 저장소가 바뀌면 다른 저장소의 PR 로 판정하고 그 merge 커밋을 코멘트에 적는다. 닫히는 이슈는 확인받은 이슈다."
+    },
+    {
+      "path": "tools/shared/issue-common.mjs",
+      "start_line": 1447,
+      "end_line": 1450,
+      "category": "bug",
+      "severity": "low",
+      "content": "(PR 본문에 적기로 한 지적) core.symlinks=false 저장소에서 링크를 checkout 한 그대로인 일반 파일이 dirty 로 막힌다. 파일은 그대로 남는다."
+    },
+    {
+      "path": "tools/shared/issue-common.mjs",
+      "start_line": 1447,
+      "end_line": 1447,
+      "category": "bug",
+      "severity": "low",
+      "content": "(PR 본문에 적기로 한 지적) ls-tree 가 경로 앞의 : 를 pathspec 문법으로 읽어, 저장소 최상위에서 이름이 : 로 시작하는 파일이 받아올 내용과 같아도 dirty 로 막힌다. 파일은 그대로 남는다."
+    },
+    {
+      "path": "skills/issue-merge/scripts/issue-merge-wrapup.test.mjs",
+      "start_line": 79,
+      "end_line": 79,
+      "category": "test",
+      "severity": "low",
+      "content": "(PR 본문에 적기로 한 지적) 가짜 gh 가 edit·comment·close 만 쓰기로 기록해, label create 나 gh api 쓰기가 다른 저장소로 가도 쓰기 0건 테스트가 통과한다. 리뷰 실험에서는 label create 까지 0건이었다."
     }
   ]
 }

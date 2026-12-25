@@ -75,7 +75,7 @@ const show = (title) => {
   for (const [n, i] of Object.entries(s.issues)) for (const c of i.comments) console.log(`#${n} 코멘트:\n${c.body.trim().replace(/^/gm, '  ')}`);
 };
 show('close --issue 10 직후');
-for (const args of [['sync-base'], ['close-parents', '10'], ['external-merged'], ['external-merged', '--close', '20:120']]) {
+for (const args of [['sync-base'], ['close-parents', '10'], ['external-merged'], ['external-merged', '--close', 'https://github.com/o/r/issues/20', 'https://github.com/o/r/pull/120']]) {
   const r = spawnSync(process.execPath, [script, ...args], { cwd: repo, env, encoding: 'utf8' });
   console.log(`\n$ issue-merge.mjs ${args.join(' ')}   (exit ${r.status})`);
   console.log(r.stderr.trim().split('\n').slice(0, r.status === 2 ? 1 : undefined).join('\n').replaceAll(tmp, '<tmp>'));
