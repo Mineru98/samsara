@@ -346,10 +346,12 @@ test('#354 워크트리 HEAD 가 원격 브랜치와 다르면(push 안 된 커�
   }
 });
 
-test('#354 squash merge 처럼 base 에 없는 로컬 브랜치를 남기면 reason 에 사유를 적는다', () => {
-  const t = setupRemote();
+test('#354 base 에도 merge 된 PR head 에도 없는 로컬 브랜치를 남기면 reason 에 사유를 적는다', () => {
+  const t = setupRemote({ prViewFails: true });
   try {
     sh(t.repo, 'git', 'reset', '-q', '--hard', 'origin/main');
+    t.deleteRemote();
+    t.approve();
     const r = t.runCleanup();
     assert.equal(r.worktreeRemoved, true);
     assert.equal(r.branchDeleted, false);
@@ -974,6 +976,7 @@ test('#616 원격 브랜치가 지워졌고 squash merge 라도 HEAD 가 merge �
     const r = t.runCleanup();
     assert.equal(r.worktreeRemoved, true);
     assert.equal(existsSync(t.wt), false);
+    assert.equal(r.branchDeleted, true, '#617 merge 된 PR head 가 담은 커밋이면 upstream 기록이 없어도 로컬 브랜치를 지운다');
   } finally {
     t.cleanup();
   }

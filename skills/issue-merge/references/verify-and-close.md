@@ -442,12 +442,35 @@ node <skill>/scripts/issue-merge.mjs base-tree --remove
 - 원격 브랜치 HEAD 가 merge 된 PR 의 head SHA 와 같다. merge 뒤 추가 push 가 있으면 남긴다.
 - `evidence/issue-*` 브랜치가 아니다.
 
-로컬 브랜치는 `git branch -d` 로 지운다. squash·rebase merge 처럼 base 에 그 커밋이 없어 git 이 거부하면, 남겨 둘 원격 브랜치가 같은 커밋을 담고 있을 때만 `-D` 로 지운다. 그 밖에는 브랜치가 남고, `branchDeleted: false` 와 함께 `reason` 에 사유가 실린다. `branchDeleted` 는 실행 뒤 브랜치가 실제로 없는지다(`--recover` 로 이어 받은 정리에서 이미 지워진 브랜치도 `true`).
+로컬 브랜치는 `git branch -d` 로 지운다. squash·rebase merge 처럼 base 에 그 커밋이 없어 git 이 거부하면, 남겨 둘 원격 브랜치가 같은 커밋을 담고 있거나 merge 된 PR 의 head 가 그 커밋을 담고 있음을 확인했을 때만 `-D` 로 지운다. 그 밖에는 브랜치가 남고, `branchDeleted: false` 와 함께 `reason` 에 사유가 실린다. `branchDeleted` 는 실행 뒤 브랜치가 실제로 없는지다(`--recover` 로 이어 받은 정리에서 이미 지워진 브랜치도 `true`).
 결과는 출력의 `remoteBranchDeleted` 와 `remoteBranchReason` 에 있다. 원격 삭제 실패(권한, 이미 삭제됨)는 `remoteBranchReason` 에 사유만 남기고 정리를 계속한다. exit code 는 바뀌지 않는다.
-워크트리가 실제로 제거된 뒤에만 그 워크트리에 연결된 herdr workspace 를 닫는다(`--recover` 포함). 대상은 pane 의 cwd 가 아니라 herdr 가 기록한 연결 워크트리 경로와 저장소로 찾으므로, 메인 체크아웃 workspace 와 그 안의 tab 은 닫지 않는다. 결과의 `herdrWorkspace` 는 `{ id, closed, reason }` 이다. idle·done 이 아닌 agent 가 있거나, workspace 를 하나로 특정하지 못하거나, `cleanup` 을 그 workspace 에서 실행했으면 닫지 않고 `reason` 과 stderr 로 알린다. 이 사유는 정리 보고에 올린다. herdr 가 없거나 서버가 꺼져 있거나 연결된 workspace 가 없으면 `null` 이다. 닫지 못해도 정리는 성공이다.
+워크트리가 실제로 제거된 뒤에만 그 워크트리에 연결된 herdr workspace 를 닫는다(`--recover` 포함). 대상은 pane 의 cwd 가 아니라 herdr 가 기록한 연결 워크트리 경로와 저장소로 찾으므로, 메인 체크아웃 workspace 와 그 안의 tab 은 닫지 않는다. 결과의 `herdrWorkspace` 는 `{ id, closed, reason }` 이다. idle·done 이 아닌 agent 가 있거나, workspace 를 하나로 특정하지 못하거나, `cleanup` 을 그 workspace 에서 실행했으면 닫지 않고 `reason` 과 stderr 로 알린다. 이 사유는 정리 보고에 올린다. herdr 가 없거나 서버가 꺼져 있거나 연결된 workspace 가 없으면 `null` 이다. 닫지 못해도 정리는 성공이다. 보는 것은 agent 상태뿐이라, 그 workspace 의 일반 셸에서 돌던 프로세스(개발 서버 등)는 함께 끝난다.
+폴더가 사라지고 등록만 남은 워크트리도 `cleanup` 이 같은 판정으로 받는다. dry-run 에 `missing: true` 가 붙고, `auto` 면 등록과 브랜치를 지운다. `auto` 가 아니면 승인으로도 지울 수 없고, 등록만 지우려면 아래 `cleanup-merged` 를 쓴다.
 제거 뒤 상태도 다시 확인해 함께 낸다. `verified` 는 워크트리가 git 목록과 디스크에서 모두 사라졌는지, `remainingFiles` 는 경로에 남은 항목, `evidencePreserved` 는 `evidence/issue-<n>`(로컬·원격)과 증거 URL 때문에 남긴 원격 브랜치가 제거 뒤에도 있는지다. `evidencePreserved: false` 면 정리 보고에 그대로 올린다. 워크트리의 gitignore 대상(`.issue/<번호>/` 사본 등)은 예전처럼 함께 지워지고, dry-run 의 `ignoredFiles` 에 목록이 있다. issue-end 가 남긴 untracked `.issue/<번호>/evidence/pr-body.md` 는 candidates·`issue-end context` 와 같은 규칙으로 작업 파일로 보고 미커밋 변경으로 세지 않는다. dry-run 의 `workFiles` 에 목록이 있고 워크트리와 함께 지워진다. 커밋 안 된 다른 증거는 그대로 미커밋 변경이다.
 
 자동으로 지운 워크트리·로컬 브랜치·원격 브랜치·base-tree 와 닫은 workspace 는 정리 뒤 목록으로 보고한다. 자동 진행을 끄려면 `~/.issue/settings.json` 에 `"merge": { "autoProceed": false }` 를 둔다. 그러면 예전처럼 전부 아래 질문으로 묻는다.
+
+### merge 된 워크트리 일괄 정리 — `cleanup-merged`
+
+이번 회차의 `cleanup` 과 `base-tree --remove` 가 끝나면 한 번 실행한다. 후보가 0개여서 회차를 끝낼 때도 실행한다. 웹이나 `gh pr merge` 로 merge 돼 이 스킬을 거치지 않은 워크트리를 여기서 치운다.
+
+```bash
+node <skill>/scripts/issue-merge.mjs cleanup-merged [<이슈 번호>...] --dry-run   # 목록만. 아무것도 바꾸지 않는다
+node <skill>/scripts/issue-merge.mjs cleanup-merged [<이슈 번호>...]
+```
+
+- 스킬이 이슈 번호를 인자로 받았으면 그 번호를 그대로 넘겨 그 이슈로 한정한다. 인자 없이 시작했으면 번호 없이 불러 전체를 본다.
+- 건마다 단건 `cleanup` 을 불러 같은 판정을 쓴다. `auto` 가 아닌 것은 묻지 않고 사유와 함께 남긴다. 다만 merge 뒤 같은 원격 브랜치에 추가 커밋이 있거나 원격·PR 을 읽지 못해 확인할 수 없으면, 단건과 달리 로컬도 남긴다.
+- 한 건이 실패해도 나머지를 계속한다. 결과 표는 stderr, JSON 은 stdout 이다. 실패가 있으면 exit 1 이다. 표를 정리 보고에 그대로 옮긴다.
+
+| 대상 | 처리 |
+| --- | --- |
+| PR 이 `MERGED` 인 워크트리 | 판정을 통과하면 워크트리·로컬 브랜치·원격 브랜치·herdr workspace 를 정리. 연결된 herdr workspace 나 그 워크트리를 작업 폴더로 쓰는 곳에 작업 중인 agent 가 있거나 herdr 상태를 읽지 못하면 워크트리도 남긴다. herdr 밖의 터미널은 알 수 없다 |
+| 폴더가 없는 등록 | PR 이 merge 됐고 판정을 통과하면 브랜치까지, 아니면 등록만 지우고 브랜치는 남긴다. 잠겼거나, 어느 브랜치에도 없는 커밋을 가리키거나, stage 된 변경이나 서브모듈 저장소가 등록에 남아 있으면 남긴다. 폴더를 `mv` 로 옮겼거나 디스크 연결이 끊긴 것도 폴더가 없는 것으로 보니, 다시 쓸 워크트리는 먼저 `git worktree repair` 나 `git worktree lock` 을 한다 |
+| 남은 `.issue/merge/base` | 번호로 한정해도 본다. 미커밋 변경, 어느 브랜치에도 없는 커밋, 서브모듈 저장소가 있거나, scheduler 에 끝나지 않은 merge(`recovery-required` 포함)가 있으면 남긴다. scheduler 를 거치지 않고 다른 세션이 직접 돌리는 `/issue-merge` 는 알 수 없으니, 그런 세션이 있으면 끝난 뒤 실행한다 |
+| `main`·`master`·`dev`·기본 브랜치·`release/*`·`evidence/issue-*`, PR 이 없거나 열린 것, 이슈 번호를 읽을 수 없는 것 | 건드리지 않고 목록에만 올린다 |
+
+`merge.autoProceed` 가 false 면 전부 남긴다.
 
 ### 지우지 않는 것
 

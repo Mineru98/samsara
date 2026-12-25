@@ -98,7 +98,7 @@ flowchart TD
     A[/"/issue-merge"/] --> B[base 전용 임시 워크트리 생성]
     B --> C[inventory: 워크트리·이슈·PR·증거]
     C --> C0{후보 0개?}
-    C0 -- 예 --> C1[제외 사유 보고 후 종료] --> Z
+    C0 -- 예 --> C1[cleanup-merged · 보고 후 종료] --> Z
     C0 -- 아니오 --> D[워크트리별 이슈 내용 확인]
     D --> E{증거로 해결 확인?}
     E -- 아니오 --> E1[후보에서 제외 · 사유 기록] --> F
@@ -244,7 +244,7 @@ node <skill>/scripts/issue-merge.mjs base-tree
 ```
 
 `.issue/merge/base/` 에 detached 워크트리가 생긴다. 이후 통합 작업은 전부 이 안에서 한다.
-이미 있으면 최신 `origin/<base>` 로 맞추기만 한다.
+이미 있으면 최신 `origin/<base>` 로 맞춘다.
 
 ## 1~2단계
 
@@ -252,9 +252,9 @@ node <skill>/scripts/issue-merge.mjs base-tree
 node <skill>/scripts/issue-merge.mjs inventory
 ```
 
-기본 브랜치보다 앞선 커밋이 없는 워크트리는 **자동으로 빠진다.** 합칠 변경이 없어 판단할 것도 없기 때문이다. 조용히 버리지 않고 `excluded` 에 사유와 함께 남으므로, 회차 보고에 한 줄로 남긴다.
+기본 브랜치보다 앞선 커밋이 없는 워크트리는 **자동으로 빠진다.** 합칠 변경이 없기 때문이다. `excluded` 의 사유를 회차 보고에 한 줄로 남긴다.
 
-`count` 가 0 이면 합칠 것이 없다. 그 사실과 제외 사유만 보고하고 끝낸다. 계획을 세우거나 서브에이전트를 띄우지 않는다.
+`count` 가 0 이거나 남은 후보의 PR 이 모두 `MERGED` 면 합칠 것이 없다. 계획·서브에이전트 없이 `cleanup-merged` 만 실행하고(`references/verify-and-close.md` 6절) 표와 제외 사유를 보고한 뒤 끝낸다.
 
 세부는 `references/inventory.md`.
 
@@ -284,7 +284,7 @@ node <skill>/scripts/issue-merge.mjs preflight --branch <브랜치> --onto <comm
 
 `references/verify-and-close.md` 를 따른다.
 
-`close` 는 이슈를 닫기 직전에 진행 상태 라벨을 `status:close` 로 교체한다(자동). 별도 호출이 필요 없다.
+`close` 는 이슈를 닫기 직전에 진행 상태 라벨을 `status:close` 로 자동 교체한다.
 
 ## 8단계
 

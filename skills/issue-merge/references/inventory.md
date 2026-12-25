@@ -179,6 +179,7 @@ fix/16-login-redirect  ↔  feat/21-search-filter   (src/shared/api.ts)
 
 - `issueState: CLOSED` 인데 워크트리가 남아 있으면 정리 대상이다. merge 하지 않고 넘긴다. 제거 여부는 `verify-and-close.md` 6절의 정리 질문에서 한 번에 묻는다. 여기서 따로 묻지 않는다.
 - `pr.state: MERGED` 면 이미 통합된 것이다. 워크트리 정리 대상으로만 넘긴다.
+- merge commit 방식으로 밖에서 merge 된 워크트리는 앞선 커밋이 없어 `excluded` 에 들어간다. 이것까지 포함한 정리는 `verify-and-close.md` 6절의 `cleanup-merged` 가 한다.
 - `pr: null` 인데 증거는 충분하면 `issue-end` 로 PR 을 먼저 만들라고 안내한다. 이 스킬이 PR 을 만들지는 않는다.
 
 ## 6. 사용자 확인
@@ -200,5 +201,5 @@ fix/16-login-redirect  ↔  feat/21-search-filter   (src/shared/api.ts)
 번호로 답해 주세요.
 ```
 
-**후보가 0개면 묻지 않는다.** 합칠 것이 없다는 뜻이므로 그 사실과 제외 사유를 보고하고 끝낸다. 없는 대상에 대해 계획을 세우거나 서브에이전트를 띄우지 않는다.
+**후보가 0개이거나 모두 이미 merge 됐으면 묻지 않는다.** 합칠 것이 없다는 뜻이므로 `cleanup-merged` 로 정리하고(0단계에서 만든 base-tree 도 치운다. 다른 세션이 쓰고 있을 수 있어 `base-tree --remove` 로 강제하지 않는다), 결과 표와 제외 사유를 보고한 뒤 끝낸다. 없는 대상에 대해 계획을 세우거나 서브에이전트를 띄우지 않는다.
 이때도 보고 끝에 `현재 단계 — issue-merge 3단계(증거 기반 해결 여부 판정 → merge 후보 확정) · 후보 0건으로 종료` 를 남긴다.

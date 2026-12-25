@@ -27,6 +27,8 @@ node <플러그인>/skills/issue-start/scripts/issue-start.mjs progress --versio
 
 **워크트리 정리가 끊긴 경우.** 아래의 `issue-merge.mjs` 는 `node <플러그인>/skills/issue-merge/scripts/issue-merge.mjs` 를 줄여 쓴 것입니다. 워크트리가 남아 있으면 `issue-merge.mjs cleanup --worktree <경로> --branch <브랜치> --dry-run` 으로 상태를 확인합니다. 워크트리만 지워지고 브랜치 정리가 남았다면 `--dry-run` 은 워크트리를 찾지 못해 실패합니다. 이때는 남은 브랜치를 확인하고 승인한 뒤, 같은 `--worktree`·`--branch` 에 `--recover` 를 붙여 브랜치 정리를 이어서 합니다.
 
+**merge 된 워크트리가 쌓인 경우.** `issue-merge.mjs cleanup-merged --dry-run` 으로 목록을 보고, `--dry-run` 을 빼면 정리합니다. 웹이나 `gh pr merge` 로 merge 한 워크트리, 폴더가 사라진 등록, 남은 `.issue/merge/base` 를 함께 정리하고 나머지는 사유와 함께 남깁니다. 이슈 번호를 주면 그 이슈만 봅니다([일괄 정리](../skills/issue-merge/references/verify-and-close.md)).
+
 **merge·close 가 끊긴 경우.** `issue-merge.mjs schedule --base <base>` 가 Journal 과 원격 PR 상태로 다시 계산합니다. 원격 상태가 정본입니다.
 
 **merge 뒤 통합 테스트가 실패한 경우.** 이슈는 닫지 않습니다. `issue-merge.mjs close --issue <번호> --integration failed` 로 실패를 기록하면 scheduler 가 `recovery-required` 를 표시합니다. 복구해서 통합 테스트를 다시 통과하면 `--integration passed` 로 이슈를 닫습니다. 절차는 [통합 검증과 이슈 close](../skills/issue-merge/references/verify-and-close.md) 에 있습니다.
