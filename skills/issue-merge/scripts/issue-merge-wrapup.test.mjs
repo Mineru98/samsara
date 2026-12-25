@@ -512,11 +512,46 @@ test('sync-base: 디렉터리를 바꿔 둔 링크는 지우지 않고 dirty 로
   assert.equal(w.git(w.repo, 'rev-parse', 'HEAD'), w.head);
 });
 
-test('sync-base: 이름에 공백이 있거나 한글인 같은 파일도 최신화한다', (t) => {
-  const same = (put) => { put('e/a b.txt', 'merged\n'); put('e/증거.txt', 'merged\n'); };
-  const w = staged(t, { base: (put) => put('c', 'base\n'), remote: same, mine: same });
-  assert.deepEqual([w.r.json.ok, w.r.json.discarded.sort()], [true, ['e/a b.txt', 'e/증거.txt']], w.r.stderr);
-  assert.equal(w.git(w.repo, 'status', '--porcelain'), '');
+test('sync-base: 증거 미러와 같은 파일은 이름과 상관없이 최신화하고, 겹치지 않는 파일과 중첩 저장소는 막지 않는다', (t) => {
+  const files = ['.gitignore', '.issue/7/evidence/report.md', 'e/a b.txt', 'e/증거.txt', 'e/"인용" \'b\'.txt'];
+  const same = (put) => files.forEach((file) => put(file, 'merged\n'));
+  const w = staged(t, {
+    base: (put) => { put('old name.txt', '1\n2\n3\n'); put('gone.txt', 'base\n'); put('c', 'base\n'); },
+    // 원격은 증거를 올리면서 파일 하나의 이름을 바꾸고 하나를 지웠다. 로컬 커밋도 이름을 바꿨다.
+    remote: (put) => { same(put); put('old name.txt', null); put('new name.txt', '1\n2\n3\n'); put('gone.txt', null); },
+    local: [(put) => { put('c', null); put('c 2', 'base\n'); }],
+    mine: (put, { repo, git }) => {
+      same(put);
+      put('메모 1.txt', 'mine\n');
+      put('nested/x', 'mine\n');
+      git(repo, 'init', '-q', 'nested');
+    },
+  });
+  assert.deepEqual([w.r.json.ok, w.r.json.discarded.sort(), w.r.json.kept, w.r.json.unrestored], [true, files.sort(), undefined, undefined], w.r.stderr);
+  assert.equal(w.git(w.repo, 'rev-list', '--count', 'HEAD..origin/main'), '0');
+  assert.equal(w.git(w.repo, '-c', 'core.quotePath=false', 'status', '--porcelain'), '?? nested/\n?? "메모 1.txt"');
+  assert.deepEqual(['new name.txt', 'old name.txt', 'gone.txt', 'c 2', 'c'].map((file) => existsSync(path.join(w.repo, file))), [true, false, false, true, false]);
+  for (const file of ['nested/x', '메모 1.txt']) assert.equal(readFileSync(path.join(w.repo, file), 'utf8'), 'mine\n', file);
+});
+
+test('sync-base: 이름을 바꾸거나 지운 미커밋 변경은 dirty 로 멈추고 그대로 둔다', (t) => {
+  const cases = {
+    '이름 바꿈': [['a 1', 'b 1'], ({ repo, git }) => git(repo, 'mv', 'a 1', 'b 1')],
+    지움: [['a 1'], (_, put) => put('a 1', null)],
+    '지우고 stage': [['a 1'], ({ repo, git }) => git(repo, 'rm', '-q', 'a 1')],
+  };
+  for (const [name, [dirty, change]] of Object.entries(cases)) {
+    let before;
+    const status = ({ repo, git }) => git(repo, 'status', '--porcelain');
+    const w = staged(t, {
+      base: (put) => put('a 1', 'base\n'),
+      remote: (put) => put('c', 'merged\n'),
+      mine: (put, world) => { change(world, put); before = status(world); },
+    });
+    assert.deepEqual([w.r.json.ok, w.r.json.skipped, w.r.json.dirtyPaths.sort()], [false, 'dirty', dirty], `${name}: ${w.r.stderr}`);
+    assert.equal(status(w), before, name);
+    assert.equal(w.git(w.repo, 'rev-parse', 'HEAD'), w.head, name);
+  }
 });
 
 /*
