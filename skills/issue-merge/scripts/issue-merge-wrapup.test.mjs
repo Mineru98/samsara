@@ -2,7 +2,7 @@ import '../../../tests/isolate-git-env.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import {
-  chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, realpathSync, rmSync, symlinkSync, writeFileSync,
+  chmodSync, existsSync, linkSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, realpathSync, rmSync, symlinkSync, writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -53,6 +53,7 @@ function world(t) {
   const save = () => writeFileSync(file, JSON.stringify(state));
   const load = () => JSON.parse(readFileSync(file, 'utf8'));
   // fail 의 문자열로 시작하는 gh 호출은 실패한다. 관계 조회는 'relations <n>', 응답은 성공인데 닫히지 않는 것은 'stuck <n>' 이다.
+  // rest 면 gh pr list 를 rate limit 으로 거부하고 REST 로만 답한다. old 는 전체 목록의 한도 밖에 있는 PR 이다.
   writeFileSync(path.join(bin, 'gh'), `#!${process.execPath}
 const fs = require('node:fs');
 const a = process.argv.slice(2);
@@ -60,9 +61,11 @@ const s = JSON.parse(fs.readFileSync(${JSON.stringify(file)}, 'utf8'));
 const relations = a[1] === 'view' && a.at(-1).includes('subIssues');
 const call = (relations ? ['relations', a[2]] : a).join(' ');
 if (s.fail.some((f) => (call + ' ').startsWith(f + ' '))) { console.error('HTTP 502'); process.exit(1); }
+if (s.rest && a[0] === 'pr' && a[1] === 'list' && !a.includes('--head')) { console.error('API rate limit exceeded'); process.exit(1); }
 const out = (v) => console.log(JSON.stringify(v));
+const pulls = (state) => s.prs.filter((p) => (state === 'open' ? p.state === 'OPEN' : !p.old));
 const url = (n) => 'https://github.com/o/r/issues/' + n;
-const node = (n) => (typeof n === 'object' ? n : { number: Number(n), state: s.issues[n].state, url: url(n), title: '' });
+const node = (n) => (typeof n === 'object' ? n : { number: Number(n), state: s.issues[n].relationState ?? s.issues[n].state, url: url(n), title: 't' + n });
 const list = (nodes, totalCount = nodes.length) => ({ nodes, totalCount });
 const view = (n) => ({ stateReason: '', body: '', ...s.issues[n], number: Number(n), title: 't' + n, url: url(n),
   labels: s.issues[n].labels.map((name) => ({ name })), comments: s.issues[n].comments.map((body) => ({ body })) });
@@ -76,8 +79,15 @@ else if (a[0] === 'issue' && a[1] === 'list') out(Object.keys(s.issues).filter((
 else if (a[0] === 'issue' && a[1] === 'edit') it.labels = it.labels.filter((l) => !all('--remove-label').includes(l)).concat(all('--add-label'));
 else if (a[0] === 'issue' && a[1] === 'comment') it.comments.push(fs.readFileSync(a[a.indexOf('--body-file') + 1], 'utf8'));
 else if (a[0] === 'issue' && a[1] === 'close') { if (!s.fail.includes('stuck ' + a[2])) it.state = 'CLOSED'; }
-else if (a[0] === 'pr' && a[1] === 'list') out(a.includes('--head') ? s.prs.filter((p) => p.headRefName === a[a.indexOf('--head') + 1]) : s.prs.filter((p) => !p.old));
+else if (a[0] === 'pr' && a[1] === 'list') out(a.includes('--head') ? s.prs.filter((p) => p.headRefName === a[a.indexOf('--head') + 1]) : pulls(a[a.indexOf('--state') + 1]));
 else if (a[0] === 'pr' && a[1] === 'view') out(s.prs.find((p) => String(p.number) === a[2]));
+else if (a[0] === 'api' && a[1] === 'repos/o/r') out({ full_name: 'o/r' });
+else if (a[0] === 'api' && a[1].startsWith('repos/o/r/pulls?')) {
+  const query = new URLSearchParams(a[1].split('?')[1]);
+  const at = (query.get('page') - 1) * 100;
+  out(pulls(query.get('state')).slice(at, at + 100).map((p) => ({ number: p.number, state: p.state === 'OPEN' ? 'open' : 'closed',
+    merged_at: p.state === 'MERGED' ? 'm' : null, html_url: p.url, draft: false, head: { ref: p.headRefName } })));
+}
 fs.writeFileSync(${JSON.stringify(file)}, JSON.stringify(s));
 `, { mode: 0o755 });
   const issue = (n, fields = {}) => {
@@ -188,6 +198,57 @@ test('sync-base: 로컬 커밋이 충돌하면 받아올 내용과 같아 치웠
   assert.deepEqual(snapshot(), before);
 });
 
+test('sync-base: 바뀌지 않은 파일은 되돌릴 때 다시 쓰지 않아 hard link 가 남는다', (t) => {
+  const { r, repo, before, snapshot } = diverged(t, ({ repo: at, git, mine }) => {
+    mine('a.txt', 'merged\n');
+    git(at, 'add', 'a.txt');
+    linkSync(path.join(at, 'a.txt'), path.join(at, '..', 'a.link'));
+  });
+  assert.deepEqual([r.json.ok, r.json.skipped, r.json.discarded], [false, 'error', []], r.stderr);
+  assert.deepEqual(snapshot(), before);
+  assert.equal(lstatSync(path.join(repo, 'a.txt')).ino, lstatSync(path.join(repo, '..', 'a.link')).ino);
+});
+
+test('sync-base: 파일을 치우다 실패하면 앞에서 치운 파일을 되돌리고 error 로 끝난다', (t) => {
+  const same = ({ repo, mine }) => {
+    mine('a.txt', 'merged\n');
+    mine('b.txt', 'merged\n');
+    mkdirSync(path.join(repo, 'sub'));
+    mine('sub/new.txt', 'merged\n');
+  };
+  const cases = {
+    'git checkout 실패': (w) => {
+      same(w);
+      writeFileSync(path.join(w.repo, '.git', 'hooks', 'post-checkout'), '#!/bin/sh\nexit 1\n', { mode: 0o755 });
+    },
+    // root 는 권한에 막히지 않아 이 경우를 만들 수 없다.
+    ...(process.getuid?.() === 0 ? {} : { '삭제 실패': (w) => {
+      same(w);
+      chmodSync(path.join(w.repo, 'sub'), 0o500);
+    } }),
+  };
+  for (const [name, local] of Object.entries(cases)) {
+    const { r, repo, before, snapshot } = diverged(t, local);
+    chmodSync(path.join(repo, 'sub'), 0o755);
+    assert.equal(r.code, 0, `${name}: ${r.stderr}`);
+    assert.deepEqual([r.json.ok, r.json.skipped, r.json.restored, r.json.discarded, r.json.unrestored], [false, 'error', true, [], undefined], name);
+    assert.ok(r.json.reason, name);
+    assert.deepEqual(snapshot(), before, name);
+  }
+});
+
+test('sync-base: 되돌리지 못한 파일이 있으면 바꾸지 않았다고 하지 않는다', (t) => {
+  const { r } = diverged(t, ({ repo, mine }) => {
+    mkdirSync(path.join(repo, 'sub'));
+    mine('sub/new.txt', 'merged\n');
+    // 치운 뒤 rebase 가 실패하고, sub 자리에 파일이 생겨 되돌릴 수 없다.
+    writeFileSync(path.join(repo, '.git', 'hooks', 'pre-rebase'), '#!/bin/sh\nrmdir sub && echo x > sub\nexit 1\n', { mode: 0o755 });
+  });
+  assert.deepEqual([r.json.ok, r.json.discarded, r.json.unrestored], [false, ['sub/new.txt'], ['sub/new.txt']], r.stderr);
+  assert.doesNotMatch(r.stderr, /바꾸지 않았다/);
+  assert.match(r.stderr, /되돌리지 못했다: sub\/new\.txt/);
+});
+
 test('sync-base: 받아올 내용과 같은 파일만 있거나 로컬 커밋이 충돌 없이 얹히면 최신화한다', (t) => {
   const { r, repo, git } = diverged(t, ({ repo: at, git: g, mine }) => {
     mine('mine.txt', 'local\n');
@@ -204,11 +265,18 @@ test('sync-base: 받아올 내용과 같은 파일만 있거나 로컬 커밋이
 });
 
 test('openCriteria: 체크 안 된 항목은 본문 어디에 있어도 남은 것으로 보고, 연결된 하위 이슈와 선행·후행 이슈 목록만 뺀다', () => {
-  const linked = [3, 4, 5, 6].map((number) => ({ number, url: url(number) }));
+  const linked = [[3, '로그인'], [4, '결제'], [5], [6]].map(([number, title]) => ({ number, title, url: url(number) }));
   const cases = [
     ['- [ ] 밖\n## 완료 기준\n- [x] a\n### 세부\n1. [ ] b\n* [ ] c\n## 선행 이슈\n- [ ] #3\n', ['밖', 'b', 'c']],
     ['## 완료 기준\n- [x] a\n## 할 일\n- [ ] 배포\n', ['배포']],
     ['## 하위 이슈\n- [ ] #3 로그인\n- [ ] [#4](https://github.com/o/r/issues/4) 결제\n- [ ] https://github.com/o/r/issues/5\n- [ ] O/R#6\n', []],
+    ['## 하위 이슈\n- [ ] #3\n- [ ] [#4](https://github.com/o/r/issues/4)\n- [ ] [#4 결제](https://github.com/o/r/issues/4)\n', []],
+    ['## 할 일\n- [ ] #3 결과를 운영에서 확인\n- [ ] #3 로그인 운영 확인\n- [ ] [#4](https://github.com/o/r/issues/4) 배포\n',
+      ['#3 결과를 운영에서 확인', '#3 로그인 운영 확인', '[#4](https://github.com/o/r/issues/4) 배포']],
+    ['- [ ] #5 제목을 모르는 이슈\n- [ ] #3 #4\n- [ ] #3 [운영 확인](https://x.y/z)\n- [ ] #3 `npm run deploy`\n- [ ] #3 https://x.y/z\n- [ ] [#3](https://github.com/o/r/issues/99)\n',
+      ['#5 제목을 모르는 이슈', '#3 #4', '#3 [운영 확인](https://x.y/z)', '#3 `npm run deploy`', '#3 https://x.y/z', '[#3](https://github.com/o/r/issues/99)']],
+    ['- [ ] #3\n  결과를 운영에서 확인\n- [ ] #4\n\n  배포 확인\n- [ ] #5\n- [x] #6\n  확인함\n', ['#3', '#4']],
+    ['- [ ] #3\n  <!-- 주석 -->\n\n설명 문단\n- [ ] #4\n- 참고\n', []],
     ['## 하위 이슈\n- [ ] #40\n- [ ] x/y#3\n', ['#40', 'x/y#3']],
     ['## 선행 이슈\n- [ ] #41\n## 후행 이슈\n- [ ] [#42](https://github.com/o/r/issues/42) 배포\n', []],
     ['## 할 일\n- - [ ] a\n1. - [ ] b\n', ['a', 'b']],
@@ -287,6 +355,31 @@ test('close-parents: 번호를 준 순서와 상관없이, 같은 실행에서 �
     assert.deepEqual(results(r), { 1: 'closed', 2: 'closed' }, args.join(' '));
     assert.equal(r.json.items.length, 2, 'Parent 마다 마지막 판정 하나만 낸다');
   }
+});
+
+test('close-parents: 닫힌 하위 이슈를 가리켜도 할 일이 적힌 항목이 남아 있으면 닫지 않는다', (t) => {
+  const w = world(t);
+  w.issue(3, { body: '## 할 일\n- [ ] #11 결과를 운영에서 확인\n' });
+  w.issue(4, { body: '## 하위 이슈\n- [ ] #12\n- [ ] [#13](https://github.com/o/r/issues/13) t13\n' });
+  w.issue(11, { state: 'CLOSED', parent: 3 });
+  w.issue(12, { state: 'CLOSED', parent: 4 });
+  w.issue(13, { state: 'CLOSED', parent: 4 });
+  w.save();
+  const r = w.cli('close-parents', '11', '12');
+  assert.deepEqual(results(r), { 3: 'kept', 4: 'closed' }, r.stderr);
+  assert.deepEqual(w.load().writes.filter((c) => c.endsWith(' 3')), []);
+});
+
+test('close-parents: 이번에 닫은 하위 이슈라도 다시 열렸으면 위의 Parent 를 닫지 않는다', (t) => {
+  const w = world(t);
+  w.issue(1);
+  w.issue(2, { parent: 1, relationState: 'OPEN' });
+  w.issue(10, { state: 'CLOSED', parent: 2 });
+  w.save();
+  assert.deepEqual(results(w.cli('close-parents', '10', '--dry-run')), { 1: 'would-close', 2: 'would-close' });
+  const r = w.cli('close-parents', '10');
+  assert.deepEqual(results(r), { 1: 'kept', 2: 'closed' }, r.stderr);
+  assert.deepEqual(r.by[1].reasons, ['열린 하위 이슈: #2']);
 });
 
 test('close-parents: 조회에 실패하거나 목록이 잘리거나 다른 저장소면 닫지 않는다', (t) => {
@@ -381,6 +474,38 @@ test('external-merged: 밖에서 merge 된 열린 이슈를 워크트리 유무�
   assert.equal(r.by[20].mergeCommit, 'c'.repeat(40));
   assert.deepEqual(w.load().writes, []);
   assert.deepEqual(results(w.cli('external-merged', '20', '29')), { 20: 'open' }, '번호를 주면 그 이슈만 본다');
+});
+
+test('external-merged: 전체 목록에서 빠진 열린 PR 도 찾고, 열린 PR 을 다 보지 못하면 닫지 않는다', (t) => {
+  for (const rest of [false, true]) {
+    const w = world(t);
+    const check = (expected, reason) => {
+      w.save();
+      for (const args of [[], ['--close', '20:120']]) {
+        const r = w.cli('external-merged', ...args);
+        assert.deepEqual(results(r), { 20: expected }, `${rest ? 'REST' : 'gh'} ${args.join(' ')} ${r.stderr}`);
+        assert.match(r.by[20].reasons[0], reason);
+      }
+      assert.deepEqual([w.load().writes, w.load().issues[20].state], [[], 'OPEN']);
+    };
+    w.state.rest = rest;
+    w.issue(20);
+    w.pr(120, 'fix/20-x');
+    w.pr(80, 'fix/20-y', { state: 'OPEN', old: true });
+    check('kept', /열린 PR #80/);
+
+    w.state.prs.pop();
+    w.state.fail = [rest ? 'api repos/o/r/pulls?state=open&sort=created&direction=desc&per_page=100&page=1' : 'pr list --state open'];
+    check('unverified', /열린 PR 목록을 조회하지 못함/);
+
+    w.state.fail = [];
+    for (let n = 0; n < 500; n += 1) w.pr(1000 + n, `fix/21-${n}`, { state: 'OPEN', old: true });
+    check('unverified', /열린 PR 이 많아/);
+
+    w.state.prs.pop();
+    w.save();
+    assert.deepEqual(results(w.cli('external-merged', '--close', '20:120')), { 20: 'closed' }, '열린 PR 을 다 봤으면 닫는다');
+  }
 });
 
 test('external-merged: 같은 이슈에 issue-merge 가 merge 하고 검증하지 않은 PR 이 있으면 닫지 않는다', (t) => {

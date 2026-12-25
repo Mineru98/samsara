@@ -97,9 +97,10 @@ export function cmdSyncBase(root) {
     result = { ok: false, skipped: 'error', reason: redact(error.message) };
   }
   console.log(JSON.stringify(result, null, 2));
+  const changed = result.unrestored?.length || result.restored === false;
   console.error(result.ok
     ? `메인 체크아웃의 기본 브랜치(${result.base})를 최신화했다. 받아온 커밋 ${result.received}개`
-    : `메인 체크아웃을 바꾸지 않았다(${result.skipped}): ${result.reason}${result.dirtyPaths ? ` ${result.dirtyPaths.join(' ')}` : ''}`);
+    : `${changed ? '메인 체크아웃을 최신화하지 못했고 원래 상태로 되돌리지도 못했다' : '메인 체크아웃을 바꾸지 않았다'}(${result.skipped}): ${result.reason}${result.dirtyPaths ? ` ${result.dirtyPaths.join(' ')}` : ''}`);
 }
 
 /* ---------------------------------------------------------- close-parents */
@@ -111,23 +112,37 @@ const BOX = /^[\s>]*(?:(?:[-*+]|\d+[.)])\s+)+\[([ xX])\](?:\s+(.*))?$/;
 /** `#12`, `[#12](…)`, `owner/repo#12`, 이슈 URL 로 시작하는 항목. */
 const ISSUE_REF = /^\[?((?:[\w.-]+\/[\w.-]+)?#\d+\b|https?:\/\/[^\s)\]]+?\/issues\/\d+\b)/;
 
+/** 링크를 풀고 refs 에 든 참조를 뺀 글. */
+const withoutRefs = (text, refs) => String(text ?? '').replace(/\[([^\]]*)\]\(([^()\s]+)\)/g, '$1 $2')
+  .split(/\s+/).filter((word) => word && !refs.includes(word.toLowerCase())).join(' ');
+
 /**
  * 본문에 남은 완료 기준. 체크 안 된 항목은 어느 제목 아래에 있든 남은 것으로 본다. 제목으로 가르면 놓친 기준 때문에 Parent 를 잘못 닫는다.
- * 다만 완료 기준 제목 밖에서 이슈를 가리키는 항목은 관계로 확인하는 하위 이슈(subIssues)이거나 선행·후행 이슈 목록이면 뺀다.
+ * 다만 완료 기준 제목 밖에서 이슈를 가리키는 항목은 선행·후행 이슈 목록이거나, 관계로 확인하는 하위 이슈(subIssues)의 참조와 제목만 있으면 뺀다.
+ * `#11 결과를 운영에서 확인` 처럼 다른 글이 있으면 #11 이 닫혀도 끝났는지 알 수 없다.
  * 완료 기준 제목 아래에 체크박스가 없으면 끝났는지 알 수 없어 그 내용(하위 제목·코드 포함)을 남은 것으로 본다.
  */
 export function openCriteria(body, subIssues = [], home = null) {
-  const linked = new Set(subIssues.flatMap(({ number, url }) => {
+  const linked = new Map(subIssues.flatMap(({ number, url, title }) => {
     const repo = repoOf(url);
-    return [`${repo}/issues/${number}`, `${repo.split('/').slice(-2).join('/')}#${number}`, ...(repo === repoOf(home) ? [`#${number}`] : [])];
+    const refs = [`${repo}/issues/${number}`, `${repo.split('/').slice(-2).join('/')}#${number}`, ...(repo === repoOf(home) ? [`#${number}`] : [])];
+    return refs.map((ref) => [ref, { refs, title: withoutRefs(title, refs) }]);
   }));
+  const onlySubIssue = (ref, text) => {
+    const sub = linked.get(ref);
+    return Boolean(sub) && ['', sub.title].includes(withoutRefs(text, sub.refs));
+  };
   let links = false;
+  // 하위 이슈로 보고 뺀 항목. 아래에 이어진 글이 있으면 다시 남은 것으로 센다.
+  let skipped = null;
   const raw = String(body ?? '').split(/\r?\n/);
   const parts = [{ criteria: false, title: '', open: [], plain: [], hasBox: false }];
   let criteriaLevel = Infinity;
   // relationMarkdown 은 줄 수를 유지하고 코드 줄을 비운다.
   for (const [i, line] of relationMarkdown(body).split(/\r?\n/).entries()) {
     const heading = HEADING.exec(line);
+    const box = BOX.exec(line);
+    if (heading || box) skipped = null;
     if (heading) {
       const level = heading[1].length;
       const named = CRITERIA.test(heading[2]);
@@ -138,15 +153,22 @@ export function openCriteria(body, subIssues = [], home = null) {
       continue;
     }
     const part = parts.at(-1);
-    const box = BOX.exec(line);
     if (box) {
       const text = box[2]?.trim() || '(내용 없음)';
       part.hasBox = true;
       const ref = !part.criteria && ISSUE_REF.exec(text)?.[1].toLowerCase();
-      if (box[1] === ' ' && !(ref && (links || linked.has(ref)))) part.open.push(text);
+      if (box[1] === ' ' && !(ref && links)) {
+        if (ref && onlySubIssue(ref, text)) skipped = { text, gap: false };
+        else part.open.push(text);
+      }
       continue;
     }
     const text = (line || raw[i]).trim();
+    if (skipped && !text) skipped.gap = true;
+    else if (skipped) {
+      if (/^\s/.test(line || raw[i]) || !(skipped.gap || /^(?:[-*+]|\d+[.)])\s/.test(text))) part.open.push(skipped.text);
+      skipped = null;
+    }
     if (text && text !== '없음' && !/^(?:`{3,}|~{3,})/.test(text)) part.plain.push(text);
   }
   return parts.flatMap((part) => {
@@ -180,7 +202,7 @@ function closeBlock(root, issue, pr = null) {
     ? { result: 'unverified', reasons: ['Journal 에 읽지 못한 기록이 있어 통합 검증 실패 여부를 알 수 없음'] } : null;
 }
 
-/** Parent 를 지금 닫아도 되는지. closed 는 이번 실행에서 닫은(dry-run 이면 닫을) 이슈의 URL 이다. */
+/** Parent 를 지금 닫아도 되는지. closed 는 dry-run 에서 닫을 예정으로 판정한 이슈의 URL 이다. 실제 실행은 조회한 상태만 믿는다. */
 function judgeParent(root, tracker, number, closed) {
   const unverified = (reason) => ({ result: 'unverified', reasons: [reason] });
   const { issue, error } = tracker.issueLookup(number);
@@ -237,7 +259,7 @@ export function cmdCloseParents(root, numbers, { dryRun = false } = {}) {
     found.set(key, { issue: parent.number, title: verdict?.title, url: verdict?.url, child, result: outcome.result, reasons: outcome.reasons });
     if (outcome.result !== 'kept') settled.add(key);
     if (!['closed', 'would-close'].includes(outcome.result)) continue;
-    closed.add(verdict.url);
+    if (dryRun) closed.add(verdict.url);
     queue.push(parent.number);
   }
   report({ dryRun, supported, items: [...found.values()] }, supported ? '확인할 Parent 가 없다.' : '이 트래커는 Parent 관계를 제공하지 않아 확인하지 않았다.');
@@ -254,6 +276,10 @@ function externalMerges(root, tracker, issues) {
   if (!list) throw new Error('열린 이슈 목록을 조회하지 못함');
   const pulls = gitHost.overviewPulls(root, { limit: LIST_LIMIT });
   if (!pulls) throw new Error('PR 목록을 조회하지 못함');
+  // 전체 목록은 한도에서 잘릴 수 있어 열린 PR 은 따로 본다. 이 목록도 다 보지 못했으면 닫을 후보로 내지 않는다.
+  const openPulls = gitHost.overviewPulls(root, { limit: LIST_LIMIT, state: 'open' });
+  const openUnknown = !openPulls ? '열린 PR 목록을 조회하지 못함'
+    : openPulls.length >= LIST_LIMIT ? `열린 PR 이 많아 최근 ${LIST_LIMIT}개만 봄` : null;
   const warnings = [
     ...(list.length >= LIST_LIMIT ? [`열린 이슈가 많아 최근 ${LIST_LIMIT}개만 봤다.`] : []),
     ...(pulls.length >= LIST_LIMIT ? [`PR 이 많아 최근 ${LIST_LIMIT}개와 워크트리가 남은 것만 봤다.`] : []),
@@ -263,7 +289,7 @@ function externalMerges(root, tracker, issues) {
   const add = (issue, pr) => {
     if (open.has(issue)) prs.set(issue, new Map(prs.get(issue)).set(pr.number, pr));
   };
-  for (const pr of pulls) if (!PROTECTED.test(pr.headRefName)) add(inferIssue(pr.headRefName), pr);
+  for (const pr of [...pulls, ...(openPulls ?? [])]) if (!PROTECTED.test(pr.headRefName)) add(inferIssue(pr.headRefName), pr);
   const unread = [];
   for (const target of sweepTargets(root, { issues: [...open.keys()] })) {
     if (target.pr) add(target.issue, target.pr);
@@ -290,6 +316,7 @@ function externalMerges(root, tracker, issues) {
     else if (live.baseRefName !== base) settle('kept', `기본 브랜치가 아닌 ${live.baseRefName} 에 merge 됨`);
     else if (working) settle('kept', `열린 PR #${working.number} 이 있음`);
     else if (blocked) settle(blocked.result, ...blocked.reasons);
+    else if (openUnknown) settle('unverified', `${openUnknown}. 이 이슈의 열린 PR 이 있는지 알 수 없음`);
     else settle('open', ...(stateReason === 'REOPENED' ? ['다시 연 이슈. merge 뒤 남은 작업이 있는지 확인'] : []));
   }
   return { items: items.sort((a, b) => a.issue - b.issue), warnings };

@@ -1444,8 +1444,15 @@ function saveFile(full) {
   return stat.isSymbolicLink() ? { link: readlinkSync(full) } : { content: readFileSync(full), mode: stat.mode & 0o7777 };
 }
 
-/** saveFile 로 남긴 상태로 작업 트리만 되돌린다. index 는 건드리지 않는다. */
+function sameFile(full, saved) {
+  if (!lstatSync(full, { throwIfNoEntry: false })) return false;
+  const now = saveFile(full);
+  return now.link === saved.link && now.mode === saved.mode && (saved.link !== undefined || now.content.equals(saved.content));
+}
+
+/** saveFile 로 남긴 상태로 작업 트리만 되돌린다. index 는 건드리지 않는다. 이미 같은 파일은 hard link 가 끊기지 않게 다시 쓰지 않는다. */
 function restoreFile(full, saved) {
+  if (sameFile(full, saved)) return;
   mkdirSync(path.dirname(full), { recursive: true });
   rmSync(full, { force: true });
   if (saved.link !== undefined) {
@@ -1500,21 +1507,11 @@ export function syncBaseCheckout({ root, base: explicitBase } = {}) {
     // 여기 남은 것은 받아올 내용과 글자 하나까지 같은 파일들이다.
     // 미러 커밋이 `.gitignore` 와 증거를 담고 있어서, 이걸 치우지 않으면 받아오기가 거부된다.
     // 받아오지 못하면 되돌릴 수 있게 전부 읽어 둔 뒤에 치운다.
-    const cleared = blocking.map((p) => ({ path: p.path, saved: saveFile(path.join(target, p.path)) }));
-    for (const p of blocking) {
-      if (p.tracked) git(['checkout', '--', p.path], { cwd: target });
-      else rmSync(path.join(target, p.path), { force: true });
-    }
-    result.discarded = blocking.map((p) => p.path);
-
     const before = git(['rev-parse', 'HEAD'], { cwd: target }).out;
-    const pull = git(['rebase', '--fork-point', `origin/${base}`], { cwd: target });
-    if (pull.code !== 0) {
-      // 되돌리는 것이 먼저다. 중간 상태로 두면 사용자가 손댈 수 없다.
-      git(['rebase', '--abort'], { cwd: target });
-      const text = `${pull.err}\n${pull.out}`;
-      result.skipped = /conflict|could not apply/i.test(text) ? 'conflict' : 'error';
-      result.reason = pull.err || pull.out;
+    const cleared = [];
+    const undo = (skipped, reason) => {
+      result.skipped = skipped;
+      result.reason = reason;
       result.localOnly = git(['log', '--oneline', `origin/${base}..HEAD`], { cwd: target }).out;
       result.restored = git(['rev-parse', 'HEAD'], { cwd: target }).out === before;
       const unrestored = cleared.filter(({ path: rel, saved }) => {
@@ -1531,6 +1528,25 @@ export function syncBaseCheckout({ root, base: explicitBase } = {}) {
         result.reason += `\n받아올 내용과 같아 치운 파일을 되돌리지 못했다: ${unrestored.join(' ')}`;
       }
       return result;
+    };
+    try {
+      for (const p of blocking) cleared.push({ path: p.path, saved: saveFile(path.join(target, p.path)) });
+      for (const p of blocking) {
+        if (p.tracked) {
+          const r = git(['checkout', '--', p.path], { cwd: target });
+          if (r.code !== 0) throw new Error(r.err || r.out || `git checkout 실패(exit ${r.code})`);
+        } else rmSync(path.join(target, p.path), { force: true });
+      }
+    } catch (error) {
+      return undo('error', `받아올 내용과 같은 파일을 치우지 못했다: ${error.message}`);
+    }
+    result.discarded = blocking.map((p) => p.path);
+
+    const pull = git(['rebase', '--fork-point', `origin/${base}`], { cwd: target });
+    if (pull.code !== 0) {
+      // 되돌리는 것이 먼저다. 중간 상태로 두면 사용자가 손댈 수 없다.
+      git(['rebase', '--abort'], { cwd: target });
+      return undo(/conflict|could not apply/i.test(`${pull.err}\n${pull.out}`) ? 'conflict' : 'error', pull.err || pull.out);
     }
 
     const after = git(['rev-parse', 'HEAD'], { cwd: target }).out;
