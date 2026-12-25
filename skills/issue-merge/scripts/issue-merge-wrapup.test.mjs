@@ -20,6 +20,8 @@ import { readFlowRecord, writeFlowRecord } from './issue-settings.mjs';
  */
 const SCRIPT = path.join(path.dirname(fileURLToPath(import.meta.url)), 'issue-merge.mjs');
 const url = (n) => `https://github.com/o/r/issues/${n}`;
+/** `external-merged --close` 에 넘기는 `<이슈 URL> <PR URL>` 짝. */
+const pair = (issue, pr) => [url(issue), `https://github.com/o/r/pull/${pr}`];
 
 function world(t) {
   const tmp = realpathSync(mkdtempSync(path.join(tmpdir(), 'issue-merge-wrapup-')));
@@ -49,29 +51,32 @@ function world(t) {
     git(other, 'push', '-q', 'origin', 'main');
     return git(other, 'rev-parse', 'HEAD');
   };
-  const state = { issues: {}, prs: [], fail: [], writes: [] };
+  const state = { issues: {}, prs: [], fail: [], writes: [], targets: [], others: {} };
   const save = () => writeFileSync(file, JSON.stringify(state));
   const load = () => JSON.parse(readFileSync(file, 'utf8'));
   // fail 의 문자열로 시작하는 gh 호출은 실패한다. 관계 조회는 'relations <n>', 응답은 성공인데 닫히지 않는 것은 'stuck <n>' 이다.
+  // others 는 o/r 이 아닌 저장소의 이슈와 PR 이다. targets 에는 쓰기에 쓴 --repo 값이 쌓인다.
   // rest 면 gh pr list 를 rate limit 으로 거부하고 REST 로만 답한다. old 는 전체 목록의 한도 밖에 있는 PR 이다.
   writeFileSync(path.join(bin, 'gh'), `#!${process.execPath}
 const fs = require('node:fs');
 const a = process.argv.slice(2);
-const s = JSON.parse(fs.readFileSync(${JSON.stringify(file)}, 'utf8'));
+const all = (flag) => a.flatMap((v, i) => (v === flag ? [a[i + 1]] : []));
+const db = JSON.parse(fs.readFileSync(${JSON.stringify(file)}, 'utf8'));
+const repo = (all('--repo')[0] ?? process.env.GH_REPO).replace(/^github[.]com[/]/, '');
+const s = repo === 'o/r' || a[0] === 'api' ? db : { ...db, ...db.others[repo] };
 const relations = a[1] === 'view' && a.at(-1).includes('subIssues');
 const call = (relations ? ['relations', a[2]] : a).join(' ');
 if (s.fail.some((f) => (call + ' ').startsWith(f + ' '))) { console.error('HTTP 502'); process.exit(1); }
 if (s.rest && a[0] === 'pr' && a[1] === 'list' && !a.includes('--head')) { console.error('API rate limit exceeded'); process.exit(1); }
 const out = (v) => console.log(JSON.stringify(v));
 const pulls = (state) => s.prs.filter((p) => (state === 'open' ? p.state === 'OPEN' : !p.old));
-const url = (n) => 'https://github.com/o/r/issues/' + n;
+const url = (n) => 'https://github.com/' + repo + '/issues/' + n;
 const node = (n) => (typeof n === 'object' ? n : { number: Number(n), state: s.issues[n].relationState ?? s.issues[n].state, url: url(n), title: 't' + n });
 const list = (nodes, totalCount = nodes.length) => ({ nodes, totalCount });
 const view = (n) => ({ stateReason: '', body: '', ...s.issues[n], number: Number(n), title: 't' + n, url: url(n),
   labels: s.issues[n].labels.map((name) => ({ name })), comments: s.issues[n].comments.map((body) => ({ body })) });
-const all = (flag) => a.flatMap((v, i) => (v === flag ? [a[i + 1]] : []));
 const it = s.issues[a[2]];
-if (['edit', 'comment', 'close'].includes(a[1])) s.writes.push(a.slice(0, 3).join(' '));
+if (['edit', 'comment', 'close'].includes(a[1])) { s.writes.push(a.slice(0, 3).join(' ')); s.targets.push(all('--repo')[0] ?? null); }
 if (relations) out({ url: url(a[2]), parent: it.parent ? node(it.parent) : null, blockedBy: list([]), blocking: list([]),
   subIssues: list([...Object.keys(s.issues).filter((n) => String(s.issues[n].parent) === a[2]).map(node), ...(it.extraSubs ?? [])], it.total) });
 else if (a[0] === 'issue' && a[1] === 'view') out(view(a[2]));
@@ -88,7 +93,7 @@ else if (a[0] === 'api' && a[1].startsWith('repos/o/r/pulls?')) {
   out(pulls(query.get('state')).slice(at, at + 100).map((p) => ({ number: p.number, state: p.state === 'OPEN' ? 'open' : 'closed',
     merged_at: p.state === 'MERGED' ? 'm' : null, html_url: p.url, draft: false, head: { ref: p.headRefName } })));
 }
-fs.writeFileSync(${JSON.stringify(file)}, JSON.stringify(s));
+fs.writeFileSync(${JSON.stringify(file)}, JSON.stringify(db));
 `, { mode: 0o755 });
   const issue = (n, fields = {}) => {
     state.issues[n] = { state: 'OPEN', labels: ['status:review'], comments: [], ...fields };
@@ -105,7 +110,7 @@ fs.writeFileSync(${JSON.stringify(file)}, JSON.stringify(s));
     return { code: r.status, json, by, stderr: r.stderr };
   };
   save();
-  return { repo, other, git, advance, state, save, load, issue, pr, cli };
+  return { tmp, bin, env, repo, other, git, advance, state, save, load, issue, pr, cli };
 }
 
 const results = (r) => Object.fromEntries(Object.entries(r.by).map(([n, i]) => [n, i.result]));
@@ -152,7 +157,8 @@ function diverged(t, local) {
   w.git(w.repo, 'push', '-q', 'origin', 'main');
   w.git(w.other, 'pull', '-q');
   mkdirSync(path.join(w.other, 'sub'));
-  for (const file of ['a.txt', 'b.txt', 'sub/new.txt', 'link.txt']) theirs(file, 'merged\n');
+  for (const file of ['a.txt', 'b.txt', 'sub/new.txt']) theirs(file, 'merged\n');
+  symlinkSync('a.txt', path.join(w.other, 'link.txt'));
   w.git(w.other, 'add', '-A');
   w.git(w.other, 'commit', '-qm', 'merged');
   w.git(w.other, 'push', '-q', 'origin', 'main');
@@ -255,13 +261,90 @@ test('sync-base: 받아올 내용과 같은 파일만 있거나 로컬 커밋이
     g(at, 'add', 'mine.txt');
     g(at, 'commit', '-qm', 'local');
     mine('a.txt', 'merged\n');
-    mine('link.txt', 'merged\n');
+    symlinkSync('a.txt', path.join(at, 'link.txt'));
   });
   assert.equal(r.json.ok, true, r.stderr);
   assert.deepEqual(r.json.discarded.sort(), ['a.txt', 'link.txt']);
   assert.equal(git(repo, 'status', '--porcelain'), '');
   assert.equal(git(repo, 'rev-list', '--count', 'HEAD..origin/main'), '0');
   assert.equal(git(repo, 'rev-list', '--count', 'origin/main..HEAD'), '1');
+});
+
+/** 원격은 notes.txt·crlf.txt 의 내용을 바꾸고 new.txt 를 더했다. ident·eol 속성은 전부터 있었다. */
+function filtered(t) {
+  const w = world(t);
+  const put = (dir, text) => {
+    writeFileSync(path.join(dir, 'notes.txt'), `$Id$\n${text}\n`);
+    writeFileSync(path.join(dir, 'crlf.txt'), `${text}\r\n`);
+  };
+  writeFileSync(path.join(w.repo, '.gitattributes'), 'notes.txt ident\nnew.txt ident\ncrlf.txt text eol=crlf\n');
+  put(w.repo, 'base');
+  w.git(w.repo, 'add', '-A');
+  w.git(w.repo, 'commit', '-qm', 'attributes');
+  w.git(w.repo, 'push', '-q', 'origin', 'main');
+  w.git(w.other, 'pull', '-q');
+  put(w.other, 'merged');
+  writeFileSync(path.join(w.other, 'new.txt'), '$Id$\nmerged\n');
+  w.git(w.other, 'add', '-A');
+  w.git(w.other, 'commit', '-qm', 'merged');
+  w.git(w.other, 'push', '-q', 'origin', 'main');
+  // 새로 clone 해 checkout 이 실제로 쓰는 바이트를 얻는다.
+  w.git(w.tmp, 'clone', '-q', path.join(w.tmp, 'origin.git'), 'fresh');
+  const fresh = (file) => readFileSync(path.join(w.tmp, 'fresh', file));
+  return { ...w, fresh };
+}
+
+test('sync-base: 정규화한 해시만 같고 바이트가 다른 파일은 덮어쓰지 않고 dirty 로 멈춘다', (t) => {
+  const memo = '$Id: 내가 적은 메모 $\nmerged\n';
+  const cases = { 'notes.txt': memo, 'new.txt': memo, 'crlf.txt': 'one\r\ntwo\n' };
+  for (const [file, text] of Object.entries(cases)) {
+    const w = filtered(t);
+    const at = path.join(w.repo, file);
+    if (file === 'crlf.txt') {
+      // 줄바꿈이 섞인 파일. 정규화하면 원격의 one\ntwo\n 과 해시가 같다.
+      writeFileSync(path.join(w.other, file), 'one\ntwo\n');
+      w.git(w.other, 'commit', '-qam', 'two lines');
+      w.git(w.other, 'push', '-q', 'origin', 'main');
+    }
+    writeFileSync(at, text);
+    const snapshot = () => [w.git(w.repo, 'rev-parse', 'HEAD'), w.git(w.repo, 'ls-files', '-s'), readFileSync(at).toString('hex')];
+    const before = snapshot();
+    const r = w.cli('sync-base');
+    assert.deepEqual([r.json.ok, r.json.skipped, r.json.dirtyPaths], [false, 'dirty', [file]], `${file}: ${r.stderr}`);
+    assert.deepEqual(snapshot(), before, file);
+  }
+});
+
+test('sync-base: ident·eol 파일이 checkout 한 그대로거나 받아올 blob 그대로면 최신화한다', (t) => {
+  for (const raw of [false, true]) {
+    const w = filtered(t);
+    for (const file of ['notes.txt', 'crlf.txt', 'new.txt']) {
+      const blob = spawnSync('git', ['show', `HEAD:${file}`], { cwd: w.other, env: w.env }).stdout;
+      assert.notDeepEqual(w.fresh(file), blob, `${file} 은 checkout 할 때 바이트가 바뀐다`);
+      writeFileSync(path.join(w.repo, file), raw ? blob : w.fresh(file));
+    }
+    const r = w.cli('sync-base');
+    assert.deepEqual([r.json.ok, r.json.discarded.sort()], [true, ['crlf.txt', 'new.txt', 'notes.txt']], r.stderr);
+    assert.equal(w.git(w.repo, 'status', '--porcelain'), '');
+    for (const file of ['notes.txt', 'crlf.txt', 'new.txt']) assert.deepEqual(readFileSync(path.join(w.repo, file)), w.fresh(file), file);
+  }
+});
+
+test('sync-base: 1 MiB 가 넘는 같은 파일도 최신화하고, 링크 대상이 다른 심볼릭 링크는 남긴다', (t) => {
+  const big = Buffer.alloc(3 * 1024 * 1024, 'ab\n');
+  for (const [target, expected] of [['a.txt', true], ['b.txt', false]]) {
+    const { r, repo } = diverged(t, ({ repo: at, other, git }) => {
+      writeFileSync(path.join(other, 'big.bin'), big);
+      git(other, 'add', '-A');
+      git(other, 'commit', '-qm', 'big');
+      git(other, 'push', '-q', 'origin', 'main');
+      writeFileSync(path.join(at, 'big.bin'), big);
+      symlinkSync(target, path.join(at, 'link.txt'));
+    });
+    assert.equal(r.json.ok, expected, r.stderr);
+    if (!expected) assert.deepEqual([r.json.skipped, r.json.dirtyPaths], ['dirty', ['link.txt']]);
+    assert.equal(readlinkSync(path.join(repo, 'link.txt')), target);
+  }
 });
 
 test('openCriteria: 체크 안 된 항목은 본문 어디에 있어도 남은 것으로 보고, 연결된 하위 이슈와 선행·후행 이슈 목록만 뺀다', () => {
@@ -505,6 +588,8 @@ test('external-merged: 밖에서 merge 된 열린 이슈를 워크트리 유무�
   assert.match(r.by[25].reasons[0], /issue-merge 가 merge 한 PR/);
   assert.equal(r.by[26].pr.number, 126, 'PR 목록에 없어도 워크트리가 남아 있으면 찾는다');
   assert.equal(r.by[20].mergeCommit, 'c'.repeat(40));
+  assert.deepEqual([r.by[20].closeArgs, r.by[22].closeArgs], [pair(20, 120), undefined], '닫을 때 쓸 값은 닫을 수 있는 이슈에만 낸다');
+  assert.ok(r.stderr.split('\n').includes(pair(20, 120).join(' ')), r.stderr);
   assert.deepEqual(w.load().writes, []);
   assert.deepEqual(results(w.cli('external-merged', '20', '29')), { 20: 'open' }, '번호를 주면 그 이슈만 본다');
 });
@@ -514,7 +599,7 @@ test('external-merged: 전체 목록에서 빠진 열린 PR 도 찾고, 열린 P
     const w = world(t);
     const check = (expected, reason) => {
       w.save();
-      for (const args of [[], ['--close', '20:120']]) {
+      for (const args of [[], ['--close', ...pair(20, 120)]]) {
         const r = w.cli('external-merged', ...args);
         assert.deepEqual(results(r), { 20: expected }, `${rest ? 'REST' : 'gh'} ${args.join(' ')} ${r.stderr}`);
         assert.match(r.by[20].reasons[0], reason);
@@ -537,7 +622,7 @@ test('external-merged: 전체 목록에서 빠진 열린 PR 도 찾고, 열린 P
 
     w.state.prs.pop();
     w.save();
-    assert.deepEqual(results(w.cli('external-merged', '--close', '20:120')), { 20: 'closed' }, '열린 PR 을 다 봤으면 닫는다');
+    assert.deepEqual(results(w.cli('external-merged', '--close', ...pair(20, 120))), { 20: 'closed' }, '열린 PR 을 다 봤으면 닫는다');
   }
 });
 
@@ -549,7 +634,7 @@ test('external-merged: 같은 이슈에 issue-merge 가 merge 하고 검증하�
   w.save();
   const op = beginOperation({ cwd: w.repo, operationType: 'pr-merge', idempotencyKey: `pr-merge:119:${'b'.repeat(40)}`, issueId: '20' });
   transition(transition(transition(op, 'prepared'), 'running'), 'completed');
-  assert.deepEqual(results(w.cli('external-merged', '--close', '20:120')), { 20: 'kept' });
+  assert.deepEqual(results(w.cli('external-merged', '--close', ...pair(20, 120))), { 20: 'kept' });
   assert.deepEqual(w.load().writes, []);
 });
 
@@ -572,14 +657,14 @@ test('external-merged --close: 확인받은 짝만 통합 검증을 거치지 �
   w.pr(122, 'fix/22-x');
   w.state.fail = ['issue close 20'];
   w.save();
-  const first = w.cli('external-merged', '--close', '20:120', '22:999');
+  const first = w.cli('external-merged', '--close', ...pair(20, 120), ...pair(22, 999));
   assert.equal(first.code, 1);
   assert.deepEqual(results(first), { 20: 'failed', 22: 'kept' });
   assert.match(first.by[22].reasons[0], /PR #122/);
 
   Object.assign(w.state, w.load(), { fail: [] });
   w.save();
-  const r = w.cli('external-merged', '--close', '#20:#120');
+  const r = w.cli('external-merged', '--close', ...pair(20, 120));
   assert.equal(r.code, 0, r.stderr);
   assert.deepEqual(results(r), { 20: 'closed' });
   const { issues } = w.load();
@@ -587,8 +672,96 @@ test('external-merged --close: 확인받은 짝만 통합 검증을 거치지 �
   assert.match(issues[20].comments[0], /PR #120 [\s\S]*c{40}[\s\S]*통합 검증을 거치지 않았습니다/);
   assert.deepEqual([issues[21].state, issues[22].state, issues[22].comments], ['OPEN', 'OPEN', []]);
 
-  assert.deepEqual(results(w.cli('external-merged', '--close', '20:120')), { 20: 'kept' }, '닫힌 이슈는 다시 건드리지 않는다');
+  assert.deepEqual(results(w.cli('external-merged', '--close', ...pair(20, 120))), { 20: 'kept' }, '닫힌 이슈는 다시 건드리지 않는다');
   assert.equal(w.load().issues[20].comments.length, 1);
+});
+
+test('external-merged --close: 목록을 본 뒤 이슈나 PR 저장소가 바뀌면 어느 저장소에도 쓰지 않는다', (t) => {
+  const settings = (w, repo) => {
+    mkdirSync(path.join(w.tmp, '.issue'), { recursive: true });
+    writeFileSync(path.join(w.tmp, '.issue', 'settings.json'), JSON.stringify({ provider: { github: { repo } } }));
+  };
+  const cases = {
+    '이슈 저장소': [(w) => settings(w, 'team/other'), /확인받은 이슈와 다름. 지금은 https:\/\/github\.com\/team\/other\/issues\/20/],
+    'PR 저장소': [(w) => { settings(w, 'o/r'); w.env.GH_REPO = 'team/other'; }, /확인받은 PR 과 다름. 지금은 PR #120 https:\/\/github\.com\/team\/other\/pull\/120/],
+  };
+  for (const [name, [change, reason]] of Object.entries(cases)) {
+    const w = world(t);
+    w.issue(20);
+    w.pr(120, 'fix/20-x');
+    w.state.others['team/other'] = {
+      issues: { 20: { ...w.state.issues[20] } }, prs: [{ ...w.state.prs[0], url: 'https://github.com/team/other/pull/120' }],
+    };
+    w.save();
+    const { closeArgs } = w.cli('external-merged').by[20];
+    change(w);
+    const r = w.cli('external-merged', '--close', ...closeArgs);
+    assert.deepEqual([r.code, results(r)], [0, { 20: 'kept' }], `${name}: ${r.stderr}`);
+    assert.match(r.by[20].reasons[0], reason, name);
+    const after = w.load();
+    assert.deepEqual([after.writes, after.issues, after.others['team/other'].issues], [[], w.state.issues, w.state.others['team/other'].issues], name);
+
+    const wrong = w.cli('external-merged', '--close', 'https://github.com/no/repo/issues/20', closeArgs[1]);
+    assert.deepEqual([results(wrong), w.load().writes], [{ 20: 'kept' }, []], name);
+  }
+});
+
+test('external-merged --close: 쓰기는 모두 확인받은 이슈의 저장소를 지정해 보낸다', (t) => {
+  const w = world(t);
+  w.issue(20);
+  w.pr(120, 'fix/20-x');
+  w.save();
+  const { closeArgs } = w.cli('external-merged').by[20];
+  assert.deepEqual(results(w.cli('external-merged', '--close', ...closeArgs)), { 20: 'closed' });
+  const { writes, targets } = w.load();
+  assert.deepEqual([writes, [...new Set(targets)]], [['issue edit 20', 'issue comment 20', 'issue close 20'], ['github.com/o/r']]);
+});
+
+test('external-merged: Jira 이슈도 목록에 나온 주소로 닫고, 프로젝트가 바뀌면 쓰지 않는다', (t) => {
+  const w = world(t);
+  w.pr(120, 'fix/20-x');
+  w.save();
+  const file = path.join(w.tmp, 'jira.json');
+  writeFileSync(file, JSON.stringify({ status: 'Review', labels: ['status:review'], comments: [], writes: [] }));
+  writeFileSync(path.join(w.bin, 'curl'), `#!${process.execPath}
+const fs = require('node:fs');
+const a = process.argv.slice(2);
+const s = JSON.parse(fs.readFileSync(${JSON.stringify(file)}, 'utf8'));
+const method = a[a.indexOf('-X') + 1];
+const at = decodeURIComponent(a.at(-1)).replace(/^.*[/]rest[/]api[/]3/, '');
+const body = method === 'GET' ? null : JSON.parse(JSON.parse(/^data-binary = (.*)$/m.exec(fs.readFileSync(0, 'utf8'))[1]));
+const key = /(ACME|OTHER)/.exec(at)[1] + '-20';
+const issue = { key, fields: { summary: 't', status: { name: s.status }, labels: s.labels, comment: { comments: s.comments } } };
+let out = issue;
+if (method !== 'GET') s.writes.push(method + ' ' + at);
+if (at.startsWith('/search')) out = { issues: s.status === 'Done' ? [] : [issue] };
+else if (at.endsWith('/transitions') && method === 'GET') out = { transitions: [{ id: '1', name: 'Done', to: { name: 'Done' } }] };
+else if (at.endsWith('/transitions')) s.status = 'Done';
+else if (at.endsWith('/comment')) s.comments.push({ body: body.body });
+else if (method === 'PUT') for (const { add, remove } of body.update.labels) s.labels = s.labels.filter((l) => l !== remove).concat(add ?? []);
+fs.writeFileSync(${JSON.stringify(file)}, JSON.stringify(s));
+process.stdout.write(JSON.stringify(out) + '\\n200');
+`, { mode: 0o755 });
+  const project = (projectKey) => {
+    mkdirSync(path.join(w.tmp, '.issue'), { recursive: true });
+    writeFileSync(path.join(w.tmp, '.issue', 'settings.json'), JSON.stringify({
+      provider: { type: 'jira', jira: { baseUrl: 'https://acme.example/jira', projectKey, email: 'a@b.c' } },
+    }));
+  };
+  w.env.JIRA_API_TOKEN = 'stub';
+  const load = () => JSON.parse(readFileSync(file, 'utf8'));
+  project('ACME');
+  const list = w.cli('external-merged');
+  assert.deepEqual(list.by[20]?.closeArgs, ['https://acme.example/jira/browse/ACME-20', pair(20, 120)[1]], list.stderr);
+
+  project('OTHER');
+  const changed = w.cli('external-merged', '--close', ...list.by[20].closeArgs);
+  assert.deepEqual([results(changed), load().writes], [{ 20: 'kept' }, []], changed.stderr);
+
+  project('ACME');
+  const r = w.cli('external-merged', '--close', ...list.by[20].closeArgs);
+  assert.deepEqual([results(r), load().status, load().labels, load().comments.length], [{ 20: 'closed' }, 'Done', ['status:close'], 1], r.stderr);
+  assert.ok(load().writes.every((write) => write.includes('/issue/ACME-20')), load().writes.join('\n'));
 });
 
 test('external-merged: 목록 조회에 실패하면 없다고 하지 않고 exit 1 이다', (t) => {
@@ -605,6 +778,9 @@ test('external-merged: 목록 조회에 실패하면 없다고 하지 않고 exi
 test('잘못된 인자는 exit 2 로 거부하고 아무것도 바꾸지 않는다', (t) => {
   const w = world(t);
   for (const args of [['close-parents'], ['close-parents', 'x'], ['external-merged', '--close'], ['external-merged', '--close', '20'],
+    ['external-merged', '--close', '20:120'], ['external-merged', '--close', '20', '120'], ['external-merged', '--close', '#20', '#120'],
+    ['external-merged', '--close', url(20)], ['external-merged', '--close', ...pair(20, 120).reverse()], ['external-merged', '--close', url(20), '120'],
+    ['external-merged', '--close', 'https://github.com/issues/20', pair(20, 120)[1]],
     ['external-merged', '20:120'], ['sync-base', '--dry-run']]) {
     assert.equal(w.cli(...args).code, 2, args.join(' '));
   }

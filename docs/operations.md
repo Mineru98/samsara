@@ -29,7 +29,7 @@ node <플러그인>/skills/issue-start/scripts/issue-start.mjs progress --versio
 
 **merge 된 워크트리가 쌓인 경우.** `issue-merge.mjs cleanup-merged --dry-run` 으로 목록을 보고, `--dry-run` 을 빼면 정리합니다. 웹이나 `gh pr merge` 로 merge 한 워크트리, 폴더가 사라진 등록, 남은 `.issue/merge/base` 를 함께 정리하고 나머지는 사유와 함께 남깁니다. 이슈 번호를 주면 그 이슈만 봅니다([일괄 정리](../skills/issue-merge/references/verify-and-close.md)).
 
-**PR 은 merge 됐는데 이슈가 열려 있는 경우.** `issue-merge.mjs external-merged` 로 목록을 보고, 닫을 것만 `external-merged --close <이슈>:<PR>` 로 닫습니다. 통합 검증을 거치지 않았다는 코멘트가 남습니다. 하위 이슈가 모두 닫힌 Parent 는 `close-parents <닫은 번호>` 로 닫고, 뒤처진 메인 체크아웃은 `sync-base` 로 최신화합니다([close 뒤 상태 맞추기](../skills/issue-merge/references/verify-and-close.md)).
+**PR 은 merge 됐는데 이슈가 열려 있는 경우.** `issue-merge.mjs external-merged` 로 목록을 보고, 닫을 것만 목록에 나온 주소로 `external-merged --close <이슈 URL> <PR URL>` 을 실행해 닫습니다. 통합 검증을 거치지 않았다는 코멘트가 남습니다. 하위 이슈가 모두 닫힌 Parent 는 `close-parents <닫은 번호>` 로 닫고, 뒤처진 메인 체크아웃은 `sync-base` 로 최신화합니다([close 뒤 상태 맞추기](../skills/issue-merge/references/verify-and-close.md)).
 
 **merge·close 가 끊긴 경우.** `issue-merge.mjs schedule --base <base>` 가 Journal 과 원격 PR 상태로 다시 계산합니다. 원격 상태가 정본입니다.
 

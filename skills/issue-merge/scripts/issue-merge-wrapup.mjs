@@ -4,7 +4,7 @@
  *   sync-base                                   메인 체크아웃의 기본 브랜치를 안전할 때만 최신화
  *   close-parents <닫은 n>... [--dry-run]        하위 이슈가 모두 닫혔고 남은 완료 기준이 없는 Parent 를 위로 올라가며 닫는다
  *   external-merged [<n>...]                    이 스킬 밖에서 merge 됐는데 열려 있는 이슈 목록. 아무것도 바꾸지 않는다
- *   external-merged --close <이슈>:<PR>...       사용자가 확인한 짝만 다시 판정해 닫는다
+ *   external-merged --close <이슈 URL> <PR URL>...   사용자가 목록에서 확인한 이슈와 PR 만 다시 판정해 닫는다
  *
  * `merge`·`close` 와 따로 실행하므로 여기서 실패해도 이미 끝난 결과는 그대로다.
  * 조회에 실패하면 닫지 않는다. JSON 은 stdout, 사람이 읽을 줄은 stderr 로 낸다.
@@ -40,6 +40,10 @@ function report(result, empty) {
       `#${i.issue}${i.title ? ` ${i.title}` : ''}`, i.pr ? `#${i.pr.number}` : '-', LABEL[i.result], i.reasons.join(', ') || '-',
     ].map(cell).join(' | ')} |`),
   ].join('\n') : empty);
+  const confirmable = items.filter((i) => i.closeArgs);
+  if (confirmable.length) {
+    console.error(['', '확인받은 줄만 `external-merged --close` 뒤에 그대로 붙인다.', ...confirmable.map((i) => i.closeArgs.join(' '))].join('\n'));
+  }
   for (const w of result.warnings ?? []) console.error(`! ${w}`);
   if (items.some((i) => ['failed', 'unverified'].includes(i.result))) process.exitCode = 1;
 }
@@ -272,6 +276,29 @@ export function cmdCloseParents(root, numbers, { dryRun = false } = {}) {
 
 /* -------------------------------------------------------- external-merged */
 
+/** GitHub 이슈와 Jira 이슈(`/browse/<KEY>-<번호>`) 의 주소. */
+const ISSUE_URL = /^https?:\/\/[^\s/]+\/(?:[^\s/]+\/[^\s/]+\/issues\/|(?:\S+\/)?browse\/[A-Za-z][A-Za-z0-9_]*-)([1-9]\d*)$/;
+const PR_URL = /^https?:\/\/[^\s/]+\/[^\s/]+\/[^\s/]+\/pull\/([1-9]\d*)$/;
+
+/** `<이슈 URL> <PR URL>` 이 이어진 인자를 짝으로 묶는다. 저장소를 알 수 없는 번호나 짝이 맞지 않는 인자가 있으면 null 이다. */
+export function parseConfirmed(args) {
+  if (!args.length || args.length % 2) return null;
+  const pairs = [];
+  for (let i = 0; i < args.length; i += 2) {
+    const [issueUrl, prUrl] = args.slice(i, i + 2);
+    const [issue, pr] = [ISSUE_URL.exec(issueUrl), PR_URL.exec(prUrl)];
+    if (!issue || !pr) return null;
+    pairs.push({ issue: Number(issue[1]), issueUrl, pr: Number(pr[1]), prUrl });
+  }
+  return pairs;
+}
+
+/** 확인받은 이슈의 저장소에 고정한 트래커. 닫는 도중에 gh 기본 저장소나 설정이 바뀌어도 다른 저장소에 쓰지 않는다. */
+function confirmedTracker(root, issueUrl) {
+  const repo = /^https?:\/\/([^/]+\/[^/]+\/[^/]+)\/issues\/\d+$/.exec(issueUrl)?.[1];
+  return createTracker(root, { repo });
+}
+
 /**
  * 열린 이슈 중 PR 이 MERGED 인 것. 판정이 끝난 항목은 `open`(밖에서 merge 됨), `kept`(대상 아님), `unverified` 다.
  * 워크트리가 남은 이슈는 sweepTargets 로, 워크트리가 이미 없는 이슈는 PR 목록으로 찾는다.
@@ -316,12 +343,14 @@ function externalMerges(root, tracker, issues) {
     const working = all.find((pr) => pr.state === 'OPEN');
     const live = readPr(root, merged.number);
     const blocked = closeBlock(root, issue, merged.number);
-    const settle = (result, ...reasons) => items.push({ ...item, mergeCommit: live?.mergeCommit?.oid ?? null, result, reasons });
+    const settle = (result, ...reasons) => items.push({ ...item, mergeCommit: live?.mergeCommit?.oid ?? null, result, reasons,
+      ...(result === 'open' ? { closeArgs: [url, merged.url] } : {}) });
     if (!live || live.state !== 'MERGED' || !live.mergeCommit?.oid) settle('unverified', 'merge 커밋을 확인하지 못함');
     else if (live.baseRefName !== base) settle('kept', `기본 브랜치가 아닌 ${live.baseRefName} 에 merge 됨`);
     else if (working) settle('kept', `열린 PR #${working.number} 이 있음`);
     else if (blocked) settle(blocked.result, ...blocked.reasons);
     else if (openUnknown) settle('unverified', `${openUnknown}. 이 이슈의 열린 PR 이 있는지 알 수 없음`);
+    else if (!parseConfirmed([url, merged.url])) settle('unverified', '이슈나 PR 의 URL 을 확인하지 못함');
     else settle('open', ...(stateReason === 'REOPENED' ? ['다시 연 이슈. merge 뒤 남은 작업이 있는지 확인'] : []));
   }
   return { items: items.sort((a, b) => a.issue - b.issue), warnings };
@@ -332,13 +361,12 @@ const externalComment = ({ pr, mergeCommit, base }) => `PR #${pr.number}${pr.url
 이 PR 은 issue-merge 밖에서 merge 돼 issue-merge 의 통합 검증을 거치지 않았습니다. 확인을 받아 이슈 상태만 맞춥니다.
 `;
 
-/** pairs 가 있으면 `[{ issue, pr }]` 만 닫는다. 목록을 보여 준 뒤 상태가 바뀌었으면 닫지 않는다. */
+/** pairs(parseConfirmed 결과)가 있으면 그 이슈와 PR 만 닫는다. 목록을 보여 준 뒤 상태나 저장소가 바뀌었으면 닫지 않는다. */
 export function cmdExternalMerged(root, { issues = null, pairs = null }) {
-  const tracker = createTracker(root);
   if (!pairs) {
     let found;
     try {
-      found = externalMerges(root, tracker, issues);
+      found = externalMerges(root, createTracker(root), issues);
     } catch (error) {
       console.error(`✗ ${redact(error.message)}`);
       process.exit(1);
@@ -346,13 +374,21 @@ export function cmdExternalMerged(root, { issues = null, pairs = null }) {
     report(found, '밖에서 merge 됐는데 열려 있는 이슈가 없다.');
     return;
   }
-  const items = pairs.map(({ issue, pr }) => {
-    let item = { issue, pr: { number: pr } };
+  const items = pairs.map(({ issue, issueUrl, pr, prUrl }) => {
+    let item = { issue, url: issueUrl, pr: { number: pr, url: prUrl } };
+    const kept = (reason) => ({ result: 'kept', reasons: [reason] });
+    const tracker = confirmedTracker(root, issueUrl);
     const outcome = closeIssue(root, tracker, issue, () => {
+      // 지금 설정이 가리키는 트래커에서도 같은 이슈인지 본 뒤, 쓰기에 쓸 트래커로 판정한다.
+      const current = createTracker(root).issueLookup(issue);
+      if (current.error) return { result: 'unverified', reasons: [`이슈를 조회하지 못함: ${current.error}`] };
+      if (current.issue?.url !== issueUrl) return kept(`확인받은 이슈와 다름. 지금은 ${current.issue?.url ?? '그 번호의 이슈가 없음'}`);
       const now = externalMerges(root, tracker, [String(issue)]).items[0];
-      if (!now) return { result: 'kept', reasons: ['열린 이슈가 아니거나 merge 된 PR 이 없음'] };
-      if (now.pr && now.pr.number !== pr) return { result: 'kept', reasons: [`확인받은 PR 과 다름. 지금은 PR #${now.pr.number}`] };
-      item = now;
+      if (!now) return kept('열린 이슈가 아니거나 merge 된 PR 이 없음');
+      if (now.url !== issueUrl) return kept(`확인받은 이슈와 다름. 지금은 ${now.url}`);
+      if (now.pr && now.pr.url !== prUrl) return kept(`확인받은 PR 과 다름. 지금은 PR #${now.pr.number} ${now.pr.url}`);
+      const { closeArgs, ...judged } = now;
+      item = judged;
       return now.result === 'open' ? { result: 'closable', comment: externalComment(now) } : now;
     });
     return { ...item, result: outcome.result, reasons: outcome.reasons };

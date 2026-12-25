@@ -11,6 +11,7 @@
  *
  * 의존성 없음. Node 18+.
  */
+import { spawnSync } from 'node:child_process';
 import {
   mkdirSync, mkdtempSync, existsSync, readFileSync, writeFileSync, cpSync, readdirSync, rmSync, realpathSync, statSync, lstatSync,
   chmodSync, readlinkSync, symlinkSync,
@@ -1401,8 +1402,8 @@ export function mirrorEvidence({ root, key, issue, push = false, base: explicitB
  * 증거를 `.issue/<n>/evidence/` 에 쌓은 뒤, 바로 그 둘을 미러 커밋으로 올리기 때문이다.
  * 그래서 첫 실행부터 "저장 안 된 변경이 있다"로 막히는데, 실제로는 받아올 내용과 같은 파일이다.
  *
- * 내용이 같으면 `resolvable` 로 표시한다. 호출부가 치우고 받아오면 결과가 동일하다.
- * 한 글자라도 다르면 사용자의 작업이므로 손대지 않는다.
+ * 바이트가 같으면 `resolvable` 로 표시한다. 호출부가 치우고 받아오면 결과가 동일하다.
+ * 한 바이트라도 다르면 사용자의 작업이므로 손대지 않는다.
  */
 function blockingPaths(target, base) {
   const status = git(['status', '--porcelain', '--untracked-files=all'], { cwd: target }).out;
@@ -1428,14 +1429,30 @@ function blockingPaths(target, base) {
   return out;
 }
 
-/** 로컬 파일 내용이 받아올 커밋의 내용과 같은가. */
+/**
+ * 로컬 파일이 받아올 커밋의 파일과 바이트까지 같은가. 비교하지 못하면 다른 것으로 본다.
+ * hash-object 는 ident·eol·clean 필터로 정규화한 뒤 해시하므로 바이트가 달라도 같을 수 있다.
+ * 그래서 원본 바이트가 받아올 blob 이거나 그 blob 을 checkout 한 결과일 때만 같다고 본다.
+ */
 function sameAsIncoming(target, base, rel) {
-  const theirs = git(['rev-parse', `origin/${base}:${rel}`], { cwd: target });
-  if (theirs.code !== 0) return false;
   const full = path.join(target, rel);
-  if (!existsSync(full)) return false;
-  const ours = git(['hash-object', '--', full], { cwd: target });
-  return ours.code === 0 && ours.out === theirs.out;
+  const incoming = `origin/${base}:${rel}`;
+  const matches = (bytes, how) => {
+    const r = spawnSync('git', ['cat-file', how, incoming], { cwd: target, maxBuffer: Infinity });
+    return !r.error && r.status === 0 && r.stdout.equals(bytes);
+  };
+  try {
+    const stat = lstatSync(full);
+    if (stat.isSymbolicLink()) return matches(readlinkSync(full, { encoding: 'buffer' }), 'blob');
+    if (!stat.isFile()) return false;
+    const theirs = git(['rev-parse', incoming], { cwd: target });
+    const ours = git(['hash-object', '--', full], { cwd: target });
+    if (theirs.code !== 0 || ours.code !== 0 || ours.out !== theirs.out) return false;
+    const bytes = readFileSync(full);
+    return matches(bytes, 'blob') || matches(bytes, '--filters');
+  } catch {
+    return false;
+  }
 }
 
 /** 치우기 전 작업 트리 파일의 내용·권한·링크 대상. */

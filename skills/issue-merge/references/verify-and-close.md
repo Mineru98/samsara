@@ -401,10 +401,10 @@ gh issue reopen <번호> --comment "통합 후 재검증 실패로 재오픈합�
 node <skill>/scripts/issue-merge.mjs sync-base                              # 1. 메인 체크아웃의 기본 브랜치 최신화
 node <skill>/scripts/issue-merge.mjs close-parents <이번에 닫은 번호>...       # 2. Parent 닫기
 node <skill>/scripts/issue-merge.mjs external-merged [<이슈 번호>...]         # 3. 밖에서 merge 된 열린 이슈 목록
-node <skill>/scripts/issue-merge.mjs external-merged --close <이슈>:<PR>...   # 4. 확인받은 것만 닫기
+node <skill>/scripts/issue-merge.mjs external-merged --close <이슈 URL> <PR URL>...   # 4. 확인받은 것만 닫기
 ```
 
-**`sync-base`** 는 issue-start 의 `sync-base` 와 같은 판정이다. 메인 체크아웃이 다른 브랜치에 있거나(`other-branch`), 받아올 내용과 다른 미커밋 변경이 있거나(`dirty`), 로컬 커밋이 충돌하면(`conflict`) 바꾸지 않고 `skipped` 와 `reason` 을 낸다. exit code 는 0 이다. 브랜치를 옮기거나 stash 하지 않고 사유만 보고한다. 추적하지 않는 파일은 받아올 커밋과 경로가 겹칠 때만 막는다. gitignore 대상 파일은 겹쳐도 막지 않고 받아온 내용으로 바뀐다. 받아올 내용과 같은 파일은 치우고 받아오며, 치우다가 또는 최신화에 실패하면 되돌린다. 되돌리지 못한 파일이 있으면 `unrestored` 와 `reason` 에 경로가 나오니 그대로 보고한다.
+**`sync-base`** 는 issue-start 의 `sync-base` 와 같은 판정이다. 메인 체크아웃이 다른 브랜치에 있거나(`other-branch`), 받아올 내용과 다른 미커밋 변경이 있거나(`dirty`), 로컬 커밋이 충돌하면(`conflict`) 바꾸지 않고 `skipped` 와 `reason` 을 낸다. exit code 는 0 이다. 브랜치를 옮기거나 stash 하지 않고 사유만 보고한다. 같은지는 바이트로 비교한다. 줄바꿈 변환이나 `$Id$` 확장으로 checkout 한 그대로인 파일은 같은 것으로 본다. 추적하지 않는 파일은 받아올 커밋과 경로가 겹칠 때만 막는다. gitignore 대상 파일은 겹쳐도 막지 않고 받아온 내용으로 바뀐다. 받아올 내용과 같은 파일은 치우고 받아오며, 치우다가 또는 최신화에 실패하면 되돌린다. 되돌리지 못한 파일이 있으면 `unrestored` 와 `reason` 에 경로가 나오니 그대로 보고한다.
 
 **`close-parents`** 는 닫은 이슈의 Parent 를 확인하고, 닫았으면 그 위의 Parent 로 올라간다. 결과 표를 보고에 옮긴다.
 
@@ -431,7 +431,7 @@ node <skill>/scripts/issue-merge.mjs external-merged --close <이슈>:<PR>...   
 번호로 답해 주세요.
 ```
 
-답을 받은 `<이슈>:<PR>` 짝만 `--close` 로 넘긴다. `flow.until` 로 묻지 않고 진행하는 회차에서도 이 목록은 자동으로 닫지 않고 보고만 한다. 스크립트는 닫기 직전에 다시 판정하고, PR 이 달라졌거나 이슈가 이미 닫혔으면 남긴다. 열린 PR 은 따로 조회하고, 조회에 실패하거나 500개 한도에 닿으면 `확인 못 함` 으로 두고 닫지 않는다. 코멘트는 스크립트가 PR 번호, merge 커밋, 통합 검증을 거치지 않았다는 사실로 만든다. 닫은 것이 있으면 그 번호로 `close-parents` 를 한 번 더 실행한다.
+`열려 있음` 인 이슈마다 결과 표 아래(JSON 은 `closeArgs`)에 `<이슈 URL> <PR URL>` 줄이 나온다. 답을 받은 이슈의 줄만 그대로 `--close` 뒤에 붙인다. 번호만으로는 닫을 수 없다(exit 2). `flow.until` 로 묻지 않고 진행하는 회차에서도 이 목록은 자동으로 닫지 않고 보고만 한다. 스크립트는 닫기 직전에 다시 판정하고, 지금 조회한 이슈나 PR 의 URL 이 넘겨받은 것과 다르거나(트래커나 저장소 설정이 바뀐 경우 포함) 이슈가 이미 닫혔으면 아무것도 쓰지 않고 남긴다. 열린 PR 은 따로 조회하고, 조회에 실패하거나 500개 한도에 닿으면 `확인 못 함` 으로 두고 닫지 않는다. 코멘트는 스크립트가 PR 번호, merge 커밋, 통합 검증을 거치지 않았다는 사실로 만든다. 닫은 것이 있으면 그 번호로 `close-parents` 를 한 번 더 실행한다.
 
 issue-merge 가 merge 했는지는 이 clone 의 Journal 로 본다. 다른 clone 에서 merge 했거나 기록이 정리됐으면 밖에서 merge 된 것으로 나오니, 묻기 전에 목록을 확인한다.
 

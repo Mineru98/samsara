@@ -62,7 +62,7 @@ import {
 import { CandidatesError, cmdCandidates } from './issue-merge-candidates.mjs';
 import { cmdSchedule, integrationFailure, SchedulerError } from './issue-merge-scheduler.mjs';
 import { cmdCleanupMerged, missingWorktree, PR_UNREAD, REMOTE_MOVED, REMOTE_UNREAD, removeRegistration, SUBMODULES } from './issue-merge-sweep.mjs';
-import { cmdCloseParents, cmdExternalMerged, cmdSyncBase } from './issue-merge-wrapup.mjs';
+import { cmdCloseParents, cmdExternalMerged, cmdSyncBase, parseConfirmed } from './issue-merge-wrapup.mjs';
 import { checkpoint, JournalError, listOperations, transition } from './issue-journal.mjs';
 import { GIT_ADMIN_TIMEOUT_MS, LockError, withLocks } from './issue-lock.mjs';
 import { redact } from './issue-redact.mjs';
@@ -101,7 +101,7 @@ const USAGE = `사용법: node issue-merge.mjs <inventory|base-tree|plan-dir|pre
   sync-base                    메인 체크아웃의 기본 브랜치를 최신화. 미커밋 변경이나 다른 브랜치면 바꾸지 않고 사유를 낸다
   close-parents <닫은 n>... [--dry-run]   하위 이슈가 모두 닫혔고 남은 완료 기준이 없는 Parent 를 위로 올라가며 닫는다
   external-merged [<n>...]     이 스킬 밖에서 merge 됐는데 열려 있는 이슈 목록
-  external-merged --close <이슈>:<PR>...   사용자가 확인한 것만 status:close 와 close 를 적용
+  external-merged --close <이슈 URL> <PR URL>...   목록에서 확인받은 이슈와 PR 만 status:close 와 close 를 적용
   phase --request <절대 경로 JSON>     자동 오케스트레이터용 단계 API
 
   --base <branch>   기준 브랜치 고정`;
@@ -1935,12 +1935,15 @@ reportSettingsError(() => {
       break;
     }
     case 'external-merged': {
-      const parsed = args._.map((raw) => (args.close ? /^#?([1-9]\d*):#?([1-9]\d*)$/.exec(raw) : parseIssueNumber(raw)));
-      if (parsed.some((x) => !x) || (args.close && !parsed.length)) {
-        usageError(`external-merged ${args.close ? '--close 는 <이슈>:<PR> 이 필요하다' : '는 이슈 번호만 받는다'}: ${args._.join(' ') || '(없음)'}`);
+      if (args.close) {
+        const pairs = parseConfirmed(args._);
+        if (!pairs) usageError(`external-merged --close 는 목록에 나온 <이슈 URL> <PR URL> 짝이 필요하다: ${args._.join(' ') || '(없음)'}`);
+        cmdExternalMerged(repoRoot(), { pairs });
+        break;
       }
-      if (args.close) cmdExternalMerged(repoRoot(), { pairs: parsed.map((m) => ({ issue: Number(m[1]), pr: Number(m[2]) })) });
-      else cmdExternalMerged(repoRoot(), { issues: parsed.length ? parsed.map(String) : null });
+      const issues = args._.map(parseIssueNumber);
+      if (issues.some((n) => !n)) usageError(`external-merged 는 이슈 번호만 받는다: ${args._.join(' ')}`);
+      cmdExternalMerged(repoRoot(), { issues: issues.length ? issues.map(String) : null });
       break;
     }
   }
