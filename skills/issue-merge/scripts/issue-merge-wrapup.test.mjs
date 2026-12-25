@@ -2,7 +2,8 @@ import '../../../tests/isolate-git-env.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import {
-  chmodSync, existsSync, linkSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, realpathSync, rmSync, symlinkSync, writeFileSync,
+  chmodSync, existsSync, linkSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, symlinkSync,
+  truncateSync, writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -217,27 +218,29 @@ test('sync-base: 바뀌지 않은 파일은 되돌릴 때 다시 쓰지 않아 h
   assert.equal(lstatSync(path.join(repo, 'a.txt')).ino, lstatSync(path.join(repo, '..', 'a.link')).ino);
 });
 
-test('sync-base: 파일을 치우다 실패하면 앞에서 치운 파일을 되돌리고 error 로 끝난다', (t) => {
-  const same = ({ repo, mine }) => {
-    mine('a.txt', 'merged\n');
-    mine('b.txt', 'merged\n');
-    mkdirSync(path.join(repo, 'sub'));
-    mine('sub/new.txt', 'merged\n');
-  };
+/** 파일을 다 쓴 뒤에 도는 main 갱신을 거부한다. then 은 거부하기 전에 할 일이다. */
+function refuseMain(repo, then = '') {
+  writeFileSync(path.join(repo, '.git', 'hooks', 'reference-transaction'),
+    `#!/bin/sh\n[ "$1" = prepared ] || exit 0\nif grep -q ' refs/heads/main$'; then ${then} exit 1; fi\n`, { mode: 0o755 });
+}
+
+test('sync-base: 쓰다가 막히면 깨끗하던 파일까지 실행 전으로 되돌리고 error 로 끝난다', (t) => {
   const cases = {
-    'git checkout 실패': (w) => {
-      same(w);
-      writeFileSync(path.join(w.repo, '.git', 'hooks', 'post-checkout'), '#!/bin/sh\nexit 1\n', { mode: 0o755 });
+    'ref 갱신 거부': ({ repo, mine }) => {
+      mine('a.txt', 'merged\n');
+      refuseMain(repo);
     },
     // root 는 권한에 막히지 않아 이 경우를 만들 수 없다.
-    ...(process.getuid?.() === 0 ? {} : { '삭제 실패': (w) => {
-      same(w);
-      chmodSync(path.join(w.repo, 'sub'), 0o500);
+    ...(process.getuid?.() === 0 ? {} : { '쓰기 실패': ({ repo, mine }) => {
+      mine('a.txt', 'merged\n');
+      mkdirSync(path.join(repo, 'sub'));
+      mine('sub/mine.txt', 'mine\n');
+      chmodSync(path.join(repo, 'sub'), 0o500);
     } }),
   };
   for (const [name, local] of Object.entries(cases)) {
     const { r, repo, before, snapshot } = diverged(t, local);
-    chmodSync(path.join(repo, 'sub'), 0o755);
+    if (existsSync(path.join(repo, 'sub'))) chmodSync(path.join(repo, 'sub'), 0o755);
     assert.equal(r.code, 0, `${name}: ${r.stderr}`);
     assert.deepEqual([r.json.ok, r.json.skipped, r.json.restored, r.json.discarded, r.json.unrestored], [false, 'error', true, [], undefined], name);
     assert.ok(r.json.reason, name);
@@ -246,15 +249,12 @@ test('sync-base: 파일을 치우다 실패하면 앞에서 치운 파일을 되
 });
 
 test('sync-base: 되돌리지 못한 파일이 있으면 바꾸지 않았다고 하지 않는다', (t) => {
-  const { r } = diverged(t, ({ repo, mine }) => {
-    mkdirSync(path.join(repo, 'sub'));
-    mine('sub/new.txt', 'merged\n');
-    // 치운 뒤 rebase 가 실패하고, sub 자리에 파일이 생겨 되돌릴 수 없다.
-    writeFileSync(path.join(repo, '.git', 'hooks', 'pre-rebase'), '#!/bin/sh\nrmdir sub && echo x > sub\nexit 1\n', { mode: 0o755 });
-  });
-  assert.deepEqual([r.json.ok, r.json.discarded, r.json.unrestored], [false, ['sub/new.txt'], ['sub/new.txt']], r.stderr);
+  if (process.getuid?.() === 0) return t.skip('root 는 권한에 막히지 않아 되돌리기 실패를 만들 수 없다');
+  const { r, repo } = diverged(t, ({ repo: at }) => refuseMain(at, 'chmod 500 .;'));
+  chmodSync(repo, 0o755);
+  assert.deepEqual([r.json.ok, r.json.restored, r.json.discarded, r.json.unrestored], [false, false, [], ['a.txt', 'b.txt', 'link.txt']], r.stderr);
   assert.doesNotMatch(r.stderr, /바꾸지 않았다/);
-  assert.match(r.stderr, /되돌리지 못했다: sub\/new\.txt/);
+  assert.match(r.stderr, /되돌리지 못했다: a\.txt b\.txt link\.txt/);
 });
 
 test('sync-base: 받아올 내용과 같은 파일만 있거나 로컬 커밋이 충돌 없이 얹히면 최신화한다', (t) => {
@@ -407,20 +407,18 @@ test('sync-base: 로컬 커밋이 바꾼 링크를 작업 트리에서만 되돌
   assert.equal(w.git(w.repo, 'merge-base', 'HEAD', 'origin/main'), head);
 });
 
-test('sync-base: 최신화한 뒤 되돌리지 못한 파일은 보존됐다고 하지 않는다', (t) => {
-  const { r } = diverged(t, ({ repo, git, mine }) => {
+test('sync-base: rebase 중에 도는 훅이 작업 폴더를 바꿔도 메인 체크아웃의 파일은 그대로다', (t) => {
+  const { r, repo, git } = diverged(t, ({ repo: at, git: g, mine }) => {
     mine('mine.txt', 'local\n');
-    git(repo, 'add', 'mine.txt');
-    git(repo, 'commit', '-qm', 'local');
-    mkdirSync(path.join(repo, 'sub'));
+    g(at, 'add', 'mine.txt');
+    g(at, 'commit', '-qm', 'local');
+    mkdirSync(path.join(at, 'sub'));
     mine('sub/new.txt', 'merged\n');
-    // rebase 가 끝난 뒤 sub 자리에 파일이 생겨 되돌릴 수 없다.
-    writeFileSync(path.join(repo, '.git', 'hooks', 'post-rewrite'), '#!/bin/sh\nrm -r sub && echo x > sub\n', { mode: 0o755 });
+    writeFileSync(path.join(at, '.git', 'hooks', 'post-rewrite'), '#!/bin/sh\nrm -r sub && echo x > sub\n', { mode: 0o755 });
   });
-  assert.deepEqual([r.json.ok, r.json.kept, r.json.unrestored], [true, undefined, ['sub/new.txt']], r.stderr);
-  assert.match(r.json.reason, /되돌리지 못했다: sub\/new\.txt/);
-  assert.match(r.stderr, /되돌리지 못했다: sub\/new\.txt/);
-  assert.doesNotMatch(r.stderr, /실행 전 상태로 되돌린/);
+  assert.deepEqual([r.json.ok, r.json.discarded, r.json.kept, r.json.unrestored], [true, ['sub/new.txt'], undefined, undefined], r.stderr);
+  assert.equal(readFileSync(path.join(repo, 'sub/new.txt'), 'utf8'), 'merged\n');
+  assert.equal(git(repo, 'status', '--porcelain'), '');
 });
 
 test('sync-base: rebase.autoStash 를 켜 두어도 stage 된 변경이 있으면 최신화하지 않고 파일·index·HEAD 를 그대로 둔다', (t) => {
@@ -536,7 +534,313 @@ for (const autoStash of [false, true]) test(`sync-base: 어떤 조합에서도 �
       count.ok += r.ok ? 1 : 0;
     }
   }
-  assert.deepEqual(count, { ran: 158, ok: 15 });
+  assert.deepEqual(count, { ran: 158, ok: 24 });
+});
+
+/*
+ * 이슈 #632. 무시 규칙이 바뀌거나 중첩 저장소와 겹쳐도 실행 전 git status 에 나온 파일은 그대로다.
+ * 경우마다 [상태, 결과] 를 적는다. 결과는 'ok', 'conflict' 또는 dirty 로 막은 경로 배열이다.
+ * 상태는 base → local(커밋마다 하나) → nested(push 하지 않은 커밋이 있는 저장소) → remote → work 순서로 만든다.
+ * 값은 파일 내용이고 null 은 지움이다. { text } 는 줄바꿈을 붙이지 않은 내용, { symlink } 는 링크 대상, { mode } 는 권한, { size } 는 빈 채로 늘린 크기,
+ * { submodule } 은 원격이 더한 서브모듈의 커밋이다.
+ * rule 은 "규칙 조건" 이다. HEAD 의 .gitignore 가 그 이름을 무시하고, 원격이 그 규칙을 없앴고, 작업 트리의 .gitignore 는 받아올 내용과 같다.
+ */
+const OTHER = '1'.repeat(40);
+const dirOf = (files) => Object.fromEntries(['1', '2', '3'].map((n) => [`${files}/${n}`, `${n} 번 파일\n`.repeat(9)]));
+const KEEPS = {
+  '재현 1: 원격도 더한 `a b.txt`, 내용이 다름': [{ rule: 'a b.txt', remote: { 'a b.txt': 'theirs' }, work: { 'a b.txt': 'mine' } }, ['a b.txt']],
+  '재현 1: 내 p/x, 원격은 파일 p': [{ rule: 'p', remote: { p: 'theirs' }, work: { 'p/x': 'mine' } }, ['p/x']],
+  '재현 1: 내 p, 원격은 p/x': [{ rule: 'p', remote: { 'p/x': 'theirs' }, work: { p: 'mine' } }, ['p']],
+  '재현 1: 로컬 커밋이 지운 뒤 다시 만든 p': [{ rule: 'p', base: { p: 'base' }, local: [{ p: null }], work: { p: 'mine' } }, 'ok'],
+  '재현 2: 받아온 규칙이 p 를 무시, 로컬 커밋이 p 를 더했다 지움': [{ local: [{ p: 'local' }, { p: null }], remote: { '.gitignore': 'p' }, work: { p: 'mine' } }, 'ok'],
+  '재현 2: 같은 상태에서 다른 파일이 충돌': [{ base: { c: 'base' }, local: [{ p: 'local' }, { p: null }, { c: 'local' }], remote: { '.gitignore': 'p', c: 'theirs' }, work: { p: 'mine' } }, 'conflict'],
+  '재현 2: p 를 더한 뒤 지우기 전에 충돌': [{ base: { c: 'base' }, local: [{ p: 'local' }, { c: 'local' }, { p: null }], remote: { '.gitignore': 'p', c: 'theirs' }, work: { p: 'mine' } }, 'conflict'],
+  '재현 3: 저장소 n/, 원격은 파일 n': [{ rule: 'n', nested: 'n', remote: { n: 'theirs' } }, ['n/']],
+  '재현 3: 저장소 a/n/, 원격은 파일 a': [{ rule: 'a', nested: 'a/n', remote: { a: 'theirs' } }, ['a/n/']],
+  '재현 3: 저장소 n/, 원격은 링크 n': [{ rule: 'n', nested: 'n', remote: { n: { symlink: 'a.txt' } } }, ['n/']],
+  '재현 3: 원격이 내용이 다른 n/own 을 더함': [{ rule: 'n', nested: 'n', remote: { 'n/own': 'theirs' } }, ['n/']],
+  '재현 3: 받아온 규칙이 n 을 무시, 로컬 커밋이 파일 n 을 더했다 지움': [{ local: [{ n: 'local' }, { n: null }], nested: 'n', remote: { '.gitignore': 'n' } }, 'ok'],
+  '재현 3: 받아온 규칙이 n 을 무시, 로컬 커밋이 n/own 을 더했다 지움': [{ local: [{ 'n/own': 'local' }, { n: null }], nested: 'n', remote: { '.gitignore': 'n' } }, 'ok'],
+  '회귀: 저장소가 같은 커밋의 서브모듈이 됨': [{ nested: 'n', remote: { n: { submodule: 'same' } } }, 'ok'],
+  '회귀: 저장소가 다른 커밋의 서브모듈이 됨': [{ nested: 'n', remote: { n: { submodule: OTHER } } }, 'ok'],
+  '회귀: 규칙 조건에서 저장소가 서브모듈이 됨': [{ rule: 'n', nested: 'n', remote: { n: { submodule: OTHER } } }, 'ok'],
+  '회귀: submodule.recurse 를 켠 저장소에서 서브모듈이 됨': [{ config: { 'submodule.recurse': 'true', 'submodule.n.active': 'true', 'submodule.n.url': './n' }, nested: 'n',
+    remote: { '.gitmodules': '[submodule "n"]\n\tpath = n\n\turl = ./n', n: { submodule: OTHER } } }, 'ok'],
+  '회귀: 저장소 안에 새 파일과 새 폴더가 더해짐': [{ nested: 'n', remote: { 'n/new': 'theirs', 'n/d/new': 'theirs' } }, 'ok'],
+  '회귀: 읽을 수 없는 파일, 받아올 것 없음': [{ work: { secret: { mode: 0o000 } } }, 'ok'],
+  '회귀: 읽을 수 없는 파일, 로컬 커밋을 다시 얹음': [{ local: [{ l: 'local' }], remote: { r: 'theirs' }, work: { secret: { mode: 0o000 } } }, 'ok'],
+  '회귀: 2 GiB 가 넘는 파일, 로컬 커밋을 다시 얹음': [{ local: [{ l: 'local' }], remote: { r: 'theirs' }, work: { huge: { size: 2 ** 31 + 1 } } }, 'ok'],
+  '회귀: 저장소 안의 파일과 내용까지 같은 파일이 옴': [{ rule: 'n', nested: 'n', remote: { 'n/own': 'mine' } }, 'ok'],
+  '회귀: 저장소 안의 파일 자리에 폴더가 옴': [{ rule: 'n', nested: 'n', remote: { 'n/own/x': 'theirs' } }, ['n/']],
+  '회귀: 저장소 안의 파일 자리에 서브모듈이 옴': [{ rule: 'n', nested: 'n', remote: { 'n/own': { submodule: OTHER } } }, ['n/']],
+  '저장소 안의 무시 대상 파일도 덮지 않음': [{ nested: 'n', work: { 'n/.gitignore': 'out', 'n/out': 'mine' }, remote: { 'n/out': 'theirs' } }, ['n/']],
+  '저장소 안의 폴더 자리에 파일이 옴': [{ nested: 'n', work: { 'n/d/f': 'mine' }, remote: { 'n/d': 'theirs' } }, ['n/']],
+  '저장소 안의 끊긴 링크 아래에 파일이 옴': [{ nested: 'n', work: { 'n/l': { symlink: 'none' } }, remote: { 'n/l/x': 'theirs' } }, ['n/']],
+  '서브모듈 자리의 폴더에 있는 내 파일': [{ rule: 's', remote: { s: { submodule: OTHER } }, work: { 's/x': 'mine' } }, 'ok'],
+  '원격이 지운 폴더에 있는 내 파일': [{ base: { 'd/x': 'base' }, remote: { d: null }, work: { 'd/mine': 'mine' } }, 'ok'],
+  '원격이 파일로 바꾼 폴더에 있는 내 파일': [{ base: { 'd/x': 'base' }, remote: { d: 'theirs' }, work: { 'd/mine': 'mine' } }, ['d/mine']],
+  '추적하는 변경과 추적하지 않는 파일이 함께 막음': [{ base: { x: 'base' }, remote: { x: 'theirs', y: 'theirs' }, work: { x: 'mine', y: 'mine' } }, ['x', 'y']],
+  '무시 대상 저장소 자리에 파일이 옴': [{ base: { '.gitignore': 'v' }, nested: 'v', remote: { v: 'theirs' }, work: { u: 'mine' } }, ['v/']],
+  '무시 대상 폴더 안쪽에 저장소가 있고 그 폴더 자리에 파일이 옴': [{ base: { '.gitignore': 'v' }, nested: 'v/deep/n', remote: { v: 'theirs' }, work: { u: 'mine' } }, ['v/deep/n/']],
+  '바깥 저장소가 파일을 추적하는 저장소 자리에 파일이 옴': [{ base: { 'n/t': 'base' }, nested: 'n', remote: { n: 'theirs' } }, ['n/', 'n/own']],
+  '무시 대상 파일은 겹쳐도 막지 않음': [{ base: { '.gitignore': 'ig' }, remote: { ig: 'theirs' }, work: { ig: 'mine', u: 'mine' } }, 'ok'],
+  '이름 변경 감지: 원격이 폴더 이름을 바꾸고 그 자리를 무시': [{ base: dirOf('old'), local: [{ 'old/f': 'local' }, { 'old/f': null }], remote: { old: null, ...dirOf('new'), '.gitignore': 'new/f' }, work: { 'new/f': 'mine' } }, 'conflict'],
+  '이름 변경 감지: 로컬 커밋이 폴더 이름을 바꾸고 원격이 옛 폴더에 더함': [{ base: dirOf('old'), local: [{ old: null, ...dirOf('new') }], remote: { 'old/f': 'theirs', '.gitignore': 'new/f' }, work: { 'new/f': 'mine' } }, 'conflict'],
+  '충돌할 때 git 이 만드는 이름 p~HEAD': [{ local: [{ 'p/x': 'local' }], remote: { p: 'theirs', '.gitignore': 'p~*' }, work: { 'p~HEAD': 'mine' } }, 'conflict'],
+  '추적하던 폴더를 바꾼 링크, 너머의 파일이 받아올 내용과 같음': [{ base: { 'd/x': 'base' }, remote: { 'd/x': 'same' }, work: { '../ext/x': 'same', d: { symlink: '../ext' } } }, ['d']],
+  '파일을 링크로 바꾼 변경이 받아올 내용과 같음': [{ base: { x: 'base' }, remote: { x: { symlink: 'a.txt' } }, work: { x: { symlink: 'a.txt' } } }, 'ok'],
+  '파일을 링크로 바꾼 변경이 받아올 내용에 없음': [{ base: { x: 'base' }, remote: { r: 'theirs' }, work: { x: { symlink: 'a.txt' } } }, ['x']],
+  'core.symlinks=false 에서 checkout 한 그대로인 링크 파일': [{ config: { 'core.symlinks': 'false' }, remote: { x: { symlink: 'a.txt' } }, work: { x: { text: 'a.txt' } } }, 'ok'],
+};
+
+function keepsFiles(t, { rule, config = {}, base = {}, local = [], nested, remote = {}, work = {} }, want) {
+  const w = world(t);
+  const git = (...args) => w.git(w.repo, ...args);
+  git('config', 'user.name', 't');
+  git('config', 'user.email', 't@t');
+  let oid = '';
+  const write = (dir, files) => {
+    for (const [rel, value] of Object.entries(files)) {
+      const at = path.join(dir, rel);
+      rmSync(at, { recursive: true, force: true });
+      if (value === null || value.submodule) continue;
+      mkdirSync(path.dirname(at), { recursive: true });
+      if (value.symlink) symlinkSync(value.symlink, at);
+      else {
+        writeFileSync(at, value.text ?? (typeof value === 'string' ? `${value}\n` : ''));
+        if (value.size) truncateSync(at, value.size);
+        chmodSync(at, value.mode ?? 0o644);
+      }
+    }
+  };
+  const commit = (dir, files) => {
+    write(dir, files);
+    w.git(dir, 'add', '-Af');
+    for (const [rel, value] of Object.entries(files)) {
+      if (value?.submodule) w.git(dir, 'update-index', '--add', '--cacheinfo', `160000,${value.submodule === 'same' ? oid : value.submodule},${rel}`);
+    }
+    w.git(dir, 'commit', '-q', '--allow-empty', '-m', 'c');
+  };
+  commit(w.repo, { ...(rule && { '.gitignore': rule }), ...base });
+  git('push', '-q', 'origin', 'main');
+  w.git(w.other, 'pull', '-q');
+  for (const files of local) commit(w.repo, files);
+  if (nested) {
+    const dir = path.join(w.repo, nested);
+    mkdirSync(dir, { recursive: true });
+    w.git(dir, 'init', '-q', '-b', 'main');
+    commit(dir, { own: 'mine' });
+    oid = w.git(dir, 'rev-parse', 'HEAD');
+  }
+  commit(w.other, { ...(rule && { '.gitignore': '# 없음' }), ...remote });
+  w.git(w.other, 'push', '-q', 'origin', 'main');
+  for (const [key, value] of Object.entries(config)) git('config', key, value);
+  write(w.repo, { ...(rule && { '.gitignore': '# 없음' }), ...work });
+
+  /** 파일의 권한과 내용. 폴더는 안의 파일을 모두 담는다. */
+  const read = (rel) => {
+    const at = path.join(w.repo, rel);
+    const stat = lstatSync(at, { throwIfNoEntry: false });
+    if (stat?.isDirectory()) return readdirSync(at).flatMap((name) => read(`${rel}/${name}`));
+    if (!stat || stat.isSymbolicLink()) return [[rel, stat ? readlinkSync(at) : null]];
+    return [[rel, stat.mode, stat.size, stat.mode & 0o400 && stat.size < 2 ** 20 ? readFileSync(at, 'latin1') : null]];
+  };
+  const listed = git('status', '--porcelain=v2', '-z', '--no-renames', '-uall').split('\0').filter(Boolean)
+    .map((row) => (row.startsWith('? ') ? row.slice(2).replace(/\/$/, '') : row.split(' ').slice(8).join(' ')));
+  assert.ok(listed.length, '실행 전 git status 에 나온 파일이 있어야 한다');
+  const state = () => [git('rev-parse', 'HEAD'), git('ls-files', '-s')];
+  const [files, was] = [[...new Set([...listed, ...(nested ? [nested] : [])])].flatMap(read), state()];
+  const r = syncBaseCheckout({ root: w.repo, base: 'main' });
+  assert.deepEqual(files.flatMap(([rel]) => read(rel)), files, JSON.stringify(r));
+  assert.deepEqual([r.ok ? 'ok' : r.skipped, r.dirtyPaths], Array.isArray(want) ? ['dirty', want] : [want, undefined], JSON.stringify(r));
+  if (r.ok) assert.equal(git('rev-list', '--count', 'HEAD..origin/main'), '0');
+  else assert.deepEqual(state(), was);
+  assert.equal(git('worktree', 'list', '--porcelain').match(/^worktree /gm).length, 1);
+  assert.equal(existsSync(path.join(w.repo, '.git', 'index.lock')), false);
+}
+
+for (const [name, [state, want]] of Object.entries(KEEPS)) test(`sync-base #632: ${name}`, (t) => keepsFiles(t, state, want));
+
+test('sync-base #632: 이름에 공백·한글·따옴표가 있어도 받아올 내용과 같으면 최신화하고, 다르면 그 이름으로 막는다', (t) => {
+  const names = ['a b.txt', '전후 비교.txt', 'q"uote\'s', 'back\\slash', 'tab\tname', 'line\nname', ' lead', 'trail ', ':colon', '*', '[a]', '!x', '#x']
+    .flatMap((name) => [name, `.issue/7/evidence/${name}`]).sort();
+  for (const tracked of [false, true]) {
+    const w = world(t);
+    const put = (dir, text) => {
+      mkdirSync(path.join(dir, '.issue/7/evidence'), { recursive: true });
+      for (const name of names) writeFileSync(path.join(dir, name), `${text}\n`);
+    };
+    if (tracked) {
+      put(w.repo, 'base');
+      w.git(w.repo, 'add', '-A');
+      w.git(w.repo, 'commit', '-qm', 'names');
+      w.git(w.repo, 'push', '-q', 'origin', 'main');
+      w.git(w.other, 'pull', '-q');
+    }
+    put(w.other, 'same');
+    w.git(w.other, 'add', '-A');
+    w.git(w.other, 'commit', '-qm', 'same');
+    w.git(w.other, 'push', '-q', 'origin', 'main');
+    put(w.repo, 'mine');
+    const r = w.cli('sync-base');
+    assert.deepEqual([r.json.skipped, r.json.dirtyPaths?.sort()], ['dirty', names], r.stderr);
+    put(w.repo, 'same');
+    const again = w.cli('sync-base');
+    assert.deepEqual([again.json.ok, again.json.discarded.sort(), again.json.kept], [true, names, undefined], again.stderr);
+    assert.equal(w.git(w.repo, 'status', '--porcelain'), '');
+  }
+});
+
+test('sync-base #632: 이름이 UTF-8 이 아닌 파일도 지키고, 겹치면 내용으로 가린다', (t) => {
+  if (process.platform !== 'linux') return t.skip('이 파일 시스템은 UTF-8 이 아닌 이름을 만들지 못할 수 있다');
+  const w = world(t);
+  const at = (dir, last) => Buffer.concat([Buffer.from(`${dir}/a`), Buffer.from([last])]);
+  writeFileSync(at(w.other, 0xff), 'theirs\n');
+  w.git(w.other, 'add', '-A');
+  w.git(w.other, 'commit', '-qm', 'raw');
+  w.git(w.other, 'push', '-q', 'origin', 'main');
+  // 문자열로 바꾸면 둘 다 a\ufffd 라 같은 이름으로 보인다.
+  writeFileSync(at(w.repo, 0xfe), 'mine\n');
+  writeFileSync(at(w.repo, 0xff), 'mine\n');
+  assert.equal(w.cli('sync-base').json.skipped, 'dirty');
+  assert.equal(readFileSync(at(w.repo, 0xff), 'utf8'), 'mine\n');
+  writeFileSync(at(w.repo, 0xff), 'theirs\n');
+  assert.equal(w.cli('sync-base').json.ok, true);
+  assert.equal(readFileSync(at(w.repo, 0xfe), 'utf8'), 'mine\n');
+});
+
+test('sync-base #632: 받아올 내용과 같은 파일은 다시 쓰지 않는다', (t) => {
+  const { r, repo } = diverged(t, ({ repo: at, mine }) => {
+    mine('a.txt', 'merged\n');
+    linkSync(path.join(at, 'a.txt'), path.join(at, '..', 'a.link'));
+  });
+  assert.deepEqual([r.json.ok, r.json.discarded], [true, ['a.txt']], r.stderr);
+  assert.equal(lstatSync(path.join(repo, 'a.txt')).ino, lstatSync(path.join(repo, '..', 'a.link')).ino);
+});
+
+test('sync-base #632: 다른 git 이 index lock 을 쥐고 있으면 바꾸지 않고, 그 lock 도 지우지 않는다', (t) => {
+  const { r, repo, before, snapshot } = diverged(t, ({ repo: at, mine }) => {
+    mine('a.txt', 'merged\n');
+    writeFileSync(path.join(at, '.git', 'index.lock'), '');
+  });
+  assert.deepEqual([r.json.ok, r.json.skipped, r.json.restored], [false, 'error', true], r.stderr);
+  assert.match(r.json.reason, /index\.lock/);
+  assert.ok(existsSync(path.join(repo, '.git', 'index.lock')));
+  rmSync(path.join(repo, '.git', 'index.lock'));
+  assert.deepEqual(snapshot(), before);
+});
+
+test('sync-base #632: git status 에 숨긴 수정이 막아도 되돌리는 과정에서 덮지 않는다', (t) => {
+  const { r, repo, before, snapshot } = diverged(t, ({ repo: at, git, mine }) => {
+    git(at, 'update-index', '--assume-unchanged', 'b.txt');
+    mine('b.txt', 'hidden\n');
+  });
+  assert.deepEqual([r.json.ok, r.json.skipped, r.json.restored], [false, 'error', true], r.stderr);
+  assert.equal(readFileSync(path.join(repo, 'b.txt'), 'utf8'), 'hidden\n');
+  assert.deepEqual(snapshot(), before);
+});
+
+test('sync-base #632: 옮기지 못했을 때 원래 있던 무시 대상 파일을 지우지 않는다', (t) => {
+  const { r, repo } = diverged(t, ({ repo: at, mine }) => {
+    writeFileSync(path.join(at, '.git', 'info', 'exclude'), 'sub/\n');
+    mkdirSync(path.join(at, 'sub'));
+    mine('sub/new.txt', 'ignored\n');
+    refuseMain(at);
+  });
+  assert.deepEqual([r.json.ok, r.json.skipped, r.json.restored], [false, 'error', true], r.stderr);
+  assert.ok(existsSync(path.join(repo, 'sub/new.txt')));
+});
+
+test('sync-base #632: rebase 하는 사이 main 에 올라온 커밋을 덮지 않는다', (t) => {
+  const { r, repo, git, before, snapshot } = diverged(t, ({ repo: at, git: g, mine }) => {
+    mine('mine.txt', 'local\n');
+    g(at, 'add', 'mine.txt');
+    g(at, 'commit', '-qm', 'local');
+    mine('a.txt', 'merged\n');
+    writeFileSync(path.join(at, '.git', 'hooks', 'post-rewrite'),
+      '#!/bin/sh\ngit update-ref refs/heads/main "$(git commit-tree -p refs/heads/main -m meanwhile "refs/heads/main^{tree}")"\n', { mode: 0o755 });
+  });
+  assert.deepEqual([r.json.ok, r.json.skipped, r.json.restored], [false, 'error', true], r.stderr);
+  assert.equal(git(repo, 'log', '--format=%s', 'origin/main..HEAD'), 'meanwhile\nlocal');
+  assert.deepEqual({ ...snapshot(), head: before.head }, before);
+});
+
+test('sync-base #632: 멈춰 있던 다른 브랜치의 rebase 와 다른 브랜치의 위치를 건드리지 않는다', (t) => {
+  const w = world(t);
+  const git = (...args) => w.git(w.repo, ...args);
+  const commit = (file, text) => {
+    writeFileSync(path.join(w.repo, file), text);
+    git('add', '-A');
+    git('commit', '-qm', text);
+  };
+  git('switch', '-qc', 'topic');
+  commit('c', 'topic');
+  git('switch', '-qc', 'onto', 'main');
+  commit('c', 'onto');
+  assert.equal(spawnSync('git', ['rebase', 'onto', 'topic'], { cwd: w.repo, env: w.env }).status, 1);
+  git('checkout', '-qf', 'main');
+  commit('l1', 'local 1');
+  git('branch', 'side');
+  commit('l2', 'local 2');
+  git('config', 'rebase.updateRefs', 'true');
+  const refs = () => ['topic', 'onto', 'side'].map((name) => git('rev-parse', name));
+  const before = refs();
+  w.advance();
+  assert.equal(w.cli('sync-base').json.ok, true);
+  assert.equal(git('rev-list', '--count', 'origin/main..HEAD'), '2');
+  assert.ok(existsSync(path.join(w.repo, '.git', 'rebase-merge', 'head-name')));
+  assert.deepEqual(refs(), before);
+});
+
+test('sync-base #632: 원격이 서브모듈이 든 폴더를 파일로 바꾸면 전처럼 최신화한다', (t) => {
+  const w = world(t);
+  const lib = path.join(w.tmp, 'lib');
+  mkdirSync(lib);
+  w.git(lib, 'init', '-q', '-b', 'main');
+  w.git(lib, 'commit', '-q', '--allow-empty', '-m', 'lib');
+  w.git(w.repo, '-c', 'protocol.file.allow=always', 'submodule', '--quiet', 'add', lib, 'd/sub');
+  w.git(w.repo, 'commit', '-qm', 'submodule');
+  w.git(w.repo, 'push', '-q', 'origin', 'main');
+  w.git(w.other, 'pull', '-q');
+  w.git(w.other, 'rm', '-q', 'd/sub');
+  rmSync(path.join(w.other, 'd'), { recursive: true, force: true });
+  writeFileSync(path.join(w.other, 'd'), 'theirs\n');
+  w.git(w.other, 'add', '-A');
+  w.git(w.other, 'commit', '-qm', 'file');
+  w.git(w.other, 'push', '-q', 'origin', 'main');
+  assert.ok(existsSync(path.join(w.repo, 'd/sub/.git')));
+  const r = w.cli('sync-base');
+  assert.equal(r.json.ok, true, r.stderr);
+  assert.equal(readFileSync(path.join(w.repo, 'd'), 'utf8'), 'theirs\n');
+});
+
+test('sync-base #632: 양쪽이 올린 서브모듈도 앞뒤 관계면 최신화하고, 훅의 실패와 물려받은 GIT_DIR 에 흔들리지 않는다', (t) => {
+  const w = world(t);
+  const lib = path.join(w.tmp, 'lib');
+  mkdirSync(lib);
+  w.git(lib, 'init', '-q', '-b', 'main');
+  const [first, second, third] = ['1', '2', '3'].map((n) => {
+    w.git(lib, 'commit', '-q', '--allow-empty', '-m', n);
+    return w.git(lib, 'rev-parse', 'HEAD');
+  });
+  const bump = (dir, oid) => {
+    w.git(path.join(dir, '하위'), 'checkout', '-q', oid);
+    w.git(dir, 'commit', '-qam', `bump ${oid}`);
+  };
+  w.git(w.repo, '-c', 'protocol.file.allow=always', 'submodule', '--quiet', 'add', lib, '하위');
+  bump(w.repo, first);
+  w.git(w.repo, 'push', '-q', 'origin', 'main');
+  w.git(w.other, 'pull', '-q');
+  w.git(w.other, '-c', 'protocol.file.allow=always', 'submodule', '--quiet', 'update', '--init');
+  bump(w.other, second);
+  w.git(w.other, 'push', '-q', 'origin', 'main');
+  bump(w.repo, third);
+  writeFileSync(path.join(w.repo, '.git', 'hooks', 'post-checkout'), '#!/bin/sh\nexit 1\n', { mode: 0o755 });
+  const r = spawnSync(process.execPath, [SCRIPT, 'sync-base'], { cwd: w.repo, env: { ...w.env, GIT_DIR: path.join(w.repo, '.git') }, encoding: 'utf8' });
+  assert.equal(JSON.parse(r.stdout).ok, true, r.stdout);
+  assert.equal(w.git(w.repo, 'rev-list', '--count', 'HEAD..origin/main'), '0');
+  assert.equal(w.git(w.repo, 'rev-parse', 'HEAD:하위'), third);
+  assert.equal(w.git(w.repo, 'status', '--porcelain'), '');
 });
 
 test('openCriteria: 체크 안 된 항목은 본문 어디에 있어도 남은 것으로 보고, 연결된 하위 이슈와 선행·후행 이슈 목록만 뺀다', () => {

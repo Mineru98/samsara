@@ -404,7 +404,7 @@ node <skill>/scripts/issue-merge.mjs external-merged [<이슈 번호>...]       
 node <skill>/scripts/issue-merge.mjs external-merged --close <이슈 URL> <PR URL>...   # 4. 확인받은 것만 닫기
 ```
 
-**`sync-base`** 는 issue-start 의 `sync-base` 와 같은 판정이다. 메인 체크아웃이 다른 브랜치에 있거나(`other-branch`), 받아올 내용과 다른 미커밋 변경이 있거나(`dirty`), 로컬 커밋이 충돌하면(`conflict`) 바꾸지 않고 `skipped` 와 `reason` 을 낸다. exit code 는 0 이다. 브랜치를 옮기거나 stash 하지 않고 사유만 보고한다. stage 된 변경이 있으면 `rebase.autoStash` 를 켜 두었어도 최신화하지 않고 `error` 로 멈춘다. 같은지는 바이트로 비교한다. 줄바꿈 변환이나 `$Id$` 확장으로 checkout 한 그대로인 파일은 같은 것으로 본다. 추적하지 않는 파일은 받아올 커밋과 경로가 겹칠 때만 막는다. gitignore 대상 파일은 겹쳐도 막지 않고 받아온 내용으로 바뀐다. 받아올 내용과 같은 파일은 치우고 받아온 뒤, 성공하든 실패하든 작업 트리의 내용·권한·링크가 실행 전과 다르면 실행 전 상태로 되돌린다. 최신화에 성공하고 되돌린 파일은 `kept` 에 나온다. 되돌리지 못한 파일이 있으면 최신화에 성공했어도 `unrestored` 와 `reason` 에 경로가 나오니 그대로 보고한다.
+**`sync-base`** 는 issue-start 의 `sync-base` 와 같은 판정이다. 메인 체크아웃이 다른 브랜치에 있거나(`other-branch`), 받아올 내용과 다른 미커밋 변경이 있거나(`dirty`), 로컬 커밋이 충돌하면(`conflict`) 바꾸지 않고 `skipped` 와 `reason` 을 낸다. exit code 는 0 이다. 브랜치를 옮기거나 stash 하지 않고 사유만 보고한다. stage 된 변경이 있으면 `rebase.autoStash` 를 켜 두었어도 최신화하지 않고 `error` 로 멈춘다. 같은지는 바이트로 비교한다. 줄바꿈 변환이나 `$Id$` 확장으로 checkout 한 그대로인 파일은 같은 것으로 본다. 추적하지 않는 파일은 받아올 커밋과 경로가 겹칠 때만 막는다. 막은 이름이 `/` 로 끝나면 추적하지 않는 중첩 저장소다. gitignore 대상 파일은 겹쳐도 막지 않고 받아온 내용으로 바뀐다. 다만 중첩 저장소가 통째로 지워질 때는 gitignore 대상이어도 막는다. 받아올 내용과 같은 파일은 다시 쓰지 않고 받아온 것으로 처리한다. 실행 전 `git status` 에 나온 파일은 성공하든 실패하든 내용·권한·링크가 그대로다. 로컬 커밋이 바꿨거나 권한·줄바꿈이 달라 받아온 내용 대신 남긴 파일은 `kept` 에 나온다. 쓰다가 막혔고 되돌리지도 못한 파일이 있으면 `unrestored` 와 `reason` 에 경로가 나오니 그대로 보고한다.
 
 **`close-parents`** 는 닫은 이슈의 Parent 를 확인하고, 닫았으면 그 위의 Parent 로 올라간다. 결과 표를 보고에 옮긴다.
 
