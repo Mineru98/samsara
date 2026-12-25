@@ -1405,29 +1405,36 @@ export function mirrorEvidence({ root, key, issue, push = false, base: explicitB
  *
  * 바이트가 같으면 `resolvable` 로 표시한다. 호출부가 치우고 받아오면 결과가 동일하다.
  * 한 바이트라도 다르면 사용자의 작업이므로 손대지 않는다.
+ *
+ * `replayed` 는 막지는 않지만 로컬 커밋이 더했다 지운 적이 있는 추적하지 않는 파일이다.
+ * 받아온 `.gitignore` 가 그 파일을 무시하면 로컬 커밋을 다시 얹을 때 Git 이 말없이 덮어쓰고 지운다.
  */
 function blockingPaths(target, base) {
-  const status = git(['status', '--porcelain', '--untracked-files=all'], { cwd: target }).out;
-  if (!status) return [];
+  // `run()` 이 stdout 을 trim 하므로 --branch 의 `##` 줄을 앞에 두어 첫 상태 코드의 선행 공백을 지킨다.
+  const [, ...rows] = git(['status', '--porcelain', '--branch', '--untracked-files=all', '--no-renames', '-z'], { cwd: target }).out.split('\0');
+  const touches = (args) => {
+    const paths = git([...args, '--name-only', '--no-renames', '-z'], { cwd: target }).out.split('\0').filter(Boolean);
+    // 한쪽이 파일이고 다른 쪽이 같은 이름의 디렉터리여도 겹친다.
+    return (rel) => paths.some((p) => p === rel || p.startsWith(`${rel}/`) || rel.startsWith(`${p}/`));
+  };
+  const incoming = touches(['diff', `HEAD...origin/${base}`]);
+  const local = touches(['log', '-m', '--format=', `origin/${base}..HEAD`]);
 
-  const incoming = new Set(
-    git(['diff', '--name-only', `HEAD...origin/${base}`], { cwd: target }).out.split('\n').filter(Boolean),
-  );
-
-  const out = [];
-  for (const line of status.split('\n')) {
-    if (!line) continue;
-    // `run()` 이 stdout 을 trim 하므로 첫 줄의 선행 공백이 사라진다.
-    // 고정 컬럼(slice(3))으로 자르면 첫 줄만 경로가 한 글자씩 밀린다.
-    const m = line.match(/^([ MADRCU?!]{1,2})\s+(.+)$/);
-    if (!m) continue;
-    const [, code, rel] = m;
-    const untracked = code.trim() === '??';
+  const blocking = [];
+  const replayed = [];
+  for (const row of rows.filter(Boolean)) {
+    const code = row.slice(0, 2);
+    const rel = row.slice(3).replace(/\/$/, '');
+    const untracked = code === '??';
     // 추적하지 않는 파일은 받아올 커밋이 같은 경로를 건드릴 때만 막는다.
-    if (untracked && !incoming.has(rel)) continue;
-    out.push({ path: rel, tracked: !untracked, resolvable: sameAsIncoming(target, base, rel) });
+    if (untracked && !incoming(rel)) {
+      if (local(rel)) replayed.push(rel);
+      continue;
+    }
+    // 지운 파일의 경로는 상위 디렉터리를 바꾼 링크를 따라가 다른 파일을 가리킬 수 있어 비교하지 않는다.
+    blocking.push({ path: rel, tracked: !untracked, resolvable: !code.includes('D') && sameAsIncoming(target, base, rel) });
   }
-  return out;
+  return { blocking, replayed };
 }
 
 /**
@@ -1521,7 +1528,7 @@ export function syncBaseCheckout({ root, base: explicitBase } = {}) {
       return result;
     }
 
-    const blocking = blockingPaths(target, base);
+    const { blocking, replayed } = blockingPaths(target, base);
     const unresolvable = blocking.filter((p) => !p.resolvable);
     if (unresolvable.length) {
       result.skipped = 'dirty';
@@ -1535,7 +1542,7 @@ export function syncBaseCheckout({ root, base: explicitBase } = {}) {
     // 끝난 뒤 되돌릴 수 있게 전부 읽어 둔 뒤에 치운다.
     const before = git(['rev-parse', 'HEAD'], { cwd: target }).out;
     const cleared = [];
-    /** 치운 파일 중 지금 상태가 치우기 전과 다른 것을 되돌린다. 되돌린 경로를 돌려준다. */
+    /** 저장해 둔 파일 중 지금 상태가 저장할 때와 다른 것을 되돌린다. 되돌린 경로를 돌려준다. */
     const putBack = () => {
       const kept = [];
       const unrestored = [];
@@ -1548,7 +1555,7 @@ export function syncBaseCheckout({ root, base: explicitBase } = {}) {
       }
       if (unrestored.length) {
         result.unrestored = unrestored;
-        result.reason = `${result.reason ? `${result.reason}\n` : ''}받아올 내용과 같아 치운 파일을 되돌리지 못했다: ${unrestored.join(' ')}`;
+        result.reason = `${result.reason ? `${result.reason}\n` : ''}실행 전 상태로 되돌리지 못한 파일: ${unrestored.join(' ')}`;
       }
       return kept;
     };
@@ -1562,7 +1569,11 @@ export function syncBaseCheckout({ root, base: explicitBase } = {}) {
       return result;
     };
     try {
-      for (const p of blocking) cleared.push({ path: p.path, saved: saveFile(path.join(target, p.path)) });
+      for (const rel of [...blocking.map((p) => p.path), ...replayed]) {
+        const full = path.join(target, rel);
+        // 중첩 저장소는 디렉터리로 나온다. Git 이 통째로 덮어쓰지 않으므로 저장하지 않는다.
+        if (!lstatSync(full).isDirectory()) cleared.push({ path: rel, saved: saveFile(full) });
+      }
       for (const p of blocking) {
         if (p.tracked) {
           const r = git(['checkout', '--', p.path], { cwd: target });

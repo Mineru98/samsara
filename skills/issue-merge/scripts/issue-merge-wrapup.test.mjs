@@ -253,7 +253,7 @@ test('sync-base: 되돌리지 못한 파일이 있으면 바꾸지 않았다고 
   });
   assert.deepEqual([r.json.ok, r.json.discarded, r.json.unrestored], [false, ['sub/new.txt'], ['sub/new.txt']], r.stderr);
   assert.doesNotMatch(r.stderr, /바꾸지 않았다/);
-  assert.match(r.stderr, /되돌리지 못했다: sub\/new\.txt/);
+  assert.match(r.stderr, /되돌리지 못한 파일: sub\/new\.txt/);
 });
 
 test('sync-base: 받아올 내용과 같은 파일만 있거나 로컬 커밋이 충돌 없이 얹히면 최신화한다', (t) => {
@@ -417,9 +417,106 @@ test('sync-base: 최신화한 뒤 되돌리지 못한 파일은 보존됐다고 
     writeFileSync(path.join(repo, '.git', 'hooks', 'post-rewrite'), '#!/bin/sh\nrm -r sub && echo x > sub\n', { mode: 0o755 });
   });
   assert.deepEqual([r.json.ok, r.json.kept, r.json.unrestored], [true, undefined, ['sub/new.txt']], r.stderr);
-  assert.match(r.json.reason, /되돌리지 못했다: sub\/new\.txt/);
-  assert.match(r.stderr, /되돌리지 못했다: sub\/new\.txt/);
+  assert.match(r.json.reason, /되돌리지 못한 파일: sub\/new\.txt/);
+  assert.match(r.stderr, /되돌리지 못한 파일: sub\/new\.txt/);
   assert.doesNotMatch(r.stderr, /실행 전 상태로 되돌린/);
+});
+
+/** base·remote·local 커밋을 차례로 만든 뒤 mine() 으로 미커밋 상태를 만들고 sync-base 를 부른다. */
+function staged(t, { base, remote, local = [], mine }) {
+  const w = world(t);
+  const at = (dir) => (rel, text) => {
+    const full = path.join(dir, rel);
+    if (text === null) return rmSync(full, { recursive: true });
+    mkdirSync(path.dirname(full), { recursive: true });
+    return writeFileSync(full, text);
+  };
+  const commit = (dir, change) => {
+    change(at(dir));
+    w.git(dir, 'add', '-Af');
+    w.git(dir, 'commit', '-qm', 'change');
+  };
+  commit(w.repo, base);
+  w.git(w.repo, 'push', '-q', 'origin', 'main');
+  w.git(w.other, 'pull', '-q');
+  commit(w.other, remote);
+  w.git(w.other, 'push', '-q', 'origin', 'main');
+  for (const change of local) commit(w.repo, change);
+  mine(at(w.repo), w);
+  const head = w.git(w.repo, 'rev-parse', 'HEAD');
+  return { ...w, head, r: w.cli('sync-base') };
+}
+
+test('sync-base: 치우는 .gitignore 때문에 다시 무시되는 파일도 덮어쓰지 않고 dirty 로 멈춘다', (t) => {
+  const cases = {
+    'a b.txt': { remote: (put) => put('a b.txt', 'theirs\n') },
+    'p/x': { remote: (put) => put('p', 'theirs\n') },
+    p: { remote: (put) => put('p/x', 'theirs\n') },
+  };
+  for (const [file, { remote }] of Object.entries(cases)) {
+    const w = staged(t, {
+      base: (put) => put('.gitignore', `${file}\n`),
+      remote: (put) => { put('.gitignore', '# none\n'); remote(put); },
+      mine: (put) => { put('.gitignore', '# none\n'); put(file, 'mine\n'); },
+    });
+    assert.deepEqual([w.r.json.ok, w.r.json.skipped, w.r.json.dirtyPaths], [false, 'dirty', [file]], `${file}: ${w.r.stderr}`);
+    assert.equal(readFileSync(path.join(w.repo, file), 'utf8'), 'mine\n', file);
+    assert.equal(w.git(w.repo, 'rev-parse', 'HEAD'), w.head, file);
+  }
+});
+
+test('sync-base: 로컬 커밋이 지웠던 이름의 추적하지 않는 파일은 무시 규칙이 바뀌어도 남는다', (t) => {
+  const mine = (put) => put('p', 'mine\n');
+  const cases = {
+    '받아온 .gitignore 가 무시': {
+      base: (put) => put('c', 'base\n'),
+      remote: (put) => put('.gitignore', 'p\n'),
+      local: [(put) => put('p', 'added\n'), (put) => put('p', null)],
+      mine,
+    },
+    '치운 .gitignore 가 무시': {
+      base: (put) => { put('.gitignore', 'p\n'); put('p', 'base\n'); },
+      remote: (put) => put('.gitignore', '# none\n'),
+      local: [(put) => put('p', null)],
+      mine: (put) => { put('.gitignore', '# none\n'); mine(put); },
+    },
+    '받아온 .gitignore 가 무시하고 충돌': {
+      base: (put) => put('c', 'base\n'),
+      remote: (put) => { put('.gitignore', 'p\n'); put('c', 'theirs\n'); },
+      local: [(put) => put('p', 'added\n'), (put) => { put('p', null); put('c', 'local\n'); }],
+      mine,
+    },
+  };
+  for (const [name, setup] of Object.entries(cases)) {
+    const w = staged(t, setup);
+    const conflict = name.endsWith('충돌');
+    assert.deepEqual([w.r.json.ok, w.r.json.skipped, w.r.json.unrestored], [!conflict, conflict ? 'conflict' : null, undefined], `${name}: ${w.r.stderr}`);
+    assert.equal(readFileSync(path.join(w.repo, 'p'), 'utf8'), 'mine\n', name);
+    if (conflict) assert.equal(w.git(w.repo, 'rev-parse', 'HEAD'), w.head, name);
+    else assert.deepEqual(w.r.json.kept, ['p'], name);
+  }
+});
+
+test('sync-base: 디렉터리를 바꿔 둔 링크는 지우지 않고 dirty 로 멈춘다', (t) => {
+  const w = staged(t, {
+    base: (put) => put('d/x', 'base\n'),
+    remote: (put) => put('d/x', 'merged\n'),
+    mine: (put, { repo, tmp }) => {
+      put('d', null);
+      put('../ext/x', 'merged\n');
+      symlinkSync(path.join(tmp, 'ext'), path.join(repo, 'd'));
+    },
+  });
+  assert.deepEqual([w.r.json.ok, w.r.json.skipped], [false, 'dirty'], w.r.stderr);
+  assert.equal(readlinkSync(path.join(w.repo, 'd')), path.join(w.tmp, 'ext'));
+  assert.equal(w.git(w.repo, 'rev-parse', 'HEAD'), w.head);
+});
+
+test('sync-base: 이름에 공백이 있거나 한글인 같은 파일도 최신화한다', (t) => {
+  const same = (put) => { put('e/a b.txt', 'merged\n'); put('e/증거.txt', 'merged\n'); };
+  const w = staged(t, { base: (put) => put('c', 'base\n'), remote: same, mine: same });
+  assert.deepEqual([w.r.json.ok, w.r.json.discarded.sort()], [true, ['e/a b.txt', 'e/증거.txt']], w.r.stderr);
+  assert.equal(w.git(w.repo, 'status', '--porcelain'), '');
 });
 
 /*
