@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "issue": 619,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "1ae4571340eb7b992d515a43633b149ddc7e30af",
+  "reviewedSha": "ba4ae8244ecea88a15f7df9087969c8b1977a904",
+  "coverage": {
+    "total_files": 15,
+    "reviewed_files": 15,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "skills/issue-merge/scripts/issue-merge-wrapup.mjs",
+      "start_line": 137,
+      "end_line": 137,
+      "category": "bug",
+      "severity": "low",
+      "content": "완료 기준 제목에 기준을 직접 적은 경우 콜론(`:`, `：`) 뒤의 글만 남은 것으로 본다. `## 완료 기준 - p95 200ms 이하` 나 `## 완료 기준 (p95 200ms 이하)` 처럼 다른 구분자를 쓰고 아래에 내용이 없으면 title 이 빈 문자열이 되어 openCriteria 가 [] 를 돌려준다. 가짜 gh 로 `close-parents` 를 실행하니 두 본문의 Parent 는 닫혔고 콜론으로 적은 Parent 는 남았다. 닫으면 안 되는 Parent 를 닫는 방향이지만, 제목에만 기준을 적고 아래를 비운 본문에서만 생겨 드물다. 최상위 완료 기준 제목 아래에 체크박스도 글도 하위 제목도 없으면, 기준 이름을 뺀 나머지 글자가 있을 때 제목 전체를 남은 것으로 보면 된다."
+    },
+    {
+      "path": "skills/issue-merge/scripts/issue-merge-wrapup.mjs",
+      "start_line": 152,
+      "end_line": 155,
+      "category": "bug",
+      "severity": "low",
+      "content": "체크박스 유무를 제목 구간마다 따로 보기 때문에, 기준을 모두 체크했어도 중간 제목이 남은 기준으로 나온다. `## 완료 기준\\n### BE\\n#### API\\n- [x] a` 는 `BE` 를, 이번 커밋의 콜론 처리 때문에 `## 1단계: 완료 기준\\n### BE\\n- [x] a` 는 `완료 기준` 을 남은 것으로 낸다. 실행해 보니 둘 다 `남김` 이었다. 잘못 닫지는 않으나 본문 구조를 바꾸기 전에는 Parent 가 자동으로 닫히지 않고, 사유만 봐서는 무엇을 고칠지 알기 어렵다. 바로 아래의 하위 제목 구간에 체크박스가 있으면 상위 제목 자체는 남은 것으로 내지 않으면 된다."
+    },
+    {
+      "path": "skills/issue-merge/scripts/issue-merge-wrapup.mjs",
+      "start_line": 145,
+      "end_line": 146,
+      "category": "documentation",
+      "severity": "low",
+      "content": "코드는 완료 기준 제목 아래에 있으면 연결된 하위 이슈를 가리키는 항목도 남은 것으로 본다(`!part.criteria`). 그런데 이번 커밋이 verify-and-close.md 5.1절에서 \"완료 기준 제목 아래가 아니면\" 이라는 조건을 지워, 문서는 연결된 하위 이슈면 항상 뺀다고 읽힌다. `## 완료 기준\\n- [ ] #16` 에서 #16 이 닫힌 하위 이슈여도 Parent 는 `체크되지 않은 완료 기준·할 일: #16` 으로 남는다. 잘못 닫지는 않는다. 하위 이슈 목록을 완료 기준 아래에 적은 Parent 에서 보고와 문서가 어긋나므로 문서에 조건을 되살리면 된다."
+    },
+    {
+      "path": "skills/issue-merge/scripts/issue-merge-wrapup.mjs",
+      "start_line": 107,
+      "end_line": 107,
+      "category": "performance",
+      "severity": "low",
+      "content": "HEADING 의 `(.+?)\\s*#*\\s*$` 는 제목 중간에 공백이 길게 이어지면 길이의 세제곱에 가깝게 되짚는다. `# a` 뒤에 공백 N개와 `x` 를 둔 한 줄로 재니 N=1000 이 0.4초, 2000 이 2.9초, 4000 이 22초였다. 이슈 본문은 6만 자가 넘을 수 있어, 그런 줄이 있는 Parent 하나가 이슈 lock 을 쥔 채 close-parents 를 오래 멈출 수 있다. 잘못 닫지는 않고 일부러 만든 본문이 아니면 거의 생기지 않는다. 줄을 먼저 trimEnd 하고 끝의 `#` 를 따로 떼면 없앨 수 있다."
+    }
+  ]
+}
