@@ -1405,47 +1405,29 @@ export function mirrorEvidence({ root, key, issue, push = false, base: explicitB
  *
  * 바이트가 같으면 `resolvable` 로 표시한다. 호출부가 치우고 받아오면 결과가 동일하다.
  * 한 바이트라도 다르면 사용자의 작업이므로 손대지 않는다.
- *
- * `replayed` 는 막지는 않지만 로컬 커밋이 더했다 지운 적이 있는 추적하지 않는 파일이다.
- * 받아온 `.gitignore` 가 그 파일을 무시하면 로컬 커밋을 다시 얹을 때 Git 이 말없이 덮어쓰고 지운다.
  */
 function blockingPaths(target, base) {
-  // `run()` 이 stdout 을 trim 하므로 --branch 의 `##` 줄을 앞에 두어 첫 상태 코드의 선행 공백을 지킨다.
-  const [, ...rows] = git(['status', '--porcelain', '--branch', '--untracked-files=all', '--no-renames', '-z'], { cwd: target }).out.split('\0');
-  const touches = (args) => {
-    const paths = git([...args, '--name-only', '--no-renames', '-z'], { cwd: target }).out.split('\0').filter(Boolean);
-    // 한쪽이 파일이고 다른 쪽이 같은 이름의 디렉터리여도 겹친다.
-    return (rel) => paths.some((p) => p === rel || p.startsWith(`${rel}/`) || rel.startsWith(`${p}/`));
-  };
-  const incoming = touches(['diff', `HEAD...origin/${base}`]);
-  const local = touches(['log', '-m', '--format=', `origin/${base}..HEAD`]);
+  const status = git(['status', '--porcelain', '--untracked-files=all'], { cwd: target }).out;
+  if (!status) return [];
 
-  /** 받아올 파일이 중첩 저장소를 대신하거나 그 안에 이미 있는 파일을 덮어쓰는가. 서브모듈이나 새 파일로 더해지는 것은 괜찮다. */
-  const replacesNested = (dir) => git(['--literal-pathspecs', 'ls-tree', '-r', '-z', `origin/${base}`, '--', dir], { cwd: target }).out.split('\0').some((row) => {
-    const rel = row.slice(row.indexOf('\t') + 1);
-    return rel && !row.startsWith('160000 ') && incoming(rel) && lstatSync(path.join(target, rel), { throwIfNoEntry: false });
-  });
+  const incoming = new Set(
+    git(['diff', '--name-only', `HEAD...origin/${base}`], { cwd: target }).out.split('\n').filter(Boolean),
+  );
 
-  const blocking = [];
-  const replayed = [];
-  for (const row of rows.filter(Boolean)) {
-    const code = row.slice(0, 2);
-    const rel = row.slice(3);
-    const untracked = code === '??';
-    // `/` 로 끝나면 중첩 저장소다.
-    if (untracked && rel.endsWith('/')) {
-      if (replacesNested(rel.slice(0, -1))) blocking.push({ path: rel, tracked: false, resolvable: false });
-      continue;
-    }
+  const out = [];
+  for (const line of status.split('\n')) {
+    if (!line) continue;
+    // `run()` 이 stdout 을 trim 하므로 첫 줄의 선행 공백이 사라진다.
+    // 고정 컬럼(slice(3))으로 자르면 첫 줄만 경로가 한 글자씩 밀린다.
+    const m = line.match(/^([ MADRCU?!]{1,2})\s+(.+)$/);
+    if (!m) continue;
+    const [, code, rel] = m;
+    const untracked = code.trim() === '??';
     // 추적하지 않는 파일은 받아올 커밋이 같은 경로를 건드릴 때만 막는다.
-    if (untracked && !incoming(rel)) {
-      if (local(rel)) replayed.push(rel);
-      continue;
-    }
-    // 지운 파일의 경로는 상위 디렉터리를 바꾼 링크를 따라가 다른 파일을 가리킬 수 있어 비교하지 않는다.
-    blocking.push({ path: rel, tracked: !untracked, resolvable: !code.includes('D') && sameAsIncoming(target, base, rel) });
+    if (untracked && !incoming.has(rel)) continue;
+    out.push({ path: rel, tracked: !untracked, resolvable: sameAsIncoming(target, base, rel) });
   }
-  return { blocking, replayed };
+  return out;
 }
 
 /**
@@ -1539,7 +1521,7 @@ export function syncBaseCheckout({ root, base: explicitBase } = {}) {
       return result;
     }
 
-    const { blocking, replayed } = blockingPaths(target, base);
+    const blocking = blockingPaths(target, base);
     const unresolvable = blocking.filter((p) => !p.resolvable);
     if (unresolvable.length) {
       result.skipped = 'dirty';
@@ -1553,7 +1535,7 @@ export function syncBaseCheckout({ root, base: explicitBase } = {}) {
     // 끝난 뒤 되돌릴 수 있게 전부 읽어 둔 뒤에 치운다.
     const before = git(['rev-parse', 'HEAD'], { cwd: target }).out;
     const cleared = [];
-    /** 저장해 둔 파일 중 지금 상태가 저장할 때와 다른 것을 되돌린다. 되돌린 경로를 돌려준다. */
+    /** 치운 파일 중 지금 상태가 치우기 전과 다른 것을 되돌린다. 되돌린 경로를 돌려준다. */
     const putBack = () => {
       const kept = [];
       const unrestored = [];
@@ -1566,7 +1548,7 @@ export function syncBaseCheckout({ root, base: explicitBase } = {}) {
       }
       if (unrestored.length) {
         result.unrestored = unrestored;
-        result.reason = `${result.reason ? `${result.reason}\n` : ''}실행 전 상태로 되돌리지 못한 파일: ${unrestored.join(' ')}`;
+        result.reason = `${result.reason ? `${result.reason}\n` : ''}받아올 내용과 같아 치운 파일을 되돌리지 못했다: ${unrestored.join(' ')}`;
       }
       return kept;
     };
@@ -1581,14 +1563,6 @@ export function syncBaseCheckout({ root, base: explicitBase } = {}) {
     };
     try {
       for (const p of blocking) cleared.push({ path: p.path, saved: saveFile(path.join(target, p.path)) });
-      for (const rel of replayed) {
-        try {
-          cleared.push({ path: rel, saved: saveFile(path.join(target, rel)) });
-        } catch (error) {
-          // 받아올 것이 없으면 로컬 커밋을 다시 얹지 않아 파일이 바뀌지 않는다.
-          if (git(['merge-base', '--is-ancestor', `origin/${base}`, 'HEAD'], { cwd: target }).code !== 0) throw error;
-        }
-      }
       for (const p of blocking) {
         if (p.tracked) {
           const r = git(['checkout', '--', p.path], { cwd: target });
@@ -1596,7 +1570,7 @@ export function syncBaseCheckout({ root, base: explicitBase } = {}) {
         } else rmSync(path.join(target, p.path), { force: true });
       }
     } catch (error) {
-      return undo('error', `미커밋 파일을 저장하거나 치우지 못했다: ${error.message}`);
+      return undo('error', `받아올 내용과 같은 파일을 치우지 못했다: ${error.message}`);
     }
 
     const pull = git(['rebase', '--fork-point', `origin/${base}`], { cwd: target });
