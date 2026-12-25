@@ -1420,14 +1420,23 @@ function blockingPaths(target, base) {
   const incoming = touches(['diff', `HEAD...origin/${base}`]);
   const local = touches(['log', '-m', '--format=', `origin/${base}..HEAD`]);
 
+  /** 받아올 파일이 중첩 저장소를 대신하거나 그 안에 이미 있는 파일을 덮어쓰는가. 서브모듈이나 새 파일로 더해지는 것은 괜찮다. */
+  const replacesNested = (dir) => git(['--literal-pathspecs', 'ls-tree', '-r', '-z', `origin/${base}`, '--', dir], { cwd: target }).out.split('\0').some((row) => {
+    const rel = row.slice(row.indexOf('\t') + 1);
+    return rel && !row.startsWith('160000 ') && incoming(rel) && lstatSync(path.join(target, rel), { throwIfNoEntry: false });
+  });
+
   const blocking = [];
   const replayed = [];
   for (const row of rows.filter(Boolean)) {
     const code = row.slice(0, 2);
     const rel = row.slice(3);
     const untracked = code === '??';
-    // `/` 로 끝나면 중첩 저장소다. 서브모듈로 받아오거나 옆에 파일이 더해질 수 있어 막지 않고 Git 에 맡긴다.
-    if (untracked && rel.endsWith('/')) continue;
+    // `/` 로 끝나면 중첩 저장소다.
+    if (untracked && rel.endsWith('/')) {
+      if (replacesNested(rel.slice(0, -1))) blocking.push({ path: rel, tracked: false, resolvable: false });
+      continue;
+    }
     // 추적하지 않는 파일은 받아올 커밋이 같은 경로를 건드릴 때만 막는다.
     if (untracked && !incoming(rel)) {
       if (local(rel)) replayed.push(rel);
@@ -1575,7 +1584,10 @@ export function syncBaseCheckout({ root, base: explicitBase } = {}) {
       for (const rel of replayed) {
         try {
           cleared.push({ path: rel, saved: saveFile(path.join(target, rel)) });
-        } catch { /* 치우는 파일이 아니므로 읽지 못해도 최신화를 막지 않는다. */ }
+        } catch (error) {
+          // 받아올 것이 없으면 로컬 커밋을 다시 얹지 않아 파일이 바뀌지 않는다.
+          if (git(['merge-base', '--is-ancestor', `origin/${base}`, 'HEAD'], { cwd: target }).code !== 0) throw error;
+        }
       }
       for (const p of blocking) {
         if (p.tracked) {
@@ -1584,7 +1596,7 @@ export function syncBaseCheckout({ root, base: explicitBase } = {}) {
         } else rmSync(path.join(target, p.path), { force: true });
       }
     } catch (error) {
-      return undo('error', `받아올 내용과 같은 파일을 치우지 못했다: ${error.message}`);
+      return undo('error', `미커밋 파일을 저장하거나 치우지 못했다: ${error.message}`);
     }
 
     const pull = git(['rebase', '--fork-point', `origin/${base}`], { cwd: target });

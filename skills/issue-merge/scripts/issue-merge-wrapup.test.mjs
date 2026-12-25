@@ -576,6 +576,33 @@ test('sync-base: 중첩 저장소 안에 새 파일이 오거나 서브모듈로
   }
 });
 
+test('sync-base: 받아온 파일이 중첩 저장소를 덮어쓰거나, 다시 얹을 때 바뀔 파일을 저장하지 못하면 멈춘다', (t) => {
+  const nested = (put, { repo, git }) => {
+    put('.gitignore', '# none\n');
+    put('n/own', 'mine\n');
+    git(repo, 'init', '-q', 'n');
+  };
+  const ignored = (put) => put('.gitignore', 'n\n');
+  const cases = {
+    '저장소 자리에 파일': [{ base: ignored, remote: (put) => { put('.gitignore', '# none\n'); put('n', 'theirs\n'); }, mine: nested }, 'dirty'],
+    '저장소 안의 같은 파일': [{ base: ignored, remote: (put) => { put('.gitignore', '# none\n'); put('n/own', 'theirs\n'); }, mine: nested }, 'dirty'],
+    // root 는 권한에 막히지 않아 이 경우를 만들 수 없다.
+    ...(process.getuid?.() === 0 ? {} : { '읽지 못하는 파일': [{
+      base: (put) => put('c', 'base\n'),
+      remote: ignored,
+      local: [(put) => put('n/own', 'added\n'), (put) => put('n', null)],
+      mine: (put, { repo }) => { put('n/own', 'mine\n'); chmodSync(path.join(repo, 'n/own'), 0o000); },
+    }, 'error'] }),
+  };
+  for (const [name, [setup, skipped]] of Object.entries(cases)) {
+    const w = staged(t, setup);
+    assert.deepEqual([w.r.json.ok, w.r.json.skipped], [false, skipped], `${name}: ${w.r.stderr}`);
+    chmodSync(path.join(w.repo, 'n/own'), 0o644);
+    assert.equal(readFileSync(path.join(w.repo, 'n/own'), 'utf8'), 'mine\n', name);
+    assert.equal(w.git(w.repo, 'rev-parse', 'HEAD'), w.head, name);
+  }
+});
+
 test('sync-base: 이름을 바꾸거나 지운 미커밋 변경은 dirty 로 멈추고 그대로 둔다', (t) => {
   const cases = {
     '이름 바꿈': [['a 1', 'b 1'], ({ repo, git }) => git(repo, 'mv', 'a 1', 'b 1')],
