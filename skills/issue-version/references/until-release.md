@@ -79,4 +79,8 @@ exit 3 이면 `RUN_HOLD=<코드>` 와 이유가 나온다. 끝낸 단계는 되�
 
 ## 5. 마무리 보고
 
+`run` 이 exit 0 이고 `RUN_DONE=release` 를 출력했을 때만 `SKILL.md` 의 마무리 보고에 나온 `cleanup-merged` 를 실행하고 출력 표를 덧붙인다. `RUN_DONE=pr` 또는 `RUN_DONE=merge` 면 실행하지 않는다. herdr-orch 배치에서는 해당 배치의 이슈 번호를 넘겨 정리 범위를 한정한다.
+
+후속 작업이 실패했거나 승인되지 않았어도 릴리즈가 완료됐다면 정리한다. 정리에 실패해도 릴리즈는 성공으로 남기고 정리 실패를 따로 보고한다.
+
 `SKILL.md` 의 표 두 개를 합쳐 쓰고 `승인 근거`(`--until release 옵션` 등), `브랜치 정리`(`BRANCH_LOCAL`·`BRANCH_REMOTE`), `후속 작업` 행을 더한다. `RUN_RESUMED=1` 이면 이어서 끝낸 릴리즈이고 새 버전을 올리지 않았다고 적는다.
