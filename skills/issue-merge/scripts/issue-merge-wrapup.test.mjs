@@ -203,11 +203,15 @@ test('sync-base: 받아올 내용과 같은 파일만 있거나 로컬 커밋이
   assert.equal(git(repo, 'rev-list', '--count', 'origin/main..HEAD'), '1');
 });
 
-test('openCriteria: 체크 안 된 항목은 본문 어디에 있어도 남은 것으로 보고, 이슈를 가리키는 항목만 뺀다', () => {
+test('openCriteria: 체크 안 된 항목은 본문 어디에 있어도 남은 것으로 보고, 연결된 하위 이슈와 선행·후행 이슈 목록만 뺀다', () => {
+  const linked = [3, 4, 5, 6].map((number) => ({ number, url: url(number) }));
   const cases = [
     ['- [ ] 밖\n## 완료 기준\n- [x] a\n### 세부\n1. [ ] b\n* [ ] c\n## 선행 이슈\n- [ ] #3\n', ['밖', 'b', 'c']],
     ['## 완료 기준\n- [x] a\n## 할 일\n- [ ] 배포\n', ['배포']],
-    ['## 하위 이슈\n- [ ] #3 로그인\n- [ ] [#4](https://github.com/o/r/issues/4) 결제\n- [ ] https://github.com/o/r/issues/5\n- [ ] o/r#6\n', []],
+    ['## 하위 이슈\n- [ ] #3 로그인\n- [ ] [#4](https://github.com/o/r/issues/4) 결제\n- [ ] https://github.com/o/r/issues/5\n- [ ] O/R#6\n', []],
+    ['## 하위 이슈\n- [ ] #40\n- [ ] x/y#3\n', ['#40', 'x/y#3']],
+    ['## 선행 이슈\n- [ ] #41\n## 후행 이슈\n- [ ] [#42](https://github.com/o/r/issues/42) 배포\n', []],
+    ['## 할 일\n- - [ ] a\n1. - [ ] b\n', ['a', 'b']],
     ['## 완료 기준\n- [ ] #3 의 결과를 운영에서 확인\n', ['#3 의 결과를 운영에서 확인']],
     ['## 선행 이슈\n없음\n**완료 기준**\n- [ ] 운영 확인\n', ['운영 확인']],
     ['# 선행 이슈\n없음\n## 완료 기준\n- [ ] 운영 확인\n', ['운영 확인']],
@@ -217,7 +221,7 @@ test('openCriteria: 체크 안 된 항목은 본문 어디에 있어도 남은 �
     ['## 배경\n글\n', []],
     [null, []],
   ];
-  for (const [body, expected] of cases) assert.deepEqual(openCriteria(body), expected, String(body));
+  for (const [body, expected] of cases) assert.deepEqual(openCriteria(body, linked, url(1)), expected, String(body));
 });
 
 test('openCriteria: 체크박스 없이 적은 완료 기준은 끝났는지 알 수 없어 남은 것으로 본다', () => {
@@ -226,6 +230,8 @@ test('openCriteria: 체크박스 없이 적은 완료 기준은 끝났는지 알
     ['## 완료 기준\n```\np95 < 200ms\n```\n', ['p95 < 200ms']],
     ['## 완료 기준\n### 응답이 빠르다\n### 오류가 없다\n', ['응답이 빠르다', '오류가 없다']],
     ['## 완료 기준\n- [x] a\n### 운영 완료 기준\n- 배포 확인\n', ['- 배포 확인']],
+    ['## 완료 기준: p95 200ms 이하\n', ['p95 200ms 이하']],
+    ['## 완료 기준\n### 인수 기준 문서 작성\n', ['인수 기준 문서 작성']],
     ['## 완료 기준\n- [x] a\n## 인수 기준\n- 운영 확인\n', ['- 운영 확인']],
     ['# 결제 완료 기준 정리\n## 완료 기준\n- 운영 확인\n## 진행\n- [x] 설계\n', ['- 운영 확인']],
     ...['완료 기준 (필수)', '**완료 기준**', '1. 완료 기준', '추가 완료 기준', 'Acceptance Criteria'].map((title) => [`## ${title}\n- 운영 확인\n`, ['- 운영 확인']]),
@@ -238,7 +244,7 @@ test('close-parents: 조건을 만족한 Parent 를 위로 올라가며 닫고, 
   w.issue(1, { body: '## 완료 기준\n- [x] a\n', parent: 2 });
   w.issue(2, { parent: 3 });
   w.issue(3, { body: '## 완료 기준\n- [ ] 운영 확인\n' });
-  w.issue(4);
+  w.issue(4, { body: '## 하위 이슈\n- [ ] #12\n- [ ] #40\n' });
   w.issue(10, { state: 'CLOSED', parent: 1 });
   w.issue(11, { state: 'CLOSED', parent: 1 });
   w.issue(12, { state: 'CLOSED', parent: 4 });
@@ -254,7 +260,7 @@ test('close-parents: 조건을 만족한 Parent 를 위로 올라가며 닫고, 
   assert.equal(r.code, 0, r.stderr);
   assert.deepEqual(results(r), { 1: 'closed', 2: 'closed', 3: 'kept', 4: 'kept' });
   assert.deepEqual(r.by[3].reasons, ['체크되지 않은 완료 기준·할 일: 운영 확인']);
-  assert.deepEqual(r.by[4].reasons, ['열린 하위 이슈: #13']);
+  assert.deepEqual(r.by[4].reasons, ['열린 하위 이슈: #13', '체크되지 않은 완료 기준·할 일: #40']);
   const { issues } = w.load();
   assert.deepEqual([1, 2, 3, 4].map((n) => [issues[n].state, issues[n].labels]), [
     ['CLOSED', ['status:close']], ['CLOSED', ['status:close']], ['OPEN', ['status:review']], ['OPEN', ['status:review']],

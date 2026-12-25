@@ -106,16 +106,22 @@ export function cmdSyncBase(root) {
 
 const HEADING = /^ {0,3}(#{1,6})\s+(.+?)\s*#*\s*$/;
 const CRITERIA = /(?:완료|인수|수용)\s*기준|acceptance\s+criteria|definition\s+of\s+done/i;
-const BOX = /^[\s>]*(?:[-*+]|\d+[.)])\s+\[([ xX])\](?:\s+(.*))?$/;
+const LINKS = /^(?:선행|후행)\s*이슈$/;
+const BOX = /^[\s>]*(?:(?:[-*+]|\d+[.)])\s+)+\[([ xX])\](?:\s+(.*))?$/;
 /** `#12`, `[#12](…)`, `owner/repo#12`, 이슈 URL 로 시작하는 항목. */
-const ISSUE_REF = /^\[?(?:(?:[\w.-]+\/[\w.-]+)?#\d+\b|https?:\/\/\S+\/issues\/\d+\b)/;
+const ISSUE_REF = /^\[?((?:[\w.-]+\/[\w.-]+)?#\d+\b|https?:\/\/[^\s)\]]+?\/issues\/\d+\b)/;
 
 /**
  * 본문에 남은 완료 기준. 체크 안 된 항목은 어느 제목 아래에 있든 남은 것으로 본다. 제목으로 가르면 놓친 기준 때문에 Parent 를 잘못 닫는다.
- * 다만 완료 기준 제목 밖에서 이슈를 가리키는 항목(하위·선행 이슈 목록)은 관계로 따로 확인하므로 뺀다.
+ * 다만 완료 기준 제목 밖에서 이슈를 가리키는 항목은 관계로 확인하는 하위 이슈(subIssues)이거나 선행·후행 이슈 목록이면 뺀다.
  * 완료 기준 제목 아래에 체크박스가 없으면 끝났는지 알 수 없어 그 내용(하위 제목·코드 포함)을 남은 것으로 본다.
  */
-export function openCriteria(body) {
+export function openCriteria(body, subIssues = [], home = null) {
+  const linked = new Set(subIssues.flatMap(({ number, url }) => {
+    const repo = repoOf(url);
+    return [`${repo}/issues/${number}`, `${repo.split('/').slice(-2).join('/')}#${number}`, ...(repo === repoOf(home) ? [`#${number}`] : [])];
+  }));
+  let links = false;
   const raw = String(body ?? '').split(/\r?\n/);
   const parts = [{ criteria: false, title: '', open: [], plain: [], hasBox: false }];
   let criteriaLevel = Infinity;
@@ -125,8 +131,10 @@ export function openCriteria(body) {
     if (heading) {
       const level = heading[1].length;
       const named = CRITERIA.test(heading[2]);
-      if (level <= criteriaLevel) criteriaLevel = named ? level : Infinity;
-      parts.push({ criteria: criteriaLevel !== Infinity, title: named ? '' : heading[2], open: [], plain: [], hasBox: false });
+      const nested = level > criteriaLevel;
+      if (!nested) criteriaLevel = named ? level : Infinity;
+      links = LINKS.test(heading[2]);
+      parts.push({ criteria: criteriaLevel !== Infinity, title: nested ? heading[2] : heading[2].split(/[:：]\s*/)[1] ?? '', open: [], plain: [], hasBox: false });
       continue;
     }
     const part = parts.at(-1);
@@ -134,7 +142,8 @@ export function openCriteria(body) {
     if (box) {
       const text = box[2]?.trim() || '(내용 없음)';
       part.hasBox = true;
-      if (box[1] === ' ' && (part.criteria || !ISSUE_REF.test(text))) part.open.push(text);
+      const ref = !part.criteria && ISSUE_REF.exec(text)?.[1].toLowerCase();
+      if (box[1] === ' ' && !(ref && (links || linked.has(ref)))) part.open.push(text);
       continue;
     }
     const text = (line || raw[i]).trim();
@@ -183,7 +192,7 @@ function judgeParent(root, tracker, number, closed) {
   const { nodes, totalCount } = rel.relations.subIssues;
   if (totalCount > nodes.length) return { ...about, ...unverified(`하위 이슈 목록이 잘림(${nodes.length}/${totalCount})`) };
   const open = nodes.filter((s) => !isClosed(s.state) && !closed.has(s.url));
-  const criteria = openCriteria(issue.body);
+  const criteria = openCriteria(issue.body, nodes, issue.url);
   const reasons = [
     ...(open.length ? [`열린 하위 이슈: ${open.map((s) => (repoOf(s.url) === repoOf(issue.url) ? `#${s.number}` : s.url)).join(' ')}`] : []),
     ...(criteria.length ? [`체크되지 않은 완료 기준·할 일: ${criteria.join(' / ')}`] : []),
