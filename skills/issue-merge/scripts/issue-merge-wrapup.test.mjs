@@ -347,6 +347,40 @@ test('sync-base: 1 MiB 가 넘는 같은 파일도 최신화하고, 링크 대�
   }
 });
 
+/** diverged 의 원격 link.txt 를 put() 이 만든 것으로 바꿔 push 한다. */
+function pushLink({ other, git }, put) {
+  rmSync(path.join(other, 'link.txt'));
+  put(path.join(other, 'link.txt'));
+  git(other, 'add', '-A');
+  git(other, 'commit', '-qm', 'link');
+  git(other, 'push', '-q', 'origin', 'main');
+}
+
+test('sync-base: 대상이 UTF-8 이 아닌 링크도 바이트 그대로 되돌린다', (t) => {
+  const target = Buffer.from([0x61, 0xff, 0x62]);
+  const raw = diverged(t, (w) => {
+    pushLink(w, (at) => symlinkSync(target, at));
+    w.mine('b.txt', 'local\n');
+    w.git(w.repo, 'commit', '-qam', 'local');
+    symlinkSync(target, path.join(w.repo, 'link.txt'));
+  });
+  assert.deepEqual([raw.r.json.skipped, raw.r.json.unrestored], ['conflict', undefined], raw.r.stderr);
+  assert.deepEqual(readlinkSync(path.join(raw.repo, 'link.txt'), { encoding: 'buffer' }), target);
+});
+
+test('sync-base: 대상과 내용이 같은 링크와 일반 파일을 서로 바꾸지 않는다', (t) => {
+  const kind = diverged(t, (w) => {
+    pushLink(w, (at) => writeFileSync(at, 'a.txt'));
+    symlinkSync('a.txt', path.join(w.repo, 'link.txt'));
+  });
+  assert.deepEqual([kind.r.json.skipped, kind.r.json.dirtyPaths], ['dirty', ['link.txt']], kind.r.stderr);
+  assert.deepEqual(kind.snapshot(), kind.before);
+
+  const reverse = diverged(t, ({ mine }) => mine('link.txt', 'a.txt'));
+  assert.deepEqual([reverse.r.json.skipped, reverse.r.json.dirtyPaths], ['dirty', ['link.txt']], reverse.r.stderr);
+  assert.deepEqual(reverse.snapshot(), reverse.before);
+});
+
 test('openCriteria: 체크 안 된 항목은 본문 어디에 있어도 남은 것으로 보고, 연결된 하위 이슈와 선행·후행 이슈 목록만 뺀다', () => {
   const linked = [[3, '로그인'], [4, '결제'], [5], [6]].map(([number, title]) => ({ number, title, url: url(number) }));
   const cases = [

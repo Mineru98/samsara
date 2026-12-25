@@ -1443,8 +1443,11 @@ function sameAsIncoming(target, base, rel) {
   };
   try {
     const stat = lstatSync(full);
-    if (stat.isSymbolicLink()) return matches(readlinkSync(full, { encoding: 'buffer' }), 'blob');
-    if (!stat.isFile()) return false;
+    // 링크 대상과 일반 파일의 내용이 같아도 서로 바뀌지 않게 종류부터 맞춘다.
+    const entry = git(['ls-tree', `origin/${base}`, '--', rel], { cwd: target });
+    if (entry.code !== 0) return false;
+    if (stat.isSymbolicLink()) return entry.out.startsWith('120000 ') && matches(readlinkSync(full, { encoding: 'buffer' }), 'blob');
+    if (!stat.isFile() || !entry.out.startsWith('100')) return false;
     const theirs = git(['rev-parse', incoming], { cwd: target });
     const ours = git(['hash-object', '--', full], { cwd: target });
     if (theirs.code !== 0 || ours.code !== 0 || ours.out !== theirs.out) return false;
@@ -1458,13 +1461,14 @@ function sameAsIncoming(target, base, rel) {
 /** 치우기 전 작업 트리 파일의 내용·권한·링크 대상. */
 function saveFile(full) {
   const stat = lstatSync(full);
-  return stat.isSymbolicLink() ? { link: readlinkSync(full) } : { content: readFileSync(full), mode: stat.mode & 0o7777 };
+  return stat.isSymbolicLink() ? { link: readlinkSync(full, { encoding: 'buffer' }) } : { content: readFileSync(full), mode: stat.mode & 0o7777 };
 }
 
 function sameFile(full, saved) {
   if (!lstatSync(full, { throwIfNoEntry: false })) return false;
   const now = saveFile(full);
-  return now.link === saved.link && now.mode === saved.mode && (saved.link !== undefined || now.content.equals(saved.content));
+  if (saved.link !== undefined) return now.link !== undefined && now.link.equals(saved.link);
+  return now.link === undefined && now.mode === saved.mode && now.content.equals(saved.content);
 }
 
 /** saveFile 로 남긴 상태로 작업 트리만 되돌린다. index 는 건드리지 않는다. 이미 같은 파일은 hard link 가 끊기지 않게 다시 쓰지 않는다. */
