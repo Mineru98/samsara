@@ -109,6 +109,7 @@ const HEADING = /^ {0,3}(#{1,6})\s+(.+?)\s*#*\s*$/;
 const CRITERIA = /(?:완료|인수|수용)\s*기준|acceptance\s+criteria|definition\s+of\s+done/i;
 const LINKS = /^(?:선행|후행)\s*이슈$/;
 const BOX = /^[\s>]*(?:(?:[-*+]|\d+[.)])\s+)+\[([ xX])\](?:\s+(.*))?$/;
+const OPEN_BOX = /(?:[-*+]|\d+[.)])\s+\[ \](?:\s|$)/;
 /** `#12`, `[#12](…)`, `owner/repo#12`, 이슈 URL 로 시작하는 항목. */
 const ISSUE_REF = /^\[?((?:[\w.-]+\/[\w.-]+)?#\d+\b|https?:\/\/[^\s)\]]+?\/issues\/\d+\b)/;
 
@@ -136,6 +137,8 @@ export function openCriteria(body, subIssues = [], home = null) {
   // 하위 이슈의 참조와 제목만 있는 항목. 줄 첫 칸의 다음 항목이나 제목, 본문 끝이 바로 이어질 때만 뺀다.
   // 다른 줄이 이어지면 항목에 딸린 할 일인지 가르지 않고 남은 것으로 센다.
   let pending = [];
+  // 주석이나 코드로 가려지거나 잘린 줄의 체크 안 된 항목과 완료 기준 제목. 닫히지 않은 `<!--` 나 코드 펜스면 화면에는 보일 수 있어 가려진 이유를 따지지 않고 남은 것으로 센다.
+  const hidden = [];
   const raw = String(body ?? '').split(/\r?\n/);
   const parts = [{ criteria: false, title: '', open: [], plain: [], hasBox: false }];
   let criteriaLevel = Infinity;
@@ -143,6 +146,8 @@ export function openCriteria(body, subIssues = [], home = null) {
   for (const [i, line] of relationMarkdown(body).split(/\r?\n/).entries()) {
     const heading = HEADING.exec(line);
     const box = BOX.exec(line);
+    const cut = line !== raw[i] && (OPEN_BOX.test(raw[i]) || (!heading && CRITERIA.test(HEADING.exec(raw[i])?.[2] ?? '')));
+    if (cut) hidden.push(raw[i].trim());
     const nested = box && /^\s+[^\s>]/.test(raw[i]);
     if (raw[i].trim() && !nested) {
       if (!((heading || box) && /^[^\s><]/.test(raw[i]))) parts.at(-1).open.push(...pending);
@@ -162,7 +167,7 @@ export function openCriteria(body, subIssues = [], home = null) {
       const text = box[2]?.trim() || '(내용 없음)';
       part.hasBox = true;
       const ref = !part.criteria && ISSUE_REF.exec(text)?.[1].toLowerCase();
-      if (box[1] === ' ' && !(ref && links)) {
+      if (box[1] === ' ' && !cut && !(ref && links)) {
         if (ref && onlySubIssue(ref, text)) pending.push(text);
         else part.open.push(text);
       }
@@ -171,10 +176,10 @@ export function openCriteria(body, subIssues = [], home = null) {
     const text = (line || raw[i]).trim();
     if (text && text !== '없음' && !/^(?:`{3,}|~{3,})/.test(text)) part.plain.push(text);
   }
-  return parts.flatMap((part) => {
+  return [...new Set([...parts.flatMap((part) => {
     if (!part.criteria || part.hasBox) return part.open;
     return part.plain.length || !part.title ? part.plain : [part.title];
-  });
+  }), ...hidden])];
 }
 
 /**
