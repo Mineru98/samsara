@@ -1,0 +1,27 @@
+workspaces before: w1P5 w1P8 w1QV w1SQ w1SR w1V2 w1V3 w1V4
+orchestrator workspace (mine): w1VK
+
+== S1 cwd=linked worktree, WORKTREE unset
+  stdout/stderr: issue-990636 w1VM:t1 w1VM:p1 working
+  exit=0
+  w1VK (orch) tab=w1VK:t1 agent=- cwd=<tmp>/repo
+  w1VM (worktree) tab=w1VM:t1 agent=claude cwd=<tmp>/repo-issue-990636
+  agent issue-990636 workspace=w1VM cwd=<tmp>/repo-issue-990636
+
+== S2 cwd=main checkout, WORKTREE unset, issue worktree exists
+  stdout/stderr: issue-990636 w1VN:t1 w1VN:p1 working
+  exit=0
+  w1VK (orch) tab=w1VK:t1 agent=- cwd=<tmp>/repo
+  w1VN (worktree) tab=w1VN:t1 agent=claude cwd=<tmp>/repo-issue-990636
+  agent issue-990636 workspace=w1VN cwd=<tmp>/repo-issue-990636
+
+== S3 worktree workspace cannot be opened (WORKTREE=missing dir)
+  stdout/stderr: {"error":{"code":"worktree_not_found","message":"worktree path not found"},"id":"cli:worktree:open"}
+  stdout/stderr: ✗ 워크트리 workspace 를 열지 못해 tab 을 만들지 않았다: <tmp>/no-such-dir
+  exit=1
+  w1VK (orch) tab=w1VK:t1 agent=- cwd=<tmp>/repo
+  agent issue-990636: none
+
+closed w1VK
+workspaces left from this run: []
+workspaces after: w1P5 w1P8 w1QV w1SQ w1SR w1V2 w1V3 w1V4
