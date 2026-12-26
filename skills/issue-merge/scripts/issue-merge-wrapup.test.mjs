@@ -994,26 +994,32 @@ test('sync-base #632: merge driver 가 작업 트리의 파일(%P)과 stdout 에
   }
 });
 
-test('sync-base #632: --attr-source 를 받은 merge-tree 가 죽는 git(2.41, 2.42)에서도 합치고, 받아올 속성이 달라 합칠 수 없으면 알린다', (t) => {
+test('sync-base #632: --attr-source 를 받은 merge-tree 가 죽는 git(2.41, 2.42)에서도 합치고, 합치는 방식을 알 수 없으면 알린다', (t) => {
   const last = (first, text) => lines(first).text.replace('9', text);
-  for (const [want, attributes, incoming, mine, merged] of [
-    ['ok', '', '', last(1, 'mine'), last('theirs', 'mine')],
-    ['ok', 'lines merge=union\n', '', lines('mine').text, lines('theirs\nmine').text],
-    ['conflict', '', '', lines('mine').text],
-    ['error', '', 'lines merge=union\n', lines('mine').text],
+  // shared 는 함께 쓰던 속성, incoming 과 added 는 받아올 커밋과 로컬 커밋이 더한 속성, theirsAt 과 mineAt 은 그 커밋이 바꾼 파일 이름이다.
+  for (const { want, shared = '', incoming = '', added = '', mine = lines('mine').text, merged, theirsAt, mineAt } of [
+    { want: 'ok', mine: last(1, 'mine'), merged: last('theirs', 'mine') },
+    { want: 'ok', shared: 'lines merge=union\n', merged: lines('theirs\nmine').text },
+    { want: 'ok', incoming: '*.bin binary\n', mine: last(1, 'mine'), merged: last('theirs', 'mine') },
+    { want: 'ok', added: '*.bin binary\n', mine: last(1, 'mine'), merged: last('theirs', 'mine') },
+    { want: 'conflict' },
+    { want: 'error', incoming: 'lines merge=union\n' },
+    { want: 'error', incoming: 'moved merge=union\n', theirsAt: 'moved' },
+    { want: 'error', incoming: 'moved merge=union\n', mineAt: 'moved' },
   ]) {
     const { r, before, snapshot, git, repo } = diverged(t, ({ repo: at, other, bin, git: g }) => {
-      const put = (dir, text, rules) => {
-        writeFileSync(path.join(dir, 'lines'), text);
+      const put = (dir, text, rules, file = 'lines') => {
+        rmSync(path.join(dir, 'lines'), { force: true });
+        writeFileSync(path.join(dir, file), text);
         writeFileSync(path.join(dir, '.gitattributes'), rules);
         g(dir, 'add', '-A');
         g(dir, 'commit', '-qm', 'lines');
       };
-      put(at, lines(1).text, attributes);
+      put(at, lines(1).text, shared);
       g(other, 'pull', '-q', '--no-rebase', '--no-edit', at, 'main');
-      put(other, lines('theirs').text, attributes + incoming);
+      put(other, lines('theirs').text, shared + incoming, theirsAt);
       g(other, 'push', '-q', 'origin', 'main');
-      put(at, mine, attributes);
+      put(at, mine, shared + added, mineAt);
       writeFileSync(path.join(bin, 'git'), `#!/bin/sh
 PATH='${process.env.PATH}'
 case " $*" in
@@ -1023,7 +1029,7 @@ esac
 exec git "$@"
 `, { mode: 0o755 });
     });
-    const label = `${want} ${attributes}${incoming}: ${r.stderr}`;
+    const label = `${want} ${shared}/${incoming}/${added} ${theirsAt} ${mineAt}: ${r.stderr}`;
     assert.equal(r.json.ok ? 'ok' : r.json.skipped, want, label);
     if (r.json.ok) assert.equal(`${git(repo, 'show', 'HEAD:lines')}\n`, merged, label);
     else assert.deepEqual(snapshot(), before, label);
@@ -1213,7 +1219,7 @@ test('sync-base #632: 다시 얹은 커밋은 git rebase --fork-point 의 결과
     local('원격이 더한 속성으로 합쳐짐', { log: 'base\nlocal\n' });
     remote('원격의 빈 커밋', {});
     remote('원격', { notes: null, docs: lines(1).text, c: 'same\n', y: 'y\n', old: null, 'new/1': '1\n'.repeat(9), 'new/2': '2\n'.repeat(9),
-      ...(/ 2\.4[12]\./.test(w.git(w.repo, '--version')) ? {} : { '.gitattributes': 'log merge=union\n', log: 'base\ntheirs\n' }) }); // 2.41 과 2.42 는 속성이 바뀌면 합치지 못한다
+      ...(/ 2\.4[12]\./.test(w.git(w.repo, '--version')) ? {} : { '.gitattributes': 'log merge=union\n', log: 'base\ntheirs\n' }) }); // 2.41 과 2.42 는 합치는 방식이 바뀌면 합치지 못한다
     w.git(w.other, 'fetch', '-q', w.repo, 'side');
     w.git(w.other, 'cherry-pick', picked);
     w.git(w.other, 'revert', '--no-edit', 'HEAD');

@@ -1580,6 +1580,13 @@ function recommit(target, pick, tree, parent) {
   return signed;
 }
 
+/** 작업 트리의 .gitattributes 로 봐도 이 경로들을 합치는 방식이 커밋의 .gitattributes 로 볼 때와 같은가. */
+function mergesAlike(target, commit, rels) {
+  const input = Buffer.from(rels.map((rel) => `${rel}\0`).join(''), 'latin1');
+  const rules = (...source) => gitBytes(target, [...source, 'check-attr', '-z', '--stdin', 'merge'], { input });
+  return rules() === rules(`--attr-source=${commit}`);
+}
+
 /**
  * before 의 로컬 커밋을 tip 위에 다시 얹은 커밋을 구한다. `git rebase --fork-point` 와 같은 커밋을 같은 방식(기본인 merge backend)으로 합치되 작업 트리와 index 를 쓰지 않는다.
  * 주 체크아웃에서 rebase 하면 중간 커밋의 파일과 `.gitignore` 가 작업 트리를 거쳐 가서, `git status` 에 나왔던 파일이 무시 대상이 되어 사라진다(#632).
@@ -1619,8 +1626,8 @@ function replay(target, base, tip, before) {
     }
     onto.tree ??= readCommit(target, onto.oid).tree;
     // 속성은 rebase 처럼 그때까지 얹은 커밋의 .gitattributes 를 본다. 커밋하지 않은 .gitattributes 는 보지 않는다.
-    // 죽는 git 에서는 작업 트리의 .gitattributes 가 그 커밋의 것과 같으면 작업 트리의 것을 보게 한다.
-    const same = crashes && !rawDiff(target, ['diff-index', onto.oid, '--', ':(glob)**/.gitattributes']).size;
+    // 죽는 git 에서는 어느 쪽이든 바꾼 경로를 합치는 방식이 같을 때만 작업 트리의 것을 보게 한다.
+    const same = crashes && mergesAlike(target, onto.oid, [pick, onto].flatMap(({ oid: to }) => [...rawDiff(target, ['diff-tree', '-r', parent.oid, to]).keys()]));
     const r = git([...drivers, ...(same ? [] : [`--attr-source=${onto.oid}`]), 'merge-tree', '--write-tree', '--name-only', '--no-messages', '-z', `--merge-base=${parent.oid}`, onto.oid, pick.oid],
       { cwd: target, encoding: 'latin1', maxBuffer: Infinity });
     const [tree, ...conflicts] = r.out.split('\0').filter(Boolean);
