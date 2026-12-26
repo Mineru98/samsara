@@ -73,7 +73,7 @@ const PS_STUB = `#!/usr/bin/env bash
 if [ "$1 $2 $3 $4" = "-o etime= -p 10" ]; then cat "$STUB_FIX/etime" 2>/dev/null || echo '   05:00'; else exec /bin/ps "$@"; fi
 `;
 
-function run(t, agents, name, { listFails = false, worktree = null, prompt = '/issue-start', marks = [], setup = () => {}, env = {}, from = '' } = {}) {
+function run(t, agents, name, { listFails = false, worktree = null, prompt = '/issue-start', marks = [], setup = () => {}, env = {}, from = '', after = () => {} } = {}) {
   const root = mkdtempSync(path.join(tmpdir(), 'start-tab-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const bin = path.join(root, 'bin');
@@ -91,6 +91,7 @@ function run(t, agents, name, { listFails = false, worktree = null, prompt = '/i
     spawnSync('git', ['worktree', 'add', '-q', '-b', `fix/${worktree}-x`, path.join(root, `repo-issue-${worktree}`)], { cwd: repo });
     mkdirSync(path.join(root, `repo-issue-${worktree}`, 'sub'));
   }
+  after(root);
   const r = spawnSync('bash', [SCRIPT, name, `${name} label`, prompt], {
     cwd: from ? path.join(root, from) : repo,
     encoding: 'utf8',
@@ -216,6 +217,13 @@ for (const [where, from] of [['워크트리 안', 'repo-issue-901'], ['메인 �
     assert.match(r.stderr, /워크트리 workspace 를 열지 못해 tab 을 만들지 않았다: \S+repo-issue-901/);
   });
 }
+
+test('#636 폴더가 지워진(prunable) 워크트리는 대상이 아니다', (t) => {
+  const r = run(t, [], 'issue-901', { worktree: 901, after: (root) => rmSync(path.join(root, 'repo-issue-901'), { recursive: true }) });
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(opened(r), []);
+  assert.deepEqual(created(r), ['w9 repo']);
+});
 
 test('#636 같은 이슈의 워크트리가 여러 개면 고르지 않고 tab 도 만들지 않는다', (t) => {
   const second = (repo, root) => {
