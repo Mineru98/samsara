@@ -1,0 +1,13 @@
+# node --test skills/herdr-orch/scripts/start-tab.test.mjs: 새 테스트 + 수정 전 start-tab.sh
+ℹ tests 190
+ℹ pass 181
+ℹ fail 9
+✖ #636 워크트리의 하위 폴더에서 띄우면 작업 폴더는 워크트리 루트다
+✖ #636 $PWD 가 연결 워크트리 안이면 그 workspace 에 연다 (워크트리 루트)
+✖ #636 $PWD 가 연결 워크트리 안이면 그 workspace 에 연다 (역할이 다른 agent)
+✖ #636 $PWD 가 연결 워크트리 안이면 그 workspace 에 연다 (merge 이름)
+✖ #636 메인 체크아웃의 issue-<N> 은 그 이슈의 워크트리 workspace 에 연다
+✖ #636 같은 이슈의 워크트리가 여러 개면 고르지 않고 tab 도 만들지 않는다
+✖ #636 워크트리 안에서 워크트리 workspace 를 열지 못하면 어느 workspace 에도 tab 을 만들지 않는다
+✖ #636 메인 체크아웃에서 워크트리 workspace 를 열지 못하면 어느 workspace 에도 tab 을 만들지 않는다
+✖ #636 WORKTREE= 는 $PWD 의 워크트리보다 우선한다

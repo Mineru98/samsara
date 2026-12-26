@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "issue": 636,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "fc338219732505ce9e0cd2c41bafc6e7ea9d1d30",
+  "reviewedSha": "4b3a2eeb96b390179bebc81c40caab5fab679892",
+  "coverage": {
+    "total_files": 2,
+    "reviewed_files": 2,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "skills/herdr-orch/scripts/start-tab.sh",
+      "start_line": 97,
+      "end_line": 102,
+      "category": "bug",
+      "severity": "low",
+      "content": "submodule·--separate-git-dir 저장소의 '연결 워크트리' 안에서 실행하면 --cwd 가 여전히 git 폴더가 된다(이번 커밋의 수정은 메인 체크아웃 쪽만 해결). 이 경우 git-dir 과 common-dir 이 달라 101행이 `git worktree list` 첫 항목을 쓰는데, 그 값은 separate-git-dir 에서는 <gitdir>, submodule 에서는 .git/modules/<sub> 이다. 임시 저장소에서 herdr 0.9.5 의 읽기 전용 `worktree list --cwd` 로 확인한 결과, <gitdir> 은 `not_git_worktree` 로 거절되고 .git/modules/<sub> 는 상위 저장소(super)로 해석된다. 반면 원래의 $PWD(그 연결 워크트리)는 올바른 저장소로 해석되고 is_linked_worktree=false 로 나온다. `worktree open` 은 상태를 바꾸므로 실행하지 않았지만, list 결과대로라면 tab 을 만들지 못하고 exit 1 이 된다(main 에서는 WORKTREE= 를 주면 $PWD 를 그대로 넘겼다). 메인 체크아웃에서 다시 실행하면 피할 수 있다. 수정안: 첫 항목이 bare 가 아니면 `git -C <첫 항목> rev-parse --show-toplevel` 결과를 쓰고(submodule 은 작업 트리가 나온다), 실패하면 $PWD 를 유지한다. 이 조합의 테스트도 없다(228행 테스트는 메인 체크아웃만 검증)."
+    },
+    {
+      "path": "skills/herdr-orch/scripts/start-tab.sh",
+      "start_line": 90,
+      "end_line": 91,
+      "category": "test",
+      "severity": "low",
+      "content": "(직전 리뷰에서 알려진 항목, 여전히 해당) `worktrees --json` 조회가 실패하거나 응답을 읽지 못하는 경로('워크트리를 조회하지 못해 tab 을 만들지 않았다')를 검증하는 테스트가 없다. 대상 워크트리가 있는데 오케스트레이터 workspace 로 빠지지 않는다는 보장이 이 분기에 걸려 있다."
+    },
+    {
+      "path": "skills/herdr-orch/scripts/start-tab.sh",
+      "start_line": 88,
+      "end_line": 90,
+      "category": "bug",
+      "severity": "low",
+      "content": "(직전 리뷰에서 알려진 항목, 여전히 해당) 이슈 워크트리를 브랜치 이름에서 추론한 issueId 로만 찾는다(issue-observe.mjs 74행: 브랜치가 없으면 null). rebase 중이거나 detached HEAD 인 이슈 워크트리는 메인 체크아웃에서 `issue-<N>` 을 띄울 때 찾지 못해 오케스트레이터 workspace 에 tab 이 생긴다."
+    }
+  ]
+}

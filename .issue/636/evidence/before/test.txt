@@ -1,0 +1,4 @@
+# node --test skills/herdr-orch/scripts/*.test.mjs (main fc338219)
+ℹ tests 385
+ℹ pass 385
+ℹ fail 0
