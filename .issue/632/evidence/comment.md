@@ -58,9 +58,10 @@
 
 ## 검증
 
-- 완료 기준 5개를 확인했습니다. #619 의 조합 표는 불변식이 그대로 통과하고, 최신화되는 건수 단언만 15에서 24로 바꿨습니다. 늘어난 9개는 받아올 내용과 겹치지 않는데도 전에는 `error` 로 멈추던 상태입니다.
+- 완료 기준 5개를 확인했습니다. 다만 다섯째(#619 의 조합 표가 그대로 통과)는 글자 그대로는 아닙니다. 불변식은 그대로 통과하지만, 최신화되는 건수 단언을 확인받아 15에서 24로 바꿨습니다. 늘어난 9개는 받아올 내용과 겹치지 않는데도 전에는 `error` 로 멈추던 상태입니다.
 - `release-check.sh` 전체에서 테스트 3,426건 중 3,424건이 통과했고 실패는 없습니다. 2건은 이 장비에 `pwsh` 가 없어 건너뛰었습니다. 통과하지 못한 항목은 `docs/platforms.md` 에 적힌 코드 해시 비교(`platform-table`) 하나입니다. 코드가 바뀌면 늘 어긋나고, 버전을 올리는 커밋에서 다시 잽니다.
 - README 가 지원한다고 적은 가장 낮은 버전부터 최신 버전까지 git 9개 버전(2.41.0~2.98.0)과 Node 18 로 `sync-base` 테스트를 돌렸고 모두 통과했습니다. 시나리오 24가지의 결과도 같습니다. 원본 출력은 [git 버전별 결과](https://github.com/Mineru98/samsara/blob/main/.issue/632/evidence/after/git-versions.txt)에 있습니다. 이 확인에서 git 2.41·2.42 의 `merge-tree` 결함 때문에 멈추던 회귀를 찾아 고쳤습니다.
+- macOS 의 기본 설정과 같은 성질의 파일 시스템(대소문자와 유니코드 정규화를 구분하지 않음)을 Linux 에 만들어 `sync-base` 테스트, 시나리오, 무작위 비교를 돌렸고 결과가 같습니다. 이름이 대소문자나 정규화만 다른 파일이 겹치는 11가지 상태에서는 0.4.13 이 4가지에서 파일을 잃었고 새 구현은 잃지 않았습니다. macOS 와 Windows 자체에서는 돌려 보지 못했습니다. 원본 출력은 [파일 시스템별 결과](https://github.com/Mineru98/samsara/blob/main/.issue/632/evidence/after/casefold.txt)에 있습니다.
 - 실행 중 무작위 시점에 사용자가 stage·저장·커밋·브랜치 변경을 하는 상황을 2,000번씩 만들어, 저장한 내용이 남는지 봤습니다. 잃은 횟수는 0.4.12 가 8번, 새 구현이 1번입니다. 그 1번은 원격도 고친 파일을 git 이 검사하고 쓰는 사이에 저장한 경우입니다. 멈춘 횟수는 609번에서 1,147번으로 늘었습니다. 도중에 바뀐 것을 알아채면 멈추기 때문입니다. 새 구현에서 1번은 `git switch -c` 와 겹쳤습니다(아래 `남은 이슈`). 파일은 그대로였고, 같은 순간을 만들면 0.4.12 와 0.4.13 도 똑같습니다. 원본 출력은 [실행 중 변경](https://github.com/Mineru98/samsara/blob/main/.issue/632/evidence/after/concurrent.txt)에 있습니다.
 - 구현에서 안전장치를 하나씩 뺀 변형 88가지를 만들어 `sync-base` 테스트를 돌렸고, 88가지 모두 테스트가 실패해 알아챘습니다. 원본 출력은 [변형 검사](https://github.com/Mineru98/samsara/blob/main/.issue/632/evidence/after/mutation.txt)에 있습니다.
 - 독립 코드 리뷰를 8번 받았습니다. 마지막 리뷰에는 critical·high·medium 이 없습니다. 고치지 않은 low 지적은 아래에 옮겼습니다. 원본은 [review.json](https://github.com/Mineru98/samsara/blob/main/.issue/632/evidence/review.json)에 있습니다.
@@ -86,7 +87,9 @@
 - `rebase.updateRefs` 를 켜도 다른 브랜치는 옮기지 않습니다
 - 커밋하지 않은 `.gitattributes` 의 merge 속성은 보지 않습니다. sparse checkout 의 패턴 밖에 있는 `.gitattributes` 는 거꾸로 봅니다
 - 멈춰 있던 cherry-pick·revert 는 되감기지 않습니다. 최신화한 뒤 `--abort` 하면 git 이 HEAD 가 움직였다고 알립니다
-- git 2.41·2.42 이면서 `merge.renormalize` 나 `merge.directoryRenames` 를 켠 저장소에서는, 같은 최신화 안에 관련 속성까지 바뀌면 충돌 여부가 `git rebase` 와 다를 수 있습니다
+- git 2.41·2.42 에서는 직접 켠 설정에 따라 다른 점이 둘 더 있습니다. 둘 다 받아올 커밋이 관련 속성까지 바꿀 때만 생기고, git 을 2.43 이상으로 올리면 없어집니다
+  - `merge.renormalize` 를 켰으면 충돌이 아닌데 `conflict` 로 멈출 수 있습니다
+  - `merge.directoryRenames=true` 이고 받아올 커밋이 폴더 이름을 바꾸면서 그 안의 파일을 합치지 말라고(`-merge`) 정했으면, 새 구현은 **알리지 않고 합친 커밋을 만들 수 있습니다.** 전에는 충돌로 멈추던 상태입니다
 
 서브모듈이 막았을 때의 안내에는 빈틈이 있습니다.
 
@@ -100,6 +103,8 @@
 
 - git 이 파일을 검사하고 쓰는 사이에 그 파일을 저장한 경우
 - merge driver 가 도는 바로 그때, driver 가 합치는 파일을 저장한 경우
+
+이름이 대소문자나 유니코드 정규화만 다른 파일이 겹치면(macOS 등) `dirty` 와 이름 대신 `error` 로 멈춥니다. 파일은 그대로이고 전에도 같았습니다.
 
 `git switch -c` 가 브랜치를 만드는 바로 그 순간에 최신화가 끝나면, 새 브랜치가 받아오기 전 커밋에서 갈라져 받아온 파일이 stage 된 것으로 보일 수 있습니다. 파일은 그대로이고 전에도 같았습니다.
 
