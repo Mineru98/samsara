@@ -98,7 +98,7 @@ herdr-orch `start-tab.sh` 는 tab 을 만들기 전에 이 조회를 부르고, 
 | `issue-close` | `issue-merge.mjs schedule --base <base>`. 이슈가 열려 있으면 승인 뒤 `issue-merge close --issue <n>` |
 | `worktree-cleanup` | 워크트리가 남아 있으면 `issue-merge.mjs cleanup --worktree <p> --branch <b> --dry-run` 으로 확인한다. 이미 제거됐다면 남은 브랜치 정리를 확인하고 승인 뒤 `--dry-run` 자리에 `--recover` 를 넣어 실행한다. 브랜치 기록이 없는 작업에는 `--branch` 를 붙이지 않는다. |
 | `conflict-push` | `git -C <p> status -sb`, `git ls-remote origin <b>` 로 해소 커밋이 원격에 있는지 확인 |
-| `agent-launch` | `herdr agent list` 로 그 이름의 agent 가 떠 있는지 확인한다. 떠 있으면 띄우기는 끝난 것이다. 없으면 남은 tab 을 닫고 띄운 명령(`start-tab.sh`, watchdog)을 다시 실행한다. 워크트리 workspace 의 마지막 tab 은 닫지 않는다(`start-tab.sh` 가 다시 쓴다) |
+| `agent-launch` | `herdr agent list` 로 그 이름의 agent 가 떠 있는지 확인한다. 떠 있으면 띄우기는 끝난 것이다. 없으면 남은 tab 을 닫고 띄운 명령(`start-tab.sh`, watchdog)을 다시 실행한다. 워크트리 workspace 의 마지막 tab 을 닫으면 workspace 도 닫히고, `start-tab.sh` 가 다시 연다 |
 | 그 밖 | Journal 기록을 열어 실제 상태와 대조 |
 
 ## exit code

@@ -270,7 +270,7 @@ exit 8 이면 AskUserQuestion 으로 묻는다.
 
 ## Herdr workspace
 
-`worktree` 명령은 Herdr workspace를 열지 않는다(#637). workspace는 그 안에 agent 를 띄우는 herdr-orch 의 `start-tab.sh` 가 `WORKTREE=<경로>` 를 받았을 때 연다. `/issue-start` 를 직접 실행한 세션은 원래 tab 에서 계속 실행한다.
+`worktree` 명령은 Herdr workspace를 열지 않는다(#637). workspace는 그 안에 agent 를 띄우는 herdr-orch 의 `start-tab.sh` 가 대상 워크트리가 있을 때 연다. 대상은 `WORKTREE=<경로>` 이고, 없으면 `$PWD` 의 연결 워크트리, 그것도 아니면 `issue-<N>` 의 기존 워크트리다(#636). `/issue-start` 를 직접 실행한 세션은 원래 tab 에서 계속 실행한다.
 
 Samsara의 워크트리 정리 명령은 Git 워크트리를 실제로 제거한 뒤 연결된 Herdr workspace를 닫는다. `herdr workspace list` 에서 체크아웃 경로와 Git common-dir의 실제 절대 경로(`repo_key`)가 모두 일치하는 연결 workspace를 찾는다. 일치하는 항목이 하나이고 그 안의 agent 가 모두 idle·done 일 때만 `herdr workspace close <id>` 를 실행한다. 여러 개가 일치하거나, 작업 중인 agent 가 있거나, 정리 명령을 실행한 workspace 면 닫지 않고 사유를 stderr에 알린다.
 
