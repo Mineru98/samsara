@@ -1597,6 +1597,8 @@ function replay(target, base, tip, before) {
   const object = (type, text) => gitBytes(target, ['hash-object', '-t', type, '-w', '--stdin'], { input: Buffer.from(text) }).trim();
   const drivers = git(['config', '-z', '--get-regexp', '^merge\\..*\\.driver$'], { cwd: target }).out.split('\0').map((row) => row.split(/\n([^]+)/)) // <이름> 줄바꿈 <명령>
     .filter(([, command]) => command).flatMap(([name, command]) => ['-c', `${name}=${contained(command)}`]);
+  // git 2.41 과 2.42 의 merge-tree 는 --attr-source 를 주면 양쪽이 고친 파일을 합치다 죽는다.
+  const crashes = / 2\.4[12]\./.test(git(['--version']).out);
   let onto = { oid: tip };
   const rewritten = [];
   // 줄마다 "<표시><커밋> <부모>" 다. 표시가 = 면 원격에 같은 변경이 있다.
@@ -1617,11 +1619,13 @@ function replay(target, base, tip, before) {
     }
     onto.tree ??= readCommit(target, onto.oid).tree;
     // 속성은 rebase 처럼 그때까지 얹은 커밋의 .gitattributes 를 본다. 커밋하지 않은 .gitattributes 는 보지 않는다.
-    const r = git([...drivers, `--attr-source=${onto.oid}`, 'merge-tree', '--write-tree', '--name-only', '--no-messages', '-z', `--merge-base=${parent.oid}`, onto.oid, pick.oid],
+    // 죽는 git 에서는 작업 트리의 .gitattributes 가 그 커밋의 것과 같으면 작업 트리의 것을 보게 한다.
+    const same = crashes && !rawDiff(target, ['diff-index', onto.oid, '--', ':(glob)**/.gitattributes']).size;
+    const r = git([...drivers, ...(same ? [] : [`--attr-source=${onto.oid}`]), 'merge-tree', '--write-tree', '--name-only', '--no-messages', '-z', `--merge-base=${parent.oid}`, onto.oid, pick.oid],
       { cwd: target, encoding: 'latin1', maxBuffer: Infinity });
     const [tree, ...conflicts] = r.out.split('\0').filter(Boolean);
     if (r.code === 1 && /^[0-9a-f]{40,}$/.test(tree)) return { conflict: `로컬 커밋 ${pick.oid.slice(0, 8)} 이 받아올 내용과 충돌한다: ${conflicts.map(utf8).join(' ')}` };
-    if (r.code !== 0) throw new Error(utf8(r.err) || `git merge-tree 실패(exit ${r.code})`);
+    if (r.code !== 0) throw new Error(utf8(r.err) || `git merge-tree 실패(exit ${r.code})${crashes ? '. git 을 2.43 이상으로 올리거나 직접 rebase 한다.' : ''}`);
     if (tree === onto.tree && !empty) continue; // 원격에 이미 들어 있어 바꿀 것이 없어졌다
     onto = { oid: recommit(target, pick, tree, onto.oid), tree };
     rewritten.push(`${pick.oid} ${onto.oid}`);

@@ -692,14 +692,18 @@ function keepsFiles(t, { rule, config = {}, base = {}, local = [], embedded, nes
     if (!stat || stat.isSymbolicLink()) return [[rel, stat ? readlinkSync(at) : null]];
     return [[rel, stat.mode, stat.size, stat.mode & 0o400 && stat.size < 2 ** 20 ? readFileSync(at, 'latin1') : null]];
   };
-  const listed = git('status', '--porcelain=v2', '-z', '--no-renames', '-uall').split('\0').filter(Boolean)
+  const status = spawnSync('git', ['status', '--porcelain=v2', '-z', '--no-renames', '-uall'], { cwd: w.repo, env: w.env, encoding: 'utf8' });
+  // 서브모듈 자리가 링크면 보안 수정이 든 git(2.45.1 등)은 git status 부터 거부한다. 그때는 이유를 알리고 멈춘다.
+  const refused = /not to be a symbolic link/.test(status.stderr);
+  assert.ok(refused || status.status === 0, status.stderr);
+  const listed = refused ? Object.keys(work) : status.stdout.split('\0').filter(Boolean)
     .map((row) => (row.startsWith('? ') ? row.slice(2).replace(/\/$/, '') : row.split(' ').slice(8).join(' ')));
   assert.ok(listed.length, '실행 전 git status 에 나온 파일이 있어야 한다');
   const state = () => [git('rev-parse', 'HEAD'), git('ls-files', '-s')];
   const [files, was] = [[...new Set([...listed, ...(nested ? [nested] : [])])].flatMap(read), state()];
   const r = syncBaseCheckout({ root: w.repo, base: 'main' });
   assert.deepEqual(files.flatMap(([rel]) => read(rel)), files, JSON.stringify(r));
-  assert.deepEqual([r.ok ? 'ok' : r.skipped, r.dirtyPaths], Array.isArray(want) ? ['dirty', want] : [want, undefined], JSON.stringify(r));
+  assert.deepEqual([r.ok ? 'ok' : r.skipped, r.dirtyPaths], Array.isArray(want) && !refused ? ['dirty', want] : [refused ? 'error' : want, undefined], JSON.stringify(r));
   if (r.ok) assert.deepEqual([git('rev-list', '--count', 'HEAD..origin/main'), git('diff', '--cached', '--name-status')], ['0', '']);
   else assert.deepEqual(state(), was);
   assert.equal(git('worktree', 'list', '--porcelain').match(/^worktree /gm).length, 1);
@@ -990,6 +994,43 @@ test('sync-base #632: merge driver 가 작업 트리의 파일(%P)과 stdout 에
   }
 });
 
+test('sync-base #632: --attr-source 를 받은 merge-tree 가 죽는 git(2.41, 2.42)에서도 합치고, 받아올 속성이 달라 합칠 수 없으면 알린다', (t) => {
+  const last = (first, text) => lines(first).text.replace('9', text);
+  for (const [want, attributes, incoming, mine, merged] of [
+    ['ok', '', '', last(1, 'mine'), last('theirs', 'mine')],
+    ['ok', 'lines merge=union\n', '', lines('mine').text, lines('theirs\nmine').text],
+    ['conflict', '', '', lines('mine').text],
+    ['error', '', 'lines merge=union\n', lines('mine').text],
+  ]) {
+    const { r, before, snapshot, git, repo } = diverged(t, ({ repo: at, other, bin, git: g }) => {
+      const put = (dir, text, rules) => {
+        writeFileSync(path.join(dir, 'lines'), text);
+        writeFileSync(path.join(dir, '.gitattributes'), rules);
+        g(dir, 'add', '-A');
+        g(dir, 'commit', '-qm', 'lines');
+      };
+      put(at, lines(1).text, attributes);
+      g(other, 'pull', '-q', '--no-rebase', '--no-edit', at, 'main');
+      put(other, lines('theirs').text, attributes + incoming);
+      g(other, 'push', '-q', 'origin', 'main');
+      put(at, mine, attributes);
+      writeFileSync(path.join(bin, 'git'), `#!/bin/sh
+PATH='${process.env.PATH}'
+case " $*" in
+  ' --version') echo 'git version 2.42.4'; exit ;;
+  *' --attr-source='*' merge-tree '*) kill -SEGV $$ ;;
+esac
+exec git "$@"
+`, { mode: 0o755 });
+    });
+    const label = `${want} ${attributes}${incoming}: ${r.stderr}`;
+    assert.equal(r.json.ok ? 'ok' : r.json.skipped, want, label);
+    if (r.json.ok) assert.equal(`${git(repo, 'show', 'HEAD:lines')}\n`, merged, label);
+    else assert.deepEqual(snapshot(), before, label);
+    if (want === 'error') assert.match(r.json.reason, /git 을 2\.43 이상으로/, label);
+  }
+});
+
 test('sync-base #632: 멈춰 있던 다른 브랜치의 rebase 와 다른 브랜치의 위치를 건드리지 않는다', (t) => {
   const w = world(t);
   const git = (...args) => w.git(w.repo, ...args);
@@ -1171,7 +1212,8 @@ test('sync-base #632: 다시 얹은 커밋은 git rebase --fork-point 의 결과
     w.git(w.repo, 'merge', '-q', '--no-edit', 'side');
     local('원격이 더한 속성으로 합쳐짐', { log: 'base\nlocal\n' });
     remote('원격의 빈 커밋', {});
-    remote('원격', { notes: null, docs: lines(1).text, c: 'same\n', y: 'y\n', old: null, 'new/1': '1\n'.repeat(9), 'new/2': '2\n'.repeat(9), '.gitattributes': 'log merge=union\n', log: 'base\ntheirs\n' });
+    remote('원격', { notes: null, docs: lines(1).text, c: 'same\n', y: 'y\n', old: null, 'new/1': '1\n'.repeat(9), 'new/2': '2\n'.repeat(9),
+      ...(/ 2\.4[12]\./.test(w.git(w.repo, '--version')) ? {} : { '.gitattributes': 'log merge=union\n', log: 'base\ntheirs\n' }) }); // 2.41 과 2.42 는 속성이 바뀌면 합치지 못한다
     w.git(w.other, 'fetch', '-q', w.repo, 'side');
     w.git(w.other, 'cherry-pick', picked);
     w.git(w.other, 'revert', '--no-edit', 'HEAD');
