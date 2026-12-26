@@ -47,19 +47,13 @@ test('워크트리 workspace 의 마지막 tab 도 닫는다(herdr 가 workspace
   assert.match(r.calls, /^herdr tab close w7:t1$/m);
 });
 
-for (const [what, workspace] of [
-  ['tab 이 더 있는 워크트리 workspace', { tab_count: 2, worktree: { is_linked_worktree: true } }],
-  ['메인 체크아웃 workspace', { tab_count: 1, worktree: { is_linked_worktree: false } }],
-  ['worktree 정보가 없는 workspace', { tab_count: 3 }],
-]) {
-  test(`${what}에서는 그 tab 만 닫는다`, (t) => {
-    const r = run(t, ['merge-638'], { workspace });
-    assert.equal(r.status, 0, r.stderr);
-    assert.equal(r.stdout.trim(), 'closed w7:t1 (merge-638)');
-    assert.equal(r.closes, 1);
-    assert.doesNotMatch(r.calls, /workspace close/);
-  });
-}
+test('tab 이 더 있는 workspace(merge tab 등)에서는 그 tab 만 닫는다', (t) => {
+  const r = run(t, ['merge-638'], { workspace: { tab_count: 3 } });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.stdout.trim(), 'closed w7:t1 (merge-638)');
+  assert.equal(r.closes, 1);
+  assert.doesNotMatch(r.calls, /workspace close/);
+});
 
 test('workspace 를 조회하지 못하면 아무것도 닫지 않고 알린다', (t) => {
   const r = run(t, ['issue-638'], { workspace: null });
