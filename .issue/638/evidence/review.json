@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "issue": 638,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "fc338219732505ce9e0cd2c41bafc6e7ea9d1d30",
+  "reviewedSha": "2b3c57f64f3fcf55258d7bd50165655731609c36",
+  "coverage": {
+    "total_files": 3,
+    "reviewed_files": 3,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "skills/herdr-orch/scripts/end-tab.sh",
+      "start_line": 49,
+      "end_line": 51,
+      "category": "bug",
+      "severity": "low",
+      "content": "상태 재조회(herdr agent get)가 실패해도 st=unknown 이 되어 herdr 가 실제로 unknown 을 돌려준 경우와 구분되지 않는다. --close 에서는 unknown:1 이 통과하므로, 재조회만 일시적으로 실패하면 작업 중일 수 있는 agent 의 tab(마지막 tab 이면 workspace 까지)을 닫는다. 6~8행 주석의 'A working agent is never closed' 는 이 경우 보장되지 않는다. 조회 실패는 workspace 조회 실패처럼 닫지 않고 exit 1 로 끝내거나, 의도한 동작이면 주석과 tab-launch.md 에 조회 실패도 unknown 으로 본다고 적는 것이 맞다. end-tab.test.mjs 에는 첫 조회 성공 뒤 재조회가 실패하는 사례가 없다."
+    },
+    {
+      "path": "skills/herdr-orch/SKILL.md",
+      "start_line": 63,
+      "end_line": 63,
+      "category": "documentation",
+      "severity": "low",
+      "content": "폴더 신뢰 거절 처리의 '닫되 마지막 tab 은 둔다' 는 이전 정책(#613) 문구로, 같은 파일 119행의 '마지막 tab 이면 workspace 도 닫힘(#638)' 과 방침이 어긋난다. #636 PR 에서 고치기로 합의된 줄이므로 이 PR 을 막을 사유는 아니며, 그 PR 에서 실제로 반영되는지 확인이 필요하다."
+    }
+  ]
+}

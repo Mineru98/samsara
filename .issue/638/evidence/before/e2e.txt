@@ -1,0 +1,15 @@
+herdr 0.9.5, Linux. main(fc338219) 의 end-tab.sh. <tmp> 는 임시 저장소의 부모 폴더.
+
+$ LAUNCH="cc --model=haiku" WORKTREE=<tmp>/wt2 start-tab.sh tmp-wsclose-a "tmp wsclose e2e" "<AskUserQuestion 을 한 번 띄우는 프롬프트>"
+tmp-wsclose-a w1VB:t1 w1VB:p1 working
+
+$ end-tab.sh tmp-wsclose-a
+kept w1VB:t1 (tmp-wsclose-a): agent 를 종료하고 tab 을 남겼다
+exit=0
+
+$ herdr workspace get w1VB
+workspace_id=w1VB label=wt2 tab_count=1 pane_count=1 agent_status=unknown is_linked_worktree=true   <- 빈 workspace 가 남는다
+
+$ git -C <tmp>/repo2 worktree list
+<tmp>/repo2  fc33821 [main]
+<tmp>/wt2    fc33821 [e2e-wt]
