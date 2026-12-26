@@ -1,0 +1,51 @@
+대소문자와 유니코드 정규화를 구분하지 않는 파일 시스템(macOS 의 기본 설정과 같은 성질). 스크립트: casefold.sh, case-clash.mjs
+환경: Linux 7.0 의 casefold tmpfs, git 2.43.0, node v26.15.0. macOS 와 Windows 자체에서 돌린 것은 아니다.
+
+== sync-base 테스트
+tests 108 / pass 108 / fail 0 / skipped 0
+
+== 이슈 시나리오
+합계: 경우 24 / 파일을 잃은 경우 0 / 멈췄는데 HEAD·index 가 바뀐 경우 0 / 최신화 15
+출력이 after/scenario.txt 와 같음
+
+== 이름이 대소문자나 정규화만 다른 파일이 겹칠 때
+내 Foo, 원격은 foo (다른 내용)
+    0.4.13: error 그대로
+    새 구현: error 그대로
+내 Foo, 원격은 foo (같은 내용)
+    0.4.13: error 그대로
+    새 구현: error 그대로
+규칙 조건: 내 Foo, 원격은 foo
+    0.4.13: ok **잃음 Foo** 남은 status ""
+    새 구현: error 그대로
+규칙 조건: 내 P/x, 원격은 파일 p
+    0.4.13: ok **잃음 P/x** 남은 status ""
+    새 구현: error 그대로
+규칙 조건: 저장소 N/, 원격은 파일 n
+    0.4.13: ok **잃음 N** 남은 status ""
+    새 구현: dirty n/ 그대로
+저장소 N/, 원격은 n/own
+    0.4.13: error 그대로
+    새 구현: error 그대로
+내 NFD, 원격은 NFC (다른 내용)
+    0.4.13: error 그대로
+    새 구현: error 그대로
+내 NFD, 원격은 NFC (같은 내용)
+    0.4.13: error 그대로
+    새 구현: error 그대로
+받아온 규칙이 foo 무시, 로컬이 foo 더했다 지움, 내 Foo
+    0.4.13: ok **잃음 Foo** 남은 status ""
+    새 구현: ok 그대로 남은 status ""
+원격이 readme 를 README 로 바꿈, 다른 내 파일
+    0.4.13: ok 그대로 남은 status "?? u"
+    새 구현: ok 그대로 남은 status "?? u"
+원격이 readme 를 README 로 바꿈, 내가 readme 를 고침
+    0.4.13: dirty readme 그대로
+    새 구현: dirty readme 그대로
+
+== 무작위 비교(random-compare.mjs), 옛 구현: 0.4.13 (seed 200001~201540)
+비교한 상태 1305 (만들지 못해 건너뜀 28)
+파일이나 저장소를 잃은 상태: 옛 구현 38, 새 구현 0
+최신화: 옛 구현 795, 새 구현 847. 옛 구현이 잃거나 멈췄는데 새 구현은 지키며 최신화한 상태 79
+새 구현이 멈춘 이유: 충돌 188, 막은 파일 있음 270, 오류 0
+새 구현의 문제(잃음, 멈췄는데 상태가 바뀜, 옛 구현만 최신화, git rebase 와 다른 커밋, 남은 lock·임시 파일): 0
