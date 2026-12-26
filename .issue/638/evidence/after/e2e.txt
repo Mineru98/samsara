@@ -1,0 +1,45 @@
+herdr 0.9.5, Linux. 수정한 end-tab.sh. <tmp> 는 임시 저장소의 부모 폴더.
+
+[1] 착수 -> 종료
+$ WORKTREE=<tmp>/wt2 start-tab.sh tmp-wsclose-a ...
+tmp-wsclose-a w1VB:t1 w1VB:p1 working
+$ end-tab.sh tmp-wsclose-a
+closed w1VB:t1 (tmp-wsclose-a)
+exit=0
+$ herdr workspace get w1VB
+{"error":{"code":"workspace_not_found","message":"workspace w1VB not found"}}
+$ git -C <tmp>/repo2 worktree list
+<tmp>/repo2  fc33821 [main]
+<tmp>/wt2    fc33821 [e2e-wt]
+$ git -C <tmp>/wt2 status --short --branch
+## e2e-wt
+?? untracked.txt
+
+[2] 재착수
+$ WORKTREE=<tmp>/wt2 start-tab.sh tmp-wsclose-a ...
+tmp-wsclose-a w1VH:t1 w1VH:p1 working
+$ herdr workspace list
+w1VH wt2 tab_count=1 working
+
+[3] working agent
+$ end-tab.sh --close tmp-wsclose-a
+✗ agent 가 working 상태라 종료하지 않았다: tmp-wsclose-a (tab w1VH:t1). 작업이 끝난 뒤 end-tab.sh --close 로 다시 실행한다
+exit=1
+(agent 는 계속 working)
+
+[4] tab 이 2개인 워크트리 workspace
+$ herdr tab create --workspace w1VH --label "other tab" ...
+$ end-tab.sh --close tmp-wsclose-a
+closed w1VH:t1 (tmp-wsclose-a)
+$ herdr tab list --workspace w1VH
+w1VH:t2 "other tab"   <- workspace 는 남는다
+
+[5] 연결 워크트리가 아닌 workspace (merge tab 자리)
+$ herdr tab list --workspace w1VA
+w1VA:t1 "1", w1VA:t2 "tmp wsclose main"
+$ end-tab.sh --close tmp-wsclose-m
+closed w1VA:t2 (tmp-wsclose-m)
+$ herdr tab list --workspace w1VA
+w1VA:t1 "1"
+
+[정리] 시험에서 만든 workspace(w1VA, w1VB, w1VH)와 agent 는 모두 닫혔고 herdr workspace list 에 남지 않았다.
