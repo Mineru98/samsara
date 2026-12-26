@@ -24,16 +24,6 @@ function serverRunning(root) {
   return response(herdr(root, ['status', '--json']))?.server?.running === true;
 }
 
-export function openHerdrWorktree(root, worktree) {
-  if (!worktree || !serverRunning(root)) return;
-  const opened = herdr(root, ['worktree', 'open', '--cwd', root, '--path', worktree, '--no-focus']);
-  if (opened.code !== 0) {
-    console.error(`! Herdr workspace를 자동으로 열지 못했다. 워크트리는 유지된다: ${opened.err || `exit ${opened.code}`}`);
-    return;
-  }
-  console.log('✓ Herdr workspace 준비 완료');
-}
-
 /** 제거한 워크트리에 연결된 workspace 의 ID. pane 의 cwd 가 아니라 herdr 가 기록한 연결 워크트리로 찾는다. 연결된 것이 없으면 id 가 null 이다. */
 function linkedWorkspace(root, worktree) {
   const workspaces = response(herdr(root, ['workspace', 'list']))?.result?.workspaces;

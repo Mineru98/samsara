@@ -89,9 +89,8 @@ import { COMMANDS as OBSERVE_COMMANDS, runObserveCli } from './issue-observe.mjs
 import { runProgressCli } from './issue-progress.mjs';
 import { runAgentLaunchCli } from './issue-agent-launch.mjs';
 import { redact } from './issue-redact.mjs';
-import { openHerdrWorktree } from './herdr-worktree.mjs';
 
-export { affectedPaths, openHerdrWorktree };
+export { affectedPaths };
 
 function usage(exitCode = 2, reason = '') {
   const write = exitCode === 0 ? console.log : console.error;
@@ -1454,7 +1453,6 @@ function main() {
     case 'worktree': {
       const target = reentryTarget(number, root, opts);
       const worktree = cmdWorktree(number, target.root, target.opts);
-      if (!opts.dryRun) openHerdrWorktree(target.root, worktree);
       if (!opts.noStatus && !opts.dryRun) {
         setTrackerStatus(createTracker(root, { repo: opts.repo }), number, 'in-process', { quiet: true });
       }
