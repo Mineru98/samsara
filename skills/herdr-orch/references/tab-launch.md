@@ -38,10 +38,10 @@ WORKTREE=<경로> scripts/start-tab.sh issue-<N> "#<N> start: <짧은 제목>" "
 - `fetch`·`worktree` 가 0 이 아니면 워크트리를 만들지 않은 것이다(착수 게이트, 배치 미정, `RECOVERY_HOLD` 등). 마지막 오류 줄을 사용자 보고에 적고 `WORKTREE=` 없이 `start-tab.sh` 를 실행한다. tab 은 예전처럼 이 workspace 에 생기고, tab 안의 `/issue-start` 가 같은 사유를 사용자에게 묻는다.
 - `start-tab.sh` 가 `워크트리 workspace 를 열지 못해` 로 exit 1 이면 tab 은 만들지 않았다. 원인을 보고하고 `WORKTREE=` 없이 한 번 다시 실행한다. tab 생성 실패는 이번에 연 workspace 만 닫는다. 앞의 `worktree` 가 이미 연 workspace 는 남기고, 메시지에 그 id 와 `herdr workspace close <id>` 를 적는다. 남은 workspace 는 사용자에게 알리고 닫을지 묻는다.
 - 워크트리는 오케스트레이터가 이번 작업에서 만든 폴더다. 폴더 신뢰 화면(`TRUST_PROMPT`)이 뜨면 SKILL.md 의 규칙대로 묻지 않고 신뢰한다.
-- herdr 0.9.5 는 마지막 tab 을 닫으면 workspace 도 닫는다. 그래서 워크트리 workspace 의 마지막 tab 은 닫지 않고 `end-tab.sh` 로 agent 만 종료해 빈 셸로 둔다(#613). workspace 는 `issue-merge cleanup` 이 워크트리를 실제로 제거한 뒤에 닫는다. 작업 중인 agent 가 있으면 닫지 않고 알린다.
+- herdr 0.9.5 는 마지막 tab 을 닫으면 workspace 도 닫는다. 그래서 `end-tab.sh` 가 워크트리 workspace 의 마지막 tab 을 닫으면 workspace 가 목록에서 사라진다(#638). git 워크트리·브랜치·파일은 남고, 같은 `WORKTREE` 로 `start-tab.sh` 를 다시 실행하면 workspace 가 다시 열린다. 워크트리 제거는 merge 뒤 정리(`issue-merge cleanup`, `cleanup-merged`)가 한다.
 - 감시 tab·watchdog·merge tab 은 지금처럼 오케스트레이터 workspace 에 둔다. watchdog 은 이 저장소의 워크트리를 cwd 로 도는 agent 도 `[에이전트]` 에 센다.
 
-출력의 마지막 칸과 exit 로 결과를 가린다. `working` 이면 다시 보내지 않는다. 재기동이 필요하면 화면과 상태를 확인하고 실패한 tab 만 `scripts/end-tab.sh --close <agent>` 로 정리한 뒤(워크트리 workspace 의 마지막 tab 이면 agent 만 종료하고, `start-tab.sh` 가 그 tab 을 다시 쓴다), 처음과 같은 환경(`ORCH`·`LAUNCH`)과 인자로 `start-tab.sh` 를 다시 실행한다. 기존 pane 에 첫 프롬프트나 제출용 Enter 를 직접 보내지 않는다. 그래야 재시도에도 중복 기동 방지, 긴 입력 분리, 차단 상태와 붙여넣기 표시 검사가 적용된다.
+출력의 마지막 칸과 exit 로 결과를 가린다. `working` 이면 다시 보내지 않는다. 재기동이 필요하면 화면과 상태를 확인하고 실패한 tab 만 `scripts/end-tab.sh --close <agent>` 로 정리한 뒤(워크트리 workspace 의 마지막 tab 이면 workspace 도 닫히고, `start-tab.sh` 가 다시 연다), 처음과 같은 환경(`ORCH`·`LAUNCH`)과 인자로 `start-tab.sh` 를 다시 실행한다. 기존 pane 에 첫 프롬프트나 제출용 Enter 를 직접 보내지 않는다. 그래야 재시도에도 중복 기동 방지, 긴 입력 분리, 차단 상태와 붙여넣기 표시 검사가 적용된다.
 
 ## 출력 상태·exit 표
 
@@ -125,5 +125,6 @@ agent 여러 개를 한 번에 넘길 수 있다. 하나라도 이벤트가 나�
 - "종료" 선택지 번호는 화면마다 다르다(3 또는 4). 번호로 옮기지 말고 `down` 을 하나씩 보내며 커서 줄에 `종료` 가 보일 때까지 옮긴다(실측: #89 는 3번).
 - 자동 처리: "여기서 종료" 로 커서를 옮겨 확인 → enter → `pane wait-output --match "User answered"` →
   `agent wait --until idle --until done` → tab 정리.
-- tab 정리: 연결 워크트리 workspace 의 tab 이 하나뿐이면 닫지 않는다. `ctrl+c` 를 최대 4번 보내 agent 를 끝내고(cc 는 입력 비우기·경고·종료로 최대 3번, cx 는 1번), pane 에 agent 가 없고 셸만 남았는지 확인한다. 확인하지 못하면 exit 1 이다. 그 밖의 tab 은 `herdr tab close <tab_id>` 로 닫는다. workspace 를 조회하지 못하면 아무것도 닫지 않고 exit 1 이다.
-- `--close` 는 질문에 답하지 않고 tab 정리만 한다. 착수에 실패한 tab 을 다시 열 때와, "종료" 에 답한 뒤 정리에 실패해 다시 실행할 때 쓴다. agent 가 `working` 이면 마지막 tab 의 agent 는 끝내지 않는다.
+- tab 정리: `herdr tab close <tab_id>` 로 닫고 `closed <tab_id> (<agent>)` 를 출력한다. 그 tab 이 workspace 의 마지막 tab 이면 herdr 가 workspace 도 닫는다. workspace 를 조회하지 못하면 아무것도 닫지 않고 exit 1 이다.
+- `--close` 는 질문에 답하지 않고 tab 정리만 한다. 착수에 실패한 tab 을 다시 열 때와, "종료" 에 답한 뒤 정리에 실패해 다시 실행할 때 쓴다.
+- agent 가 `working` 이면 어느 tab 도 닫지 않고 exit 1 이다. `blocked`·`unknown` 은 `--close` 가 있을 때만 닫는다. 멈춘 채 `working` 으로 남은 tab 을 강제로 닫아야 하면 화면을 확인한 뒤 `herdr tab close <tab_id>` 를 직접 쓴다.
