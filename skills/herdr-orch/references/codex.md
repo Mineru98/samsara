@@ -15,7 +15,7 @@ tab 실행 명령·모델·스킬 호출·질문에 답하는 방법이 다르�
 | tab 질문은 AskUserQuestion 화면(`blocked`), `send-keys` 로 고른다 | 일반 텍스트 질문(`done`/`idle`), `agent prompt` 로 답한다 |
 | 오케스트레이터가 AskUserQuestion 으로 묻는다 | 이슈 번호·질문·선택지·권장안을 일반 메시지로 적고 턴을 끝내 답을 기다린다 |
 | `run_in_background` 로 감시기를 띄운다 | 감시기를 포그라운드로 돌린다. 이벤트가 나면 스스로 끝난다 |
-| 스크립트를 그대로 부른다 | 스크립트 앞에 `ORCH=codex` 를 붙인다. `scripts/` 는 스킬 폴더(`SKILL.md` 옆) 기준 경로이고, 실행은 작업 저장소 루트에서 한다(`start-tab.sh`·`watch-tab.sh` 는 `$PWD` 를 tab 과 감시의 작업 폴더로 쓴다. 이슈 tab 은 `WORKTREE=` 로 넘긴 워크트리를 쓴다) |
+| 스크립트를 그대로 부른다 | 스크립트 앞에 `ORCH=codex` 를 붙인다. `scripts/` 는 스킬 폴더(`SKILL.md` 옆) 기준 경로이고, 실행은 작업 저장소 루트에서 한다(`watch-tab.sh` 는 `$PWD` 를 감시의 작업 폴더로 쓴다. `start-tab.sh` 는 대상 워크트리(`WORKTREE=`, `$PWD` 의 연결 워크트리, `issue-<N>` 의 워크트리 순)가 있으면 그 workspace 에 워크트리를 작업 폴더로 열고, 없으면 `$PWD` 를 쓴다) |
 
 cx tab 의 동작은 merge tab(#64~#71 회차)에서 실측했다. 이슈 tab(issue-start·issue-end)을 cx 로 돌린 실측은 아직 없어 해당 항목에 `[미검증: cx 이슈 tab]` 을 붙인다.
 
@@ -61,7 +61,7 @@ WORKTREE=<경로> ORCH=codex scripts/start-tab.sh issue-<N> "#<N> start[6.1 terr
 
 사용자가 `--until <값>` 을 줬으면 첫 프롬프트를 `'$issue-start #<N> --until <값> — 이 tab 은 PR 까지만 한다'` 로 보낸다. 저장소 설정 `flow.until` 만 있을 때와 값이 `pr` 일 때(merge tab 을 열지 않는다)의 규칙은 issue-start `references/flow-until.md` 의 `herdr tab`.
 
-이슈 tab 은 워크트리를 먼저 만들고 그 워크트리 workspace 에 연다(#590). slug·실패 시 대체·정리는 `references/tab-launch.md` 의 `첫 프롬프트 기동·재시도` 를 따른다.
+이슈 tab 은 워크트리를 먼저 만들고 그 워크트리 workspace 에 연다(#590). 워크트리 workspace 를 열지 못하면 tab 을 만들지 않고 exit 1 이며, 이 workspace 에 대신 열지 않는다(#636). slug·실패 처리·정리는 `references/tab-launch.md` 의 `첫 프롬프트 기동·재시도` 를 따른다.
 
 `ORCH=codex` 일 때 `start-tab.sh` 의 기본 실행 명령은 `cx --mode=dev --model gpt-6.1-terra -c model_reasoning_effort=high` 다. 저장소 설정 `session.start` 가 있으면 그 값이 기본값보다 우선하고, `runner` 를 비우면 `cx` 로 본다(#621, 세부는 `references/tab-launch.md`). 이번만 다른 모델로 띄울 때는 `LAUNCH="<명령>"` 을 앞에 붙인다.
 
