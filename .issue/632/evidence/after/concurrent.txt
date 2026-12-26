@@ -2,38 +2,39 @@
 겹침: sync-base 가 끝나기 전에 사용자의 일이 끝남 / 잃음: 사용자가 저장한 내용이 남지 않음 / 어긋남: 사용자가 만들지 않은 변경이 git status 에 나옴 / lock: index.lock 이 남음
 
 == 옛 구현: 0.4.12
-- 받아올 폴더에 새 파일을 만듦: 280번 / 겹침 178 / 최신화 280 / 멈춤 0 / 잃음 0 / 어긋남 0 / lock 0
-- git add 뒤 git commit: 305번 / 겹침 188 / 최신화 292 / 멈춤 13 / 잃음 5 / 어긋남 0 / lock 0
-- git add -A: 306번 / 겹침 211 / 최신화 126 / 멈춤 180 / 잃음 5 / 어긋남 0 / lock 0
-- git add work.txt: 269번 / 겹침 163 / 최신화 128 / 멈춤 141 / 잃음 0 / 어긋남 0 / lock 0
-- 원격도 고친 파일을 저장: 282번 / 겹침 176 / 최신화 131 / 멈춤 151 / 잃음 2 / 어긋남 0 / lock 0
-- git switch -c: 293번 / 겹침 198 / 최신화 293 / 멈춤 0 / 잃음 0 / 어긋남 0 / lock 0
-- 원격도 고친 파일을 저장하고 git add: 265번 / 겹침 166 / 최신화 115 / 멈춤 150 / 잃음 4 / 어긋남 0 / lock 0
+- 받아올 폴더에 새 파일을 만듦: 280번 / 겹침 172 / 최신화 280 / 멈춤 0 / 잃음 0 / 어긋남 0 / lock 0
+- git add 뒤 git commit: 305번 / 겹침 170 / 최신화 295 / 멈춤 10 / 잃음 4 / 어긋남 0 / lock 0
+- git add -A: 306번 / 겹침 201 / 최신화 135 / 멈춤 171 / 잃음 2 / 어긋남 0 / lock 0
+- git add work.txt: 269번 / 겹침 157 / 최신화 133 / 멈춤 136 / 잃음 0 / 어긋남 0 / lock 0
+- 원격도 고친 파일을 저장: 282번 / 겹침 169 / 최신화 134 / 멈춤 148 / 잃음 2 / 어긋남 0 / lock 0
+- git switch -c: 293번 / 겹침 184 / 최신화 293 / 멈춤 0 / 잃음 0 / 어긋남 0 / lock 0
+- 원격도 고친 파일을 저장하고 git add: 265번 / 겹침 156 / 최신화 121 / 멈춤 144 / 잃음 0 / 어긋남 0 / lock 0
   · git add 뒤 git commit: 결과 error, work.txt 에 남은 내용 null
-  · 원격도 고친 파일을 저장하고 git add: 결과 ok, other 에 남은 내용 "theirs\n"
-  · git add -A: 결과 error, work.txt 에 남은 내용 null
-  · 원격도 고친 파일을 저장하고 git add: 결과 ok, other 에 남은 내용 "theirs\n"
-  · git add -A: 결과 error, work.txt 에 남은 내용 null
-  · git add -A: 결과 error, work.txt 에 남은 내용 null
-  · git add 뒤 git commit: 결과 error, work.txt 에 남은 내용 null
-  · git add -A: 결과 error, work.txt 에 남은 내용 null
   · git add 뒤 git commit: 결과 error, work.txt 에 남은 내용 null
   · git add 뒤 git commit: 결과 error, work.txt 에 남은 내용 null
   · git add 뒤 git commit: 결과 error, work.txt 에 남은 내용 null
+  · git add -A: 결과 error, work.txt 에 남은 내용 null
   · 원격도 고친 파일을 저장: 결과 ok, other 에 남은 내용 "theirs\n"
   · git add -A: 결과 error, work.txt 에 남은 내용 null
-  · 원격도 고친 파일을 저장하고 git add: 결과 ok, other 에 남은 내용 "theirs\n"
-  · 원격도 고친 파일을 저장하고 git add: 결과 error, other 에 남은 내용 "base\n"
   · 원격도 고친 파일을 저장: 결과 ok, other 에 남은 내용 "theirs\n"
-합계: 2000번 / 겹침 1280 / 최신화 1365 / 멈춤 635 / 잃음 16 / 어긋남 0 / lock 0
+합계: 2000번 / 겹침 1209 / 최신화 1391 / 멈춤 609 / 잃음 8 / 어긋남 0 / lock 0
 
 == 새 구현
-- 받아올 폴더에 새 파일을 만듦: 280번 / 겹침 224 / 최신화 280 / 멈춤 0 / 잃음 0 / 어긋남 0 / lock 0
-- git add 뒤 git commit: 305번 / 겹침 238 / 최신화 120 / 멈춤 185 / 잃음 0 / 어긋남 0 / lock 0
-- git add -A: 306번 / 겹침 257 / 최신화 95 / 멈춤 211 / 잃음 0 / 어긋남 0 / lock 0
-- git add work.txt: 269번 / 겹침 224 / 최신화 100 / 멈춤 169 / 잃음 0 / 어긋남 0 / lock 0
-- 원격도 고친 파일을 저장: 282번 / 겹침 232 / 최신화 85 / 멈춤 197 / 잃음 0 / 어긋남 0 / lock 0
-- git switch -c: 293번 / 겹침 241 / 최신화 66 / 멈춤 227 / 잃음 0 / 어긋남 0 / lock 0
-- 원격도 고친 파일을 저장하고 git add: 265번 / 겹침 202 / 최신화 88 / 멈춤 177 / 잃음 1 / 어긋남 0 / lock 0
+- 받아올 폴더에 새 파일을 만듦: 280번 / 겹침 216 / 최신화 280 / 멈춤 0 / 잃음 0 / 어긋남 0 / lock 0
+- git add 뒤 git commit: 305번 / 겹침 226 / 최신화 124 / 멈춤 181 / 잃음 0 / 어긋남 0 / lock 0
+- git add -A: 306번 / 겹침 253 / 최신화 100 / 멈춤 206 / 잃음 0 / 어긋남 0 / lock 0
+- git add work.txt: 269번 / 겹침 218 / 최신화 100 / 멈춤 169 / 잃음 0 / 어긋남 0 / lock 0
+- 원격도 고친 파일을 저장: 282번 / 겹침 223 / 최신화 90 / 멈춤 192 / 잃음 0 / 어긋남 0 / lock 0
+- git switch -c: 293번 / 겹침 234 / 최신화 71 / 멈춤 222 / 잃음 0 / 어긋남 1 / lock 0
+- 원격도 고친 파일을 저장하고 git add: 265번 / 겹침 203 / 최신화 88 / 멈춤 177 / 잃음 1 / 어긋남 0 / lock 0
+  · git switch -c: 결과 ok, work.txt 에 남은 내용 "mine\n", 어긋난 변경 A  new/a0 ; A  new/a1 ; A  new/a10
   · 원격도 고친 파일을 저장하고 git add: 결과 ok, other 에 남은 내용 "theirs\n"
-합계: 2000번 / 겹침 1618 / 최신화 834 / 멈춤 1166 / 잃음 1 / 어긋남 0 / lock 0
+합계: 2000번 / 겹침 1573 / 최신화 853 / 멈춤 1147 / 잃음 1 / 어긋남 1 / lock 0
+
+== 어긋난 순간을 일부러 만든 결과. 스크립트: switch-race.mjs
+- 로컬 커밋 0개, 0.4.12: sync-base ok | switch exit 0  | 지금 브랜치 feature | main 이 원격을 담음 true | status "A  new\n?? work.txt" | work.txt "mine\n"
+- 로컬 커밋 0개, 0.4.13: sync-base ok | switch exit 0  | 지금 브랜치 feature | main 이 원격을 담음 true | status "A  new\n?? work.txt" | work.txt "mine\n"
+- 로컬 커밋 0개, 새 구현: sync-base ok | switch exit 0  | 지금 브랜치 feature | main 이 원격을 담음 true | status "A  new\n?? work.txt" | work.txt "mine\n"
+- 로컬 커밋 1개, 0.4.12: sync-base ok | switch exit 0  | 지금 브랜치 feature | main 이 원격을 담음 true | status "A  new\n?? work.txt" | work.txt "mine\n"
+- 로컬 커밋 1개, 0.4.13: sync-base ok | switch exit 0  | 지금 브랜치 feature | main 이 원격을 담음 true | status "A  new\n?? work.txt" | work.txt "mine\n"
+- 로컬 커밋 1개, 새 구현: sync-base ok | switch exit 0  | 지금 브랜치 feature | main 이 원격을 담음 true | status "A  new\n?? work.txt" | work.txt "mine\n"

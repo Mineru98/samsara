@@ -72,7 +72,13 @@
 - 비게 된 커밋을 남김: 잡음 1건: sync-base \#632: 다시 얹은 커밋은 git rebase --fork-p
 - 처음부터 빈 커밋을 버림: 잡음 1건: sync-base \#632: 다시 얹은 커밋은 git rebase --fork-p
 - fork-point 를 보지 않음: 잡음 1건: sync-base \#632: 다시 얹은 커밋은 git rebase --fork-p
-- 속성을 작업 트리에서 읽음: 잡음 1건: sync-base \#632: 다시 얹은 커밋은 git rebase --fork-p
+- 속성을 작업 트리에서 읽음: 잡음 2건: sync-base \#632: --attr-source 를 받은 merge-tree | sync-base \#632: 다시 얹은 커밋은 git rebase --fork-p
+- 죽는 git 을 알아채지 못함: 잡음 1건: sync-base \#632: --attr-source 를 받은 merge-tree
+- 합치는 방식이 달라도 작업 트리의 것을 봄: 잡음 1건: sync-base \#632: --attr-source 를 받은 merge-tree
+- 합치는 방식을 견주지 않고 포기함: 잡음 1건: sync-base \#632: --attr-source 를 받은 merge-tree
+- 받아올 쪽이 바꾼 경로를 보지 않음: 잡음 1건: sync-base \#632: --attr-source 를 받은 merge-tree
+- 로컬 커밋이 바꾼 경로를 보지 않음: 잡음 1건: sync-base \#632: --attr-source 를 받은 merge-tree
+- 죽는 git 에서 할 일을 알리지 않음: 잡음 1건: sync-base \#632: --attr-source 를 받은 merge-tree
 - 서명하지 않음: 잡음 2건: sync-base \#632: 다시 얹은 커밋에 commit.gpgSign 과 저장 | sync-base \#632: 다시 얹을 수 없는 상태면 바꾸지 않고 이유를 알린다
 - rebaseMerges 를 보지 않음: 잡음 1건: sync-base \#632: 다시 얹을 수 없는 상태면 바꾸지 않고 이유를 알린다
 - 첫 커밋을 다루지 않음: 잡음 1건: sync-base \#632: 다시 얹은 커밋은 git rebase --fork-p
@@ -84,4 +90,4 @@
 - 서브모듈 상태까지 봄: 잡음 1건: sync-base \#632: 깨진 `.git` 파일이 든 폴더가 서브모듈이 됨
 - 이름을 UTF-8 로 읽음: 잡음 5건: sync-base \#632: 이름에 공백·한글·따옴표가 있어도 받아올 내용과 같으 | sync-base \#632: 이름이 UTF-8 이 아닌 파일도 지키고, 겹치면 내
 - core.symlinks=false 를 보지 않음: 잡음 1건: sync-base \#632: core.symlinks=false 에서 checko
-합계: 변형 82 / 잡음 82 / 잡지 못함 0 / 적용 못 함 0
+합계: 변형 88 / 잡음 88 / 잡지 못함 0 / 적용 못 함 0
