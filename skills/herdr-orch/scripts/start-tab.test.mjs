@@ -13,7 +13,7 @@ const HERDR_STUB = `#!/usr/bin/env bash
 echo "herdr $*" >> "$STUB_FIX/calls.log"
 case "$1 $2" in
   "agent list") [ -e "$STUB_FIX/list-fails" ] && exit 1; cat "$STUB_FIX/agents.json";;
-  "worktree open") [ -e "$STUB_FIX/open-fails" ] && exit 1; already=false; [ -e "$STUB_FIX/already-open" ] && already=true
+  "worktree open") [ -e "$STUB_FIX/open-fails" ] && exit 1; case "$(git -C "$4" rev-parse --absolute-git-dir 2>/dev/null)" in */worktrees/*) echo linked_worktree_source >&2; exit 1;; esac; already=false; [ -e "$STUB_FIX/already-open" ] && already=true
     echo "{\\"result\\":{\\"already_open\\":$already,\\"workspace\\":{\\"workspace_id\\":\\"wWT\\"}}}";;
   "tab create") [ -e "$STUB_FIX/create-fails" ] && exit 1; echo '{"result":{"tab":{"tab_id":"w9:tNEW"},"root_pane":{"pane_id":"w9:pNEW"}}}';;
   "tab rename") [ ! -e "$STUB_FIX/rename-fails" ];;
@@ -73,7 +73,7 @@ const PS_STUB = `#!/usr/bin/env bash
 if [ "$1 $2 $3 $4" = "-o etime= -p 10" ]; then cat "$STUB_FIX/etime" 2>/dev/null || echo '   05:00'; else exec /bin/ps "$@"; fi
 `;
 
-function run(t, agents, name, { listFails = false, worktree = null, prompt = '/issue-start', marks = [], setup = () => {}, env = {} } = {}) {
+function run(t, agents, name, { listFails = false, worktree = null, prompt = '/issue-start', marks = [], setup = () => {}, env = {}, from = '', after = () => {} } = {}) {
   const root = mkdtempSync(path.join(tmpdir(), 'start-tab-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const bin = path.join(root, 'bin');
@@ -89,9 +89,11 @@ function run(t, agents, name, { listFails = false, worktree = null, prompt = '/i
   if (worktree) {
     spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'init'], { cwd: repo });
     spawnSync('git', ['worktree', 'add', '-q', '-b', `fix/${worktree}-x`, path.join(root, `repo-issue-${worktree}`)], { cwd: repo });
+    mkdirSync(path.join(root, `repo-issue-${worktree}`, 'sub'));
   }
+  after(root);
   const r = spawnSync('bash', [SCRIPT, name, `${name} label`, prompt], {
-    cwd: repo,
+    cwd: from ? path.join(root, from) : repo,
     encoding: 'utf8',
     env: { ...process.env, HOME: root, LAUNCH: '', ORCH: '', PATH: `${bin}:${process.env.PATH}`, STUB_FIX: root, HERDR_WORKSPACE_ID: 'w9', START_TIMEOUT_MS: '100', ...env },
   });
@@ -158,6 +160,87 @@ test('tab 생성이 실패하면 이번에 연 workspace 만 닫고, 원래 열�
   assert.equal(open.status, 1);
   assert.deepEqual(lines(open.calls, 'herdr workspace close'), []);
   assert.match(open.stderr, /\(워크트리 workspace wWT 은 이번 실행 전부터 열려 있어 남겨 두었다\. 필요하면 직접 닫는다: herdr workspace close wWT\)/);
+});
+
+/** #636. WORKTREE= 가 없어도 대상 워크트리가 있으면 그 workspace 에만 연다. */
+const opened = (r) => lines(r.calls, 'herdr worktree open').map((line) => line.replace(/.*--cwd (\S+) --path (\S+) .*/, (_, cwd, wt) => `${path.basename(cwd)} ${path.basename(wt)}`));
+const created = (r) => lines(r.calls, 'herdr tab create').map((line) => line.replace(/.*--workspace (\S+) --cwd (\S+) .*/, (_, ws, cwd) => `${ws} ${path.basename(cwd)}`));
+
+for (const [what, name, from] of [
+  ['워크트리 루트', 'issue-901', 'repo-issue-901'],
+  ['역할이 다른 agent', 'review-12', 'repo-issue-901'],
+  ['merge 이름', 'merge-901', 'repo-issue-901'],
+]) {
+  test(`#636 $PWD 가 연결 워크트리 안이면 그 workspace 에 연다 (${what})`, (t) => {
+    const r = run(t, [], name, { worktree: 901, from });
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.stdout.trim(), `${name} w9:tNEW w9:pNEW working`);
+    assert.deepEqual(opened(r), ['repo repo-issue-901']);
+    assert.deepEqual(created(r), ['wWT repo-issue-901']);
+  });
+}
+
+test('#636 워크트리의 하위 폴더에서 띄우면 작업 폴더는 워크트리 루트다', (t) => {
+  const r = run(t, [], 'review-12', { worktree: 901, from: 'repo-issue-901/sub' });
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(created(r), ['wWT repo-issue-901']);
+});
+
+test('#636 메인 체크아웃의 issue-<N> 은 그 이슈의 워크트리 workspace 에 연다', (t) => {
+  const r = run(t, [], 'issue-901', { worktree: 901 });
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(opened(r), ['repo repo-issue-901']);
+  assert.deepEqual(created(r), ['wWT repo-issue-901']);
+});
+
+for (const name of ['issue-902', 'merge-901', 'review-901', 'fix-901']) {
+  test(`#636 메인 체크아웃의 ${name} 은 지금처럼 오케스트레이터 workspace 에 연다`, (t) => {
+    const r = run(t, [], name, { worktree: 901 });
+    assert.equal(r.status, 0, r.stderr);
+    assert.deepEqual(opened(r), []);
+    assert.deepEqual(created(r), ['w9 repo']);
+  });
+}
+
+test('#636 WORKTREE= 는 $PWD 의 워크트리보다 우선한다', (t) => {
+  const r = run(t, [], 'issue-901', { worktree: 901, from: 'repo-issue-901', env: { WORKTREE: '/work/other' } });
+  assert.deepEqual(opened(r), ['repo other']);
+  assert.deepEqual(created(r), ['wWT other']);
+});
+
+for (const [where, from] of [['워크트리 안', 'repo-issue-901'], ['메인 체크아웃', '']]) {
+  test(`#636 ${where}에서 워크트리 workspace 를 열지 못하면 어느 workspace 에도 tab 을 만들지 않는다`, (t) => {
+    const r = run(t, [], 'issue-901', { worktree: 901, from, marks: ['open-fails'] });
+    assert.equal(r.status, 1);
+    assert.equal(r.stdout, '');
+    assert.equal(r.tabCreates, 0);
+    assert.match(r.stderr, /워크트리 workspace 를 열지 못해 tab 을 만들지 않았다: \S+repo-issue-901/);
+  });
+}
+
+test('#636 폴더가 지워진(prunable) 워크트리는 대상이 아니다', (t) => {
+  const r = run(t, [], 'issue-901', { worktree: 901, after: (root) => rmSync(path.join(root, 'repo-issue-901'), { recursive: true }) });
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(opened(r), []);
+  assert.deepEqual(created(r), ['w9 repo']);
+});
+
+test('#636 --separate-git-dir 체크아웃에서는 git 폴더가 아니라 $PWD 를 --cwd 로 넘긴다', (t) => {
+  const separate = (repo, root) => spawnSync('git', ['init', '-q', `--separate-git-dir=${path.join(root, 'gitdir')}`, repo]);
+  const r = run(t, [], 'review-12', { setup: separate, env: { WORKTREE: '/work/other' } });
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(opened(r), ['repo other']);
+});
+
+test('#636 같은 이슈의 워크트리가 여러 개면 고르지 않고 tab 도 만들지 않는다', (t) => {
+  const second = (repo, root) => {
+    spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'first'], { cwd: repo });
+    spawnSync('git', ['worktree', 'add', '-q', '-b', 'feat/901-y', path.join(root, 'repo-second')], { cwd: repo });
+  };
+  const r = run(t, [], 'issue-901', { worktree: 901, setup: second });
+  assert.equal(r.status, 1, r.stdout);
+  assert.equal(r.tabCreates, 0);
+  assert.match(r.stderr, /이슈 #901 의 워크트리가 여러 개라[^\n]*WORKTREE=[^\n]*repo-second/);
 });
 
 /** #613. 워크트리 workspace 의 유일한 tab 이 워크트리의 유휴 셸이면 새 tab 대신 그 tab 을 쓴다. */

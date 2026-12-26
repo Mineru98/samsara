@@ -1,0 +1,21 @@
+$ herdr workspace list (실행 전)
+전체 8개, 이 임시 저장소의 workspace 0개
+
+$ node issue-start.mjs worktree 9637 --slug demo --no-status
+PROVIDER=worktrunk
+GATE_RECORDED=true
+  브랜치 : fix/9637-demo (신규, origin/main 기준)
+  워크트리: <TMP>/repo-issue-9637
+
+✓ 워크트리 준비 완료
+  .issue/9637/ 를 워크트리로 복사했다 (1개 파일)
+WORKTREE_PATH=<TMP>/repo-issue-9637
+WORKTREE_DISPLAY=<TMP>/repo-issue-9637
+BRANCH=fix/9637-demo
+✓ Herdr workspace 준비 완료
+exit 0
+
+$ herdr workspace list (실행 후)
+전체 10개, 이 임시 저장소의 workspace 2개
+  w1V5 <TMP>/repo tab 1 pane 1 agent_status unknown
+  w1V6 <TMP>/repo-issue-9637 tab 1 pane 1 agent_status unknown

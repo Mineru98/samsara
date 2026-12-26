@@ -8,7 +8,7 @@ description: herdr 안에서 이슈마다 tab 을 열어 `cc --mode=dev --model=
 이 pane(오케스트레이터)은 직접 코드를 고치지 않는다. 이슈마다 tab 을 열어 작업을 맡기고,
 감시·질문 대리·종료·통합 판단만 한다. 사용자는 이 pane 하고만 대화한다.
 
-오케스트레이터가 Codex(`cx`)면 이 문서 대신 `references/codex.md` 를 따른다. 아래 `scripts/` 는 이 스킬 폴더 기준 경로이고, 명령은 모두 작업 저장소 루트에서 실행한다. `start-tab.sh`·`watch-tab.sh` 는 `$PWD` 를 tab 과 감시의 작업 폴더로 쓴다. 이슈 tab 만 예외로, 먼저 만든 워크트리를 `WORKTREE=` 로 넘겨 그 워크트리 workspace 에 워크트리를 작업 폴더로 연다(#590).
+오케스트레이터가 Codex(`cx`)면 이 문서 대신 `references/codex.md` 를 따른다. 아래 `scripts/` 는 이 스킬 폴더 기준 경로이고, 명령은 모두 작업 저장소 루트에서 실행한다. `watch-tab.sh` 는 `$PWD` 에서 감시한다. `start-tab.sh` 는 대상 워크트리(`WORKTREE=`→`$PWD` 의 연결 워크트리→`issue-<N>` 의 것)가 있으면 그 workspace 에만, 없으면 `$PWD` 로 연다(#590, #636).
 
 상태 표시: `[검증]` 은 이 저장소에서 실측으로 확인한 동작, `[미검증]` 은 아직 확인 전.
 
@@ -60,7 +60,7 @@ WORKTREE=<경로> scripts/start-tab.sh issue-<N> "#<N> start: <짧은 제목>" "
 1. 신뢰 여부를 정한다.
    - 오케스트레이터가 이번 작업에서 직접 만든 폴더(예: 방금 `git init` 한 저장소)면 묻지 않고 신뢰한다.
    - 그 밖의 폴더는 AskUserQuestion 으로 경로를 보여 주고 묻는다. 3 질문 대리 규칙대로 질문 제목에 `[#<N> tab 질문 대리]`(merge tab 은 `[#<N> #<M> tab 질문 대리]`)를 붙이고 `header` 를 `#<N>` 으로 둔다.
-     예: `[#<N> tab 질문 대리] 새 폴더 <경로> 를 신뢰할까요?` — 선택지 `신뢰한다` / `거절하고 tab 닫기`. 거절이면 `esc` 후 닫되 마지막 tab 은 둔다.
+     예: `[#<N> tab 질문 대리] 새 폴더 <경로> 를 신뢰할까요?` — 선택지 `신뢰한다` / `거절하고 tab 닫기`. 거절이면 `esc` 후 tab 을 닫는다.
 2~5 키 조작은 `references/tab-launch.md`. **읽지 못하면 키를 보내지 않고 묻는다.**
 
 ### codex 업데이트 화면 처리 [검증: fake 화면으로 `UPDATE_PROMPT` · 미검증: 실제 codex 화면으로 감지]

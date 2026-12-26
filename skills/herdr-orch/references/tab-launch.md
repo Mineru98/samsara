@@ -32,11 +32,11 @@ WORKTREE=<경로> scripts/start-tab.sh issue-<N> "#<N> start: <짧은 제목>" "
 이슈 tab 은 워크트리를 먼저 만들고 그 워크트리 workspace 에 연다(#590).
 
 - slug 는 이슈 제목을 영문 kebab-case 로 줄여 정한다(`issue-start` 의 `--slug` 와 같은 규칙). `--no-status` 는 진행 상태 라벨을 tab 안의 `/issue-start` 가 옮기게 둔다.
-- `start-tab.sh` 는 `WORKTREE` 가 있으면 `herdr worktree open --no-focus` 로 그 workspace 를 열고(이미 열려 있으면 같은 workspace) 그 안에서 워크트리를 cwd 로 agent 를 띄운다. 보던 화면의 포커스는 바뀌지 않는다.
+- `start-tab.sh` 는 대상 워크트리를 `WORKTREE=` 값, `$PWD` 가 연결 워크트리(메인 체크아웃 제외) 안이면 그 루트, agent 이름이 `issue-<N>` 이면 그 이슈의 기존 워크트리 순으로 정한다(#636). 대상이 있으면 agent 이름과 관계없이 `herdr worktree open --no-focus` 로 그 workspace 를 열고(이미 열려 있으면 같은 workspace) 그 안에서 워크트리를 cwd 로 agent 를 띄운다. 보던 화면의 포커스는 바뀌지 않는다. 대상이 없으면 `$HERDR_WORKSPACE_ID` 에 `$PWD` 를 작업 폴더로 만든다. 이 선택을 끄는 환경 변수·옵션은 없다.
 - 연결 워크트리(메인 체크아웃 제외) workspace 의 pane 이 하나뿐이고, agent 가 없고, 그 셸이 워크트리에서 다른 명령 없이 쉬고 있으면 그 tab 을 `<tab 이름>` 으로 바꿔 쓴다(#613). 띄운 지 30초가 지난 셸에는 `ctrl+c` 를 보내 남은 입력(이어쓰기 포함)을 취소한다. 그보다 어린 셸은 rc 를 읽는 중일 수 있어 키를 보내지 않는다(`ctrl+c` 가 rc 를 끊는다). 실행 명령 앞에 화면 지우기(`printf`)를 붙인다. 하나라도 어긋나거나 조회에 실패하면 새 tab 을 만든다. 갓 연 workspace 의 셸은 rc 를 읽는 중일 수 있어 약 3초까지 다시 확인한다. `read` 같은 셸 내장 명령은 쉬는 셸과 구분하지 못한다.
 - tab 안의 `/issue-start` 는 5단계에서 이 워크트리를 그대로 재사용한다. slug 가 달라도 새로 만들지 않는다.
-- `fetch`·`worktree` 가 0 이 아니면 워크트리를 만들지 않은 것이다(착수 게이트, 배치 미정, `RECOVERY_HOLD` 등). 마지막 오류 줄을 사용자 보고에 적고 `WORKTREE=` 없이 `start-tab.sh` 를 실행한다. tab 은 예전처럼 이 workspace 에 생기고, tab 안의 `/issue-start` 가 같은 사유를 사용자에게 묻는다.
-- `start-tab.sh` 가 `워크트리 workspace 를 열지 못해` 로 exit 1 이면 tab 은 만들지 않았다. 원인을 보고하고 `WORKTREE=` 없이 한 번 다시 실행한다. tab 생성 실패는 이번에 연 workspace 만 닫는다. 앞의 `worktree` 가 이미 연 workspace 는 남기고, 메시지에 그 id 와 `herdr workspace close <id>` 를 적는다. 남은 workspace 는 사용자에게 알리고 닫을지 묻는다.
+- `fetch`·`worktree` 가 0 이 아니면 워크트리 준비를 마치지 못한 것이다(착수 게이트, 배치 미정, `RECOVERY_HOLD` 등). 마지막 오류 줄을 사용자 보고에 적고 `WORKTREE=` 없이 `start-tab.sh` 를 실행한다. 그 이슈의 워크트리가 없으면 tab 은 이 workspace 에, 이미 있으면(만들다 만 것 포함) 그 워크트리 workspace 에 생기고, tab 안의 `/issue-start` 가 같은 사유를 사용자에게 묻는다.
+- `start-tab.sh` 가 `워크트리 workspace 를 열지 못해` 로 exit 1 이면 어느 workspace 에도 tab 을 만들지 않았다. 이 workspace 에 대신 열지 않는다. 원인을 보고하고, 원인을 고친 뒤 같은 명령을 다시 실행한다. `워크트리를 조회하지 못해`·`워크트리가 여러 개라` 로 끝나도 같고, 여러 개면 `WORKTREE=<경로>` 로 하나를 정한다. tab 생성 실패는 이번에 연 workspace 만 닫는다. 이번 실행 전부터 열려 있던 workspace 는 남기고, 메시지에 그 id 와 `herdr workspace close <id>` 를 적는다. 남은 workspace 는 사용자에게 알리고 닫을지 묻는다.
 - 워크트리는 오케스트레이터가 이번 작업에서 만든 폴더다. 폴더 신뢰 화면(`TRUST_PROMPT`)이 뜨면 SKILL.md 의 규칙대로 묻지 않고 신뢰한다.
 - herdr 0.9.5 는 마지막 tab 을 닫으면 workspace 도 닫는다. 그래서 `end-tab.sh` 가 워크트리 workspace 의 마지막 tab 을 닫으면 workspace 가 목록에서 사라진다(#638). git 워크트리·브랜치·파일은 남고, 같은 `WORKTREE` 로 `start-tab.sh` 를 다시 실행하면 workspace 가 다시 열린다. 워크트리 제거는 merge 뒤 정리(`issue-merge cleanup`, `cleanup-merged`)가 한다.
 - 감시 tab·watchdog·merge tab 은 지금처럼 오케스트레이터 workspace 에 둔다. watchdog 은 이 저장소의 워크트리를 cwd 로 도는 agent 도 `[에이전트]` 에 센다.
