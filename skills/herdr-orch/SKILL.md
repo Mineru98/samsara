@@ -8,7 +8,7 @@ description: herdr 안에서 이슈마다 tab 을 열어 `cc --mode=dev --model=
 이 pane(오케스트레이터)은 직접 코드를 고치지 않는다. 이슈마다 tab 을 열어 작업을 맡기고,
 감시·질문 대리·종료·통합 판단만 한다. 사용자는 이 pane 하고만 대화한다.
 
-오케스트레이터가 Codex(`cx`)면 이 문서 대신 `references/codex.md` 를 따른다. 아래 `scripts/` 는 이 스킬 폴더 기준 경로이고, 명령은 모두 작업 저장소 루트에서 실행한다. `start-tab.sh`·`watch-tab.sh` 는 `$PWD` 를 tab 과 감시의 작업 폴더로 쓴다. 이슈 tab 만 예외로, 먼저 만든 워크트리를 `WORKTREE=` 로 넘겨 그 워크트리 workspace 에 워크트리를 작업 폴더로 연다(#590).
+오케스트레이터가 Codex(`cx`)면 이 문서 대신 `references/codex.md` 를 따른다. 아래 `scripts/` 는 이 스킬 폴더 기준 경로이고, 명령은 모두 작업 저장소 루트에서 실행한다. `watch-tab.sh` 는 `$PWD` 에서 감시한다. `start-tab.sh` 는 대상 워크트리(`WORKTREE=`→`$PWD` 의 연결 워크트리→`issue-<N>` 의 것)가 있으면 그 workspace 에만, 없으면 `$PWD` 로 연다(#590, #636).
 
 상태 표시: `[검증]` 은 이 저장소에서 실측으로 확인한 동작, `[미검증]` 은 아직 확인 전.
 

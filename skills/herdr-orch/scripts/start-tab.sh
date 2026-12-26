@@ -2,7 +2,8 @@
 # Open a herdr tab for one task, start cc (or cx), name the agent, send a prompt.
 # usage: [ORCH=codex] [LAUNCH="<cmd>"] [WORKTREE=<path>] start-tab.sh <agent-name> <tab-label> <prompt>
 #   WORKTREE: open that worktree's workspace (herdr worktree open --no-focus) and run there with the worktree as cwd (#590);
-#     unset, the tab goes to $HERDR_WORKSPACE_ID with $PWD as cwd
+#     unset, it is the linked worktree $PWD is in, else for an issue-<N> agent that issue's existing worktree (#636);
+#     with none, the tab goes to $HERDR_WORKSPACE_ID with $PWD as cwd. A target worktree never falls back to that workspace.
 #     The workspace's only tab is reused (renamed to <tab-label>) when it is one pane with no agent, an idle shell
 #     in the worktree; otherwise, or when that cannot be checked, a new tab is created (#613).
 #   LAUNCH defaults to the session.start setting (session.merge for a merge-* agent), then "cc --mode=dev --model=opus"
@@ -27,7 +28,8 @@
 #   exit 4  LAUNCH_LOCK_FAILED   could not take the agent lock or write the launch record; nothing created
 #   exit 1  ✗ <cause> on stderr   a session.* setting is invalid or its instructions file is missing or outside the repo (nothing was opened),
 #                                 the long prompt file could not be written (no tab was created), or herdr tab create failed or its reply had no tab/pane id; a tab it created is closed again
-#                                 with WORKTREE: the workspace could not be opened (no tab was created), or after a failed tab creation the workspace is closed
+#                                 the issue's worktree could not be looked up or there are several of them (no tab was created),
+#                                 with a target worktree: the workspace could not be opened (no tab was created), or after a failed tab creation the workspace is closed
 #                                 only if this run opened it; the message says which
 #   The check and the tab creation run under issue-start agent-launch <agent-name> (one lock per agent name, #257),
 #   so herdr-orch and issue-create launching the same issue at once start it only once.
@@ -78,9 +80,23 @@ SEND=$PROMPT
 if [ "${PROMPT:0:1}" = / ] && [ ${#PROMPT} -gt 700 ]; then
   SEND=$(python3 -I "$(dirname "$0")/long-prompt.py" "$PROMPT" "$NAME")
 fi
+# the target worktree when WORKTREE= is not given (#636)
+if [ -z "${WORKTREE:-}" ] && G=$(git rev-parse --path-format=absolute --git-dir --git-common-dir --show-toplevel 2>/dev/null); then
+  { IFS= read -r GIT_OWN; IFS= read -r GIT_COMMON; IFS= read -r TOP; } <<<"$G"
+  if [ "$GIT_OWN" != "$GIT_COMMON" ]; then
+    WORKTREE=$TOP
+  elif [[ $NAME =~ ^issue-([0-9]+)$ ]]; then
+    N=$((10#${BASH_REMATCH[1]}))
+    WORKTREE=$(node "$OBSERVE" worktrees --json | j '"\n".join(w["path"] for w in d["worktrees"] if w["issueId"]=='"$N"' and not w["main"] and not w["prunable"])') ||
+      fail "이슈 #$N 의 워크트리를 조회하지 못해 tab 을 만들지 않았다"
+    case $WORKTREE in *$'\n'*) fail "이슈 #$N 의 워크트리가 여러 개라 tab 을 만들지 않았다. WORKTREE=<경로> 로 정한다: ${WORKTREE//$'\n'/, }";; esac
+  fi
+fi
 WS=$HERDR_WORKSPACE_ID CWD=$PWD OPENED=
 if [ -n "${WORKTREE:-}" ]; then
-  W=$(herdr worktree open --cwd "$PWD" --path "$WORKTREE" --no-focus) || fail "워크트리 workspace 를 열지 못해 tab 을 만들지 않았다: $WORKTREE"
+  # herdr refuses a linked worktree as --cwd (linked_worktree_source): pass the main checkout, the first list entry
+  SRC=$(git worktree list --porcelain 2>/dev/null | sed -n '1s/^worktree //p') || SRC=
+  W=$(herdr worktree open --cwd "${SRC:-$PWD}" --path "$WORKTREE" --no-focus) || fail "워크트리 workspace 를 열지 못해 tab 을 만들지 않았다: $WORKTREE"
   WS=$(echo "$W" | j 'd["result"]["workspace"]["workspace_id"]') || fail "herdr worktree open 응답에서 workspace 를 읽지 못해 tab 을 만들지 않았다: $WORKTREE"
   CWD=$WORKTREE
   if [ "$(echo "$W" | j 'd["result"].get("already_open")' || true)" = False ]; then OPENED=1; fi
