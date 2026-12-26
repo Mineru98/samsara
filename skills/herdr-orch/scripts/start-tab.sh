@@ -94,9 +94,12 @@ if [ -z "${WORKTREE:-}" ] && G=$(git rev-parse --path-format=absolute --git-dir 
 fi
 WS=$HERDR_WORKSPACE_ID CWD=$PWD OPENED=
 if [ -n "${WORKTREE:-}" ]; then
-  # herdr refuses a linked worktree as --cwd (linked_worktree_source): pass the main checkout, the first list entry
-  SRC=$(git worktree list --porcelain 2>/dev/null | sed -n '1s/^worktree //p') || SRC=
-  W=$(herdr worktree open --cwd "${SRC:-$PWD}" --path "$WORKTREE" --no-focus) || fail "워크트리 workspace 를 열지 못해 tab 을 만들지 않았다: $WORKTREE"
+  # herdr refuses a linked worktree as --cwd (linked_worktree_source): from one, pass the main checkout, the first list entry.
+  # Elsewhere keep $PWD; in a submodule or --separate-git-dir checkout that first entry is the git directory.
+  SRC=$PWD
+  G=$(git rev-parse --path-format=absolute --git-dir --git-common-dir 2>/dev/null) || G=
+  if [ "${G%$'\n'*}" != "${G#*$'\n'}" ]; then SRC=$(git worktree list --porcelain | sed -n '1s/^worktree //p'); fi
+  W=$(herdr worktree open --cwd "$SRC" --path "$WORKTREE" --no-focus) || fail "워크트리 workspace 를 열지 못해 tab 을 만들지 않았다: $WORKTREE"
   WS=$(echo "$W" | j 'd["result"]["workspace"]["workspace_id"]') || fail "herdr worktree open 응답에서 workspace 를 읽지 못해 tab 을 만들지 않았다: $WORKTREE"
   CWD=$WORKTREE
   if [ "$(echo "$W" | j 'd["result"].get("already_open")' || true)" = False ]; then OPENED=1; fi

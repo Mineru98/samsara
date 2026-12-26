@@ -13,7 +13,7 @@ const HERDR_STUB = `#!/usr/bin/env bash
 echo "herdr $*" >> "$STUB_FIX/calls.log"
 case "$1 $2" in
   "agent list") [ -e "$STUB_FIX/list-fails" ] && exit 1; cat "$STUB_FIX/agents.json";;
-  "worktree open") [ -e "$STUB_FIX/open-fails" ] && exit 1; [ -f "$4/.git" ] && { echo linked_worktree_source >&2; exit 1; }; already=false; [ -e "$STUB_FIX/already-open" ] && already=true
+  "worktree open") [ -e "$STUB_FIX/open-fails" ] && exit 1; case "$(git -C "$4" rev-parse --absolute-git-dir 2>/dev/null)" in */worktrees/*) echo linked_worktree_source >&2; exit 1;; esac; already=false; [ -e "$STUB_FIX/already-open" ] && already=true
     echo "{\\"result\\":{\\"already_open\\":$already,\\"workspace\\":{\\"workspace_id\\":\\"wWT\\"}}}";;
   "tab create") [ -e "$STUB_FIX/create-fails" ] && exit 1; echo '{"result":{"tab":{"tab_id":"w9:tNEW"},"root_pane":{"pane_id":"w9:pNEW"}}}';;
   "tab rename") [ ! -e "$STUB_FIX/rename-fails" ];;
@@ -223,6 +223,13 @@ test('#636 폴더가 지워진(prunable) 워크트리는 대상이 아니다', (
   assert.equal(r.status, 0, r.stderr);
   assert.deepEqual(opened(r), []);
   assert.deepEqual(created(r), ['w9 repo']);
+});
+
+test('#636 --separate-git-dir 체크아웃에서는 git 폴더가 아니라 $PWD 를 --cwd 로 넘긴다', (t) => {
+  const separate = (repo, root) => spawnSync('git', ['init', '-q', `--separate-git-dir=${path.join(root, 'gitdir')}`, repo]);
+  const r = run(t, [], 'review-12', { setup: separate, env: { WORKTREE: '/work/other' } });
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(opened(r), ['repo other']);
 });
 
 test('#636 같은 이슈의 워크트리가 여러 개면 고르지 않고 tab 도 만들지 않는다', (t) => {
