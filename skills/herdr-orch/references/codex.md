@@ -133,7 +133,7 @@ cx tab 은 질문을 띄우고 입력을 기다릴 때도 `done`/`idle` 이다. 
 - "종료" 선택지 번호는 화면마다 다르다. 화면에서 `종료` 가 적힌 선택지의 번호를 읽어 그 번호와 문구를 보낸다.
 - 자동 처리: `agent prompt issue-<N> "<번호>. 여기서 종료"` → `agent wait --until working --timeout 15000` →
   `agent wait --until idle --until done` → 마지막 출력(PR 번호, 남은 판단 거리)을 읽어 둔다 → `scripts/end-tab.sh --close issue-<N>`.
-  워크트리 workspace 의 마지막 tab 은 닫지 않고 agent 만 종료해 빈 셸로 남긴다(#613). 그 밖의 tab 은 닫는다. exit 1 이면 종료로 보고하지 않고 원인을 알린다.
+  워크트리 workspace 의 마지막 tab 이면 workspace 도 닫히고 git 워크트리는 남는다(#638). exit 1 이면 종료로 보고하지 않고 원인을 알린다.
 - tab 이 질문 없이 PR 링크와 함께 작업을 끝냈다고 보고하고 `done` 이면 그대로 마지막 출력을 읽고 같은 명령으로 정리한다.
 - 정리한 뒤 사용자에게 결과 요약(PR, 남은 판단 거리)만 알린다. 오케스트레이터가 착수한 tab 만 정리한다.
 - 감시 tab(`watchdog <X.Y.Z>`)은 닫지 않는다. watchdog 이 완료(`DONE`)나 오류로 끝나면 셸도 끝나 tab 이 스스로 사라진다. 배치를 중단할 때만 `herdr tab close` 로 닫는다.

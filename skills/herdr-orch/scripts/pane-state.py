@@ -2,7 +2,6 @@
 """Judge a herdr reply read from stdin; exit 0 only when the answer is a clear yes.
 
 only <dir>  pane list: the workspace has a single pane, with no agent, in <dir>, a linked worktree. Prints "<tab_id> <pane_id>".
-free        pane get: no agent is on the pane.
 idle        pane process-info: the shell itself is the only foreground process. Prints the shell pid.
 """
 import json
@@ -23,10 +22,6 @@ def only(result, path):
     return True
 
 
-def free(result):
-    return not result["pane"].get("agent")
-
-
 def idle(result):
     info = result["process_info"]
     [process] = info["foreground_processes"]
@@ -38,7 +33,7 @@ def idle(result):
 
 if __name__ == "__main__":
     try:
-        ok = {"only": only, "free": free, "idle": idle}[sys.argv[1]](json.load(sys.stdin)["result"], *sys.argv[2:])
+        ok = {"only": only, "idle": idle}[sys.argv[1]](json.load(sys.stdin)["result"], *sys.argv[2:])
     except Exception:
         ok = False
     sys.exit(0 if ok else 1)
