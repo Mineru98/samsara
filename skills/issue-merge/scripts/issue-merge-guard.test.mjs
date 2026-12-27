@@ -45,6 +45,7 @@ switch (argv.slice(0, 2).join(' ')) {
     if (s.mergeHangs) { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 5000); process.exit(0); }
     pr.state = 'MERGED'; pr.mergeCommit = { oid: 'f'.repeat(40) }; save(); break;
   case 'issue view':
+    if (s.viewStates?.length) { s.issueState = s.viewStates.shift(); save(); }
     if (s.hideClosed && s.issueState === 'CLOSED') process.exit(1);
     out({ number: 7, state: s.issueState, labels: s.labels.map(name => ({ name })), comments: s.hideComments ? [] : (s.comments || []).map((body, i) => ({ body, createdAt: (s.commentTimes || [])[i] })) }); break;
   case 'issue edit': {
@@ -1016,6 +1017,26 @@ test('T43 merge 에 쓴 승인 레코드를 다시 써도 merge 를 다시 부�
   }
 });
 
+for (const [step, extra] of [['닫기 직전', ['--no-status']], ['라벨 전환', []]]) {
+  test(`#643 ${step} 조회에서만 CLOSED 를 봐도 다시 열린 이슈는 재승인까지 보류한다`, () => {
+    const w = world();
+    try {
+      assert.equal(w.approveMerge().code, 0);
+      assert.equal(w.merge().code, 0);
+      w.setState({ viewStates: ['OPEN', 'CLOSED', 'OPEN'], labels: ['status:close'] });
+      const close = () => w.cli('close', '--issue', '7', ...extra);
+      const first = close();
+      assert.deepEqual([first.code, first.json.holdCode, first.json.issueState, mutations(first.calls)], [HELD, 'CLOSE_APPROVAL_REQUIRED', 'OPEN', []]);
+      const op = journal(w).find(o => o.operationType === 'issue-close');
+      assert.deepEqual([op.status, op.observedState.sawClosed, op.observedState.state], ['recovery-required', true, 'OPEN']);
+      const retry = close();
+      assert.deepEqual([retry.code, retry.json.holdCode, mutations(retry.calls)], [HELD, 'CLOSE_APPROVAL_REQUIRED', []]);
+    } finally {
+      w.done();
+    }
+  });
+}
+
 test('#643 자동 종료 뒤 라벨 변경 중 다시 열리면 최초 닫힘을 기억하고 재승인까지 보류한다', () => {
   const w = world();
   try {
@@ -1190,7 +1211,9 @@ test('#643 close 뒤 조회에 실패하면 완료하지 않고 재실행에서 
     assert.match(failed.json.reason, /조회 실패/);
     assert.ok(journal(w).some(op => op.status === 'recovery-required' && op.errorCode === 'CLOSE_NOT_OBSERVED'));
     w.setState({ hideClosed: false });
+    writeFileSync(comment, '조회 실패 후 변경한 검증 결과\n');
     const again = close();
+    assert.deepEqual([again.json.commented, again.json.commentAlreadyPosted], [false, undefined]);
     assert.deepEqual([again.code, again.json.closed, again.json.statusChanged], [0, true, false]);
     assert.deepEqual(mutations(again.calls), []);
   } finally {

@@ -1251,9 +1251,19 @@ function cmdClose(args) {
   const approval = findApproval(root, 'issue-close', (t) => t.issue === issue || 'other-issue');
   if (!approval.target) hold('CLOSE_APPROVAL_REQUIRED', { closed: false, issue, rejected: approval.rejected });
 
-  const tracker = createTracker(root);
-  const github = tracker.provider === 'github';
+  const provider = createTracker(root);
+  const github = provider.provider === 'github';
   const checkStatus = github && !args['no-status'];
+  // 라벨 전환 내부 조회까지 포함해 이번 실행에서 한 번이라도 닫힘을 봤는지 보존한다.
+  let sawClosed = false;
+  const tracker = github ? {
+    ...provider,
+    issueView(number) {
+      const view = provider.issueView(number);
+      if (view?.state === 'CLOSED') sawClosed = true;
+      return view;
+    },
+  } : provider;
   let current;
   let status;
   let repairOnly = false;
@@ -1297,7 +1307,7 @@ function cmdClose(args) {
     // 라벨 복구가 남았어도 닫힘을 관측한 뒤 다시 연 이슈에는 새 승인이 필요하다.
     const approvedAt = Date.parse(approval.record.approvedAt);
     const closedRecovery = round.filter((op) => op.status === 'recovery-required'
-      && (op.observedState?.state === 'CLOSED' || op.observedState?.initialState === 'CLOSED'));
+      && (op.observedState?.state === 'CLOSED' || op.observedState?.initialState === 'CLOSED' || op.observedState?.sawClosed === true));
     const staleApproval = round.some((op) => op.status === 'completed' && !(approvedAt > Date.parse(op.completedAt)))
       || closedRecovery.some((op) => !(approvedAt > Date.parse(op.updatedAt)));
     if (github && current?.state === 'OPEN' && staleApproval) {
@@ -1307,12 +1317,11 @@ function cmdClose(args) {
       settleEarlier(root, done, { observedState: { state: 'CLOSED' } }, '이슈 close 를');
       return { alreadyClosed: true };
     }
-    // 완료 뒤 라벨만 어긋났거나 직전 실행에서 닫힘까지 확인했다면 코멘트와 close 는 반복하지 않는다.
-    repairOnly = github && current?.state === 'CLOSED' && Boolean(previousClose
-      || closedRecovery.some((op) => op.errorCode === 'STATUS_NOT_OBSERVED' || op.observedState.commentSha256));
-    // 통합 실패는 완료 판정만 무효화한다. 그 전에 코멘트를 단 실행도 같은 회차다.
+    // 통합 실패나 종료 조회 실패도 같은 회차의 코멘트 게시 기록은 무효화하지 않는다.
     checkComments = round.some((op) => op.errorCode !== 'INTEGRATION_FAILED');
     postedHashes = round.map((op) => op.observedState?.commentSha256).filter(Boolean);
+    repairOnly = github && current?.state === 'CLOSED' && Boolean(previousClose || postedHashes.length
+      || closedRecovery.some((op) => op.errorCode === 'STATUS_NOT_OBSERVED'));
     const start = anchor?.startedAt ?? round[0]?.startedAt;
     roundStart = start ? Date.parse(start) : null;
     return null;
@@ -1329,7 +1338,8 @@ function cmdClose(args) {
       const state = view?.state ?? null;
       const observedState = { state, ...(commentSha256 ? { commentSha256 } : {}) };
       if (current?.state === 'CLOSED') observedState.initialState = 'CLOSED';
-      const reopened = observedState.initialState === 'CLOSED' && state === 'OPEN';
+      if (sawClosed) observedState.sawClosed = true;
+      const reopened = sawClosed && state === 'OPEN';
       const recoveryAction = reopened ? '다시 열린 이슈의 종료를 재승인받는다' : '같은 close 명령을 다시 실행해 이슈 상태와 라벨을 확인';
       return {
         status: 'recovery-required',
@@ -1367,7 +1377,7 @@ function cmdClose(args) {
     // 이미 완료 상태인 이슈는 닫는 전이가 없는 트래커(Jira)가 있어 close 를 다시 부르지 않는다.
     const before = tracker.issueView(args.issue);
     if (github && !['OPEN', 'CLOSED'].includes(before?.state)) return recover(before, 'CLOSE_NOT_OBSERVED', '닫기 직전 이슈 상태를 확인하지 못했다');
-    if (github && current.state === 'CLOSED' && before.state === 'OPEN') {
+    if (sawClosed && before?.state === 'OPEN') {
       return recover(before, 'CLOSE_APPROVAL_REQUIRED', '종료 처리 중 다시 열린 이슈는 재승인이 필요하다');
     }
     if (!repairOnly && before?.state !== 'CLOSED') {
@@ -1376,6 +1386,7 @@ function cmdClose(args) {
     }
     const final = repairOnly ? before : tracker.issueView(args.issue);
     const state = final?.state ?? null;
+    if (sawClosed && state === 'OPEN') return recover(final, 'CLOSE_APPROVAL_REQUIRED', '종료 처리 중 다시 열린 이슈는 재승인이 필요하다');
     if (github && state !== 'CLOSED') return recover(final, 'CLOSE_NOT_OBSERVED', `이슈가 CLOSED 로 확인되지 않았다: ${state ?? '조회 실패'}`);
     if (checkStatus && !hasCloseStatus(final)) return recover(final, 'STATUS_NOT_OBSERVED', '닫힌 이슈의 유일한 진행 라벨이 status:close 가 아니다');
     const observedState = { state, ...(commentSha256 ? { commentSha256 } : {}) };
