@@ -1325,7 +1325,7 @@ function cmdClose(args) {
     if (github && current?.state === 'OPEN' && staleApproval) {
       return { holdCode: 'CLOSE_APPROVAL_REQUIRED', facts: { pr: approval.target.pr, issueState: 'OPEN', reason: '종료 후 다시 열린 이슈는 재승인이 필요하다' } };
     }
-    if (done && current?.state === 'CLOSED' && (!checkStatus || hasCloseStatus(current))) {
+    if (done && (!github || staleApproval) && current?.state === 'CLOSED' && (!checkStatus || hasCloseStatus(current))) {
       settleEarlier(root, done, { observedState: { state: 'CLOSED' } }, '이슈 close 를');
       return { alreadyClosed: true };
     }
@@ -1382,6 +1382,11 @@ function cmdClose(args) {
     const posted = Boolean(requestedHash) && (postedHashes.includes(requestedHash)
       || (checkComments && Boolean(body) && ((current ?? tracker.issueView(args.issue))?.comments ?? []).some((c) => thisRound(c) && squash(c.body) === body)));
     if (requestedHash && !posted && !repairOnly && !(github && postedHashes.length)) {
+      if (github) {
+        const live = tracker.issueView(args.issue);
+        if (!['OPEN', 'CLOSED'].includes(live?.state)) return recover(live, 'CLOSE_NOT_OBSERVED', '코멘트 직전 이슈 상태를 확인하지 못했다');
+        if (sawClosed && live.state === 'OPEN') return recover(live, 'CLOSE_APPROVAL_REQUIRED', '코멘트 전에 이슈가 다시 열렸다');
+      }
       const c = tracker.issueComment(args.issue, commentFile);
       if (!c.ok) return trackerFailure('COMMENT_FAILED', '이슈 코멘트 실패', c.err);
       commented = true;

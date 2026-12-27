@@ -1046,7 +1046,9 @@ test('#643 자동 종료 뒤 라벨 변경 중 다시 열리면 최초 닫힘을
     assert.equal(w.approveMerge().code, 0);
     assert.equal(w.merge().code, 0);
     w.setState({ issueState: 'CLOSED', reopenOnEdit: true });
-    const close = () => w.cli('close', '--issue', '7');
+    const comment = path.join(w.tmp, 'close.md');
+    writeFileSync(comment, '통합 검증 결과\n');
+    const close = () => w.cli('close', '--issue', '7', '--comment-file', comment);
     const first = close();
     assert.deepEqual([first.code, first.json.holdCode, first.json.issueState, first.json.closeObserved], [HELD, 'CLOSE_APPROVAL_REQUIRED', 'OPEN', false]);
     assert.deepEqual(mutations(first.calls), ['issue edit 7 --add-label status:close']);
