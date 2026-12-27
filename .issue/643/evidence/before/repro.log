@@ -1,0 +1,4 @@
+{"round":1,"stuck":{"actual":"OPEN","exit":0,"closed":true,"closeObserved":false},"retry":{"exit":0,"writes":[],"repeat":[]},"external":{"candidates":0,"writes":[]}}
+{"round":2,"stuck":{"actual":"OPEN","exit":0,"closed":true,"closeObserved":false},"retry":{"exit":0,"writes":[],"repeat":[]},"external":{"candidates":0,"writes":[]}}
+{"round":3,"stuck":{"actual":"OPEN","exit":0,"closed":true,"closeObserved":false},"retry":{"exit":0,"writes":[],"repeat":[]},"external":{"candidates":0,"writes":[]}}
+추가 workspace 0 이 작업의 임시 workspace 0

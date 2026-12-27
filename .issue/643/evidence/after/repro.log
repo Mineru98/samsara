@@ -1,0 +1,3 @@
+{"round":1,"stuck":{"actual":"OPEN","exit":1,"closed":false,"closeObserved":false,"recoveryRequired":true},"retry":{"exit":0,"writes":["issue edit 7 --add-label status:close"],"repeat":[]},"external":{"candidates":1,"result":"label-mismatch","writes":[]}}
+{"round":2,"stuck":{"actual":"OPEN","exit":1,"closed":false,"closeObserved":false,"recoveryRequired":true},"retry":{"exit":0,"writes":["issue edit 7 --add-label status:close"],"repeat":[]},"external":{"candidates":1,"result":"label-mismatch","writes":[]}}
+{"round":3,"stuck":{"actual":"OPEN","exit":1,"closed":false,"closeObserved":false,"recoveryRequired":true},"retry":{"exit":0,"writes":["issue edit 7 --add-label status:close"],"repeat":[]},"external":{"candidates":1,"result":"label-mismatch","writes":[]}}

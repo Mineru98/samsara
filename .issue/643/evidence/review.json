@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "issue": 643,
+  "mode": "delegate",
+  "status": "reviewed",
+  "base": "main",
+  "mergeBase": "f80dfb7e1aedc02d595dea531f60aed4a38dcca5",
+  "reviewedSha": "bcc0543cb24fff195288f976a9812fdacea11b5a",
+  "coverage": {
+    "total_files": 9,
+    "reviewed_files": 9,
+    "skipped_files": []
+  },
+  "findings": [
+    {
+      "path": "skills/issue-merge/scripts/issue-merge.mjs",
+      "start_line": 1370,
+      "end_line": 1372,
+      "category": "bug",
+      "severity": "medium",
+      "content": "완료 기록이 있는 이슈의 라벨 보정 중 재오픈을 이미 조회하고도 이전 승인으로 진행 라벨을 덮어씁니다. 같은 회차에서 --no-status로 종료한 뒤 status:review가 남은 상태에서 일반 close를 재실행하고 조회 순서를 CLOSED → OPEN → OPEN으로 두면, 최초 조회는 보정 경로로 들어가고 setTrackerStatus 내부의 두 번째 조회는 OPEN을 그대로 반환합니다. 따라서 status:review를 제거하고 status:close를 붙인 뒤에야 닫기 직전 검사에서 CLOSE_APPROVAL_REQUIRED로 보류합니다. 기존 완료 경로는 첫 CLOSED 조회에서 반환했으므로 이번 보정 경로에서 새로 발생하는 쓰기입니다. 라벨 계산용 조회에서 닫힘 이후 OPEN을 확인한 즉시 쓰기 전에 보류해야 합니다."
+    }
+  ]
+}
