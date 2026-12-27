@@ -357,11 +357,11 @@ node <skill>/scripts/issue-merge.mjs close --issue 53 --comment-file .issue/merg
 ```
 
 `close` 는 merge 승인 레코드가 그 이슈를 허가하고, 승인한 PR 이 지금 merge commit 과 함께 `MERGED` 로 조회될 때만 닫는다. 아니면 exit 3 으로 멈춘다(`CLOSE_APPROVAL_REQUIRED`, `MERGE_NOT_OBSERVED`).
-이번 회차(승인한 PR 의 첫 `pr-merge` 기록 뒤)에 이 저장소의 `close` 가 그 이슈를 이미 닫은 기록(Journal 의 completed `issue-close`)이 있고 이슈가 닫혀 있으면, 라벨·코멘트·close 를 다시 하지 않고 `alreadyClosed: true` 로 끝난다. 같은 승인 레코드로 다시 불러도 코멘트가 두 번 달리지 않는다. 직전 `close` 가 도중에 죽어 기록이 끝나지 않았으면, 이번 회차 실행들이 코멘트를 단 직후 Journal 에 남긴 본문 해시나, 이번 회차 merge 기록 뒤에 달린 이슈의 같은 본문 코멘트가 있을 때 다시 달지 않는다(`commentAlreadyPosted: true`). 이슈를 다시 열고 새 PR 을 merge 한 회차는 지난 회차의 완료 기록과 코멘트를 보지 않는다. issue-merge 밖에서 merge 해 `pr-merge` 기록이 없으면 승인한 브랜치가 같은 `issue-close` 기록을 이번 회차로 보고, 그 첫 기록의 시작 시각부터 회차로 센다. close 가 완료되면(`alreadyClosed` 포함) 같은 이슈의 끝나지 않은 앞 `issue-close` 기록을 `completed` 로 닫아 `doctor` 가 `RECOVERY_REQUIRED` 를 남기지 않는다. 통합 검증 실패 기록도 같이 `completed` 로 닫고 `errorCode` 는 남긴다(4절). 남이 먼저 닫은 이슈에는 라벨과 코멘트를 그대로 남긴다.
+이번 회차(승인한 PR 의 첫 `pr-merge` 기록 뒤)에 이 저장소의 `close` 가 그 이슈를 이미 닫은 기록(Journal 의 completed `issue-close`)이 있고 이슈가 닫혀 있으면, 코멘트·close 를 반복하지 않는다. GitHub 에서 진행 라벨이 누락되거나 다른 `status:*` 가 남았으면 라벨만 고친다. 이미 정상이면 쓰기 없이 `alreadyClosed: true` 로 끝난다. 같은 승인 레코드로 다시 불러도 코멘트가 두 번 달리지 않는다. 직전 `close` 가 도중에 죽어 기록이 끝나지 않았으면, 이번 회차 실행들이 코멘트를 단 직후 Journal 에 남긴 본문 해시나, 이번 회차 merge 기록 뒤에 달린 이슈의 같은 본문 코멘트가 있을 때 다시 달지 않는다(`commentAlreadyPosted: true`). 이슈를 다시 열고 새 PR 을 merge 한 회차는 지난 회차의 완료 기록과 코멘트를 보지 않는다. issue-merge 밖에서 merge 해 `pr-merge` 기록이 없으면 승인한 브랜치가 같은 `issue-close` 기록을 이번 회차로 보고, 그 첫 기록의 시작 시각부터 회차로 센다. close 가 완료되면(`alreadyClosed` 포함) 같은 이슈의 끝나지 않은 앞 `issue-close` 기록을 `completed` 로 닫아 `doctor` 가 `RECOVERY_REQUIRED` 를 남기지 않는다. 통합 검증 실패 기록도 같이 `completed` 로 닫고 `errorCode` 는 남긴다(4절). 남이 먼저 닫은 이슈에는 라벨과 코멘트를 그대로 남긴다.
 통합 검증 통과 여부는 스크립트가 직접 돌려 보지 않는다. 4절에서 실패를 기록한 이슈는 그 뒤 옵션 없는 `close` 가 `INTEGRATION_NOT_VERIFIED` 로 멈춘다. Journal 에 읽지 못한 기록이 있으면 실패 기록이었을 수 있어 `JOURNAL_UNREADABLE` 로 멈춘다. 복구한 뒤 통합 검증을 다시 통과했으면 `--integration passed` 를 붙여 닫는다. 이슈가 이미 완료 상태면 트래커에 close 를 다시 부르지 않고 완료로 기록한다(Jira 처럼 완료 상태에서 닫는 전이가 없는 트래커). 실패를 기록하지 않은 이슈에서 통과한 것만 닫는 순서는 이 문서가 지킨다.
 
-`close` 는 닫기 **직전에** 진행 상태를 `status:close` 로 옮긴다. 출력 JSON 의 `status` / `statusChanged` 로 확인한다.
-닫힌 뒤에 붙이면 실패 여지가 늘어나므로 순서를 바꾸지 않는다. 라벨 전환을 건너뛰려면 `--no-status`.
+`close` 는 닫기 **직전에** 진행 상태를 `status:close` 로 옮긴다. 종료 뒤 GitHub 에서 `CLOSED` 와 유일한 진행 라벨 `status:close` 를 다시 확인한다. 사용자가 `--no-status` 를 명시한 경우에만 라벨 적용과 확인을 생략한다.
+명령이 성공하고 `closed: true`, `closeObserved: true` 일 때만 종료 완료로 보고한다. 실패하거나 `recoveryRequired: true` 면 이슈를 정리 대상으로 넘기지 말고, 사유를 확인한 뒤 같은 `close` 로 이어 간다. 라벨만으로 이슈가 닫혔다고 판단하지 않는다.
 
 close 코멘트에는 통합 재검증 결과를 넣는다.
 
@@ -383,7 +383,7 @@ PR #103 이 `main` 에 merge 되었고, 통합 후 재검증을 통과했습니�
 
 | 통합 테스트 결과 | 처리 |
 | --- | --- |
-| 통과 | close 를 건너뛰고 재검증 결과 코멘트만 남긴다. 후보에 `flow` 가 있었으면 `flow <번호> --clear` 로 기록을 지운다(`<skill>/../issue-start/references/flow-until.md`) |
+| 통과 | 5절의 `close --issue <번호> --comment-file <검증 결과>` 를 그대로 실행한다. 이미 닫힌 이슈는 다시 닫지 않고 진행 라벨과 이번 회차 기록을 맞춘다. 코멘트를 따로 달지 않는다 |
 | **실패** | **이슈를 다시 연다.** 검증되지 않은 채 닫혀 있으면 안 된다 |
 
 ```bash
@@ -394,14 +394,15 @@ gh issue reopen <번호> --comment "통합 후 재검증 실패로 재오픈합�
 
 ## 5.1 close 뒤 상태 맞추기 — 메인 최신화 · Parent · 밖에서 merge 된 이슈
 
-이번 회차의 close 가 끝나면 6절 정리 전에 순서대로 실행한다. 후보가 0개여서 회차를 끝낼 때는 1번과 3번만 실행한다.
+이번 회차의 close 가 끝나면 6절 정리 전에 순서대로 실행한다. 후보가 0개여도 1번과 3번을 실행한다. 4번과 5번은 각각 확인받은 대상이 있을 때만 실행한다.
 `merge`·`close` 와 따로 도는 명령이라 여기서 실패해도 이미 끝난 결과는 그대로다. 실패하면 사유를 `남은 것` 에 적고 나머지를 계속한 뒤, merge·close 결과를 그대로 보고한다.
 
 ```bash
 node <skill>/scripts/issue-merge.mjs sync-base                              # 1. 메인 체크아웃의 기본 브랜치 최신화
 node <skill>/scripts/issue-merge.mjs close-parents <이번에 닫은 번호>...       # 2. Parent 닫기
-node <skill>/scripts/issue-merge.mjs external-merged [<이슈 번호>...]         # 3. 밖에서 merge 된 열린 이슈 목록
-node <skill>/scripts/issue-merge.mjs external-merged --close <이슈 URL> <PR URL>...   # 4. 확인받은 것만 닫기
+node <skill>/scripts/issue-merge.mjs external-merged [<이슈 번호>...]         # 3. 종료와 진행 라벨 누락 확인
+node <skill>/scripts/issue-merge.mjs external-merged --close <이슈 URL> <PR URL>...   # 4. 확인받은 열린 이슈만 닫기
+node <skill>/scripts/issue-merge.mjs external-merged --repair-status <이슈 URL> <PR URL>...   # 5. 확인받은 완료 이슈의 라벨만 보정
 ```
 
 **`sync-base`** 는 issue-start 의 `sync-base` 와 같은 판정이다. 메인 체크아웃이 다른 브랜치에 있거나(`other-branch`), 받아올 내용과 다른 미커밋 변경이 있거나(`dirty`), 로컬 커밋이 충돌하면(`conflict`) 바꾸지 않고 `skipped` 와 `reason` 을 낸다. exit code 는 0 이다. 브랜치를 옮기거나 stash 하지 않고 사유만 보고한다. stage 된 변경이 있으면 `rebase.autoStash` 를 켜 두었어도 최신화하지 않고 `error` 로 멈춘다. 같은지는 바이트로 비교한다. 줄바꿈 변환이나 `$Id$` 확장으로 checkout 한 그대로인 파일은 같은 것으로 본다. 추적하지 않는 파일은 받아올 커밋과 경로가 겹칠 때만 막는다. 막은 이름이 `/` 로 끝나면 메인 폴더 안에 있는 다른 저장소다. gitignore 대상 파일은 겹쳐도 막지 않고 받아온 내용으로 바뀐다. 다만 중첩 저장소가 통째로 지워질 때는 gitignore 대상이어도 막는다. 서브모듈 안의 변경은 받아올 내용이 그 폴더를 없앨 때만 막는다. sparse checkout 패턴 밖이라 작업 폴더에 쓰지 않을 경로는 막지 않는다. 받아올 내용과 같은 파일은 다시 쓰지 않고 받아온 것으로 처리한다. 실행 전 `git status` 에 나온 파일은 성공하든 실패하든 내용·권한·링크가 그대로다. 로컬 커밋이 바꿨거나 권한·줄바꿈이 달라 받아온 내용 대신 남긴 파일은 `kept` 에 나온다. 쓰다가 막힌 뒤 실행 전과 달라진 채 남은 파일이 있으면 `unrestored` 와 `reason` 에 경로가 나오니 그대로 보고한다. 로컬 커밋은 작업 폴더를 거치지 않고 다시 얹는다. `git rebase --fork-point` 와 같은 커밋이 나오지만 훅은 pre-rebase 와 post-checkout 만 돌고, `rebase.backend` 와 상관없이 기본(merge) 방식으로 합치며, 커밋하지 않은 `.gitattributes` 의 merge 속성은 보지 않고, `rebase.updateRefs` 를 켜 두어도 다른 브랜치는 옮기지 않으며, `rebase.rebaseMerges` 를 켠 저장소의 로컬 merge 커밋은 다시 얹지 않고 `error` 로 멈춘다.
@@ -417,7 +418,11 @@ node <skill>/scripts/issue-merge.mjs external-merged --close <이슈 URL> <PR UR
 
 본문에 체크 안 된 항목이 있으면 어느 제목 아래에 있든 남은 것으로 본다. 이슈를 가리키는 항목은 선행·후행 이슈 목록에 있거나, 완료 기준 제목 밖에서 GitHub 에 연결된 하위 이슈의 참조만 적었거나(`- [ ] #12`) 참조와 그 이슈 제목만 적었을 때(`- [ ] [#12](url) <제목>`)만 뺀다. `- [ ] #12 결과를 운영에서 확인` 처럼 다른 글이 있으면 #12 가 닫혔어도 남은 것으로 본다. 하위 이슈 항목 뒤에 다음 체크박스 항목이나 제목이 아닌 줄(설명 문단, 인용, 일반 글머리, 코드, 주석)이 이어져도 남은 것으로 본다. 완료 기준 제목 아래에 체크박스가 없으면 끝났는지 알 수 없어 그 내용을 남은 것으로 본다. 체크박스와 섞어 적은 일반 글머리는 세지 않는다. 주석이나 코드로 가려지거나 잘린 줄의 체크 안 된 항목과 가려진 완료 기준 제목은 하위 이슈나 선행·후행 이슈를 가리켜도 남은 것으로 본다. 닫히지 않은 `<!--` 뒤의 할 일을 놓치지 않기 위해서다. `merge.autoProceed` 가 false 면 `--dry-run` 결과를 먼저 보여 주고 확인받은 뒤 실행한다. Jira 처럼 Parent 관계를 주지 않는 트래커에서는 `supported: false` 로 끝난다.
 
-**`external-merged`** 는 웹이나 `gh pr merge` 로 merge 됐는데 열려 있는 이슈를 찾는다. 아무것도 바꾸지 않는다. PR 과 이슈는 브랜치 이름의 이슈 번호로만 잇는다. 본문에만 이슈 번호가 있는 PR 은 목록에 나오지 않는다. 스킬이 이슈 번호를 인자로 받았으면 그 번호를 넘기고, 인자 없이 시작했으면 번호 없이 부른다. 번호를 넘기면 이슈를 하나씩 직접 조회하고, 이슈를 읽지 못했거나 PR 이 많아 다 보지 못했는데 그 이슈의 PR 을 찾지 못했으면 `확인 못 함` 으로 낸다. 번호 없이 부르면 최근 이슈와 PR 500개씩만 본다. `열려 있음` 인 것만 아래처럼 묻는다. `남김`(다른 열린 PR 이 있음, 기본 브랜치가 아닌 곳에 merge, issue-merge 가 merge, 통합 검증 실패)과 `확인 못 함` 은 사유만 보고한다.
+**`external-merged`** 는 merge 후 열린 이슈와 GitHub 에서 완료로 닫혔지만 진행 라벨이 맞지 않는 이슈를 조회한다. 목록만으로는 아무것도 바꾸지 않는다. PR 과 이슈는 브랜치 이름의 이슈 번호로만 잇는다. 스킬에 이슈 번호를 받았으면 같은 번호를 넘겨 개별 조회한다. 번호 없이 부르면 열린 이슈, 닫힌 이슈, PR 을 각각 최근 500개까지 확인한다.
+
+- **이 스킬이 merge 하고 중단된 건**: 외부 종료로 우회하지 않는다. 이번 요청 대상의 PR·승인·Journal 과 남은 작업을 확인한다. 해당 회차의 종료가 빠졌다면 2~4절 통합 검증부터 재개하고, 통과했을 때만 5절의 표준 `close` 를 실행한다. 이미 완료한 기록과 원격 OPEN 이 어긋나면 다시 연 이유를 확인하기 전에는 닫지 않는다. 승인 만료·검증 실패·조회 불명은 사유를 보고하고 중단한다.
+- **라벨 불일치**(`label-mismatch`): 이미 완료로 닫힌 이슈와 PR 을 보여 주고 라벨만 고칠지 따로 묻는다. 승인받은 `repairArgs` 만 `external-merged --repair-status <이슈 URL> <PR URL>...` 에 넘긴다. 다시 열렸거나 PR 이 달라졌으면 고치지 않는다. 종료와 코멘트를 반복하지 않는다.
+- **열려 있음**(`open`): 외부에서 merge 된 이슈만 아래처럼 묻는다. `flow.until` 로 진행할 때는 외부 종료와 라벨 보정 모두 보고만 한다. 다른 열린 PR, 다른 기준 브랜치, 검증 실패, 조회 불명 등으로 보류한 건은 사유만 보고한다.
 
 ```text
 질문 — issue-merge 7단계(이슈 close · 정리)
