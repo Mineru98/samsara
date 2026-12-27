@@ -356,6 +356,9 @@ test('T32 merge 뒤 통합 검증이 실패하면 close 가 이슈를 닫지 않
     assert.notEqual(bad.code, 0);
     assert.deepEqual(mutations(bad.calls), []);
 
+    const held = w.cli('close', '--issue', '7', '--no-status', '--integration', 'passed');
+    assert.deepEqual([held.code, held.json.holdCode, mutations(held.calls)], [HELD, 'CLOSE_APPROVAL_REQUIRED', []]);
+    assert.equal(w.approveMerge().code, 0);
     const passed = w.cli('close', '--issue', '7', '--no-status', '--integration', 'passed');
     assert.equal(passed.code, 0, passed.stderr);
     assert.deepEqual([passed.json.closed, passed.json.closeObserved], [true, true]);
@@ -1370,6 +1373,21 @@ test('코멘트 전에 죽은 close 를 scheduler 가 INTERRUPTED 로 닫고 이
     const third = w.cli('close', '--issue', '7', '--comment-file', comment);
     assert.equal(third.json.alreadyClosed, true);
     assert.deepEqual(JSON.parse(readFileSync(path.join(w.tmp, 'gh-state.json'), 'utf8')).comments, ['통합 검증 통과\n\n- 항목\n']);
+  } finally {
+    w.done();
+  }
+});
+
+test('#643 자동 종료 상태에서 라벨 쓰기 중 중단돼도 재오픈한 이슈는 다시 닫지 않는다', () => {
+  const w = world();
+  try {
+    assert.equal(w.approveMerge().code, 0);
+    assert.equal(w.merge().code, 0);
+    w.setState({ issueState: 'CLOSED', crashOn: 'issue edit' });
+    assert.equal(w.cli('close', '--issue', '7').code, null);
+    w.setState({ issueState: 'OPEN', crashOn: null });
+    const retry = w.cli('close', '--issue', '7');
+    assert.deepEqual([retry.code, retry.json.holdCode, mutations(retry.calls)], [HELD, 'CLOSE_APPROVAL_REQUIRED', []]);
   } finally {
     w.done();
   }

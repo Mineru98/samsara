@@ -1256,12 +1256,24 @@ function cmdClose(args) {
   const checkStatus = github && !args['no-status'];
   // 라벨 전환 내부 조회까지 포함해 이번 실행에서 한 번이라도 닫힘을 봤는지 보존한다.
   let sawClosed = false;
+  let running;
+  let commentSha256;
+  const markClosed = (view) => {
+    if (view?.state !== 'CLOSED' || sawClosed) return;
+    sawClosed = true;
+    if (running) checkpoint(running, { observedState: { sawClosed, ...(commentSha256 ? { commentSha256 } : {}) } });
+  };
   const tracker = github ? {
     ...provider,
     issueView(number) {
       const view = provider.issueView(number);
-      if (view?.state === 'CLOSED') sawClosed = true;
+      markClosed(view);
       return view;
+    },
+    issueLookup(...params) {
+      const result = provider.issueLookup(...params);
+      markClosed(result.issue);
+      return result;
     },
   } : provider;
   let current;
@@ -1306,8 +1318,8 @@ function cmdClose(args) {
     if (github || done) current = tracker.issueView(args.issue);
     // 라벨 복구가 남았어도 닫힘을 관측한 뒤 다시 연 이슈에는 새 승인이 필요하다.
     const approvedAt = Date.parse(approval.record.approvedAt);
-    const closedRecovery = round.filter((op) => op.status === 'recovery-required'
-      && (op.observedState?.state === 'CLOSED' || op.observedState?.initialState === 'CLOSED' || op.observedState?.sawClosed === true));
+    const closedRecovery = round.filter((op) => op.observedState?.state === 'CLOSED'
+      || op.observedState?.initialState === 'CLOSED' || op.observedState?.sawClosed === true);
     const staleApproval = round.some((op) => op.status === 'completed' && !(approvedAt > Date.parse(op.completedAt)))
       || closedRecovery.some((op) => !(approvedAt > Date.parse(op.updatedAt)));
     if (github && current?.state === 'OPEN' && staleApproval) {
@@ -1334,7 +1346,8 @@ function cmdClose(args) {
         result: { integrationFailed: true, issueState: state },
       };
     }
-    let commentSha256;
+    running = op;
+    if (sawClosed) checkpoint(op, { observedState: { sawClosed } });
     const recover = (view, errorCode, reason) => {
       const state = view?.state ?? null;
       const observedState = { state, ...(commentSha256 ? { commentSha256 } : {}) };
@@ -1374,7 +1387,7 @@ function cmdClose(args) {
       commented = true;
     }
     if (posted || commented) commentSha256 = requestedHash;
-    if (commentSha256) checkpoint(op, { observedState: { commentSha256 } });
+    if (commentSha256) checkpoint(op, { observedState: { commentSha256, ...(sawClosed ? { sawClosed } : {}) } });
     // 이미 완료 상태인 이슈는 닫는 전이가 없는 트래커(Jira)가 있어 close 를 다시 부르지 않는다.
     const before = tracker.issueView(args.issue);
     if (github && !['OPEN', 'CLOSED'].includes(before?.state)) return recover(before, 'CLOSE_NOT_OBSERVED', '닫기 직전 이슈 상태를 확인하지 못했다');

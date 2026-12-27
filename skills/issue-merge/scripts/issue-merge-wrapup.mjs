@@ -60,7 +60,18 @@ function closeIssue(root, tracker, number, judge) {
       const verdict = judge();
       const repair = verdict.result === 'repairable';
       if (!repair && verdict.result !== 'closable') return verdict;
-      const status = setTrackerStatus(tracker, number, 'close', { quiet: true });
+      // 라벨을 계산하는 바로 그 조회에서 종료 사유와 승인 대상을 확인한다.
+      const labelTracker = repair ? {
+        ...tracker,
+        issueView(n) {
+          const { issue } = tracker.issueLookup(n, { stateReason: true });
+          if (issue?.url !== verdict.url || !isClosed(issue?.state) || issue.stateReason !== 'COMPLETED') {
+            throw new Error('완료 상태나 이슈가 달라져 진행 라벨을 바꾸지 않음');
+          }
+          return issue;
+        },
+      } : tracker;
+      const status = setTrackerStatus(labelTracker, number, 'close', { quiet: true });
       if (!status.ok) return failed(`status:close 전환 실패: ${status.err}`);
       if (repair) {
         const { issue } = tracker.issueLookup(number, { stateReason: true });
