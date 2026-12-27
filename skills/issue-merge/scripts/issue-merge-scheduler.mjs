@@ -305,7 +305,8 @@ function deriveVerify(ctx, entry) {
     return;
   }
   if (op && ['requested', 'prepared', 'running'].includes(op.status) && executorAlive(ctx.root, entry.issueId)) return;
-  ctx.resume.push({ pr: entry.prNumber, issue: entry.issueId, next: `issue-merge close --issue ${entry.issueId}`, reason: statusMismatch ? '상태 라벨 불일치' : op ? `issue-close ${op.status}` : 'merge 뒤 close 전' });
+  const reason = op ? `issue-close ${op.status}` : 'merge 뒤 close 전';
+  ctx.resume.push({ pr: entry.prNumber, issue: entry.issueId, next: `issue-merge close --issue ${entry.issueId}`, reason: statusMismatch ? '상태 라벨 불일치' : reason });
 }
 
 const UNFINISHED = ['requested', 'prepared', 'running', 'interrupted'];

@@ -55,10 +55,11 @@ switch (argv.slice(0, 2).join(' ')) {
       if (argv[i] === '--add-label') labels.add(argv[++i]);
       else if (argv[i] === '--remove-label') labels.delete(argv[++i]);
     }
+    if (s.reopenOnEdit) s.issueState = 'OPEN';
     s.labels = [...labels]; save(); break;
   }
   case 'issue comment': s.comments = [...(s.comments || []), fs.readFileSync(argv[argv.indexOf('--body-file') + 1], 'utf8')]; s.commentTimes = [...(s.commentTimes || []), new Date().toISOString()]; save(); break;
-  case 'issue close': if (s.closeStuck) break; if (s.closeFails) { process.stderr.write('HTTP 502\\n'); process.exit(1); } s.issueState = 'CLOSED'; save(); if (s.crashOn === 'issue close') process.kill(process.ppid, 'SIGKILL'); break;
+  case 'issue close': if (s.closeStuck) break; if (s.closeFails) { if (s.closedDespiteFailure) { s.issueState = 'CLOSED'; save(); } process.stderr.write('HTTP 502\\n'); process.exit(1); } s.issueState = 'CLOSED'; save(); if (s.crashOn === 'issue close') process.kill(process.ppid, 'SIGKILL'); break;
 }
 `;
 
@@ -1010,6 +1011,46 @@ test('T43 merge 에 쓴 승인 레코드를 다시 써도 merge 를 다시 부�
 
     w.setPr({ state: 'CLOSED', mergeCommit: null });
     assert.equal(w.merge().json.holdCode, 'PR_NOT_OPEN');
+  } finally {
+    w.done();
+  }
+});
+
+test('#643 자동 종료 뒤 라벨 변경 중 다시 열리면 최초 닫힘을 기억하고 재승인까지 보류한다', () => {
+  const w = world();
+  try {
+    assert.equal(w.approveMerge().code, 0);
+    assert.equal(w.merge().code, 0);
+    w.setState({ issueState: 'CLOSED', reopenOnEdit: true });
+    const close = () => w.cli('close', '--issue', '7');
+    const first = close();
+    assert.deepEqual([first.code, first.json.holdCode, first.json.issueState, first.json.closeObserved], [HELD, 'CLOSE_APPROVAL_REQUIRED', 'OPEN', false]);
+    assert.deepEqual(mutations(first.calls), ['issue edit 7 --add-label status:close']);
+    const op = journal(w).find(o => o.operationType === 'issue-close');
+    assert.deepEqual([op.status, op.observedState.initialState, op.observedState.state], ['recovery-required', 'CLOSED', 'OPEN']);
+    const retry = close();
+    assert.deepEqual([retry.code, retry.json.holdCode, mutations(retry.calls)], [HELD, 'CLOSE_APPROVAL_REQUIRED', []]);
+    assert.equal(w.approveMerge().code, 0);
+    assert.equal(close().json.closed, true);
+  } finally {
+    w.done();
+  }
+});
+
+test('#643 close 실패 응답 뒤 닫힘과 게시를 확인했다면 바뀐 본문도 재게시하지 않는다', () => {
+  const w = world();
+  try {
+    assert.equal(w.approveMerge().code, 0);
+    assert.equal(w.merge().code, 0);
+    const comment = path.join(w.tmp, 'close.md');
+    const close = () => w.cli('close', '--issue', '7', '--comment-file', comment);
+    writeFileSync(comment, '첫 검증 결과');
+    w.setState({ closeFails: true, closedDespiteFailure: true });
+    const first = close();
+    assert.deepEqual([first.code, first.json.closeObserved, first.json.commented], [1, true, true]);
+    writeFileSync(comment, '다시 검증한 결과');
+    const retry = close();
+    assert.deepEqual([retry.code, retry.json.closed, retry.json.commented, mutations(retry.calls)], [0, true, false, []]);
   } finally {
     w.done();
   }

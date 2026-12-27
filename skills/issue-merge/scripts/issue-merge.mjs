@@ -1296,10 +1296,10 @@ function cmdClose(args) {
     if (github || done) current = tracker.issueView(args.issue);
     // 라벨 복구가 남았어도 닫힘을 관측한 뒤 다시 연 이슈에는 새 승인이 필요하다.
     const approvedAt = Date.parse(approval.record.approvedAt);
-    const staleApproval = round.some((op) => {
-      if (op.status === 'completed') return !(approvedAt > Date.parse(op.completedAt));
-      return op.status === 'recovery-required' && op.observedState?.state === 'CLOSED' && !(approvedAt > Date.parse(op.updatedAt));
-    });
+    const closedRecovery = round.filter((op) => op.status === 'recovery-required'
+      && (op.observedState?.state === 'CLOSED' || op.observedState?.initialState === 'CLOSED'));
+    const staleApproval = round.some((op) => op.status === 'completed' && !(approvedAt > Date.parse(op.completedAt)))
+      || closedRecovery.some((op) => !(approvedAt > Date.parse(op.updatedAt)));
     if (github && current?.state === 'OPEN' && staleApproval) {
       return { holdCode: 'CLOSE_APPROVAL_REQUIRED', facts: { pr: approval.target.pr, issueState: 'OPEN', reason: '종료 후 다시 열린 이슈는 재승인이 필요하다' } };
     }
@@ -1308,7 +1308,8 @@ function cmdClose(args) {
       return { alreadyClosed: true };
     }
     // 완료 뒤 라벨만 어긋났거나 직전 실행에서 닫힘까지 확인했다면 코멘트와 close 는 반복하지 않는다.
-    repairOnly = github && current?.state === 'CLOSED' && Boolean(previousClose || round.some((op) => op.errorCode === 'STATUS_NOT_OBSERVED'));
+    repairOnly = github && current?.state === 'CLOSED' && Boolean(previousClose
+      || closedRecovery.some((op) => op.errorCode === 'STATUS_NOT_OBSERVED' || op.observedState.commentSha256));
     // 통합 실패는 완료 판정만 무효화한다. 그 전에 코멘트를 단 실행도 같은 회차다.
     checkComments = round.some((op) => op.errorCode !== 'INTEGRATION_FAILED');
     postedHashes = round.map((op) => op.observedState?.commentSha256).filter(Boolean);
@@ -1327,10 +1328,13 @@ function cmdClose(args) {
     const recover = (view, errorCode, reason) => {
       const state = view?.state ?? null;
       const observedState = { state, ...(commentSha256 ? { commentSha256 } : {}) };
+      if (current?.state === 'CLOSED') observedState.initialState = 'CLOSED';
+      const reopened = observedState.initialState === 'CLOSED' && state === 'OPEN';
+      const recoveryAction = reopened ? '다시 열린 이슈의 종료를 재승인받는다' : '같은 close 명령을 다시 실행해 이슈 상태와 라벨을 확인';
       return {
         status: 'recovery-required',
-        update: { observedState, errorCode, errorSummary: reason, recoveryAction: '같은 close 명령을 다시 실행해 이슈 상태와 라벨을 확인' },
-        result: { state, reason, recoveryRequired: true },
+        update: { observedState, errorCode, errorSummary: reason, recoveryAction },
+        result: { state, reason, recoveryRequired: true, reopened },
       };
     };
     const trackerFailure = (errorCode, message, err) => {
@@ -1363,6 +1367,9 @@ function cmdClose(args) {
     // 이미 완료 상태인 이슈는 닫는 전이가 없는 트래커(Jira)가 있어 close 를 다시 부르지 않는다.
     const before = tracker.issueView(args.issue);
     if (github && !['OPEN', 'CLOSED'].includes(before?.state)) return recover(before, 'CLOSE_NOT_OBSERVED', '닫기 직전 이슈 상태를 확인하지 못했다');
+    if (github && current.state === 'CLOSED' && before.state === 'OPEN') {
+      return recover(before, 'CLOSE_APPROVAL_REQUIRED', '종료 처리 중 다시 열린 이슈는 재승인이 필요하다');
+    }
     if (!repairOnly && before?.state !== 'CLOSED') {
       const r = tracker.issueClose(args.issue);
       if (!r.ok) return trackerFailure('CLOSE_FAILED', '이슈 close 실패', r.err);
@@ -1379,6 +1386,10 @@ function cmdClose(args) {
     return { status: 'completed', update: { observedState }, result: { state, commentAlreadyPosted: posted } };
   });
   if (outcome.holdCode) hold(outcome.holdCode, { closed: false, issue, approvalId: approval.record.approvalId, ...redact(outcome.facts) });
+  if (outcome.result?.reopened) hold('CLOSE_APPROVAL_REQUIRED', {
+    closed: false, closeObserved: false, recoveryRequired: true, issue, issueState: outcome.result.state,
+    approvalId: approval.record.approvalId, reason: outcome.result.reason, commented,
+  });
   if (outcome.result?.error) fail(outcome.result.error);
   if (outcome.result?.integrationFailed) {
     console.log(JSON.stringify({
