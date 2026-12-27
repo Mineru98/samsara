@@ -1327,10 +1327,11 @@ function cmdClose(args) {
     return null;
   }, (op) => {
     if (integration === 'failed') {
+      const state = tracker.issueView(args.issue)?.state ?? null;
       return {
         status: 'recovery-required',
-        update: { errorCode: 'INTEGRATION_FAILED', recoveryAction: `통합 검증을 다시 통과시킨 뒤 close --issue ${issue} --integration passed` },
-        result: { integrationFailed: true, issueState: tracker.issueView(args.issue)?.state ?? null },
+        update: { observedState: { state }, errorCode: 'INTEGRATION_FAILED', recoveryAction: `통합 검증을 다시 통과시킨 뒤 close --issue ${issue} --integration passed` },
+        result: { integrationFailed: true, issueState: state },
       };
     }
     let commentSha256;
@@ -1367,7 +1368,7 @@ function cmdClose(args) {
     const thisRound = (c) => roundStart === null || !(Date.parse(c.createdAt) < roundStart);
     const posted = Boolean(requestedHash) && (postedHashes.includes(requestedHash)
       || (checkComments && Boolean(body) && ((current ?? tracker.issueView(args.issue))?.comments ?? []).some((c) => thisRound(c) && squash(c.body) === body)));
-    if (requestedHash && !posted && !repairOnly) {
+    if (requestedHash && !posted && !repairOnly && !(github && postedHashes.length)) {
       const c = tracker.issueComment(args.issue, commentFile);
       if (!c.ok) return trackerFailure('COMMENT_FAILED', '이슈 코멘트 실패', c.err);
       commented = true;

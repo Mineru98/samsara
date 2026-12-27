@@ -1375,6 +1375,23 @@ test('코멘트 전에 죽은 close 를 scheduler 가 INTERRUPTED 로 닫고 이
   }
 });
 
+test('#643 통합 실패 시 이미 닫혔던 이슈가 다시 열리면 재승인 전까지 닫지 않는다', () => {
+  const w = world();
+  try {
+    assert.equal(w.approveMerge().code, 0);
+    assert.equal(w.merge().code, 0);
+    w.setState({ issueState: 'CLOSED' });
+    assert.equal(w.cli('close', '--issue', '7', '--integration', 'failed').json.issueState, 'CLOSED');
+    w.setState({ issueState: 'OPEN' });
+    const held = w.cli('close', '--issue', '7', '--integration', 'passed');
+    assert.deepEqual([held.code, held.json.holdCode, mutations(held.calls)], [HELD, 'CLOSE_APPROVAL_REQUIRED', []]);
+    assert.equal(w.approveMerge().code, 0);
+    assert.equal(w.cli('close', '--issue', '7', '--integration', 'passed').json.closed, true);
+  } finally {
+    w.done();
+  }
+});
+
 test('코멘트 뒤 이슈 close 가 실패하면 재실행은 코멘트를 다시 달지 않고 닫기만 한다', () => {
   const w = world();
   try {
@@ -1385,8 +1402,9 @@ test('코멘트 뒤 이슈 close 가 실패하면 재실행은 코멘트를 다�
     w.setState({ closeFails: true });
     assert.equal(w.cli('close', '--issue', '7', '--comment-file', comment).code, 1);
     w.setState({ closeFails: false });
-
+    writeFileSync(comment, '재시도에서 변경한 결과\n');
     const again = w.cli('close', '--issue', '7', '--comment-file', comment);
+    assert.equal(again.json.commented, false);
     assert.equal(again.code, 0, again.stdout + again.stderr);
     assert.equal(again.json.closeObserved, true);
     assert.deepEqual(JSON.parse(readFileSync(path.join(w.tmp, 'gh-state.json'), 'utf8')).comments, ['통합 검증 통과\n']);
