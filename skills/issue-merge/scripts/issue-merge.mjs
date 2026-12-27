@@ -60,9 +60,9 @@ import {
   REWRITE_REVALIDATE, classifyCommits, historyRelation, pushTracked, revalidateFor,
 } from './issue-history.mjs';
 import { CandidatesError, cmdCandidates } from './issue-merge-candidates.mjs';
-import { cmdSchedule, integrationFailure, SchedulerError } from './issue-merge-scheduler.mjs';
+import { cmdSchedule, hasCloseStatus, integrationFailure, SchedulerError } from './issue-merge-scheduler.mjs';
 import { cmdCleanupMerged, missingWorktree, PR_UNREAD, REMOTE_MOVED, REMOTE_UNREAD, removeRegistration, SUBMODULES } from './issue-merge-sweep.mjs';
-import { cmdCloseParents, cmdExternalMerged, cmdSyncBase, hasCloseStatus, parseConfirmed } from './issue-merge-wrapup.mjs';
+import { cmdCloseParents, cmdExternalMerged, cmdSyncBase, parseConfirmed } from './issue-merge-wrapup.mjs';
 import { checkpoint, JournalError, listOperations, transition } from './issue-journal.mjs';
 import { GIT_ADMIN_TIMEOUT_MS, LockError, withLocks } from './issue-lock.mjs';
 import { redact } from './issue-redact.mjs';
@@ -1294,8 +1294,13 @@ function cmdClose(args) {
     const unreadable = listOperations(root).filter((x) => x.error).map((x) => x.file);
     if (!integration && unreadable.length) return { holdCode: 'JOURNAL_UNREADABLE', facts: { pr: approval.target.pr, unreadable } };
     if (github || done) current = tracker.issueView(args.issue);
-    // 같은 회차에서 완료 뒤 다시 연 이슈는 종료 이후의 새 승인으로만 닫는다.
-    if (github && previousClose && current?.state === 'OPEN' && !(Date.parse(approval.record.approvedAt) > Date.parse(previousClose.completedAt))) {
+    // 라벨 복구가 남았어도 닫힘을 관측한 뒤 다시 연 이슈에는 새 승인이 필요하다.
+    const approvedAt = Date.parse(approval.record.approvedAt);
+    const staleApproval = round.some((op) => {
+      if (op.status === 'completed') return !(approvedAt > Date.parse(op.completedAt));
+      return op.status === 'recovery-required' && op.observedState?.state === 'CLOSED' && !(approvedAt > Date.parse(op.updatedAt));
+    });
+    if (github && current?.state === 'OPEN' && staleApproval) {
       return { holdCode: 'CLOSE_APPROVAL_REQUIRED', facts: { pr: approval.target.pr, issueState: 'OPEN', reason: '종료 후 다시 열린 이슈는 재승인이 필요하다' } };
     }
     if (done && current?.state === 'CLOSED' && (!checkStatus || hasCloseStatus(current))) {
@@ -1303,7 +1308,7 @@ function cmdClose(args) {
       return { alreadyClosed: true };
     }
     // 완료 뒤 라벨만 어긋났거나 직전 실행에서 닫힘까지 확인했다면 코멘트와 close 는 반복하지 않는다.
-    repairOnly = github && current?.state === 'CLOSED' && Boolean(done || round.some((op) => op.errorCode === 'STATUS_NOT_OBSERVED'));
+    repairOnly = github && current?.state === 'CLOSED' && Boolean(previousClose || round.some((op) => op.errorCode === 'STATUS_NOT_OBSERVED'));
     // 통합 실패는 완료 판정만 무효화한다. 그 전에 코멘트를 단 실행도 같은 회차다.
     checkComments = round.some((op) => op.errorCode !== 'INTEGRATION_FAILED');
     postedHashes = round.map((op) => op.observedState?.commentSha256).filter(Boolean);
@@ -1343,19 +1348,17 @@ function cmdClose(args) {
     // 트래커가 본문을 저장하며 줄바꿈·공백을 바꿀 수 있어(Jira ADF) 공백을 접어 비교한다.
     const squash = (text) => String(text ?? '').replace(/\s+/g, ' ').trim();
     const body = commentFile && squash(readFileSync(commentFile, 'utf8'));
-    commentSha256 = !repairOnly && commentFile && createHash('sha256').update(body).digest('hex');
+    const requestedHash = commentFile && createHash('sha256').update(body).digest('hex');
     // 지난 회차에 단 같은 본문은 이번 회차 코멘트가 아니다. 작성 시각을 모르는 코멘트는 회차를 가를 수 없어 비교에 넣는다.
     const thisRound = (c) => roundStart === null || !(Date.parse(c.createdAt) < roundStart);
-    const posted = Boolean(commentSha256) && (postedHashes.includes(commentSha256)
+    const posted = Boolean(requestedHash) && (postedHashes.includes(requestedHash)
       || (checkComments && Boolean(body) && ((current ?? tracker.issueView(args.issue))?.comments ?? []).some((c) => thisRound(c) && squash(c.body) === body)));
-    if (commentSha256 && !posted) {
+    if (requestedHash && !posted && !repairOnly) {
       const c = tracker.issueComment(args.issue, commentFile);
-      if (!c.ok) {
-        commentSha256 = null;
-        return trackerFailure('COMMENT_FAILED', '이슈 코멘트 실패', c.err);
-      }
+      if (!c.ok) return trackerFailure('COMMENT_FAILED', '이슈 코멘트 실패', c.err);
       commented = true;
     }
+    if (posted || commented) commentSha256 = requestedHash;
     if (commentSha256) checkpoint(op, { observedState: { commentSha256 } });
     // 이미 완료 상태인 이슈는 닫는 전이가 없는 트래커(Jira)가 있어 close 를 다시 부르지 않는다.
     const before = tracker.issueView(args.issue);
@@ -1370,6 +1373,7 @@ function cmdClose(args) {
     if (checkStatus && !hasCloseStatus(final)) return recover(final, 'STATUS_NOT_OBSERVED', '닫힌 이슈의 유일한 진행 라벨이 status:close 가 아니다');
     const observedState = { state, ...(commentSha256 ? { commentSha256 } : {}) };
     if (state !== 'CLOSED') return { status: 'recovery-required', update: { observedState }, result: { state, commentAlreadyPosted: posted } };
+    if (github && args['no-status']) observedState.statusSkipped = true;
     // 이슈 lock 을 쥔 지금, 앞서 죽은 close 기록은 실행자가 없다. 이번 close 가 닫은 것으로 함께 닫아야 doctor 가 복구를 요구하지 않는다.
     settleEarlier(root, op, { observedState: { state } }, '이슈 close 를');
     return { status: 'completed', update: { observedState }, result: { state, commentAlreadyPosted: posted } };

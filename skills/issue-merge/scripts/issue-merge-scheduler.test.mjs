@@ -593,6 +593,7 @@ test('merging·verifying 중 죽어도 원격에서 merge 됐으면 verifying �
   assert.equal(w.entry(r, 101).status, 'verifying');
   assert.equal(r.resume[0].reason, 'issue-close running');
   w.state.issues[0].state = 'CLOSED';
+  w.state.issues[0].labels = [{ name: 'status:close' }];
   w.save();
   r = w.schedule(['--owned', '1']).json;
   assert.deepEqual([w.entry(r, 101).status, r.resume], ['completed', []]);
@@ -617,6 +618,7 @@ test('죽은 merge·close 를 이어 completed 가 되면 그 실행들의 Journ
   assert.deepEqual([w.entry(pending, 101).status, pending.resume], ['recovery-required', []], '종료 기록과 달리 원격에서 열려 있으면 완료 처리하거나 자동으로 다시 닫지 않는다');
   assert.deepEqual(records(), [['pr-merge', 'running'], ['pr-merge', 'running'], ['issue-close', 'running'], ['issue-close', 'completed']]);
   w.state.issues[0].state = 'CLOSED';
+  w.state.issues[0].labels = [{ name: 'status:close' }];
   w.save();
   assert.equal(w.entry(w.schedule(['--owned', '1']).json, 101).status, 'completed');
   assert.deepEqual(records(), [['pr-merge', 'completed'], ['pr-merge', 'completed'], ['issue-close', 'failed'], ['issue-close', 'completed']]);
@@ -631,6 +633,7 @@ test('완료된 항목이어도 이슈 lock 을 쥔 close 실행의 기록은 �
   journalOp(w, { operationType: 'pr-merge', idempotencyKey: `pr-merge:101:${w.head('feat/1-a')}`, issueId: '1' }, ['prepared', 'running', 'completed']);
   w.state.prState[101] = 'MERGED';
   w.state.issues[0].state = 'CLOSED';
+  w.state.issues[0].labels = [{ name: 'status:close' }];
   w.save();
   const close = await hangingExecutor(w, { operationType: 'issue-close', idempotencyKey: 'issue-close:1', issueId: '1', branch: 'feat/1-a' });
   t.after(() => close.exitCode === null && close.kill('SIGKILL'));
@@ -729,12 +732,31 @@ test('scheduler 의 gh 조회 실패는 오류로 끝나고 저장된 상태를 
   assert.equal(readFileSync(first.store, 'utf8'), before);
 });
 
+test('#643 자동 종료 뒤 진행 라벨이 어긋나면 기본 close 를 안내하고 보정 후에만 완료한다', (t) => {
+  const w = readyWorld();
+  t.after(w.cleanup);
+  w.schedule(['--owned', '1']);
+  w.state.prState[101] = 'MERGED';
+  w.state.issues[0].state = 'CLOSED';
+  for (const labels of [['status:review'], [], ['status:close', 'status:review']]) {
+    w.state.issues[0].labels = labels.map((name) => ({ name }));
+    w.save();
+    const r = w.schedule(['--owned', '1']).json;
+    assert.deepEqual([w.entry(r, 101).status, r.resume.map((x) => x.next)], ['verifying', ['issue-merge close --issue 1']]);
+  }
+  w.state.issues[0].labels = [{ name: 'status:close' }];
+  w.save();
+  const r = w.schedule(['--owned', '1']).json;
+  assert.deepEqual([w.entry(r, 101).status, r.resume], ['completed', []]);
+});
+
 test('scheduler 밖에서 merge·close 된 PR 은 원격 상태를 따라 completed 가 된다', (t) => {
   const w = readyWorld();
   t.after(w.cleanup);
   w.schedule(['--owned', '1']);
   w.state.prState[101] = 'MERGED';
   w.state.issues[0].state = 'CLOSED';
+  w.state.issues[0].labels = [{ name: 'status:close' }];
   w.save();
   const r = w.schedule(['--owned', '1']).json;
   assert.equal(w.entry(r, 101).status, 'completed');
@@ -1010,6 +1032,7 @@ test('merge 기록 없이 원격에서 merge 된 PR 은 지난 close 기록이 �
   let r = w.schedule(['--owned', '1']).json;
   assert.deepEqual([w.entry(r, 101).status, r.resume.map((x) => x.next)], ['verifying', ['issue-merge close --issue 1']]);
   w.state.issues[0].state = 'CLOSED';
+  w.state.issues[0].labels = [{ name: 'status:close' }];
   w.save();
   r = w.schedule(['--owned', '1']).json;
   assert.equal(w.entry(r, 101).status, 'completed');
@@ -1040,6 +1063,7 @@ test('T32 merge 뒤 통합 검증 실패를 기록하면 verifying 에서 recove
 
   journalOp(w, close, ['prepared', 'running', 'completed']);
   w.state.issues[0].state = 'CLOSED';
+  w.state.issues[0].labels = [{ name: 'status:close' }];
   w.save();
   r = w.schedule(['--owned', '1']).json;
   assert.equal(w.entry(r, 101).status, 'completed');

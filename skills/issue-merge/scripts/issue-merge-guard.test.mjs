@@ -307,6 +307,7 @@ test('#618 approve --flow 는 merge 까지 정한 이슈의 PR 만 기록하고 
     const stuck = w.cli('close', '--issue', '7', '--integration', 'passed', '--no-status');
     assert.deepEqual([stuck.code, stuck.json.closed, stuck.json.closeObserved, stuck.json.recoveryRequired], [1, false, false, true]);
     assert.match(stuck.json.reason, /OPEN/);
+    assert.equal(journal(w).some(op => op.observedState?.statusSkipped), false, '닫힘 미관측은 --no-status 완료가 아니다');
     assert.ok(existsSync(path.join(flows, '7.json')), '닫힘을 확인하지 못했으면 범위를 지우지 않는다');
     w.setState({ closeStuck: false, editStuck: true });
     const missing = w.cli('close', '--issue', '7', '--integration', 'passed');
@@ -1039,6 +1040,36 @@ test('#643 같은 회차에서 다시 연 이슈는 종료 전 승인으로 다�
   }
 });
 
+test('#643 라벨 복구 중 다시 열면 닫힘 관측 이후 재승인이나 새 PR 회차가 필요하다', () => {
+  const w = world();
+  try {
+    assert.equal(w.approveMerge().code, 0);
+    assert.equal(w.merge().code, 0);
+    const close = (...extra) => w.cli('close', '--issue', '7', ...extra);
+    w.setState({ editStuck: true });
+    const failed = close();
+    assert.deepEqual([failed.code, failed.json.closed, failed.json.closeObserved], [1, false, true]);
+    const recovery = journal(w).find(op => op.operationType === 'issue-close');
+    assert.deepEqual([recovery.status, recovery.observedState.state], ['recovery-required', 'CLOSED']);
+    w.setState({ issueState: 'OPEN', editStuck: false });
+    for (const extra of [[], ['--integration', 'passed', '--no-status']]) {
+      const held = close(...extra);
+      assert.deepEqual([held.code, held.json.holdCode, mutations(held.calls)], [HELD, 'CLOSE_APPROVAL_REQUIRED', []]);
+    }
+    assert.equal(w.approveMerge().code, 0);
+    assert.equal(close('--no-status').json.closed, true);
+    w.setState({ issueState: 'OPEN' });
+    assert.equal(close().json.holdCode, 'CLOSE_APPROVAL_REQUIRED');
+    const b = secondPr(w, { issue: 7, number: 43 });
+    assert.equal(w.batch([b.line(43), 'MERGE-BATCH integration=1/1']).code, 0);
+    assert.equal(b.mergePr(43).code, 0);
+    const next = close();
+    assert.deepEqual([next.code, next.json.closed, next.json.statusChanged], [0, true, true]);
+  } finally {
+    w.done();
+  }
+});
+
 test('#643 통합 검증 실패 후 passed 는 이번 회차에 이미 단 코멘트를 반복하지 않는다', () => {
   const w = world();
   try {
@@ -1053,6 +1084,12 @@ test('#643 통합 검증 실패 후 passed 는 이번 회차에 이미 단 코�
     const passed = close('--integration', 'passed');
     assert.deepEqual([passed.code, passed.json.closed, passed.json.commented, passed.json.commentAlreadyPosted], [0, true, false, true]);
     assert.deepEqual(mutations(passed.calls), []);
+    assert.equal(w.cli('close', '--issue', '7', '--integration', 'failed').json.integrationFailed, true);
+    writeFileSync(comment, '새 검증 결과로 통과\n');
+    const changed = close('--integration', 'passed');
+    assert.deepEqual([changed.code, changed.json.closed, changed.json.commented, changed.json.commentAlreadyPosted], [0, true, false, undefined]);
+    assert.deepEqual(mutations(changed.calls), []);
+    assert.deepEqual(JSON.parse(readFileSync(w.env.GH_STATE, 'utf8')).comments, ['통합 검증 통과\n']);
     assert.ok(journal(w).filter(op => op.operationType === 'issue-close').every(op => op.status === 'completed'));
   } finally {
     w.done();
@@ -1068,6 +1105,8 @@ test('#643 완료 기록이 있어도 누락·중복 진행 라벨만 복구하�
     writeFileSync(comment, '통합 검증 통과\n');
     const close = (...extra) => w.cli('close', '--issue', '7', '--comment-file', comment, ...extra);
     assert.equal(close('--no-status').code, 0);
+    const skipped = () => journal(w).filter(op => op.operationType === 'issue-close' && op.observedState?.statusSkipped);
+    assert.deepEqual(skipped().map(op => [op.status, op.observedState.state]), [['completed', 'CLOSED']]);
     assert.deepEqual(mutations(close('--no-status').calls), []);
     w.setState({ editStuck: true, hideComments: true });
     const failed = close();
@@ -1079,6 +1118,7 @@ test('#643 완료 기록이 있어도 누락·중복 진행 라벨만 복구하�
     const fixed = close();
     assert.deepEqual([fixed.code, fixed.json.closed, fixed.json.status, fixed.json.statusChanged], [0, true, 'status:close', true]);
     assert.deepEqual(mutations(fixed.calls), ['issue edit 7 --add-label status:close']);
+    assert.equal(skipped().length, 1, '일반 복구 완료에는 생략 표시를 남기지 않는다');
     assert.ok(journal(w).filter(op => op.operationType === 'issue-close').every(op => op.status === 'completed'));
     w.setState({ labels: ['bug', 'status:close', 'status:review'] });
     const stale = close();

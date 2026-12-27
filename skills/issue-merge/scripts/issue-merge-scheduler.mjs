@@ -17,7 +17,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import { spawnSync } from 'node:child_process';
-import { analyzeDependencies, dependencyGraph } from './issue-common.mjs';
+import { analyzeDependencies, dependencyGraph, isStatusLabel } from './issue-common.mjs';
 import { JournalError, listOperations, transition } from './issue-journal.mjs';
 import { LockError, repoIdentity, repositoryId, withLocks, writeFileAtomic } from './issue-lock.mjs';
 import { classifyCandidates, mergeAction, parseCandidateArgs } from './issue-merge-candidates.mjs';
@@ -261,6 +261,12 @@ function deriveMerge(ctx, entry) {
   return true;
 }
 
+export function hasCloseStatus(issue) {
+  if (!Array.isArray(issue?.labels)) return false;
+  const statuses = issue.labels.map((label) => label?.name ?? label).filter(isStatusLabel);
+  return statuses.length === 1 && statuses[0] === 'status:close';
+}
+
 /** merge 된 PR 의 이슈 close 를 확인한다. close 가 끊겼으면 이어서 할 명령을 resume 에 남긴다. */
 function deriveVerify(ctx, entry) {
   const op = closeOperation(ctx, entry);
@@ -278,18 +284,28 @@ function deriveVerify(ctx, entry) {
     return;
   }
   const state = ctx.issueStates.get(entry.issueId);
+  let statusMismatch = false;
   if (state === 'CLOSED') {
-    move(entry, 'completed', op?.status === 'completed' ? 'issue-close completed' : '이슈 CLOSED');
-    return;
-  }
-  // 사용자가 다시 연 이슈일 수도 있다. 이전 완료 기록만으로 완료 처리하거나 자동으로 닫지 않는다.
-  if (op?.status === 'completed') {
+    const tracker = createTracker(ctx.root);
+    const skipped = op?.status === 'completed' && op.observedState?.statusSkipped === true;
+    // GitHub 자동 종료는 진행 라벨을 바꾸지 않는다. 이번 회차의 --no-status 만 예외다.
+    if (tracker.provider === 'github' && !skipped) {
+      const { issue } = tracker.issueLookup(entry.issueId);
+      if (issue?.state !== 'CLOSED' || !Array.isArray(issue.labels)) {
+        ctx.errors.push({ pr: entry.prNumber, issue: entry.issueId, code: 'ISSUE_STATE_UNAVAILABLE', detail: '이슈 종료 상태와 라벨을 확인하지 못함' });
+        return;
+      }
+      statusMismatch = !hasCloseStatus(issue);
+    }
+    if (!statusMismatch) return move(entry, 'completed', op?.status === 'completed' ? 'issue-close completed' : '이슈 CLOSED');
+  } else if (op?.status === 'completed') {
+    // 사용자가 다시 연 이슈일 수도 있다. 이전 완료 기록만으로 완료 처리하거나 자동으로 닫지 않는다.
     entry.operationId = op.operationId;
     move(entry, 'recovery-required', state === 'OPEN' ? '종료 기록과 달리 이슈가 열려 있음' : '이슈 종료 여부를 확인하지 못함');
     return;
   }
   if (op && ['requested', 'prepared', 'running'].includes(op.status) && executorAlive(ctx.root, entry.issueId)) return;
-  ctx.resume.push({ pr: entry.prNumber, issue: entry.issueId, next: `issue-merge close --issue ${entry.issueId}`, reason: op ? `issue-close ${op.status}` : 'merge 뒤 close 전' });
+  ctx.resume.push({ pr: entry.prNumber, issue: entry.issueId, next: `issue-merge close --issue ${entry.issueId}`, reason: statusMismatch ? '상태 라벨 불일치' : op ? `issue-close ${op.status}` : 'merge 뒤 close 전' });
 }
 
 const UNFINISHED = ['requested', 'prepared', 'running', 'interrupted'];

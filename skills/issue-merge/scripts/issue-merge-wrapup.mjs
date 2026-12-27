@@ -14,11 +14,11 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
-import { detectBase, inferIssue, isStatusLabel, relationMarkdown, syncBaseCheckout } from './issue-common.mjs';
+import { detectBase, inferIssue, relationMarkdown, syncBaseCheckout } from './issue-common.mjs';
 import { listOperations } from './issue-journal.mjs';
 import { withLocks } from './issue-lock.mjs';
 import { readPr } from './issue-merge-guard.mjs';
-import { integrationFailure } from './issue-merge-scheduler.mjs';
+import { hasCloseStatus, integrationFailure } from './issue-merge-scheduler.mjs';
 import { PROTECTED, sweepTargets } from './issue-merge-sweep.mjs';
 import { redact } from './issue-redact.mjs';
 import { writeFlowRecord } from './issue-settings.mjs';
@@ -29,12 +29,6 @@ const LABEL = { 'label-mismatch': '상태 라벨 불일치', repaired: '라벨 �
 
 const isClosed = (state) => String(state ?? '').toUpperCase() === 'CLOSED';
 const repoOf = (url) => String(url ?? '').replace(/\/issues\/\d+$/, '').toLowerCase();
-
-export function hasCloseStatus(issue) {
-  if (!Array.isArray(issue?.labels)) return false;
-  const statuses = issue.labels.map((label) => label?.name ?? label).filter(isStatusLabel);
-  return statuses.length === 1 && statuses[0] === 'status:close';
-}
 
 /** 결과를 내고, 닫지 못했거나 확인하지 못한 것이 있으면 끝까지 돈 뒤 exit 1 로 알린다. */
 function report(result, empty) {
