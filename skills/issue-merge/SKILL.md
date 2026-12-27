@@ -254,7 +254,7 @@ node <skill>/scripts/issue-merge.mjs inventory
 
 기본 브랜치보다 앞선 커밋이 없는 워크트리는 **자동으로 빠진다.** `excluded` 의 사유를 회차 보고에 한 줄로 남긴다.
 
-`count` 가 0 이거나 남은 후보의 PR 이 모두 `MERGED` 면 합칠 것이 없다. 계획·서브에이전트 없이 `references/verify-and-close.md` 5.1절과 6절의 `cleanup-merged` 만 실행하고 표와 제외 사유를 보고한 뒤 끝낸다.
+`count` 가 0 이거나 모든 PR 이 `MERGED` 면 계획 없이 `references/verify-and-close.md` 5.1절에서 종료·라벨 누락을 확인한다. 중단된 통합 검증과 승인된 `close` 를 재개하고 6절 `cleanup-merged` 뒤 미해결 건을 보고한다.
 
 세부는 `references/inventory.md`.
 

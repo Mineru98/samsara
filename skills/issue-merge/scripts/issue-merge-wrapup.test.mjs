@@ -83,8 +83,10 @@ if (['edit', 'comment', 'close'].includes(a[1])) { s.writes.push(a.slice(0, 3).j
 if (relations) out({ url: url(a[2]), parent: it.parent ? node(it.parent) : null, blockedBy: list([]), blocking: list([]),
   subIssues: list([...Object.keys(s.issues).filter((n) => String(s.issues[n].parent) === a[2]).map(node), ...(it.extraSubs ?? [])], it.total) });
 else if (a[0] === 'issue' && a[1] === 'view') out(view(a[2]));
-else if (a[0] === 'issue' && a[1] === 'list') out(limited(Object.keys(s.issues).reverse().filter((n) => s.issues[n].state === 'OPEN')).map(view));
-else if (a[0] === 'issue' && a[1] === 'edit') it.labels = it.labels.filter((l) => !all('--remove-label').includes(l)).concat(all('--add-label'));
+else if (a[0] === 'issue' && a[1] === 'list') out(limited(Object.keys(s.issues).reverse().filter((n) => s.issues[n].state === all('--state')[0].toUpperCase())).map(view));
+else if (a[0] === 'issue' && a[1] === 'edit') {
+  if (!s.fail.includes('labels ' + a[2])) it.labels = it.labels.filter((l) => !all('--remove-label').includes(l)).concat(all('--add-label'));
+}
 else if (a[0] === 'issue' && a[1] === 'comment') it.comments.push(fs.readFileSync(a[a.indexOf('--body-file') + 1], 'utf8'));
 else if (a[0] === 'issue' && a[1] === 'close') { if (!s.fail.includes('stuck ' + a[2])) it.state = 'CLOSED'; }
 else if (a[0] === 'pr' && a[1] === 'list') out(a.includes('--head') ? s.prs.filter((p) => p.headRefName === a[a.indexOf('--head') + 1]) : limited(pulls(a[a.indexOf('--state') + 1])));
@@ -1623,7 +1625,7 @@ test('external-merged: 밖에서 merge 된 열린 이슈를 워크트리 유무�
   assert.deepEqual(results(r), { 20: 'open', 21: 'open', 22: 'kept', 23: 'kept', 25: 'kept', 26: 'open', 27: 'unverified', 30: 'unverified' });
   assert.match(r.by[21].reasons[0], /다시 연 이슈/);
   assert.match(r.by[22].reasons[0], /#132/);
-  assert.match(r.by[25].reasons[0], /issue-merge 가 merge 한 PR/);
+  assert.match(r.by[25].reasons[0], /issue-merge 가 merge 한 PR.*close --issue 25 --integration passed/);
   assert.equal(r.by[26].pr.number, 126, 'PR 목록에 없어도 워크트리가 남아 있으면 찾는다');
   assert.equal(r.by[20].mergeCommit, 'c'.repeat(40));
   assert.deepEqual([r.by[20].closeArgs, r.by[22].closeArgs], [pair(20, 120), undefined], '닫을 때 쓸 값은 닫을 수 있는 이슈에만 낸다');
@@ -1777,6 +1779,68 @@ test('close-parents --dry-run: Journal 을 읽지 못해도 결과를 내고 확
   assert.deepEqual([r.code, results(r)], [1, { 1: 'unverified' }], r.stderr);
 });
 
+test('external-merged: 완료 라벨 불일치만 따로 보여 주고 승인받은 쌍의 상태 라벨만 한 번 맞춘다', (t) => {
+  const w = world(t);
+  const done = { state: 'CLOSED', stateReason: 'COMPLETED' };
+  w.issue(20, { ...done, labels: ['bug', 'status:review', 'status:close'] });
+  w.issue(21, { ...done, labels: [] });
+  w.issue(22, { ...done, labels: ['bug', 'status:close'] });
+  w.issue(23, { ...done, stateReason: 'NOT_PLANNED' });
+  w.issue(24, { ...done, stateReason: 'DUPLICATE' });
+  w.issue(25, { ...done, stateReason: null });
+  for (let n = 20; n <= 25; n++) w.pr(100 + n, `fix/${n}-x`);
+  w.save();
+  const list = w.cli('external-merged');
+  assert.deepEqual(results(list), { 20: 'label-mismatch', 21: 'label-mismatch' }, list.stderr);
+  assert.match(list.stderr, /external-merged --repair-status/);
+  assert.deepEqual([list.by[20].repairArgs, list.by[20].closeArgs], [pair(20, 120), undefined]);
+  assert.deepEqual(results(w.cli('external-merged', '20')), { 20: 'label-mismatch' });
+  const args = list.by[20].repairArgs;
+  assert.deepEqual(results(w.cli('external-merged', '--close', ...args)), { 20: 'kept' });
+  assert.deepEqual(w.load().writes, []);
+  const repair = () => w.cli('external-merged', '--repair-status', ...args);
+  assert.deepEqual(results(repair()), { 20: 'repaired' });
+  assert.deepEqual(results(repair()), { 20: 'kept' });
+  const { writes, targets, issues } = w.load();
+  assert.deepEqual([writes, targets], [['issue edit 20'], ['github.com/o/r']]);
+  assert.deepEqual(issues[20], { ...w.state.issues[20], labels: ['bug', 'status:close'] });
+  assert.deepEqual(issues[21], w.state.issues[21]);
+});
+
+test('external-merged --repair-status: 재오픈·취소·열린 PR·다른 PR 은 모두 남긴다', (t) => {
+  const w = world(t);
+  for (let n = 20; n <= 23; n++) {
+    w.issue(n, { state: 'CLOSED', stateReason: 'COMPLETED' });
+    w.pr(100 + n, `fix/${n}-x`);
+  }
+  w.save();
+  const args = w.cli('external-merged').json.items.flatMap((i) => i.repairArgs);
+  w.issue(20, { stateReason: 'REOPENED' });
+  w.state.issues[21].stateReason = 'NOT_PLANNED';
+  w.pr(132, 'fix/22-more', { state: 'OPEN' });
+  w.pr(133, 'fix/23-again');
+  w.save();
+  const r = w.cli('external-merged', '--repair-status', ...args);
+  assert.deepEqual(results(r), { 20: 'kept', 21: 'kept', 22: 'kept', 23: 'kept' }, r.stderr);
+  assert.deepEqual(w.load().writes, []);
+});
+
+test('external-merged: 라벨 변경 성공 응답만으로 닫기나 보정을 성공 처리하지 않는다', (t) => {
+  const w = world(t);
+  w.issue(20);
+  w.issue(21, { state: 'CLOSED', stateReason: 'COMPLETED' });
+  w.pr(120, 'fix/20-x');
+  w.pr(121, 'fix/21-x');
+  w.state.fail = ['labels 20', 'labels 21'];
+  w.save();
+  for (const [flag, n] of [['--close', 20], ['--repair-status', 21]]) {
+    const r = w.cli('external-merged', flag, ...pair(n, 100 + n));
+    assert.deepEqual([r.code, r.by[n].result], [1, 'failed'], r.stderr);
+    assert.match(r.by[n].reasons[0], /status:close/);
+  }
+  assert.deepEqual(w.load().writes, ['issue edit 20', 'issue comment 20', 'issue close 20', 'issue edit 21']);
+});
+
 test('external-merged --close: 확인받은 짝만 통합 검증을 거치지 않았다는 코멘트와 함께 닫고, 다시 불러도 되풀이하지 않는다', (t) => {
   const w = world(t);
   for (const n of [20, 21, 22]) w.issue(n);
@@ -1909,6 +1973,7 @@ test('잘못된 인자는 exit 2 로 거부하고 아무것도 바꾸지 않는�
     ['external-merged', '--close', '20:120'], ['external-merged', '--close', '20', '120'], ['external-merged', '--close', '#20', '#120'],
     ['external-merged', '--close', url(20)], ['external-merged', '--close', ...pair(20, 120).reverse()], ['external-merged', '--close', url(20), '120'],
     ['external-merged', '--close', 'https://github.com/issues/20', pair(20, 120)[1]],
+    ['external-merged', '--repair-status', url(20)], ['external-merged', '--repair-status', '--close', ...pair(20, 120)],
     ['external-merged', '20:120'], ['sync-base', '--dry-run']]) {
     assert.equal(w.cli(...args).code, 2, args.join(' '));
   }

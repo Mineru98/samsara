@@ -271,13 +271,21 @@ function deriveVerify(ctx, entry) {
     move(entry, 'recovery-required', failure.errorCode);
     return;
   }
-  if (ctx.issueStates.get(entry.issueId) === 'CLOSED' || op?.status === 'completed') {
-    move(entry, 'completed', op?.status === 'completed' ? 'issue-close completed' : '이슈 CLOSED');
-    return;
-  }
+  // 원격에서 닫혔어도 미확인 라벨이나 코멘트 등 close 의 복구가 끝났다는 뜻은 아니다.
   if (op && ['recovery-required', 'compensating'].includes(op.status)) {
     entry.operationId = op.operationId;
     move(entry, 'recovery-required', op.errorCode);
+    return;
+  }
+  const state = ctx.issueStates.get(entry.issueId);
+  if (state === 'CLOSED') {
+    move(entry, 'completed', op?.status === 'completed' ? 'issue-close completed' : '이슈 CLOSED');
+    return;
+  }
+  // 사용자가 다시 연 이슈일 수도 있다. 이전 완료 기록만으로 완료 처리하거나 자동으로 닫지 않는다.
+  if (op?.status === 'completed') {
+    entry.operationId = op.operationId;
+    move(entry, 'recovery-required', state === 'OPEN' ? '종료 기록과 달리 이슈가 열려 있음' : '이슈 종료 여부를 확인하지 못함');
     return;
   }
   if (op && ['requested', 'prepared', 'running'].includes(op.status) && executorAlive(ctx.root, entry.issueId)) return;

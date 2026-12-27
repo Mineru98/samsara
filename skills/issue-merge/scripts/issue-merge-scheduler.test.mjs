@@ -613,7 +613,11 @@ test('죽은 merge·close 를 이어 completed 가 되면 그 실행들의 Journ
   journalOp(w, { operationType: 'issue-close', idempotencyKey: 'issue-close:1', issueId: '1' }, ['prepared', 'running', 'completed']);
 
   const records = () => listOperations(w.repo).map((x) => [x.record.operationType, x.record.status]);
+  const pending = w.schedule(['--owned', '1']).json;
+  assert.deepEqual([w.entry(pending, 101).status, pending.resume], ['recovery-required', []], '종료 기록과 달리 원격에서 열려 있으면 완료 처리하거나 자동으로 다시 닫지 않는다');
   assert.deepEqual(records(), [['pr-merge', 'running'], ['pr-merge', 'running'], ['issue-close', 'running'], ['issue-close', 'completed']]);
+  w.state.issues[0].state = 'CLOSED';
+  w.save();
   assert.equal(w.entry(w.schedule(['--owned', '1']).json, 101).status, 'completed');
   assert.deepEqual(records(), [['pr-merge', 'completed'], ['pr-merge', 'completed'], ['issue-close', 'failed'], ['issue-close', 'completed']]);
   assert.equal(listOperations(w.repo)[2].record.errorCode, 'INTERRUPTED', '코멘트를 달았는지 모르는 close 는 완료로 보지 않는다');
@@ -948,6 +952,24 @@ test('claim 된 항목이 복구·취소를 거치면 claim 이 풀려 다시 �
   w.save();
   const r = w.schedule(['--owned', '1', '--claim']).json;
   assert.deepEqual([w.entry(r, 101).status, r.claimed], ['blocked', []], '다시 열린 PR 은 남은 claim 없이 다시 판정한다');
+});
+
+for (const code of ['STATUS_NOT_OBSERVED', 'CLOSE_NOT_OBSERVED']) test(`#643 이슈가 닫혀도 ${code} 복구는 표준 close 의 재확인을 기다린다`, (t) => {
+  const w = readyWorld();
+  t.after(w.cleanup);
+  w.schedule(['--owned', '1']);
+  journalOp(w, { operationType: 'pr-merge', idempotencyKey: `pr-merge:101:${w.head('feat/1-a')}`, issueId: '1' }, ['prepared', 'running', 'completed']);
+  w.state.prState[101] = 'MERGED';
+  w.state.issues[0].state = 'CLOSED';
+  w.save();
+  const close = { operationType: 'issue-close', idempotencyKey: 'issue-close:1', issueId: '1' };
+  journalOp(w, close, ['prepared', 'running', 'recovery-required'], code);
+  const r = w.schedule(['--owned', '1']).json;
+  assert.deepEqual([w.entry(r, 101).status, w.entry(r, 101).statusReason, r.resume], ['recovery-required', code, []]);
+  w.state.issues[0].labels = [{ name: 'status:close' }];
+  w.save();
+  journalOp(w, close, ['prepared', 'running', 'completed']);
+  assert.equal(w.entry(w.schedule(['--owned', '1']).json, 101).status, 'completed');
 });
 
 test('지난 회차의 close 기록은 새로 merge 된 PR 을 완료로 만들지 않는다', (t) => {

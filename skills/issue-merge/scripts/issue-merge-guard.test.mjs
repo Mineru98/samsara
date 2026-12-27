@@ -44,8 +44,19 @@ switch (argv.slice(0, 2).join(' ')) {
     if (s.mergeFails) { process.stderr.write('HTTP 502: Server Error\\n'); process.exit(1); }
     if (s.mergeHangs) { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 5000); process.exit(0); }
     pr.state = 'MERGED'; pr.mergeCommit = { oid: 'f'.repeat(40) }; save(); break;
-  case 'issue view': out({ number: 7, state: s.issueState, labels: [], comments: s.hideComments ? [] : (s.comments || []).map((body, i) => ({ body, createdAt: (s.commentTimes || [])[i] })) }); break;
-  case 'issue edit': if (s.crashOn === 'issue edit') process.kill(process.ppid, 'SIGKILL'); break;
+  case 'issue view':
+    if (s.hideClosed && s.issueState === 'CLOSED') process.exit(1);
+    out({ number: 7, state: s.issueState, labels: s.labels.map(name => ({ name })), comments: s.hideComments ? [] : (s.comments || []).map((body, i) => ({ body, createdAt: (s.commentTimes || [])[i] })) }); break;
+  case 'issue edit': {
+    if (s.crashOn === 'issue edit') { process.kill(process.ppid, 'SIGKILL'); break; }
+    if (s.editStuck) break;
+    const labels = new Set(s.labels);
+    for (let i = 3; i < argv.length; i++) {
+      if (argv[i] === '--add-label') labels.add(argv[++i]);
+      else if (argv[i] === '--remove-label') labels.delete(argv[++i]);
+    }
+    s.labels = [...labels]; save(); break;
+  }
   case 'issue comment': s.comments = [...(s.comments || []), fs.readFileSync(argv[argv.indexOf('--body-file') + 1], 'utf8')]; s.commentTimes = [...(s.commentTimes || []), new Date().toISOString()]; save(); break;
   case 'issue close': if (s.closeStuck) break; if (s.closeFails) { process.stderr.write('HTTP 502\\n'); process.exit(1); } s.issueState = 'CLOSED'; save(); if (s.crashOn === 'issue close') process.kill(process.ppid, 'SIGKILL'); break;
 }
@@ -101,7 +112,7 @@ function world() {
       title: 'feat: work', body: '작업 요약', commits: [], mergeCommit: null, closingIssuesReferences: [],
     },
     checks: [{ name: 'test', bucket: 'pass' }],
-    issueState: 'OPEN',
+    issueState: 'OPEN', labels: [],
   };
   const setState = (patch) => {
     const next = { ...JSON.parse(readFileSync(stateFile, 'utf8')), ...patch };
@@ -293,10 +304,14 @@ test('#618 approve --flow 는 merge 까지 정한 이슈의 PR 만 기록하고 
     assert.equal(w.cli('close', '--issue', '7', '--integration', 'failed').code, 0);
     assert.ok(existsSync(path.join(flows, '7.json')), '이슈를 닫지 않으면 범위도 끝나지 않는다');
     w.setState({ closeStuck: true });
-    assert.equal(w.cli('close', '--issue', '7', '--integration', 'passed', '--no-status').json.closeObserved, false);
+    const stuck = w.cli('close', '--issue', '7', '--integration', 'passed', '--no-status');
+    assert.deepEqual([stuck.code, stuck.json.closed, stuck.json.closeObserved, stuck.json.recoveryRequired], [1, false, false, true]);
+    assert.match(stuck.json.reason, /OPEN/);
     assert.ok(existsSync(path.join(flows, '7.json')), '닫힘을 확인하지 못했으면 범위를 지우지 않는다');
-    w.setState({ closeStuck: false });
-    assert.equal(w.cli('close', '--issue', '7', '--integration', 'passed', '--no-status').json.closeObserved, true);
+    w.setState({ closeStuck: false, editStuck: true });
+    const missing = w.cli('close', '--issue', '7', '--integration', 'passed');
+    assert.deepEqual([missing.code, missing.json.closed, missing.json.closeObserved, missing.json.recoveryRequired], [1, false, true, true]);
+    assert.match(missing.json.reason, /status:close/);
     assert.equal(existsSync(path.join(flows, '7.json')), false, '닫은 이슈의 범위는 다음 PR 을 승인하지 않는다');
     assert.equal(w.cli('approve', '--operation', 'worktree-cleanup', '--worktree', w.wt, '--flow').code, 2);
   } finally {
@@ -999,6 +1014,109 @@ test('T43 merge 에 쓴 승인 레코드를 다시 써도 merge 를 다시 부�
   }
 });
 
+test('#643 같은 회차에서 다시 연 이슈는 종료 전 승인으로 다시 닫지 않는다', () => {
+  const w = world();
+  try {
+    assert.equal(w.approveMerge().code, 0);
+    assert.equal(w.merge().code, 0);
+    const close = (...extra) => w.cli('close', '--issue', '7', ...extra);
+    assert.equal(close().json.closed, true);
+    w.setState({ issueState: 'OPEN', labels: ['status:review'] });
+    for (const extra of [[], ['--integration', 'passed', '--no-status']]) {
+      const held = close(...extra);
+      assert.deepEqual([held.code, held.json.closed, held.json.holdCode], [HELD, false, 'CLOSE_APPROVAL_REQUIRED']);
+      assert.deepEqual(mutations(held.calls), []);
+    }
+    assert.equal(close('--integration', 'failed').json.integrationFailed, true);
+    const retried = close('--integration', 'passed');
+    assert.deepEqual([retried.code, retried.json.holdCode, mutations(retried.calls)], [HELD, 'CLOSE_APPROVAL_REQUIRED', []]);
+    assert.equal(w.approveMerge().code, 0);
+    const approved = close('--integration', 'passed');
+    assert.equal(approved.json.closed, true, approved.stdout + approved.stderr);
+    assert.ok(mutations(approved.calls).includes('issue close 7'));
+  } finally {
+    w.done();
+  }
+});
+
+test('#643 통합 검증 실패 후 passed 는 이번 회차에 이미 단 코멘트를 반복하지 않는다', () => {
+  const w = world();
+  try {
+    assert.equal(w.approveMerge().code, 0);
+    assert.equal(w.merge().code, 0);
+    const comment = path.join(w.tmp, 'close.md');
+    writeFileSync(comment, '통합 검증 통과\n');
+    const close = (...extra) => w.cli('close', '--issue', '7', '--comment-file', comment, ...extra);
+    assert.equal(close().json.commented, true);
+    assert.equal(w.cli('close', '--issue', '7', '--integration', 'failed').json.integrationFailed, true);
+    w.setState({ hideComments: true });
+    const passed = close('--integration', 'passed');
+    assert.deepEqual([passed.code, passed.json.closed, passed.json.commented, passed.json.commentAlreadyPosted], [0, true, false, true]);
+    assert.deepEqual(mutations(passed.calls), []);
+    assert.ok(journal(w).filter(op => op.operationType === 'issue-close').every(op => op.status === 'completed'));
+  } finally {
+    w.done();
+  }
+});
+
+test('#643 완료 기록이 있어도 누락·중복 진행 라벨만 복구하고 다시 확인한다', () => {
+  const w = world();
+  try {
+    assert.equal(w.approveMerge().code, 0);
+    assert.equal(w.merge().code, 0);
+    const comment = path.join(w.tmp, 'close.md');
+    writeFileSync(comment, '통합 검증 통과\n');
+    const close = (...extra) => w.cli('close', '--issue', '7', '--comment-file', comment, ...extra);
+    assert.equal(close('--no-status').code, 0);
+    assert.deepEqual(mutations(close('--no-status').calls), []);
+    w.setState({ editStuck: true, hideComments: true });
+    const failed = close();
+    assert.deepEqual([failed.code, failed.json.closed, failed.json.closeObserved, failed.json.recoveryRequired], [1, false, true, true]);
+    assert.match(failed.json.reason, /status:close/);
+    assert.deepEqual(mutations(failed.calls), ['issue edit 7 --add-label status:close']);
+    assert.ok(journal(w).some(op => op.status === 'recovery-required' && op.errorCode === 'STATUS_NOT_OBSERVED'));
+    w.setState({ editStuck: false });
+    const fixed = close();
+    assert.deepEqual([fixed.code, fixed.json.closed, fixed.json.status, fixed.json.statusChanged], [0, true, 'status:close', true]);
+    assert.deepEqual(mutations(fixed.calls), ['issue edit 7 --add-label status:close']);
+    assert.ok(journal(w).filter(op => op.operationType === 'issue-close').every(op => op.status === 'completed'));
+    w.setState({ labels: ['bug', 'status:close', 'status:review'] });
+    const stale = close();
+    assert.equal(stale.code, 0, stale.stdout + stale.stderr);
+    assert.deepEqual(mutations(stale.calls), ['issue edit 7 --remove-label status:review']);
+    assert.deepEqual(JSON.parse(readFileSync(w.env.GH_STATE, 'utf8')).labels, ['bug', 'status:close']);
+    assert.deepEqual(mutations(close().calls), []);
+  } finally {
+    w.done();
+  }
+});
+
+test('#643 close 뒤 조회에 실패하면 완료하지 않고 재실행에서 쓰기 없이 확인한다', () => {
+  const w = world();
+  try {
+    assert.equal(w.approveMerge().code, 0);
+    assert.equal(w.merge().code, 0);
+    const comment = path.join(w.tmp, 'close.md');
+    writeFileSync(comment, '통합 검증 통과\n');
+    const close = () => w.cli('close', '--issue', '7', '--comment-file', comment);
+    w.setState({ issueState: 'UNKNOWN' });
+    const unknown = close();
+    assert.deepEqual([unknown.code, unknown.json.closed, unknown.json.closeObserved, unknown.json.recoveryRequired], [1, false, false, true]);
+    assert.deepEqual(mutations(unknown.calls), []);
+    w.setState({ issueState: 'OPEN', hideClosed: true, hideComments: true });
+    const failed = close();
+    assert.deepEqual([failed.code, failed.json.closed, failed.json.closeObserved, failed.json.recoveryRequired], [1, false, false, true]);
+    assert.match(failed.json.reason, /조회 실패/);
+    assert.ok(journal(w).some(op => op.status === 'recovery-required' && op.errorCode === 'CLOSE_NOT_OBSERVED'));
+    w.setState({ hideClosed: false });
+    const again = close();
+    assert.deepEqual([again.code, again.json.closed, again.json.statusChanged], [0, true, false]);
+    assert.deepEqual(mutations(again.calls), []);
+  } finally {
+    w.done();
+  }
+});
+
 test('T43 같은 승인 레코드로 close 를 다시 불러도 라벨·코멘트·close 를 되풀이하지 않는다', () => {
   const w = world();
   try {
@@ -1072,7 +1190,7 @@ test('원격이 코멘트를 돌려주지 않아도 close 가 연달아 끊긴 �
     writeFileSync(comment, '통합 검증 통과\n');
     w.setState({ crashOn: 'issue close', hideComments: true });
     assert.equal(w.cli('close', '--issue', '7', '--comment-file', comment).code, null);
-    w.setState({ crashOn: 'issue edit', issueState: 'OPEN' });
+    w.setState({ labels: [], crashOn: 'issue edit', issueState: 'OPEN' });
     assert.equal(w.cli('close', '--issue', '7', '--comment-file', comment).code, null);
     w.setState({ crashOn: null });
 
@@ -1117,7 +1235,7 @@ test('close 가 코멘트를 달기 전에 죽으면 재실행이 코멘트를 �
     assert.equal(w.merge().code, 0);
     const comment = path.join(w.tmp, 'close.md');
     writeFileSync(comment, '통합 검증 통과\n');
-    w.setState({ crashOn: 'issue edit' });
+    w.setState({ labels: [], crashOn: 'issue edit' });
     assert.equal(w.cli('close', '--issue', '7', '--comment-file', comment).code, null);
     w.setState({ crashOn: null });
 
@@ -1137,7 +1255,7 @@ test('코멘트 전에 죽은 close 를 scheduler 가 INTERRUPTED 로 닫고 이
     assert.equal(w.merge().code, 0);
     const comment = path.join(w.tmp, 'close.md');
     writeFileSync(comment, '통합 검증 통과\n\n- 항목\n');
-    w.setState({ crashOn: 'issue edit' });
+    w.setState({ labels: [], crashOn: 'issue edit' });
     assert.equal(w.cli('close', '--issue', '7', '--comment-file', comment).code, null);
     w.setState({ crashOn: null, issueState: 'CLOSED' });
     transition(journal(w).find((op) => op.operationType === 'issue-close'), 'failed', { errorCode: 'INTERRUPTED' });
@@ -1501,7 +1619,7 @@ test('다시 연 회차의 close 가 코멘트 전에 죽고 이슈가 다른 �
     const b = secondPr(w, { issue: 7, number: 43 });
     assert.equal(w.batch([b.line(43), 'MERGE-BATCH integration=1/1']).code, 0);
     assert.equal(b.mergePr(43).code, 0);
-    w.setState({ crashOn: 'issue edit' });
+    w.setState({ labels: [], crashOn: 'issue edit' });
     assert.equal(w.cli('close', '--issue', '7', '--comment-file', comment).code, null);
     w.setState({ crashOn: null, issueState: 'CLOSED' });
 
@@ -1531,7 +1649,7 @@ test('issue-merge 밖에서 merge 한 다시 연 회차의 close 재실행도 �
     const b = secondPr(w, { issue: 7, number: 43 });
     assert.equal(w.batch([b.line(43), 'MERGE-BATCH integration=1/1']).code, 0);
     b.setPr(43, { state: 'MERGED', mergeCommit: { oid: 'e'.repeat(40) } });
-    w.setState({ crashOn: 'issue edit' });
+    w.setState({ labels: [], crashOn: 'issue edit' });
     assert.equal(w.cli('close', '--issue', '7', '--comment-file', comment).code, null);
     w.setState({ crashOn: null, issueState: 'CLOSED' });
 

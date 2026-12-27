@@ -19,7 +19,7 @@
  *   cleanup-merged [<n>...]  merge 된 워크트리를 merge 한 주체와 상관없이 한 번에 정리 (issue-merge-sweep.mjs)
  *   sync-base              메인 체크아웃의 기본 브랜치를 안전할 때만 최신화 (issue-merge-wrapup.mjs)
  *   close-parents <n>...   닫은 이슈의 Parent 를 조건이 맞으면 위로 올라가며 닫는다
- *   external-merged [<n>...]  밖에서 merge 됐는데 열려 있는 이슈 목록. --close 는 확인받은 것만 닫는다
+ *   external-merged [<n>...]  merge 후 남은 이슈 확인. --close 와 --repair-status 는 각각 확인받은 짝만 처리한다
  *   resolver <runner|ladder|run>  충돌 해소 서브에이전트의 실행 계열·모델 사다리·실행 (issue-merge-resolver.mjs)
  *
  * 이 스크립트는 판단하지 않는다. 사실 수집과 단일 동작 실행만 한다.
@@ -62,7 +62,7 @@ import {
 import { CandidatesError, cmdCandidates } from './issue-merge-candidates.mjs';
 import { cmdSchedule, integrationFailure, SchedulerError } from './issue-merge-scheduler.mjs';
 import { cmdCleanupMerged, missingWorktree, PR_UNREAD, REMOTE_MOVED, REMOTE_UNREAD, removeRegistration, SUBMODULES } from './issue-merge-sweep.mjs';
-import { cmdCloseParents, cmdExternalMerged, cmdSyncBase, parseConfirmed } from './issue-merge-wrapup.mjs';
+import { cmdCloseParents, cmdExternalMerged, cmdSyncBase, hasCloseStatus, parseConfirmed } from './issue-merge-wrapup.mjs';
 import { checkpoint, JournalError, listOperations, transition } from './issue-journal.mjs';
 import { GIT_ADMIN_TIMEOUT_MS, LockError, withLocks } from './issue-lock.mjs';
 import { redact } from './issue-redact.mjs';
@@ -100,8 +100,9 @@ const USAGE = `사용법: node issue-merge.mjs <inventory|base-tree|plan-dir|pre
                                번호를 주면 그 이슈만. 결과 표는 stderr, 실패가 있으면 끝까지 돈 뒤 exit 1
   sync-base                    메인 체크아웃의 기본 브랜치를 최신화. 미커밋 변경이나 다른 브랜치면 바꾸지 않고 사유를 낸다
   close-parents <닫은 n>... [--dry-run]   하위 이슈가 모두 닫혔고 남은 완료 기준이 없는 Parent 를 위로 올라가며 닫는다
-  external-merged [<n>...]     이 스킬 밖에서 merge 됐는데 열려 있는 이슈 목록
-  external-merged --close <이슈 URL> <PR URL>...   목록에서 확인받은 이슈와 PR 만 status:close 와 close 를 적용
+  external-merged [<n>...]     merge 후 열린 이슈와 이미 닫혔지만 진행 라벨이 다른 이슈 목록
+  external-merged --close <이슈 URL> <PR URL>...   확인받은 열린 이슈만 status:close 로 전환하고 닫는다
+  external-merged --repair-status <이슈 URL> <PR URL>...   확인받은 완료 이슈의 진행 라벨만 고친다
   phase --request <절대 경로 JSON>     자동 오케스트레이터용 단계 API
 
   --base <branch>   기준 브랜치 고정`;
@@ -1251,7 +1252,13 @@ function cmdClose(args) {
   if (!approval.target) hold('CLOSE_APPROVAL_REQUIRED', { closed: false, issue, rejected: approval.rejected });
 
   const tracker = createTracker(root);
-  let interrupted = false;
+  const github = tracker.provider === 'github';
+  const checkStatus = github && !args['no-status'];
+  let current;
+  let status;
+  let repairOnly = false;
+  let commented = false;
+  let checkComments = false;
   let postedHashes = [];
   let roundStart = null;
   const outcome = guarded(root, {
@@ -1281,19 +1288,24 @@ function cmdClose(args) {
       && (anchor ? op.startedAt >= anchor.startedAt : op.branch === approval.target.branch));
     // 같은 레코드로 다시 부르면 라벨·코멘트·close 를 되풀이하지 않는다. 남이 먼저 닫은 이슈에는 라벨·코멘트를 남긴다.
     // 실패 기록 뒤의 passed 는 이미 닫힌 이슈라도 completed 기록을 새로 남겨야 복구가 끝난다.
-    const done = !failedBefore && round.find((op) => op.status === 'completed');
-    if (done && tracker.issueView(args.issue)?.state === 'CLOSED') {
-      settleEarlier(root, done, { observedState: { state: 'CLOSED' } }, '이슈 close 를');
-      return { alreadyClosed: true };
-    }
+    const previousClose = round.findLast((op) => op.status === 'completed');
+    const done = !failedBefore && previousClose;
     // 읽지 못한 기록이 통합 검증 실패였을 수 있다. 모르는 기록을 통과로 보지 않는다.
     const unreadable = listOperations(root).filter((x) => x.error).map((x) => x.file);
     if (!integration && unreadable.length) return { holdCode: 'JOURNAL_UNREADABLE', facts: { pr: approval.target.pr, unreadable } };
-    // 직전 close 가 끝나지 못했으면(도중에 죽음, scheduler 가 INTERRUPTED 로 닫음, 코멘트 뒤 close 실패)
-    // 그 실행이 코멘트를 이미 달았을 수 있다. 통합 검증 실패 기록은 코멘트를 달지 않는다.
-    const last = round.at(-1);
-    interrupted = Boolean(last) && last.status !== 'completed' && last.errorCode !== 'INTEGRATION_FAILED';
-    // 끊긴 실행이 연달아 있으면 코멘트를 단 실행이 마지막이 아닐 수 있다.
+    if (github || done) current = tracker.issueView(args.issue);
+    // 같은 회차에서 완료 뒤 다시 연 이슈는 종료 이후의 새 승인으로만 닫는다.
+    if (github && previousClose && current?.state === 'OPEN' && !(Date.parse(approval.record.approvedAt) > Date.parse(previousClose.completedAt))) {
+      return { holdCode: 'CLOSE_APPROVAL_REQUIRED', facts: { pr: approval.target.pr, issueState: 'OPEN', reason: '종료 후 다시 열린 이슈는 재승인이 필요하다' } };
+    }
+    if (done && current?.state === 'CLOSED' && (!checkStatus || hasCloseStatus(current))) {
+      settleEarlier(root, done, { observedState: { state: 'CLOSED' } }, '이슈 close 를');
+      return { alreadyClosed: true };
+    }
+    // 완료 뒤 라벨만 어긋났거나 직전 실행에서 닫힘까지 확인했다면 코멘트와 close 는 반복하지 않는다.
+    repairOnly = github && current?.state === 'CLOSED' && Boolean(done || round.some((op) => op.errorCode === 'STATUS_NOT_OBSERVED'));
+    // 통합 실패는 완료 판정만 무효화한다. 그 전에 코멘트를 단 실행도 같은 회차다.
+    checkComments = round.some((op) => op.errorCode !== 'INTEGRATION_FAILED');
     postedHashes = round.map((op) => op.observedState?.commentSha256).filter(Boolean);
     const start = anchor?.startedAt ?? round[0]?.startedAt;
     roundStart = start ? Date.parse(start) : null;
@@ -1306,32 +1318,57 @@ function cmdClose(args) {
         result: { integrationFailed: true, issueState: tracker.issueView(args.issue)?.state ?? null },
       };
     }
+    let commentSha256;
+    const recover = (view, errorCode, reason) => {
+      const state = view?.state ?? null;
+      const observedState = { state, ...(commentSha256 ? { commentSha256 } : {}) };
+      return {
+        status: 'recovery-required',
+        update: { observedState, errorCode, errorSummary: reason, recoveryAction: '같은 close 명령을 다시 실행해 이슈 상태와 라벨을 확인' },
+        result: { state, reason, recoveryRequired: true },
+      };
+    };
+    const trackerFailure = (errorCode, message, err) => {
+      const error = `${message}: ${redact(err)}`;
+      if (github) return recover(tracker.issueView(args.issue), errorCode, error);
+      return { status: errorCode === 'STATUS_FAILED' ? 'failed' : 'recovery-required', update: { errorCode, errorSummary: err }, result: { error } };
+    };
+    if (github && !['OPEN', 'CLOSED'].includes(current?.state)) return recover(current, 'CLOSE_NOT_OBSERVED', '이슈 상태를 확인하지 못했다');
     if (!args['no-status']) {
-      const status = setTrackerStatus(tracker, args.issue, 'close', { quiet: true });
-      if (!status.ok) return { status: 'failed', update: { errorCode: 'STATUS_FAILED', errorSummary: status.err }, result: { error: `status:close 전환 실패: ${status.err}` } };
+      status = setTrackerStatus(tracker, args.issue, 'close', { quiet: true });
+      if (!status.ok) return trackerFailure('STATUS_FAILED', 'status:close 전환 실패', status.err);
     }
     // 죽은 직전 실행이 같은 코멘트를 이미 달았으면 다시 달지 않는다. 그 실행이 Journal 에 남긴 기록을 먼저 보고,
     // 코멘트와 기록 사이에 죽었을 때를 위해 원격 코멘트도 본다.
     // 트래커가 본문을 저장하며 줄바꿈·공백을 바꿀 수 있어(Jira ADF) 공백을 접어 비교한다.
     const squash = (text) => String(text ?? '').replace(/\s+/g, ' ').trim();
     const body = commentFile && squash(readFileSync(commentFile, 'utf8'));
-    const commentSha256 = commentFile && createHash('sha256').update(body).digest('hex');
+    commentSha256 = !repairOnly && commentFile && createHash('sha256').update(body).digest('hex');
     // 지난 회차에 단 같은 본문은 이번 회차 코멘트가 아니다. 작성 시각을 모르는 코멘트는 회차를 가를 수 없어 비교에 넣는다.
     const thisRound = (c) => roundStart === null || !(Date.parse(c.createdAt) < roundStart);
-    const posted = Boolean(commentFile) && interrupted && (postedHashes.includes(commentSha256)
-      || (Boolean(body) && (tracker.issueView(args.issue)?.comments ?? []).some((c) => thisRound(c) && squash(c.body) === body)));
-    if (commentFile && !posted) {
+    const posted = Boolean(commentSha256) && (postedHashes.includes(commentSha256)
+      || (checkComments && Boolean(body) && ((current ?? tracker.issueView(args.issue))?.comments ?? []).some((c) => thisRound(c) && squash(c.body) === body)));
+    if (commentSha256 && !posted) {
       const c = tracker.issueComment(args.issue, commentFile);
-      if (!c.ok) return { status: 'recovery-required', update: { errorCode: 'COMMENT_FAILED', errorSummary: c.err }, result: { error: `이슈 코멘트 실패: ${c.err}` } };
+      if (!c.ok) {
+        commentSha256 = null;
+        return trackerFailure('COMMENT_FAILED', '이슈 코멘트 실패', c.err);
+      }
+      commented = true;
     }
-    if (commentFile) checkpoint(op, { observedState: { commentSha256 } });
+    if (commentSha256) checkpoint(op, { observedState: { commentSha256 } });
     // 이미 완료 상태인 이슈는 닫는 전이가 없는 트래커(Jira)가 있어 close 를 다시 부르지 않는다.
-    if (tracker.issueView(args.issue)?.state !== 'CLOSED') {
+    const before = tracker.issueView(args.issue);
+    if (github && !['OPEN', 'CLOSED'].includes(before?.state)) return recover(before, 'CLOSE_NOT_OBSERVED', '닫기 직전 이슈 상태를 확인하지 못했다');
+    if (!repairOnly && before?.state !== 'CLOSED') {
       const r = tracker.issueClose(args.issue);
-      if (!r.ok) return { status: 'recovery-required', update: { errorCode: 'CLOSE_FAILED', errorSummary: r.err }, result: { error: `이슈 close 실패: ${r.err}` } };
+      if (!r.ok) return trackerFailure('CLOSE_FAILED', '이슈 close 실패', r.err);
     }
-    const state = tracker.issueView(args.issue)?.state ?? null;
-    const observedState = { state, ...(commentFile ? { commentSha256 } : {}) };
+    const final = repairOnly ? before : tracker.issueView(args.issue);
+    const state = final?.state ?? null;
+    if (github && state !== 'CLOSED') return recover(final, 'CLOSE_NOT_OBSERVED', `이슈가 CLOSED 로 확인되지 않았다: ${state ?? '조회 실패'}`);
+    if (checkStatus && !hasCloseStatus(final)) return recover(final, 'STATUS_NOT_OBSERVED', '닫힌 이슈의 유일한 진행 라벨이 status:close 가 아니다');
+    const observedState = { state, ...(commentSha256 ? { commentSha256 } : {}) };
     if (state !== 'CLOSED') return { status: 'recovery-required', update: { observedState }, result: { state, commentAlreadyPosted: posted } };
     // 이슈 lock 을 쥔 지금, 앞서 죽은 close 기록은 실행자가 없다. 이번 close 가 닫은 것으로 함께 닫아야 doctor 가 복구를 요구하지 않는다.
     settleEarlier(root, op, { observedState: { state } }, '이슈 close 를');
@@ -1349,12 +1386,16 @@ function cmdClose(args) {
   const closeObserved = outcome.alreadyClosed || outcome.result.state === 'CLOSED';
   // 진행 범위는 이번 착수의 승인이다. 이슈를 다시 열어 만든 PR 까지 승인하지 않게 닫힘을 확인하면 끝낸다.
   if (closeObserved) writeFlowRecord(root, issue, { until: null });
+  const recovery = outcome.result?.recoveryRequired;
+  if (recovery) process.exitCode = 1;
   console.log(JSON.stringify({
-    closed: true,
+    closed: !recovery,
+    ...(recovery ? { recoveryRequired: true, reason: outcome.result.reason, issueState: outcome.result.state } : {}),
+    ...(checkStatus && !recovery ? { status: 'status:close', statusChanged: status?.changed ?? false } : {}),
     provider: tracker.provider,
     issue: Number(args.issue),
     issueKey: tracker.displayKey(args.issue),
-    commented: !outcome.alreadyClosed && Boolean(args['comment-file']) && !outcome.result?.commentAlreadyPosted,
+    commented,
     ...(outcome.result?.commentAlreadyPosted ? { commentAlreadyPosted: true } : {}),
     approvalId: approval.record.approvalId,
     closeObserved,
@@ -1853,7 +1894,7 @@ if (!COMMANDS.includes(sub)) {
   process.exit(2);
 }
 
-const args = parseArgs(rest, ['json', 'dry-run', 'remove', 'force', 'no-status', 'continue', 'abort', 'push', 'recover', 'flow', 'close']);
+const args = parseArgs(rest, ['json', 'dry-run', 'remove', 'force', 'no-status', 'continue', 'abort', 'push', 'recover', 'flow', 'close', 'repair-status']);
 
 // 서브커맨드는 받는 옵션만 허용한다. 오타 옵션이 조용히 무시된 채 실행되지 않게 한다.
 const ALLOWED_OPTIONS = {
@@ -1870,7 +1911,7 @@ const ALLOWED_OPTIONS = {
   'cleanup-merged': ['dry-run'],
   'sync-base': [],
   'close-parents': ['dry-run'],
-  'external-merged': ['close'],
+  'external-merged': ['close', 'repair-status'],
   resolve: ['worktree', 'base', 'continue', 'abort', 'push'],
   resolver: ['set', 'runner', 'worktree', 'step', 'prompt-file', 'out', 'checks-file', 'dry-run'],
   ci: ['set'],
@@ -1935,10 +1976,12 @@ reportSettingsError(() => {
       break;
     }
     case 'external-merged': {
-      if (args.close) {
+      const repairStatus = args['repair-status'];
+      if (args.close && repairStatus) usageError('external-merged --close 와 --repair-status 는 함께 쓸 수 없다');
+      if (args.close || repairStatus) {
         const pairs = parseConfirmed(args._);
-        if (!pairs) usageError(`external-merged --close 는 목록에 나온 <이슈 URL> <PR URL> 짝이 필요하다: ${args._.join(' ') || '(없음)'}`);
-        cmdExternalMerged(repoRoot(), { pairs });
+        if (!pairs) usageError(`external-merged ${repairStatus ? '--repair-status' : '--close'} 는 목록에 나온 <이슈 URL> <PR URL> 짝이 필요하다: ${args._.join(' ') || '(없음)'}`);
+        cmdExternalMerged(repoRoot(), { pairs, repairStatus });
         break;
       }
       const issues = args._.map(parseIssueNumber);
