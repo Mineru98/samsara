@@ -1040,6 +1040,36 @@ for (const [step, extra] of [['닫기 직전', ['--no-status']], ['라벨 전환
   });
 }
 
+test('#645 종료 라벨 보정 조회에서 다시 열린 이슈는 재승인까지 진행 라벨을 보존한다', () => {
+  const w = world();
+  try {
+    assert.equal(w.approveMerge().code, 0);
+    assert.equal(w.merge().code, 0);
+    const labels = ['bug', 'status:review'];
+    w.setState({ labels });
+    assert.equal(w.cli('close', '--issue', '7', '--no-status').json.closed, true);
+    w.setState({ viewStates: ['CLOSED', 'OPEN', 'OPEN'] });
+    const comment = path.join(w.tmp, 'close.md');
+    writeFileSync(comment, '통합 검증 결과\n');
+    const close = () => w.cli('close', '--issue', '7', '--comment-file', comment);
+    for (const views of [2, 1]) {
+      const held = close();
+      assert.deepEqual([held.code, held.json.holdCode, held.json.issueState], [HELD, 'CLOSE_APPROVAL_REQUIRED', 'OPEN']);
+      assert.equal(held.calls.filter(c => c.startsWith('issue view ')).length, views);
+      assert.deepEqual(held.calls.filter(c => c.startsWith('label create ')), []);
+      assert.deepEqual(mutations(held.calls), []);
+      const state = JSON.parse(readFileSync(w.env.GH_STATE, 'utf8'));
+      assert.deepEqual([state.issueState, state.labels], ['OPEN', labels]);
+    }
+    const op = journal(w).find(o => o.operationType === 'issue-close' && o.status === 'recovery-required');
+    assert.deepEqual([op.errorCode, op.observedState.sawClosed, op.observedState.state], ['CLOSE_APPROVAL_REQUIRED', true, 'OPEN']);
+    assert.equal(w.approveMerge().code, 0);
+    assert.equal(close().json.closed, true);
+  } finally {
+    w.done();
+  }
+});
+
 test('#643 자동 종료 뒤 라벨 변경 중 다시 열리면 최초 닫힘을 기억하고 재승인까지 보류한다', () => {
   const w = world();
   try {

@@ -1368,7 +1368,15 @@ function cmdClose(args) {
     };
     if (github && !['OPEN', 'CLOSED'].includes(current?.state)) return recover(current, 'CLOSE_NOT_OBSERVED', '이슈 상태를 확인하지 못했다');
     if (!args['no-status']) {
-      status = setTrackerStatus(tracker, args.issue, 'close', { quiet: true });
+      let statusTracker = tracker;
+      if (github) {
+        // 재오픈 검사와 라벨 계산에 같은 조회 결과를 사용한다.
+        const live = tracker.issueView(args.issue);
+        if (!['OPEN', 'CLOSED'].includes(live?.state)) return recover(live, 'CLOSE_NOT_OBSERVED', '라벨 전환 직전 이슈 상태를 확인하지 못했다');
+        if (sawClosed && live.state === 'OPEN') return recover(live, 'CLOSE_APPROVAL_REQUIRED', '라벨 전환 전에 이슈가 다시 열렸다');
+        statusTracker = { ...tracker, issueView: () => live };
+      }
+      status = setTrackerStatus(statusTracker, args.issue, 'close', { quiet: true });
       if (!status.ok) return trackerFailure('STATUS_FAILED', 'status:close 전환 실패', status.err);
     }
     // 죽은 직전 실행이 같은 코멘트를 이미 달았으면 다시 달지 않는다. 그 실행이 Journal 에 남긴 기록을 먼저 보고,
